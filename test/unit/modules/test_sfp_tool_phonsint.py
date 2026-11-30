@@ -144,6 +144,14 @@ class TestPhonsintModule(TestModuleBase):
         self.assertEqual(raw["Zoho"]["details"]["datacenter"], "accounts.zoho.eu")
         self.assertIn("third-party personal information", raw["Microsoft"]["note"])
 
+    def test_the_number_echoed_back_as_a_display_name_is_not_a_detail(self):
+        """Seen on a real run: Microsoft returned the number itself as the display name."""
+        rows = [_row("Registered", "Microsoft", "Auth", "https://a.example", extra={"display_name": "+1 415 555 0100"})]
+        m = self._module(report=rows)
+        m.handleEvent(self._ev())
+        self.assertEqual(len(self._of("ACCOUNT_EXTERNAL_OWNED")), 1)
+        self.assertEqual(self._of("RAW_RIR_DATA"), [])
+
     def test_profile_photo_links_are_never_stored(self):
         m = self._module()
         m.handleEvent(self._ev())
