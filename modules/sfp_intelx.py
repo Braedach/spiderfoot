@@ -243,10 +243,17 @@ class sfp_intelx(SpiderFootAsyncPlugin):
         if data is None:
             return
 
-        self.info("Found IntelligenceX leak data for " + eventData)
+        # query() returns a list even when the search found nothing, and a result page can carry "records": null
+        # (seen on a phone-number scan: "TypeError: 'NoneType' object is not iterable"). Count what is really there.
+        pages = [info for info in data if isinstance(info, dict)]
+        found = sum(len(info.get("records") or []) for info in pages)
+        if found:
+            self.info(f"Found {found} IntelligenceX record(s) for {eventData}")
+        else:
+            self.debug(f"IntelligenceX has no records for {eventData}")
         agelimit = int(time.time() * 1000) - (86400000 * self.opts['maxage'])
-        for info in data:
-            for rec in info.get("records", dict()):
+        for info in pages:
+            for rec in info.get("records") or []:
                 try:
                     last_seen = int(datetime.datetime.strptime(rec['added'].split(".")[
                                     0], '%Y-%m-%dT%H:%M:%S').strftime('%s')) * 1000
@@ -285,9 +292,11 @@ class sfp_intelx(SpiderFootAsyncPlugin):
         if data is None:
             return
 
-        self.info(f"Found IntelligenceX host and email data for {eventData}")
-        for info in data:
-            for rec in info.get("selectors", dict()):
+        pages = [info for info in data if isinstance(info, dict)]
+        if sum(len(info.get("selectors") or []) for info in pages):
+            self.info(f"Found IntelligenceX host and email data for {eventData}")
+        for info in pages:
+            for rec in info.get("selectors") or []:
                 try:
                     val = rec['selectorvalueh']
                     evt = None
