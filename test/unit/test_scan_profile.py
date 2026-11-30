@@ -221,7 +221,7 @@ class TestProfileManager(unittest.TestCase):
         self.assertIsNotNone(p)
         self.assertEqual(
             set(p.include_modules),
-            {"sfp_phone", "sfp_countryname", "sfp_hudsonrock", "sfp_onionsearch", "sfp_searxng"},
+            {"sfp_phone", "sfp_countryname", "sfp_hudsonrock", "sfp_onionsearch", "sfp_searxng", "sfp_tool_phonsint"},
         )
         self.assertNotIn("sfp_callername", p.include_modules)       # its domain is parked
         # sfp_gravatar only reads email addresses: it can never run on a phone number

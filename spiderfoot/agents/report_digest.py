@@ -70,7 +70,7 @@ CONTEXT_ONLY_TYPES = frozenset({
     "LINKED_URL_EXTERNAL", "INTERNET_NAME_UNRESOLVED",
 })
 # Structured records from modules that describe the target itself (a phone number's details, a person's accounts)
-RECORD_MODULES = frozenset({"sfp_phone", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_hudsonrock", "sfp_gravatar",
+RECORD_MODULES = frozenset({"sfp_phone", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint", "sfp_hudsonrock", "sfp_gravatar",
                             "sfp_venmo", "sfp_github", "sfp_keybase", "sfp_emailformat", "sfp_debounce"})
 # Event types that name a host; walking up an event's source chain stops at the first one (the host the finding was found on)
 HOSTLIKE = frozenset({
