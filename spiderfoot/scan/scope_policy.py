@@ -46,7 +46,7 @@ ACTIVE_MODULES: frozenset[str] = frozenset({
 
 # Send a person's identifiers to many sites. Bounded by their own options (person_targets_only and caps), not by
 # host scope; listed so the tests and the documentation can name them.
-IDENTITY_MODULES: frozenset[str] = frozenset({"sfp_accounts", "sfp_tool_maigret", "sfp_tool_user_scanner"})
+IDENTITY_MODULES: frozenset[str] = frozenset({"sfp_accounts", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"})
 
 # A scan about a person (or a wallet) gives no host any authorisation for active contact.
 PERSON_TARGETS = frozenset({"HUMAN_NAME", "PHONE_NUMBER", "USERNAME", "EMAILADDR", "BITCOIN_ADDRESS"})

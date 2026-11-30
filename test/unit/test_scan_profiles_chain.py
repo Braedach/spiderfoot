@@ -56,7 +56,7 @@ def test_no_module_is_dead_weight(catalog, profile_name):
     assert not dead, f"{profile_name}: these modules can never fire from a {SEEDS[profile_name]} target: {dead}"
 
 
-IDENTITY_TOOLS = {"sfp_tool_maigret", "sfp_tool_user_scanner"}
+IDENTITY_TOOLS = {"sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"}
 DARKWEB_SEARCH = {"sfp_ahmia", "sfp_torch", "sfp_onionsearch"}
 
 
