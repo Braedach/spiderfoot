@@ -103,6 +103,24 @@ exact text from this scan.
   "quiet scan" warnings' job.
 - **It is not an authorisation check.**
 
+## A hint on the New Scan page (owner's idea, 2026-11-30)
+
+When a valid IP address or domain is entered, the New Scan page shows a small online or offline badge before the scan starts.
+Kept simple, and advisory:
+
+- The page cannot probe a host itself (a browser cannot open arbitrary TCP connections), so it asks the API, which runs the
+  **same probe as the scan-start check** (one implementation, in `spiderfoot/scan/reachability.py`). It therefore answers from
+  the same place the scan will run from, which is the answer that matters.
+- It runs when the person leaves the field or presses Enter (not on every keystroke), and shows one of: "Answers (ports 80,
+  443)", "No answer from here", "Does not resolve", or nothing for other target types. It never blocks the Start button.
+- **Passive scans make no contact, so the hint does too.** For a passive selection it does the name lookup only (no TCP
+  connect); the connect probe runs only when the chosen profile has active modules. The page already knows the profile.
+- **It must not become a way to make the server probe arbitrary hosts.** The endpoint needs a signed-in user, is rate-limited,
+  uses the fixed port list and short timeouts, returns only the class and the open ports (never any content), and is covered
+  by the same rules that already apply to starting a scan against that target.
+- The scan-start check stays the authority: the hint can be stale (the host may come up or go down) and the API can be called
+  without the page. The hint only saves a person from starting a scan against a host that is down.
+
 ## The new status: `TARGET-UNREACHABLE`
 
 Decided: a scan whose active modules were not run because the target did not answer is not `FINISHED`. It gets a distinct
