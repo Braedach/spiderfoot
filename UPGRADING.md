@@ -5,6 +5,10 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Upgrading to rc.54 (from rc.53)
+
+No stack file change and no database change: set `SPIDERFOOT_TAG` and redeploy. The active-scanner image now contains phonsint (a phone-number registration check, run by `sfp_tool_phonsint` in the Phone Number Intelligence profile); its Facebook check stays off unless you turn on the module's `include_facebook` option.
+
 ## Upgrading to rc.52 (from rc.51 or earlier): stack file settings for `sf-api`
 
 **rc.52 needs a stack file change.** `sf-api` must have `SF_QDRANT_BACKEND=http`, `SF_QDRANT_HOST`, `SF_QDRANT_PORT`, `SF_QDRANT_GRPC_PORT`,
