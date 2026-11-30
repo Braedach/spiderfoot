@@ -508,8 +508,10 @@ def _wire_repository_factory(scanner) -> None:
 def _archive_scan_summary_to_minio(scan_id: str, duration: float = 0.0) -> None:
     """Archive a JSON summary of the completed scan to MinIO."""
     import os
+    # Only when MinIO is configured. It used to be on by default and fell back to localhost:9000, which this stack does not
+    # run, so every scan end spent about 6 seconds retrying a connection that could never succeed.
     enabled = os.environ.get("SF_MINIO_ENABLED", "true").lower()
-    if enabled not in ("1", "true", "yes"):
+    if enabled not in ("1", "true", "yes") or not os.environ.get("SF_MINIO_ENDPOINT", "").strip():
         return
 
     try:

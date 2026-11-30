@@ -5,6 +5,13 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Upgrading to rc.55 (from rc.54): memory limits in the stack file
+
+**rc.55 changes the stack file** (`deploy/stack-podman.yml` 2.18.0, `deploy/stack-docker.yml` 2.8.0): every service now has `mem_limit` and `memswap_limit`. If you manage the stack yourself, add them (the stack file must come from the tag you deploy) and check the host has room for about 11.3 GB of limits; see `deploy/REFERENCE.md`, "Memory limits". If you already added limits by hand, keep yours. No database change.
+
+- The scan-end MinIO archive now needs `SF_MINIO_ENDPOINT`; without it nothing is attempted (it used to retry `localhost:9000`).
+- `sfp_tool_phonsint` now checks Facebook by default; set its `include_facebook` option to false to stop that.
+
 ## Upgrading to rc.54 (from rc.53)
 
 No stack file change and no database change: set `SPIDERFOOT_TAG` and redeploy. The active-scanner image now contains phonsint (a phone-number registration check, run by `sfp_tool_phonsint` in the Phone Number Intelligence profile); its Facebook check stays off unless you turn on the module's `include_facebook` option.
