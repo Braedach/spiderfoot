@@ -38,24 +38,54 @@ Findings from the project's public repository, its PyPI page and its source (rea
   number test to prove it still works at all. The cost of building it exceeds its value, and a tool that reports wrong
   results damages the intelligence this fork exists to protect. **Not built.**
 
-### A better candidate found on the way: `phonsint` (needs a decision before any work)
+## Module 1 (chosen): `sfp_tool_phonsint`
 
-The author of `user-scanner` (already in the image, MIT) published `phonsint` in September 2026 for exactly this question.
+Decision (owner, 2026-11-30): `phonsint` replaces `ignorant`. The browser-impersonation point is accepted by the owner. What
+follows is from reading its source (v0.1.0, 2026-09-30); the tool has not been run.
 
-- MIT licence; v0.1.0 released 2026-09-30 (older than the 14-day cool-down); 57 stars; 0 open issues; one author. Brand new,
-  so unproven.
-- Checks Facebook, Instagram, Microsoft, Amazon and more, and returns more than yes or no: the **owner's display name, a masked
-  email (for example `j******e@gmail.com`) and profile photo links**. It says it never sends an SMS, and that anything that
-  could is classed `LOUD_MODULES` and skipped unless `--allow-loud` is passed.
-- **Points that need review before it is trusted:** (1) its "never sends a message" claim is the author's, and must be checked
-  by reading each module, and by a throwaway-number test; (2) it uses TLS-fingerprint impersonation (`curl_cffi`) to get past
-  bot protection at Cloudflare, Akamai and similar, and a Meta proof-of-work flow. That is circumventing those sites'
-  protections, which is a policy decision for you, not just a technical one; (3) names, masked emails and photos make this
-  identity resolution, not just account presence, so the report labelling must be strict; (4) a one-month-old project needs
-  its code read for supply-chain safety before it enters a pinned, hash-locked image.
-- If you decide it is acceptable, it follows the same pattern as `sfp_tool_user_scanner`: a pinned tool run as a subprocess,
-  strict number validation, `ACCOUNT_EXTERNAL_OWNED` events, `LOUD_MODULES` never enabled, optional in the `phone-number`
-  profile (the only profile that supplies phone numbers).
+**What it is.** MIT licence, one author (the author of `user-scanner`), published 2026-09-30, last push the next day, 0 open
+issues, a small test suite. Dependencies: `phonenumbers`, `httpx[http2]`, `curl_cffi` (native code, browser TLS impersonation),
+`rich`, `colorama`. Five modules: Microsoft, Amazon, Facebook, Instagram, Zoho. Output to JSON or CSV.
+
+**What each module does.**
+
+| Module | How it checks | Can it alert the number's owner? |
+|---|---|---|
+| Microsoft | `GetCredentialType` lookup | Not as written (a lookup) |
+| Zoho | sign-in lookup | Not as written (a lookup) |
+| Amazon | sign-in form post | Not as written; a CAPTCHA is reported as an error, not "not registered" |
+| Instagram | the account-recovery *search* (a proof-of-work challenge, then a search query) | Not as written (search only, no "send code" step) |
+| Facebook | recovery search, then **selects the account and loads the recovery "initiate" page** to read masked emails | **Possibly.** It walks the recovery flow past the search. Whether that page sends a code or logs a recovery attempt the owner sees is unknown |
+
+**Findings that change the design:**
+
+1. **The "silent by default" guard is empty.** `LOUD_MODULES` in `phonsint/core/helpers.py` is an empty list, so the
+   `--allow-loud` skip never fires for any module. The README's claim rests entirely on each module's behaviour, which is why
+   Facebook's extra step matters.
+2. **Facebook's masked-email step is switched off in our module until proven.** The wrapper runs the other four modules by
+   default (the tool supports `-m` to choose modules) and adds Facebook only behind an option that stays off, until a
+   throwaway-number test on an account we control shows it neither sends a code nor produces a notification.
+3. **Fragile by nature.** Instagram and Facebook use hard-coded GraphQL document ids and internal request names that the sites
+   change without notice; a change makes a check return an error (the tool reports errors as errors, which is the right
+   behaviour and the opposite of `ignorant`'s). The module treats an error as "not checked" and says so in the scan log, never
+   as "not registered".
+4. **Self-test.** The release-candidate scan includes a number we control that is registered on each checked site, and one
+   that is not, so a silently broken check is found by test, not in a report.
+5. **Newness.** v0.1.0, two months without a commit, single author: pinned exactly, hash-locked, newest version at least 14
+   days old (v0.1.0 qualifies), `curl_cffi` pinned the same way, and the code reviewed once more at the pinned commit before the
+   image is built.
+
+**Design.**
+
+- Event in: `PHONE_NUMBER`. Events out: `ACCOUNT_EXTERNAL_OWNED` per site where the number is registered; the owner's display name
+  and masked email as clearly labelled details of that account (third-party personal details, the same labelling the report
+  uses for other people's information); `RAW_RIR_DATA` for the raw record. Profile photo links are **not** stored or fetched.
+- The number is validated before it reaches a command line (a `+` and 6 to 15 digits; never a leading hyphen), as
+  `sfp_tool_user_scanner` does for email.
+- Run as a subprocess with the scan's proxy setting, a hard timeout per site, results read from its JSON output file.
+- Optional module in the `phone-number` profile (the only profile that supplies phone numbers).
+- Strict labelling: the report treats a registration as "this number is registered on that site" and a name or masked email as
+  what the site disclosed, never as proof of who the target is.
 
 ## Module 2: `sfp_osint_industries` (paid, keyed)
 
@@ -97,25 +127,23 @@ for every other module, and nothing here changes it.
 
 ## Order
 
-1. You decide on `phonsint` (the bot-protection point above is the one that needs you). If yes: read its code, throwaway-number
-   test, then build as its own PR and release candidate. If no: nothing is built for registrations, and the phone profile stays
-   as it is.
-2. OSINT Industries: waits until there is an account and the vendor's API documentation (2026-11-30: no account yet).
-3. Each goes in as its own PR and release candidate; they do not depend on each other.
+1. Merge nothing yet. When you say go: build `sfp_tool_phonsint` (pin, module, profile entry, tests with recorded fixtures, the
+   self-test), as its own PR and release candidate. Facebook's masked-email step stays off.
+2. A throwaway-number test, with a number and accounts you own, before the release candidate is called done.
+3. OSINT Industries waits for an account and the vendor's API documentation (2026-11-30: no account yet).
+4. The two do not depend on each other.
 
 ## Decisions
 
-Answers so far (2026-11-30):
+Settled (2026-11-30):
 
-- `ignorant` investigated first: done, result above; **not built**.
-- OSINT Industries account: none yet; the module waits.
-- Per-scan request ceiling for the paid module: unknown until pricing is known. Interim default **5 requests per scan**, to be
-  revised when the vendor's credit costs are known.
-- Which scan types: each module goes into the profile of every scan type it supports (a phone lookup into
-  `phone-number`; a service that also takes an email into `email-address` as well), as optional, keyed modules.
+- `ignorant` investigated and **not built**; `phonsint` is the module to build.
+- Browser impersonation against bot protection: accepted by the owner.
+- OSINT Industries: no account yet; the module waits. Interim default of 5 requests per scan, revised when pricing is known.
+- Each module goes into the profile of every scan type it supports.
 
-Still open:
+Open:
 
-1. Is `phonsint` acceptable given the bot-protection impersonation and the identity details it returns? Recommendation: only
-   if its code reads clean and it is limited to the checks that need no impersonation of a browser against bot protection;
-   otherwise leave it.
+1. Go to build `sfp_tool_phonsint` now (as code in a separate PR), or keep this as a plan until the throwaway-number test number
+   and accounts are ready? Recommendation: build it, because the test needs the module to exist, and keep Facebook's masked-email
+   step off until it passes.
