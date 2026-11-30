@@ -1,6 +1,6 @@
 # Phone number intelligence: plan for two new modules
 
-Status: PROPOSAL, nothing built. For discussion.
+Status: `sfp_tool_phonsint` is built (rc.54, PR 137). `sfp_osint_industries` is a proposal and waits for an account and the vendor's API documentation.
 
 ## Where we are
 
@@ -19,29 +19,11 @@ search dorks duplicate `sfp_searxng`); Truecaller (no public lookup API; the uno
 is other people's address books, shared without consent). Epieos is parked until its terms are read; it has no public API as
 far as we know.
 
-## Module 1: `ignorant`, investigated (2026-11-30): do not build
+## Module 1: `sfp_tool_phonsint` (built, rc.54)
 
-Findings from the project's public repository, its PyPI page and its source (read, not run):
-
-- **Unmaintained.** Last PyPI release 1.2 on 2021-03-26. The last commit that touched code is from 2021; the only later
-  commit (2023-12-29) edits the README; the last push of any kind was 2024-07-27. 57 open issues. GPL-3.0.
-- **Three sites only:** Amazon, Snapchat and Instagram.
-- **It does not message the number** (the question we most needed answered): Amazon is a sign-in form post, Snapchat a
-  phone-validation call, Instagram a lookup call. None of the three sends an SMS in the code as written.
-- **But it is unreliable, and in one case wrong by design.**
-  - Instagram: any reply other than the text "No users found" is reported as *registered*. A block, a challenge, a rate-limit
-    reply or an API change therefore reads as "the number has an Instagram account": a false positive. It also calls the
-    private mobile-app API with the app's embedded signing key and a 2020 app version.
-  - Amazon: reads the page for one element; a CAPTCHA or page change reads as "not registered": a false negative.
-  - Snapchat: depends on one undocumented endpoint and a hard-coded country table.
-- **Verdict:** three fragile checks, one of which fabricates positives, in an abandoned project. It would also need a throwaway
-  number test to prove it still works at all. The cost of building it exceeds its value, and a tool that reports wrong
-  results damages the intelligence this fork exists to protect. **Not built.**
-
-## Module 1 (chosen): `sfp_tool_phonsint`
-
-Decision (owner, 2026-11-30): `phonsint` replaces `ignorant`. The browser-impersonation point is accepted by the owner. What
-follows is from reading its source (v0.1.0, 2026-09-30); the tool has not been run.
+Decision (owner, 2026-11-30): build it. The browser-impersonation point is accepted by the owner. What follows is from
+reading its source (v0.1.0, 2026-09-30). Built in PR 137 and checked once from a container against the owner's own number
+(Amazon and Microsoft registered, both the owner's; Instagram and Zoho not); not yet run inside the stack.
 
 **What it is.** MIT licence, one author (the author of `user-scanner`), published 2026-09-30, last push the next day, 0 open
 issues, a small test suite. Dependencies: `phonenumbers`, `httpx[http2]`, `curl_cffi` (native code, browser TLS impersonation),
@@ -66,8 +48,7 @@ issues, a small test suite. Dependencies: `phonenumbers`, `httpx[http2]`, `curl_
    default (the tool supports `-m` to choose modules) and adds Facebook only behind an option that stays off, until a
    throwaway-number test on an account we control shows it neither sends a code nor produces a notification.
 3. **Fragile by nature.** Instagram and Facebook use hard-coded GraphQL document ids and internal request names that the sites
-   change without notice; a change makes a check return an error (the tool reports errors as errors, which is the right
-   behaviour and the opposite of `ignorant`'s). The module treats an error as "not checked" and says so in the scan log, never
+   change without notice; a change makes a check return an error (the tool reports errors as errors, which is the right behaviour). The module treats an error as "not checked" and says so in the scan log, never
    as "not registered".
 4. **Self-test.** The release-candidate scan includes a number we control that is registered on each checked site, and one
    that is not, so a silently broken check is found by test, not in a report.
@@ -121,29 +102,21 @@ for every other module, and nothing here changes it.
 
 - Unit tests with recorded fixtures: parse, event mapping, bad input rejected, error and credit-exhausted paths.
 - A catalog test (every module's `setup()` runs, already in place) covers loading.
-- `sfp_tool_ignorant`: a self-test against a number we control that is known to be registered (and one that is not), run in
+- `sfp_tool_phonsint`: a self-test against a number we control that is known to be registered (and one that is not), run in
   the release-candidate scan, so a silently broken site check is caught as the rc.4x tools' silent failures were.
 - Live check on baden with a number you own, through the phone profile, before anything is called done.
 
 ## Order
 
-1. Merge nothing yet. When you say go: build `sfp_tool_phonsint` (pin, module, profile entry, tests with recorded fixtures, the
-   self-test), as its own PR and release candidate. Facebook's masked-email step stays off.
-2. A throwaway-number test, with a number and accounts you own, before the release candidate is called done.
-3. OSINT Industries waits for an account and the vendor's API documentation (2026-11-30: no account yet).
-4. The two do not depend on each other.
+1. `sfp_tool_phonsint`: built (rc.54). Next: run it inside the stack against a number and accounts the owner controls.
+2. OSINT Industries waits for an account and the vendor's API documentation (2026-11-30: no account yet).
+3. The two do not depend on each other.
 
 ## Decisions
 
 Settled (2026-11-30):
 
-- `ignorant` investigated and **not built**; `phonsint` is the module to build.
+- `phonsint` is the module for phone registrations, and it is built.
 - Browser impersonation against bot protection: accepted by the owner.
 - OSINT Industries: no account yet; the module waits. Interim default of 5 requests per scan, revised when pricing is known.
 - Each module goes into the profile of every scan type it supports.
-
-Open:
-
-1. Go to build `sfp_tool_phonsint` now (as code in a separate PR), or keep this as a plan until the throwaway-number test number
-   and accounts are ready? Recommendation: build it, because the test needs the module to exist, and keep Facebook's masked-email
-   step off until it passes.
