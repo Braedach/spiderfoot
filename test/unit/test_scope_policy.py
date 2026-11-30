@@ -260,7 +260,7 @@ def test_active_and_identity_do_not_overlap():
 
 def test_identity_modules_act_only_on_person_scans_by_default():
     cat = _catalog()
-    for name in ("sfp_tool_maigret", "sfp_tool_user_scanner"):
+    for name in ("sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"):
         mod = __import__(f"modules.{name}", fromlist=[name])
         assert getattr(mod, name).opts["person_targets_only"] is True
 
