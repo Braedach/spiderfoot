@@ -263,7 +263,11 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
             self.notifyListeners(SpiderFootEvent("ACCOUNT_EXTERNAL_OWNED", text, self.__name__, event))
 
             extra = row.get("extra") if isinstance(row.get("extra"), dict) else {}
-            details = {k: v for k, v in extra.items() if k in _DETAIL_KEYS and v not in (None, "", [], {})}
+            # A site that has no name for the account may echo the number back as its "display name" (Microsoft does):
+            # that says nothing about the owner, so it is not kept as a detail
+            digits = re.sub(r"\D", "", number)
+            details = {k: v for k, v in extra.items() if k in _DETAIL_KEYS and v not in (None, "", [], {})
+                       and re.sub(r"\D", "", str(v)) != digits}
             if details:
                 raw = json.dumps({"tool": "phonsint", "site": row["site_name"], "url": url,
                                   "note": "Details the site disclosed about the account's owner: third-party personal "
