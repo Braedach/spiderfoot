@@ -19,3 +19,11 @@ sslyze
 # The newest version at least 14 days old: user-scanner 1.5.2.5 was released 2026-11-03.
 maigret==0.6.6
 user-scanner==1.5.2.3
+#
+# Phone number tool, added 2026-11-30 (module sfp_tool_phonsint). Pinned exactly: a new project (v0.1.0, 2026-09-30, one author).
+#   phonsint - which sites a phone number is registered on (MIT; Microsoft, Amazon, Facebook, Instagram, Zoho). Its source was read
+#              before it was pinned; the module never runs its Facebook step unless the owner turns it on. v0.1.0 is older than the
+#              14-day cool-down. Its dependencies (curl-cffi, httpx, rich, colorama) were already in this lock; phonenumbers is
+#              pinned to 9.0.43 (2026-11-06) because 9.0.44 (2026-11-20) is inside the cool-down.
+phonsint==0.1.0
+phonenumbers==9.0.43

@@ -481,6 +481,9 @@ class ProfileManager:
                 "sfp_hudsonrock",     # Hudson Rock Cavalier: free infostealer-breach intel
                 "sfp_onionsearch",    # dark-web search engines for the number (through Tor; needs Settings > Tor on)
                 "sfp_searxng",        # web search for the number, through YOUR SearXNG (off until set up in Settings > Web Search)
+                # identity tool (in the active-scanner image; acts only in a scan about a person): which of Microsoft, Amazon,
+                # Instagram and Zoho the number is registered on (Facebook is an option on the module, off by default)
+                "sfp_tool_phonsint",
                 # sfp_callername is not listed: callername.com is now a parked domain (checked 2026-11-14)
             ],
             optional_modules=[
