@@ -48,6 +48,24 @@ Open http://localhost:5001 and log in with the admin password the script printed
 
 Guides: [CVEs by software version](docs/cve-by-version.md), [scan coverage and saved settings](docs/scan-coverage.md), [AI report, search indexing and scan progress](docs/ai-report.md).
 
+## API keys worth adding
+
+Everything works without keys, but keys add intelligence. Enter them on the **Modules** page (never in the environment). A module
+with no key is skipped silently. Free plans change, so check a plan's current limits before relying on it. Free first, then one
+or two paid options per search type:
+
+| Search type | Free keys, best first | Worth paying for |
+|---|---|---|
+| **Email address** | Have I Been Pwned (its own small fee), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
+| **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | OSINT Industries (planned module) or Twilio Lookup (pay per lookup) |
+| **Domain** | SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains |
+| **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive | Shodan membership or Censys paid |
+| **Person name** | Google Custom Search (social profiles), IntelligenceX | Social Links (broad account discovery; commercial and costly) |
+| **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo | none needed |
+
+Best value overall: SecurityTrails for domains, IntelligenceX and DeHashed for people. Shodan, VirusTotal, Censys and
+IntelligenceX each help more than one search type. Commercial-only options such as SEON and Spur are not recommended until a need is clear.
+
 Only scan targets you are authorised to test.
 
 ## Licence
