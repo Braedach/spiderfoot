@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.58: Spamhaus through a public resolver)
+
+### Fixed
+- **The Spamhaus Zen check could never answer on a home or small network, and said so only as "denied query via public/open resolver".** Spamhaus refuses its free zone (`zen.spamhaus.org`) with `127.255.255.254` when the lookup arrives through a public or shared resolver. On the production host the chain is the container, then the host, then the UniFi gateway, then Cloudflare, so every lookup is refused; querying Spamhaus's own name servers directly from the same address, and Telstra's resolvers, were refused too. `sfp_spamhaus` now has a **DQS key** setting (free for non-commercial use): with a key it asks `<key>.zen.dq.spamhaus.net`, which works through any resolver. Without one the module still stops after the first refusal, and the error now says what happened and what to do. The key is never put in a message or a finding.
+
 ## Unreleased (rc.57: Talos module removed)
 
 ### Removed
