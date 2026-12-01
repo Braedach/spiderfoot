@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.57: Talos list behind terms)
+
+### Fixed
+- **The Talos Intelligence check never worked and said nothing.** snort.org now answers HTTP 200 with Cisco's "Testing IP Block List Terms and Conditions" page instead of the IP list. The module parsed that page, found no addresses, and so reported every IP address as not listed. It now says plainly that Talos returned no list and checks nothing. Cisco licenses the list "to test IP blocking functionality" and the terms must be accepted before download, so the module cannot fetch it on its own; accepting them is not something to do for a deployment without a decision.
+
+### Changed
+- **`sfp_talosintel` is no longer in the IP address profile**, so scans stop logging an error for a source that cannot be read. It can still be selected by hand, and it reports the same message. Free replacements already in the profile: blocklist.de, CINS Score, Emerging Threats, GreenSnow, Spamhaus DROP and AlienVault IP reputation.
+
 ## Unreleased (rc.56: abuse.ch needs an Auth-Key)
 
 ### Fixed

@@ -27,7 +27,8 @@ class sfp_talosintel(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "Talos Intelligence",
-        'summary': "Check if a netblock or IP address is malicious according to TalosIntelligence.",
+        'summary': "Check if a netblock or IP address is malicious according to TalosIntelligence. NOT WORKING since the list "
+                   "moved behind Cisco's testing-only terms (it needs them accepted first); the module says so and checks nothing.",
         'flags': [],
         'useCases': ["Investigate", "Passive"],
         'categories': ["Reputation Systems"],
@@ -144,9 +145,20 @@ class sfp_talosintel(SpiderFootAsyncPlugin):
             self.errorState = True
             return None
 
+        ips = self.parseBlacklist(res['content'])
+        if not ips:
+            # snort.org now answers HTTP 200 with the "Testing IP Block List Terms and Conditions" page instead of the list
+            # (Cisco: a limited licence "to test IP blocking functionality", terms to accept before download). Parsing that
+            # page finds no addresses, which used to read as "not listed" on every scan.
+            self.error("Talos Intelligence returned no IP list: snort.org now serves its IP block list behind Cisco's "
+                       "'Testing IP Block List' terms (licensed for testing only, and the terms must be accepted first). "
+                       "Nothing was checked against Talos.")
+            self.errorState = True
+            return None
+
         self.cache_put("talosintel", res['content'])
 
-        return self.parseBlacklist(res['content'])
+        return ips
 
     def parseBlacklist(self, blacklist: str) -> list:
         """Parse plaintext blacklist.
