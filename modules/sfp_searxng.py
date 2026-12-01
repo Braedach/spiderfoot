@@ -236,6 +236,7 @@ class sfp_searxng(SpiderFootAsyncPlugin):
                       + ", ".join(f"{e[0]} ({e[1]})" for e in unresponsive if isinstance(e, (list, tuple)) and len(e) > 1))
 
         found = 0
+        skipped = 0
         for item in (data.get('results') or [])[:keep]:
             if not isinstance(item, dict) or not item.get('url'):
                 continue
@@ -248,11 +249,17 @@ class sfp_searxng(SpiderFootAsyncPlugin):
             self.results[dedupe] = True
             engines = item.get('engines') or ([item['engine']] if item.get('engine') else [])
             present = self._term_in(term, event.eventType, title, snippet, link)
+            if event.eventType == "PHONE_NUMBER" and not present:
+                # Search engines match digit fragments loosely even in quotes (a Japanese landline directory came back for
+                # an Australian mobile number); a page that does not contain the whole number is not a result
+                skipped += 1
+                continue
             body = (f"{title}\n<SFURL>{link}</SFURL>\n{snippet}\n"
                     f"[search: {query}; engines: {', '.join(map(str, engines)) or 'unknown'}; "
                     f"the searched term {'appears' if present else 'does NOT appear'} in this result's title, link or snippet]")
             self.notifyListeners(SpiderFootEvent("SEARCH_ENGINE_WEB_CONTENT", body, self.__name__, event))
             found += 1
-        self.info(f"Web Search: {found} result(s) for {query}")
+        note = f" ({skipped} left out: the number is not in the result)" if skipped else ""
+        self.info(f"Web Search: {found} result(s) for {query}{note}")
 
 # End of sfp_searxng class

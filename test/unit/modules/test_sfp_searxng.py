@@ -152,6 +152,21 @@ class TestModule(TestModuleBase):
         self._send(m, "PHONE_NUMBER", "+61892345678")
         assert "appears in this result" in self.events[0].data
 
+    def test_a_phone_result_without_the_whole_number_is_dropped_and_counted(self):
+        """A Japanese landline directory (053-405-xxxx) came back for an Australian mobile number's fragment."""
+        junk = hit(title="Hamamatsu numbers 053-405-XXXX", url="https://jp.example/053-405", content="053-405-0459 / 0534050459")
+        real = hit(url="https://site.example/real", content="Call 08 9234 5678 today")
+        m = self._module([answer([junk, real])] + [answer([])] * 3)
+        self._send(m, "PHONE_NUMBER", "+61892345678")
+        assert [e.data for e in self.events if "jp.example" in e.data] == []
+        assert len(self.events) == 1 and "site.example/real" in self.events[0].data
+        assert any("1 left out" in i for i in self.infos)
+
+    def test_other_term_types_still_report_results_that_do_not_contain_the_term(self):
+        m = self._module([answer([hit(title="Unrelated page", url="https://other.example/x", content="nothing here")])])
+        self._send(m)
+        assert len(self.events) == 1 and "does NOT appear" in self.events[0].data
+
     def test_only_the_configured_number_of_results_is_kept(self):
         m = self._module([answer([hit(url=f"https://site.example/{i}") for i in range(30)])], _searxng_results=5)
         self._send(m)

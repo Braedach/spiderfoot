@@ -105,6 +105,8 @@ exact text from this scan.
 
 ## A hint on the New Scan page (owner's idea, 2026-11-30)
 
+**Status: built (PR `feat/target-online-hint`).** It is a separate, smaller piece than the plan's `spiderfoot/scan/reachability.py`: `spiderfoot/api/routers/target_check.py` does its own name lookup and TCP connect, with `contact` false for passive searches. It does not share code with a scan-start check, because that check does not exist yet. The scan-start check, the `TARGET-UNREACHABLE` status and per-host checks (decision 4: later) are **not built**.
+
 When a valid IP address or domain is entered, the New Scan page shows a small online or offline badge before the scan starts.
 Kept simple, and advisory:
 
