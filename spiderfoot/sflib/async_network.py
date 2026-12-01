@@ -30,6 +30,7 @@ in :data:`_resolvers`.
 from __future__ import annotations
 
 import asyncio
+import re
 import logging
 import ssl
 import time
@@ -38,6 +39,14 @@ from typing import Any
 import aiohttp
 
 log = logging.getLogger("spiderfoot.sflib.async_network")
+
+
+_EXPORT_KEY = re.compile(r"(/exports/)[^/\s\"']+")
+
+
+def quiet(value) -> str:
+    """Text for a log line with an abuse.ch export key (it sits in the URL path) hidden."""
+    return _EXPORT_KEY.sub(r"\1***", str(value))
 
 # ---------------------------------------------------------------------------
 # Session pool keyed by (module_name, id(loop))
@@ -215,11 +224,11 @@ async def async_fetch_url(
                 result["content"] = raw.decode("utf-8", errors="replace")
 
     except asyncio.TimeoutError:
-        log.debug("Async HTTP timeout for %s", url)
+        log.debug("Async HTTP timeout for %s", quiet(url))
     except aiohttp.ClientError as exc:
-        log.debug("Async HTTP error for %s: %s", url, exc)
+        log.debug("Async HTTP error for %s: %s", quiet(url), quiet(exc))
     except Exception as exc:
-        log.debug("Unexpected error fetching %s: %s", url, exc)
+        log.debug("Unexpected error fetching %s: %s", quiet(url), quiet(exc))
 
     return result
 

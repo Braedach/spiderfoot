@@ -32,9 +32,15 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
         'useCases': ["Investigate", "Passive"],
         'categories': ["Reputation Systems"],
         'dataSource': {
-            'model': "FREE_NOAUTH_UNLIMITED",
+            'model': "FREE_AUTH_UNLIMITED",
             'references': [
                 "https://threatfox.abuse.ch/api/",
+            ],
+            'apiKeyInstructions': [
+                "Visit https://auth.abuse.ch/",
+                "Sign in (an account is free)",
+                "Create an Auth-Key; one key works for all abuse.ch platforms",
+                "Paste it into this module's API key setting"
             ],
             'website': "https://threatfox.abuse.ch",
             'favIcon': 'https://threatfox.abuse.ch/favicon.ico',
@@ -46,10 +52,12 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
     }
 
     opts = {
+        'api_key': "",
         'checkaffiliates': True
     }
 
     optdescs = {
+        'api_key': "abuse.ch Auth-Key (free from https://auth.abuse.ch/). ThreatFox answers 401 without one.",
         'checkaffiliates': "Apply checks to affiliates?"
     }
 
@@ -93,6 +101,7 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
 
         headers = {
             "Accept": "application/json",
+            "Auth-Key": str(self.opts.get('api_key') or "").strip(),
         }
 
         res = self.fetch_url(
@@ -110,6 +119,11 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
 
         if res['code'] == "429":
             self.error("You are being rate-limited by ThreatFox.")
+            self.errorState = True
+            return None
+
+        if res['code'] in ("401", "403"):
+            self.error(f"ThreatFox refused the Auth-Key (HTTP {res['code']}); check the key in Settings. ThreatFox is skipped.")
             self.errorState = True
             return None
 
@@ -151,6 +165,12 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
             return
 
         self.debug(f"Received event, {eventName}, from {event.module}")
+
+        if not str(self.opts.get('api_key') or "").strip():
+            self.error("You enabled sfp_threatfox but did not set an abuse.ch Auth-Key (free from https://auth.abuse.ch/); "
+                       "nothing was checked against ThreatFox.")
+            self.errorState = True
+            return
 
         if eventData in self.results:
             self.debug(f"Skipping {eventData}, already checked.")

@@ -17,6 +17,7 @@ the core :class:`SpiderFoot` object.
 # Network, DNS, IP, socket, proxy, fetch, etc. utilities
 from __future__ import annotations
 
+import re
 import socket
 import ssl
 import requests
@@ -36,6 +37,14 @@ except ImportError:
 
 import logging
 log = logging.getLogger("spiderfoot.sflib.network")
+
+
+_EXPORT_KEY = re.compile(r"(/exports/)[^/\s\"']+")
+
+
+def quiet(value) -> str:
+    """Text for a log line with an abuse.ch export key (it sits in the URL path) hidden."""
+    return _EXPORT_KEY.sub(r"\1***", str(value))
 from datetime import datetime, timezone
 
 def resolveHost(host: str) -> list:
@@ -337,7 +346,7 @@ def internal_fetch(
         result["headers"] = dict(resp.headers)
         result["realurl"] = str(resp.url)
     except Exception as exc:
-        log.debug("Internal HTTP request failed for %s: %s", url, exc)
+        log.debug("Internal HTTP request failed for %s: %s", quiet(url), quiet(exc))
 
     return result
 
@@ -445,7 +454,7 @@ def fetchUrl(
     from .proxy import is_onion, proxies_for_url
     configured, proxy_error = proxies_for_url(url, opts)
     if proxy_error:
-        log.debug("Not fetching %s: %s", url, proxy_error)
+        log.debug("Not fetching %s: %s", quiet(url), proxy_error)
         result['status'] = proxy_error
         return result
     if configured and (is_onion(url) or not proxies):
@@ -470,7 +479,7 @@ def fetchUrl(
         result['headers'] = dict(resp.headers)
         result['realurl'] = resp.url
     except Exception as e:
-        log.debug("HTTP request failed for %s: %s", url, e)
+        log.debug("HTTP request failed for %s: %s", quiet(url), quiet(e))
     return result
 
 
@@ -497,7 +506,7 @@ def fetchBytes(
     from .proxy import proxies_for_url
     proxies, proxy_error = proxies_for_url(url, opts)
     if proxy_error:
-        log.debug("Not fetching %s: %s", url, proxy_error)
+        log.debug("Not fetching %s: %s", quiet(url), proxy_error)
         return None
 
     kwargs: dict = dict(timeout=timeout, headers={"User-Agent": useragent}, verify=verify, stream=True)
@@ -509,17 +518,17 @@ def fetchBytes(
                 return None
             declared = resp.headers.get("Content-Length", "")
             if sizeLimit and declared.isdigit() and int(declared) > sizeLimit:
-                log.debug("Not downloading %s: %s bytes is over the %s byte limit", url, declared, sizeLimit)
+                log.debug("Not downloading %s: %s bytes is over the %s byte limit", quiet(url), declared, sizeLimit)
                 return None
             body = bytearray()
             for chunk in resp.iter_content(chunk_size=65536):
                 body.extend(chunk)
                 if sizeLimit and len(body) > sizeLimit:
-                    log.debug("Stopped downloading %s at the %s byte limit", url, sizeLimit)
+                    log.debug("Stopped downloading %s at the %s byte limit", quiet(url), sizeLimit)
                     return None
             return bytes(body)
     except Exception as e:
-        log.debug("Download failed for %s: %s", url, e)
+        log.debug("Download failed for %s: %s", quiet(url), quiet(e))
         return None
 
 

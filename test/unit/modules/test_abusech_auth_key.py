@@ -1,0 +1,143 @@
+"""abuse.ch needs an Auth-Key now (ThreatFox 401, URLhaus 410): the modules send it, say plainly when it is missing, and one
+failing feed does not stop the others. No network."""
+import json
+from unittest.mock import MagicMock
+
+import pytest
+
+from modules.sfp_abusech import sfp_abusech
+from modules.sfp_threatfox import sfp_threatfox
+from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib import SpiderFoot
+
+KEY = "test-key-0123456789"
+OPTS = {'_fetchtimeout': 5, '_useragent': 'SpiderFoot', '_internettlds': 'com', '__logging': True}
+
+
+def _mod(cls, **opts):
+    sf = SpiderFoot({**OPTS})
+    m = cls()
+    m.setup(sf, {**opts})
+    m.opts.update({'_fetchtimeout': 5, '_useragent': 'SpiderFoot'})
+    m.opts.update(opts)
+    m.infos, m.errors, m.urls, m.headers = [], [], [], []
+    m.info = lambda msg, *a, **k: m.infos.append(msg)
+    m.error = lambda msg, *a, **k: m.errors.append(msg)
+    m.debug = lambda *a, **k: None
+    m.cache_get = lambda *a, **k: None
+    m.cache_put = lambda *a, **k: None
+    return m
+
+
+def _fetch(m, code, content="x"):
+    def f(url, **kw):
+        m.urls.append(url)
+        m.headers.append(kw.get('headers'))
+        return {'code': str(code), 'content': content}
+    m.fetch_url = f
+
+
+CSV = '# header\n"1","2026-11-01","http://evil.example/a.exe","online"\n'
+
+
+def test_urlhaus_skipped_without_key_and_said_once():
+    m = _mod(sfp_abusech)
+    _fetch(m, 200, CSV)
+    assert m.retrieveUrlHausBlacklist() is None
+    assert m.retrieveUrlHausBlacklist() is None
+    assert m.urls == []                                  # no request without a key
+    assert len(m.infos) == 1 and "Auth-Key" in m.infos[0]
+    assert m.errors == []
+
+
+def test_urlhaus_uses_new_address_and_key_never_in_messages():
+    m = _mod(sfp_abusech, api_key=KEY)
+    _fetch(m, 200, CSV)
+    hosts = m.retrieveUrlHausBlacklist()
+    assert m.urls == [f"https://urlhaus-api.abuse.ch/v2/files/exports/{KEY}/recent.csv"]
+    assert "evil.example" in hosts
+    assert not any(KEY in s for s in m.infos + m.errors)
+
+
+@pytest.mark.parametrize("code", ["401", "403", "404", "410", "500"])
+def test_urlhaus_failure_is_one_error_without_the_key_and_not_repeated(code):
+    m = _mod(sfp_abusech, api_key=KEY)
+    _fetch(m, code)
+    assert m.retrieveUrlHausBlacklist() is None
+    assert m.retrieveUrlHausBlacklist() is None
+    assert len(m.urls) == 1 and len(m.errors) == 1
+    assert not any(KEY in s for s in m.errors)
+    assert m.errorState is False                          # the other feeds keep working
+
+
+def test_feodo_failure_does_not_stop_the_module():
+    m = _mod(sfp_abusech)
+    _fetch(m, 503)
+    assert m.retrieveFeodoTrackerBlacklist() is None
+    assert m.retrieveFeodoTrackerBlacklist() is None
+    assert len(m.urls) == 1 and m.errorState is False
+
+
+def test_ssl_blacklist_off_by_default():
+    assert sfp_abusech.opts['abusesslblip'] is False
+    assert "retired" in sfp_abusech.optdescs['abusesslblip']
+
+
+def test_urlhaus_event_text_has_no_key():
+    m = _mod(sfp_abusech, api_key=KEY)
+    _fetch(m, 200, '# h\n"1","d","http://1.2.3.4/a","online"\n')
+    out = []
+    m.notifyListeners = lambda e: out.append(e)
+    root = SpiderFootEvent("ROOT", "x", "", None)
+    ev = SpiderFootEvent("IP_ADDRESS", "1.2.3.4", "t", root)
+    m.opts['abusefeodoip'] = False
+    m.retrieveFeodoTrackerBlacklist = lambda: None
+    m.retrieveSslBlacklist = lambda: None
+    m.handleEvent(ev)
+    assert out and all(KEY not in e.data for e in out)
+
+
+def test_threatfox_sends_auth_key_header():
+    m = _mod(sfp_threatfox, api_key=KEY)
+    _fetch(m, 200, json.dumps({"query_status": "no_result"}))
+    m.query("1.2.3.4")
+    assert m.headers[0]["Auth-Key"] == KEY
+    assert not any(KEY in s for s in m.errors + m.infos)
+
+
+def test_threatfox_without_key_says_so_and_makes_no_request():
+    m = _mod(sfp_threatfox)
+    _fetch(m, 200, "{}")
+    root = SpiderFootEvent("ROOT", "x", "", None)
+    m.handleEvent(SpiderFootEvent("IP_ADDRESS", "1.2.3.4", "t", root))
+    assert m.urls == [] and m.errorState is True
+    assert len(m.errors) == 1 and "Auth-Key" in m.errors[0]
+
+
+@pytest.mark.parametrize("code", ["401", "403"])
+def test_threatfox_refused_key_is_one_clear_error(code):
+    m = _mod(sfp_threatfox, api_key=KEY)
+    _fetch(m, code, '{"error": "Unauthorized"}')
+    assert m.query("1.2.3.4") is None
+    assert m.errorState is True and len(m.errors) == 1 and KEY not in m.errors[0]
+
+
+def test_threatfox_hit_still_reported():
+    m = _mod(sfp_threatfox, api_key=KEY)
+    _fetch(m, 200, json.dumps({"query_status": "ok", "data": [{"id": 1}]}))
+    out = []
+    m.__name__ = "sfp_threatfox"
+    m.notifyListeners = lambda e: out.append(e.eventType)
+    root = SpiderFootEvent("ROOT", "x", "", None)
+    m.handleEvent(SpiderFootEvent("IP_ADDRESS", "1.2.3.4", "t", root))
+    assert "MALICIOUS_IPADDR" in out
+
+
+def test_log_lines_hide_the_export_key():
+    from spiderfoot.sflib.network import quiet
+    from spiderfoot.sflib.async_network import quiet as aquiet
+    url = f"https://urlhaus-api.abuse.ch/v2/files/exports/{KEY}/recent.csv"
+    for q in (quiet, aquiet):
+        assert KEY not in q(url)
+        assert KEY not in q(f"HTTPSConnectionPool: Max retries exceeded with url: /v2/files/exports/{KEY}/recent.csv (x)")
+        assert q("https://example.com/a/b") == "https://example.com/a/b"
