@@ -55,6 +55,7 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
     }
 
     opts = {
+        'dqs_key': "",
         'netblocklookup': True,
         'maxnetblock': 24,
         'subnetlookup': True,
@@ -62,6 +63,10 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
     }
 
     optdescs = {
+        'dqs_key': "Spamhaus DQS key (free for non-commercial use, from https://www.spamhaus.com/data-access/free-data-query-service/). "
+                   "Spamhaus refuses the free public zone (zen.spamhaus.org) when the lookup reaches it through a public or shared "
+                   "resolver, which is what a home gateway forwarding to Cloudflare or Google is. A DQS key uses your own zone name "
+                   "and works through any resolver. Blank = the public zone.",
         'netblocklookup': "Look up all IPs on netblocks deemed to be owned by your target for possible blacklisted hosts on the same target subdomain/domain?",
         'maxnetblock': "If looking up owned netblocks, the maximum netblock size to look up all IPs within (CIDR value, 24 = /24, 16 = /16, etc.)",
         'subnetlookup': "Look up all IPs on subnets which your target is a part of for blacklisting?",
@@ -117,6 +122,11 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
             return None
         return '.'.join(reversed(ipaddr.split('.')))
 
+    def _zone(self) -> str:
+        """The zone to ask: the keyed DQS zone when a key is set, else the public one."""
+        key = str(self.opts.get('dqs_key') or "").strip()
+        return f"{key}.zen.dq.spamhaus.net" if key else "zen.spamhaus.org"
+
     def queryAddr(self, qaddr: str) -> list | None:
         """Query Spamhaus Zen DNS for an IPv4 address.
 
@@ -131,7 +141,7 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
             return None
 
         try:
-            lookup = self.reverseAddr(qaddr) + '.zen.spamhaus.org'
+            lookup = self.reverseAddr(qaddr) + '.' + self._zone()
             self.debug(f"Checking Spamhaus Zen blacklist: {lookup}")
             return self.resolve_host(lookup)
         except Exception as e:
@@ -216,8 +226,13 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
                     continue
 
                 if k == '127.255.255.254':
-                    self.error(
-                        'Spamhaus denied query via public/open resolver')
+                    if str(self.opts.get('dqs_key') or "").strip():
+                        self.error("Spamhaus refused the DQS lookup (127.255.255.254): check the DQS key in this module's "
+                                   "settings. Nothing was checked against Spamhaus.")
+                    else:
+                        self.error("Spamhaus refused the lookup (127.255.255.254) because it came through a public or shared "
+                                   "resolver (a gateway forwarding to Cloudflare or Google counts). Nothing was checked "
+                                   "against Spamhaus. Fix: enter a free Spamhaus DQS key in this module's settings.")
                     self.errorState = True
                     continue
 
@@ -228,7 +243,7 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
                     continue
 
                 if k not in self.checks:
-                    if not k.endswith('.zen.spamhaus.org'):
+                    if not (k.endswith('.zen.spamhaus.org') or k.endswith('.zen.dq.spamhaus.net')):
                         # This is an error. The "checks" dict may need to be updated.
                         self.error(
                             f"Spamhaus Zen resolved address {addr} to unknown IP address {result} not found in Spamhaus Zen list.")
