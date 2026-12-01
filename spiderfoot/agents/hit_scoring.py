@@ -39,7 +39,9 @@ _DATA, _MODULE, _HASH, _TYPE, _SRC = 1, 2, 3, 4, 5
 LABELS = ("Confirmed", "Likely", "Unconfirmed", "Unlikely")
 # Modules that ask a site about the exact email address they were given
 IDENTIFIER_CHECKS = frozenset({"sfp_tool_user_scanner", "sfp_gravatar", "sfp_myspace", "sfp_venmo", "sfp_keybase"})
-RECORD_MODULES = frozenset({"sfp_tool_maigret", "sfp_tool_user_scanner"})
+# Modules that ask a site about the exact phone number they were given
+PHONE_IDENTIFIER_CHECKS = frozenset({"sfp_tool_phonsint"})
+RECORD_MODULES = frozenset({"sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"})
 
 _COUNTRY_NAMES = {
     "AU": "australia", "US": "united states", "GB": "united kingdom", "UK": "united kingdom", "NZ": "new zealand",
@@ -141,6 +143,8 @@ def score_accounts(rows: list, *, target: str, target_type: str, context: dict |
         parent_data = str(parent[_DATA]).strip().lower() if parent else ""
         if module in IDENTIFIER_CHECKS and target_email and parent_data == target_email:
             item["strong"].append("the site confirmed that this exact email address is registered there")
+        if module in PHONE_IDENTIFIER_CHECKS and target_phone_digits and parent and re.sub(r"\D", "", parent_data) == target_phone_digits:
+            item["strong"].append("the site confirmed that this exact phone number is registered there")
         if local_part and parent and parent[_TYPE] == "USERNAME" and parent_data == local_part:
             item["positives"].append("the username is the email address's local part")
 

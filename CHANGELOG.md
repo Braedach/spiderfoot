@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.55: nikto errors, phone search noise, memory limits in the stack files)
+
+### Fixed
+- **nikto stored its own connection errors as findings.** Its results file contains lines such as "Unable to connect to 44.228.249.3:80."; the module stored any line it could not classify as `VULNERABILITY_GENERAL`, so a dead web server produced a vulnerability. Seen on 3 scans (3 of the 17 findings nikto had stored). Error lines are now recognised (unable to connect or SSL-connect, no reply, connection refused or reset, could not resolve, host down, network unreachable, `ERROR:`), counted as a failed run for that server, logged as "nikto could not test ... (not recorded as a finding)", and listed in the scan's end-of-scan summary. Real findings in the same report are kept.
+- **A phone-number web search returned pages that do not contain the number.** The search was already in quotes; the search engine still matched digit fragments (a Japanese landline directory came back for an Australian mobile number). A phone result whose title, link or snippet does not contain the whole number is now left out and counted in the log ("1 left out: the number is not in the result"). Other search types are unchanged.
+- **The report called true phone registrations "Unconfirmed".** A site that says the exact phone number is registered (phonsint) is now scored Confirmed in the account-confidence list, as a site confirming an exact email address already was. Before, the AI report told the reader to verify Amazon and Microsoft accounts that the number's owner had already confirmed.
+- **No more MinIO retries at the end of every scan.** The scan-end archive to MinIO defaulted to on with `localhost:9000`, which this stack does not run, so every scan end spent about 6 seconds on five failing retries and logged warnings. It now runs only when `SF_MINIO_ENDPOINT` is set (and `SF_MINIO_ENABLED` is not false).
+
+### Changed
+- **`sfp_tool_phonsint` checks Facebook by default** (`include_facebook` is now on; the owner's decision, 2026-12-01). Facebook's check walks the account-recovery flow to read the masked email, and it is not known whether that can alert the number's owner. Set `include_facebook` to false to stop it. A run on the owner's own number returned "not registered" and no message was reported.
+- **Memory limits are in the stack files.** `deploy/stack-podman.yml` 2.18.0 and `deploy/stack-docker.yml` 2.8.0 give every service `mem_limit` and `memswap_limit` (no swap): active worker 6g, api 2.5g, agents 1.5g, celery worker 512m, postgres and qdrant 256m, tor 128m, redis and frontend 64m (Juice Shop 768m in the Docker file). They had been set only in the production Dockhand copy, so a deploy from the repo file would have dropped them. See `deploy/REFERENCE.md`, "Memory limits".
+
 ## Unreleased (rc.54: phone number registrations)
 
 ### Added

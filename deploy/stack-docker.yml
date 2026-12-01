@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-docker.yml
-# Version: 2.7.0
+# Version: 2.8.0
 # Created: 2026-10-23
-# Updated: 2026-11-24
+# Updated: 2026-12-01
 #
 # Summary:
 #   Purpose:
@@ -106,6 +106,10 @@
 #       isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.8.0 (2026-12-01) - Mirrors stack-podman.yml 2.18.0. Memory limits: every service has mem_limit and memswap_limit (equal, so no swap), sized from 30 days of Beszel
+#     working-set data on the production host (active worker 6g, api 2.5g, agents 1.5g, celery worker 512m, postgres and qdrant 256m, tor 128m,
+#     redis and frontend 64m). They were first set in the Dockhand copy of the compose on 2026-11-26; a deploy from this file would have dropped
+#     them. If a container is killed for memory, raise the active worker first. No other change.
 #   2.7.0 (2026-11-24) - Mirrors stack-podman.yml 2.17.0: sf-api gets the Qdrant and sf-agents URL settings; sf-agents gets the optional
 #     AI report and indexing settings (rc.52).
 #   2.6.5 (2026-11-14) - Mirrors stack-podman.yml 2.16.4: sf-tor accepts its own loopback address (stops the healthcheck log noise).
@@ -120,6 +124,8 @@ services:
   sf-postgres:
     image: docker.io/library/postgres:15-alpine
     container_name: sf-postgres
+    mem_limit: 256m
+    memswap_limit: 256m     # same as mem_limit: this container cannot use swap
     hostname: sf-postgres
     restart: always
     environment:
@@ -143,6 +149,8 @@ services:
   sf-redis:
     image: docker.io/library/redis:7-alpine
     container_name: sf-redis
+    mem_limit: 64m
+    memswap_limit: 64m     # same as mem_limit: this container cannot use swap
     hostname: sf-redis
     restart: always
     environment:
@@ -163,6 +171,8 @@ services:
   sf-api:
     image: ghcr.io/braedach/spiderfoot-api:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-api
+    mem_limit: 2560m
+    memswap_limit: 2560m     # same as mem_limit: this container cannot use swap
     hostname: sf-api
     restart: always
     user: "1000:1000"
@@ -216,6 +226,8 @@ services:
   sf-celery-worker:
     image: ghcr.io/braedach/spiderfoot-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-celery-worker
+    mem_limit: 512m
+    memswap_limit: 512m     # same as mem_limit: this container cannot use swap
     hostname: sf-celery-worker
     restart: always
     user: "1000:1000"
@@ -265,6 +277,8 @@ services:
   sf-celery-worker-active:
     image: ghcr.io/braedach/spiderfoot-active-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-celery-worker-active
+    mem_limit: 6g
+    memswap_limit: 6g     # same as mem_limit: this container cannot use swap
     hostname: sf-celery-worker-active
     restart: always
     # PID 1 reaps orphaned child processes. Without it, the headless Chromium trees that gowitness leaves behind
@@ -326,6 +340,8 @@ services:
   sf-frontend-ui:
     image: ghcr.io/braedach/spiderfoot-frontend:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-frontend-ui
+    mem_limit: 64m
+    memswap_limit: 64m     # same as mem_limit: this container cannot use swap
     hostname: sf-frontend-ui
     restart: always
     read_only: true
@@ -363,6 +379,8 @@ services:
   sf-qdrant:
     image: qdrant/qdrant:v1.20.0
     container_name: sf-qdrant
+    mem_limit: 256m
+    memswap_limit: 256m     # same as mem_limit: this container cannot use swap
     hostname: sf-qdrant
     restart: always
     environment:
@@ -387,6 +405,8 @@ services:
   sf-agents:
     image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-agents
+    mem_limit: 1536m
+    memswap_limit: 1536m     # same as mem_limit: this container cannot use swap
     hostname: sf-agents
     restart: always
     # Runs as root (0:0), unlike the other services - the embeddings-cache
@@ -485,6 +505,8 @@ services:
   sf-juiceshop:
     image: bkimminich/juice-shop
     container_name: sf-juiceshop
+    mem_limit: 768m
+    memswap_limit: 768m     # same as mem_limit: this container cannot use swap
     hostname: sf-juiceshop
     restart: always
     profiles:
@@ -510,6 +532,8 @@ services:
   sf-tor:
     image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-tor
+    mem_limit: 128m
+    memswap_limit: 128m     # same as mem_limit: this container cannot use swap
     hostname: sf-tor
     restart: always
     entrypoint: ["tor"]

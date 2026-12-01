@@ -143,6 +143,26 @@ not update them. For each deploy:
    for the first minute while Tor builds its first circuit). If Tor stays `not working`, look at `podman logs sf-tor`
    and at whether a firewall or IDS/IPS between the host and the internet blocks Tor.
 
+### Memory limits
+
+From stack-podman.yml 2.18.0 and stack-docker.yml 2.8.0 every service has `mem_limit` and `memswap_limit` set to the same value, so a
+container is killed for memory rather than pushing the host into swap. The values come from 30 days of working-set data on the production
+host (Beszel):
+
+| Service | Limit | Seen at most (30 days, 8-hour averages) |
+|---|---|---|
+| `sf-celery-worker-active` | 6 GB | about 5 GB, with two scans at once |
+| `sf-api` | 2.5 GB | about 1.9 GB |
+| `sf-agents` | 1.5 GB | about 1 GB (a large AI report digest) |
+| `sf-celery-worker` | 512 MB | about 0.3 GB |
+| `sf-postgres`, `sf-qdrant` | 256 MB each | about 50 MB and 77 MB |
+| `sf-tor` | 128 MB | about 23 MB |
+| `sf-redis`, `sf-frontend-ui` | 64 MB each | 32 MB and 9 MB |
+
+The sum is about 11.3 GB, so size the host for the limits plus whatever else it runs (the production LXC has 16 GB). If a container is
+killed for memory (`podman inspect` shows `OOMKilled`), raise the active worker first. The limits were first applied in the Dockhand copy
+of the compose on 2026-11-26; a deploy from an older repo stack file drops them.
+
 ### Tor
 
 `sf-tor` is a Tor client built from the base image. It publishes no port; only the stack's own containers can use it,
@@ -964,7 +984,7 @@ fork's own.
 
 - The stacks apply `no-new-privileges`, `cap_drop`, `read_only` and tmpfs
   where the services tolerate it (found by trial — see `stack-podman.yml`'s
-  Warnings). `pids_limit`/`mem_limit` are not set yet.
+  Warnings). Every service has `mem_limit` and `memswap_limit` (see "Memory limits"); `pids_limit` is not set yet.
 - AI features call Anthropic directly (Claude Sonnet 5.5, see "AI model") (`sf-agents`; the provider and key are set in
   the GUI, see "AI providers"). There is no LLM proxy: the LiteLLM gateway was removed
   after its supply-chain breach, and it had only relayed to Anthropic anyway.
