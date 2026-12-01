@@ -11,6 +11,7 @@ import asyncio
 import csv
 import json
 import logging
+import re
 import multiprocessing as mp
 import re as _re
 import time
@@ -245,6 +246,55 @@ def _with_module_option_overrides(sf_config: dict, overrides: dict) -> dict:
         if isinstance(cfg, dict):
             cfg.setdefault("opts", {}).update(values)
     return {**sf_config, "__modules__": modules_cfg}
+
+
+
+_CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.IGNORECASE)
+
+
+def _as_stored_type(current, value: str):
+    """A stored (text) option value in the type the option currently has."""
+    if isinstance(current, bool):
+        return str(value).strip().lower() in ("1", "true", "yes", "on")
+    if isinstance(current, int):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return current
+    if isinstance(current, float):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return current
+    return value
+
+
+def _config_from_scan(sf_config: dict, scanconfig: dict) -> dict:
+    """The current configuration with the options the original scan ran with put back.
+
+    A rerun used to start from the current global defaults and only reuse the module list, so everything the original
+    scan was started with (a profile's settings: no netblock or subnet expansion, no ASN expansion, 4 threads) was lost
+    and the new scan expanded across the whole network that owns the target. Options are restored from what the scan
+    stored. Credentials are not: the current key is used, never a stale or since-removed one.
+    """
+    import copy
+    cfg = copy.deepcopy(sf_config)
+    modules_cfg = cfg.get("__modules__") or {}
+    for key, value in (scanconfig or {}).items():
+        if key == "_modulesenabled":
+            continue
+        if ":" in key:
+            mod, opt = key.split(":", 1)
+            if _CREDENTIAL_OPT.search(opt):
+                continue
+            opts = (modules_cfg.get(mod) or {}).get("opts")
+            if isinstance(opts, dict) and opt in opts:
+                opts[opt] = _as_stored_type(opts[opt], value)
+        elif key in ("_maxthreads", "_scan_selection") or key in cfg:
+            if _CREDENTIAL_OPT.search(key):
+                continue
+            cfg[key] = _as_stored_type(cfg.get(key), value)
+    return cfg
 
 
 # Modules never picked automatically: they are known to give unreliable results or are retired.
@@ -577,7 +627,7 @@ async def rerun_scan_multi(
             continue
         new_scan_id = SpiderFootHelpers.genScanInstanceId()
         try:
-            dispatch_scan(new_scan_id, record.name, record.target, target_type, modlist, cfg)
+            dispatch_scan(new_scan_id, record.name, record.target, target_type, modlist, _config_from_scan(cfg, scanconfig))
         except Exception as e:
             continue
         while dbh.scanInstanceGet(new_scan_id) is None:
@@ -2281,6 +2331,7 @@ async def rerun_scan(
     scanconfig = dbh.scanConfigGet(scan_id)
     if not scanconfig:
         raise HTTPException(status_code=400, detail=f"Error loading config from scan: {scan_id}")
+    cfg = _config_from_scan(cfg, scanconfig)
 
     modlist = scanconfig["_modulesenabled"].split(",")
     if "sfp__stor_stdout" in modlist:
