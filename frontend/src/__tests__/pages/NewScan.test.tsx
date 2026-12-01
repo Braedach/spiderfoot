@@ -1,7 +1,7 @@
 /**
  * Smoke tests for NewScan page.
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -43,5 +43,12 @@ describe('NewScan', () => {
   it('renders the target input', async () => {
     render(<NewScan />, { wrapper: createWrapper() });
     expect(screen.getByPlaceholderText(/target|domain|IP/i)).toBeTruthy();
+  });
+
+  it('says that external tools are not covered by the stealth level, only once a level is chosen', async () => {
+    render(<NewScan />, { wrapper: createWrapper() });
+    expect(screen.queryByTestId('stealth-scope-note')).toBeNull();
+    fireEvent.click(screen.getByText('HIGH'));
+    expect((await screen.findByTestId('stealth-scope-note')).textContent).toMatch(/External tools.*do not use this setting/s);
   });
 });

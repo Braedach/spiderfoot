@@ -309,6 +309,12 @@ export default function NewScanPage() {
             {stealthLevel === 'maximum' && 'Maximum stealth: All evasion features active, slowest scan speed'}
           </p>
         )}
+        {stealthLevel !== 'none' && (
+          <p className="text-xs text-dark-500 mt-1" data-testid="stealth-scope-note">
+            Applies to the web requests SpiderFoot&apos;s own modules make. External tools (nikto, nmap, gobuster, naabu and
+            similar) are separate programs: they do not use this setting and are not slowed or disguised by it.
+          </p>
+        )}
       </div>
 
       {/* Launch Button (also in left column) */}

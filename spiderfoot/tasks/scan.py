@@ -272,8 +272,8 @@ def run_scan(
         # StealthEngine when modules call SpiderFoot.fetchUrl()
         if stealth_level:
             # Map frontend "maximum" → backend "paranoid"
-            _level_map = {"maximum": "paranoid"}
-            global_opts["_stealth_level"] = _level_map.get(stealth_level, stealth_level)
+            from spiderfoot.recon.stealth_integration import engine_level
+            global_opts["_stealth_level"] = engine_level(stealth_level)
             logger.info(
                 "scan.stealth_enabled scan_id=%s level=%s",
                 scan_id, global_opts["_stealth_level"],
@@ -313,9 +313,11 @@ def run_scan(
                     "scan.stealth_context_registered scan_id=%s", scan_id,
                 )
             except Exception as stealth_err:
-                logger.debug(
-                    "Stealth context registration failed for %s: %s",
-                    scan_id, stealth_err,
+                # Said at warning level: a scan the person asked to be stealthy must not silently run without it
+                logger.warning(
+                    "scan.stealth_context_failed scan_id=%s level=%s error=%s: "
+                    "requests that use the stealth fetch layer will run WITHOUT stealth",
+                    scan_id, global_opts.get("_stealth_level"), stealth_err,
                 )
         # ──────────────────────────────────────────────────────────────
 

@@ -333,7 +333,13 @@ class SpiderFoot:
                 sf_options=self.opts,
             )
             return self._stealth_context
-        except Exception:
+        except Exception as e:
+            if not getattr(self, '_stealth_failure_noted', False):
+                self._stealth_failure_noted = True
+                logging.getLogger("spiderfoot.sflib.core").error(
+                    f"Stealth level '{level}' could not be set up ({type(e).__name__}: {e}). Requests made by "
+                    "SpiderFoot's own modules are being sent WITHOUT stealth. External tools never use it.",
+                    extra={'scanId': getattr(self, '_scanId', None)})
             return None
 
     def _get_or_create_stealth_middleware(self) -> object | None:
