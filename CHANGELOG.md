@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.59: rerun keeps the scan's options)
+
+### Fixed
+- **Rerun used the global defaults instead of the options the original scan ran with.** The Rerun button (and rerun-multi) restarted a scan with the same module list but the current default settings, so everything the scan was started with was lost: a profile's own settings (the IP Address Intelligence profile turns netblock, subnet and ASN expansion off and uses 4 threads) came back as netblock and subnet lookups on, ASN expansion on and 24 threads. A rerun of an IP address scan therefore expanded across the whole network that owns the address (956 netblocks, about 115 other hosts with open ports and 98 probed by httpx in one scan). A rerun now puts back the options the scan stored. Credentials are not restored: the current key is used, never a stale one.
+
 ## Unreleased (rc.58: Spamhaus through a public resolver)
 
 ### Fixed
