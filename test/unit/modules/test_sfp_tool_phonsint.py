@@ -69,19 +69,19 @@ class TestPhonsintModule(TestModuleBase):
     def test_opts_and_descriptions_match(self):
         self.assertEqual(set(sfp_tool_phonsint().opts), set(sfp_tool_phonsint().optdescs))
 
-    def test_by_default_it_never_runs_facebook_or_the_loud_switch(self):
+    def test_by_default_it_runs_facebook_but_never_the_loud_switch(self):
         cmd = self._module()._build_cmd("phonsint", NUMBER, "/tmp/o.json")
         self.assertEqual(cmd[:3], ["phonsint", "-p", NUMBER])
         sites = cmd[cmd.index("-m") + 1].split(",")
-        self.assertEqual(sites, ["microsoft", "zoho", "amazon", "instagram"])
-        self.assertNotIn("facebook", sites)
+        self.assertEqual(sites, ["microsoft", "zoho", "amazon", "instagram", "facebook"])
         for forbidden in ("--allow-loud", "--all"):
             self.assertNotIn(forbidden, cmd)
         self.assertEqual(cmd[cmd.index("-f") + 1], "json")
 
-    def test_facebook_needs_an_explicit_option(self):
-        cmd = self._module(include_facebook=True)._build_cmd("phonsint", NUMBER, "/tmp/o.json")
-        self.assertIn("facebook", cmd[cmd.index("-m") + 1].split(","))
+    def test_facebook_can_be_switched_off(self):
+        cmd = self._module(include_facebook=False)._build_cmd("phonsint", NUMBER, "/tmp/o.json")
+        sites = cmd[cmd.index("-m") + 1].split(",")
+        self.assertNotIn("facebook", sites)
         self.assertNotIn("--allow-loud", cmd)
 
     def test_allow_loud_is_not_an_option_at_all(self):

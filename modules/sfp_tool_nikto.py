@@ -28,6 +28,13 @@ HARD_BUDGET = 1.5   # past this share nothing new starts and the servers left ar
 SHORT_RUN = 90      # seconds a run may take once the soft share is passed
 
 
+# Lines nikto writes into its results file when it could not test the server: a failure, not a finding. They used to be
+# stored as VULNERABILITY_GENERAL ("44.228.249.3/: Unable to connect to 44.228.249.3:80."), so a dead host looked like a result.
+_ERROR_LINE = re.compile(
+    r"^(unable to (connect|ssl-connect|resolve)|no reply from|connection (refused|reset|timed out)|could not (connect|resolve)"
+    r"|host (appears|seems) (to be )?(down|unreachable)|name or service not known|network is unreachable|error:)", re.IGNORECASE)
+
+
 class sfp_tool_nikto(SpiderFootAsyncPlugin):
     """Web server vulnerability scanning via Nikto."""
 
@@ -54,6 +61,8 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
     _spent = 0.0  # seconds of nikto time used so far this scan (reset in setup)
     _skipped = ()  # servers not tested because the limit or budget was spent (a list, set in setup)
     _reported = 0  # how many of _skipped finish() has already put in the log
+    _unreachable = ()  # servers nikto could not talk to (a list, set in setup)
+    _unreached_reported = 0
     _done = 0  # runs finished this scan (for the progress line)
     _lock = threading.Lock()  # handleEvent runs in a thread pool: the counters and the seen-set need it (replaced in setup)
 
@@ -99,6 +108,8 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         self._runs = 0
         self._spent = 0.0
         self._skipped = []
+        self._unreachable = []   # servers nikto could not talk to (its error text is not stored as a finding)
+        self._unreached_reported = 0
         self._reported = 0
         self._done = 0
         self._lock = threading.Lock()
@@ -206,6 +217,12 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         if new:
             self.error(f"nikto did not test {len(new)} web server(s): " + ", ".join(new[:50])
                        + (" ..." if len(new) > 50 else ""))
+        with self._lock:
+            unreached = list(self._unreachable)[self._unreached_reported:]
+            self._unreached_reported = len(self._unreachable)
+        if unreached:
+            self.error(f"nikto could not connect to {len(unreached)} web server(s), so they were not tested: "
+                       + ", ".join(unreached[:50]) + (" ..." if len(unreached) > 50 else ""))
         super().finish()
 
     def handleEvent(self, event):
@@ -261,6 +278,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             # Parse CSV output
             vuln_count = 0
             dropped = 0
+            failures = []
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:
                     for line in f:
@@ -280,6 +298,9 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
                         description = parts[6].strip()
 
                         if not description:
+                            continue
+                        if _ERROR_LINE.match(description):
+                            failures.append(description)
                             continue
                         vuln_count += 1
 
@@ -322,6 +343,10 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             if dropped:
                 self.info(f"nikto: dropped {dropped} finding(s) for {target} because the server answers those paths "
                           "exactly as it answers a path that cannot exist (a catch-all, not exposed files).")
+            if failures:
+                with self._lock:
+                    self._unreachable = [*self._unreachable, target]
+                self.info(f"nikto could not test {target}: {failures[0]} (not recorded as a finding)")
             self.info(f"nikto found {vuln_count - dropped} findings for {target}")
 
         except subprocess.TimeoutExpired:

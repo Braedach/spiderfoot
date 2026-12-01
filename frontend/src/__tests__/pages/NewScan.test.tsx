@@ -1,7 +1,7 @@
 /**
  * Smoke tests for NewScan page.
  */
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ vi.mock('../../lib/api', async () => {
       modules: vi.fn().mockResolvedValue([]),
       entityTypes: vi.fn().mockResolvedValue([]),
     },
+    targetApi: { online: vi.fn().mockResolvedValue({ status: 'resolves' }) },
     scanApi: {
       create: vi.fn().mockResolvedValue({ id: 'new-1' }),
       profiles: vi.fn().mockResolvedValue([]),
@@ -43,6 +44,36 @@ describe('NewScan', () => {
   it('renders the target input', async () => {
     render(<NewScan />, { wrapper: createWrapper() });
     expect(screen.getByPlaceholderText(/target|domain|IP/i)).toBeTruthy();
+  });
+
+  it('for a passive search only looks the name up (no contact) and says so', async () => {
+    const { targetApi } = await import('../../lib/api');
+    render(<NewScan />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByPlaceholderText(/target|domain|IP/i), { target: { value: 'example.com' } });
+    const hint = await screen.findByTestId('online-hint', {}, { timeout: 3000 });
+    await waitFor(() => expect(hint.textContent).toMatch(/no contact/i));
+    expect(targetApi.online).toHaveBeenCalledWith('example.com', false, expect.anything());
+  });
+
+  it('shows the offline wording when the server says the host did not answer', async () => {
+    const { targetApi } = await import('../../lib/api');
+    (targetApi.online as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ status: 'offline' });
+    render(<NewScan />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByPlaceholderText(/target|domain|IP/i), { target: { value: 'example.org' } });
+    const hint = await screen.findByTestId('online-hint', {}, { timeout: 3000 });
+    await waitFor(() => expect(hint.textContent).toMatch(/did not answer/i));
+  });
+
+  it('asks nothing for an email address or a network range', async () => {
+    const { targetApi } = await import('../../lib/api');
+    render(<NewScan />, { wrapper: createWrapper() });
+    const input = screen.getByPlaceholderText(/target|domain|IP/i);
+    fireEvent.change(input, { target: { value: 'someone@example.com' } });
+    await new Promise((r) => setTimeout(r, 900));
+    fireEvent.change(input, { target: { value: '203.0.113.0/24' } });
+    await new Promise((r) => setTimeout(r, 900));
+    expect(targetApi.online).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('online-hint')).toBeNull();
   });
 
   it('says that external tools are not covered by the stealth level, only once a level is chosen', async () => {

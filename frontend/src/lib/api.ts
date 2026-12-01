@@ -351,6 +351,15 @@ export const webSearchApi = {
     api.post<WebSearchTestResult>('/api/websearch/test', url ? { url } : {}, { signal }).then((r) => r.data),
 };
 
+export type TargetOnlineStatus = 'online' | 'offline' | 'resolves' | 'unresolved' | 'not_checked';
+
+export const targetApi = {
+  /** A quick hint about a typed domain or IP address. With `contact` false only the name is looked up; with it true the host is
+   * also tried on web ports (used only when the scan about to start tests the target actively). Advice only. */
+  online: (target: string, contact: boolean, signal?: AbortSignal) =>
+    api.get<{ status: TargetOnlineStatus }>('/api/target/online', { params: { target, contact }, signal }).then((r) => r.data),
+};
+
 export interface ScanProfile {
   name: string;
   display_name: string;

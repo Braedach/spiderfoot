@@ -27,7 +27,7 @@ from spiderfoot.sflib.proxy import general_proxy_url
 # command-line value. A number without a plus sign is not guessed at (no country is assumed).
 _E164 = re.compile(r"^\+[1-9][0-9]{5,14}$")
 
-# phonsint's own module names. Facebook is separate on purpose (see the include_facebook option).
+# phonsint's own module names. Facebook is added by the include_facebook option (on by default).
 SAFE_SITES = ("microsoft", "zoho", "amazon", "instagram")
 
 # Details a site disclosed about the account's owner. Kept as labelled third-party details, never as the target's own.
@@ -42,8 +42,8 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "Tool - phonsint (phone number registrations)",
-        'summary': "Check whether a phone number is registered on Microsoft, Amazon, Instagram and Zoho (and Facebook, if "
-                   "you turn that on), using phonsint. The sites' own account-lookup pages say yes or no; some also say "
+        'summary': "Check whether a phone number is registered on Microsoft, Amazon, Instagram, Zoho and Facebook, using "
+                   "phonsint. The sites' own account-lookup pages say yes or no; some also say "
                    "who the account belongs to.",
         'flags': ["tool", "slow"],
         'useCases': ["Investigate"],
@@ -70,7 +70,22 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
         'timeout': 15,
         'concurrency': 4,
         'max_numbers': 3,
-        'include_facebook': False,
+        'include_facebook': True,
+        'run_timeout': 300,
+        'use_proxy': True,
+        'person_targets_only': True,
+    }
+
+    # Option descriptions
+    optdescs = {
+        'phonsintpath': "Path to the phonsint binary. Blank searches PATH.",
+        'timeout': "Seconds to wait for each site.",
+        'concurrency': "How many sites to contact at once.",
+        'max_numbers': "Most phone numbers to check in one scan.",
+        'include_facebook': "Also check Facebook. ON by default (the owner's decision, 1 Dec 2026). After finding an account, "
+                            "phonsint's Facebook check walks Facebook's account-recovery flow to read the account's masked "
+                            "email address, and it is not known whether that can send the owner a code or a notification. "
+                            "Turn it off if you do not want a number's owner to possibly be contacted.",
         'run_timeout': 300,
         'use_proxy': True,
         'person_targets_only': True,
