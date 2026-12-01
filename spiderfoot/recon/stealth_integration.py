@@ -1593,6 +1593,17 @@ class StealthFetchMiddleware:
 # ============================================================================
 
 
+# The names the New Scan page offers, and the engine's own name for the top level
+_PAGE_TO_ENGINE_LEVEL = {"maximum": "paranoid"}
+
+
+def engine_level(name: str | None) -> str | None:
+    """The stealth engine's name for a level chosen on the New Scan page ("maximum" is "paranoid" inside the engine)."""
+    if not name:
+        return name
+    return _PAGE_TO_ENGINE_LEVEL.get(str(name).strip().lower(), str(name).strip().lower())
+
+
 def create_stealth_context(
     config: ScanStealthConfig | None = None,
     *,

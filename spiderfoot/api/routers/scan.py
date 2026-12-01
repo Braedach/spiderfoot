@@ -404,7 +404,8 @@ def dispatch_scan(
 
     log.warning("Celery dispatch unavailable for scan %s (%s) - running it in a detached process", scan_id, celery_error)
     if stealth_level:
-        config = {**config, "_stealth_level": stealth_level}
+        from spiderfoot.recon.stealth_integration import engine_level
+        config = {**config, "_stealth_level": engine_level(stealth_level)}
     _spawn_isolated_scan(scan_id, scan_name, target, target_type, modules, config)
     return "process"
 
