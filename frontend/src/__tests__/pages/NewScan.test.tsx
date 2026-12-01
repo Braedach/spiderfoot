@@ -75,4 +75,11 @@ describe('NewScan', () => {
     expect(targetApi.online).not.toHaveBeenCalled();
     expect(screen.queryByTestId('online-hint')).toBeNull();
   });
+
+  it('says that external tools are not covered by the stealth level, only once a level is chosen', async () => {
+    render(<NewScan />, { wrapper: createWrapper() });
+    expect(screen.queryByTestId('stealth-scope-note')).toBeNull();
+    fireEvent.click(screen.getByText('HIGH'));
+    expect((await screen.findByTestId('stealth-scope-note')).textContent).toMatch(/External tools.*do not use this setting/s);
+  });
 });
