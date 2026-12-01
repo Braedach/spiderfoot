@@ -131,3 +131,13 @@ def test_threatfox_hit_still_reported():
     root = SpiderFootEvent("ROOT", "x", "", None)
     m.handleEvent(SpiderFootEvent("IP_ADDRESS", "1.2.3.4", "t", root))
     assert "MALICIOUS_IPADDR" in out
+
+
+def test_log_lines_hide_the_export_key():
+    from spiderfoot.sflib.network import quiet
+    from spiderfoot.sflib.async_network import quiet as aquiet
+    url = f"https://urlhaus-api.abuse.ch/v2/files/exports/{KEY}/recent.csv"
+    for q in (quiet, aquiet):
+        assert KEY not in q(url)
+        assert KEY not in q(f"HTTPSConnectionPool: Max retries exceeded with url: /v2/files/exports/{KEY}/recent.csv (x)")
+        assert q("https://example.com/a/b") == "https://example.com/a/b"
