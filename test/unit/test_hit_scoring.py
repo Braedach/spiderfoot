@@ -160,3 +160,20 @@ def test_no_accounts_no_scores_and_odd_input_does_not_crash():
     rows = [row("ACCOUNT_EXTERNAL_OWNED", "just text, no url", "sfp_accounts"),
             row("RAW_RIR_DATA", "not json", "sfp_tool_maigret"), row("RAW_RIR_DATA", '{"url": 5}', "sfp_tool_maigret")]
     assert len(score_accounts(rows, target="x", target_type="HUMAN_NAME")) == 1
+
+
+# ---- phone number: a site that confirms the exact number is registered (sfp_tool_phonsint)
+def test_a_site_that_confirms_the_exact_phone_number_is_confirmed():
+    root = row("PHONE_NUMBER", "+61400000000")
+    acct = child(root, "ACCOUNT_EXTERNAL_OWNED", account("Microsoft", "https://account.microsoft.com", "auth"), "sfp_tool_phonsint")
+    out = score_accounts([root, acct], target="+61400000000", target_type="PHONE_NUMBER")
+    assert out[0]["label"] == "Confirmed"
+    assert "exact phone number is registered" in out[0]["reasons"][0]
+
+
+def test_a_phone_account_not_derived_from_the_target_number_is_not_confirmed_by_that_rule():
+    root = row("PHONE_NUMBER", "+61400000000")
+    other = row("PHONE_NUMBER", "+61411111111", src=root[3])
+    acct = child(other, "ACCOUNT_EXTERNAL_OWNED", account("Microsoft", "https://account.microsoft.com", "auth"), "sfp_tool_phonsint")
+    out = score_accounts([root, other, acct], target="+61400000000", target_type="PHONE_NUMBER")
+    assert out[0]["label"] != "Confirmed"
