@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.56: abuse.ch needs an Auth-Key)
+
+### Fixed
+- **ThreatFox and URLhaus stopped working because abuse.ch now needs a free Auth-Key.** ThreatFox answered HTTP 401 and the URLhaus export answered 410 (since 21 October 2026), so an IP scan logged one error for each and checked nothing against them. `sfp_threatfox` and `sfp_abusech` now have an API key setting (free from https://auth.abuse.ch/; one key works for both). ThreatFox sends it as the `Auth-Key` header; URLhaus uses abuse.ch's new export address, which carries the key in the path, and the key is never put in a message or a finding. Without a key each module says so plainly in the scan log and checks nothing, instead of failing with a bare HTTP code. A rejected key (401/403/404) is reported as that.
+- **One failing abuse.ch list no longer stops the others.** `sfp_abusech` used to stop completely after any one list failed; it now skips only that list, once.
+
+### Changed
+- **The abuse.ch SSL Blacklist check is off by default.** abuse.ch retired that list on 2025-01-03 and the file is empty, so it could only ever report "not listed". The Feodo Tracker list is still served but now holds only a handful of addresses (last updated March 2026), so a clean result there is weak evidence.
+
 ## Unreleased (rc.55: nikto errors, phone search noise, memory limits, New Scan online hint, stealth honesty)
 
 ### Added
