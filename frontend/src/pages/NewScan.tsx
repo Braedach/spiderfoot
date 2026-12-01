@@ -12,6 +12,7 @@ import {
   ShieldCheck, FileText, Loader2, Layers, Shield, Info,
 } from 'lucide-react';
 import { PageHeader, Tabs, SearchInput, Toast, InfoNote, useDebounce, type ToastType } from '../components/ui';
+import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
@@ -104,6 +105,24 @@ export default function NewScanPage() {
   const reachableModules = reachabilityData?.reachable
     ? new Set(reachabilityData.reachable)
     : null;
+
+  /* A quick online / offline hint for a typed domain or IP address. Advice only: it never blocks the Start button,
+   * because a host can be up and still filter the check. Not asked for ranges, names, emails, phones or ASNs. */
+  const hintTarget = useDebounce(target.trim(), 700);
+  const hintKind = detectSearchType(hintTarget);
+  const wantsOnlineHint = (hintKind === 'domain' || hintKind === 'ip') && !/^[0-9a-f.:]+\/\d+$/i.test(hintTarget);
+  /* Only a scan that tests the target actively makes contact with it, so only then does the hint. */
+  const activeScan = tab === 'usecase'
+    ? !!selectedSearch?.profile_info?.requires_authorisation
+    : !!profiles.find((pr) => pr.name === selectedProfile)?.requires_authorisation;
+  const { data: onlineHint, isFetching: onlineChecking } = useQuery({
+    queryKey: ['target-online', hintTarget, activeScan],
+    queryFn: ({ signal }) => targetApi.online(hintTarget, activeScan, signal),
+    enabled: wantsOnlineHint,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const typingAhead = target.trim() !== hintTarget;
 
   const modules: Module[] = modulesData?.items ?? [];
   const entityTypes: string[] = entityData?.entity_types ?? [];
@@ -264,6 +283,21 @@ export default function NewScanPage() {
             </span>
           )}
         </div>
+        {wantsOnlineHint && !typingAhead && (
+          <p className="mt-2 text-xs" data-testid="online-hint" role="status">
+            {onlineChecking ? (
+              <span className="text-dark-400">Checking whether it answers…</span>
+            ) : onlineHint?.status === 'online' ? (
+              <span className="text-green-400">Online: it answered on a web port.</span>
+            ) : onlineHint?.status === 'offline' ? (
+              <span className="text-amber-400">Did not answer on web ports (443, 80). It may be down or filtering; a scan may find little.</span>
+            ) : onlineHint?.status === 'resolves' ? (
+              <span className="text-dark-400">The name resolves. This search makes no contact with the target, so no online check was made.</span>
+            ) : onlineHint?.status === 'unresolved' ? (
+              <span className="text-amber-400">That name does not resolve. Check the spelling; a scan may find little.</span>
+            ) : null}
+          </p>
+        )}
 
         <div className="mt-4">
           <label className="section-label mb-2 block">Scan Name (optional)</label>
