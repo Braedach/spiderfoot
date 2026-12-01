@@ -39,14 +39,10 @@ class sfp_abusech(SpiderFootAsyncPlugin):
                 "https://urlhaus.abuse.ch/",
             ],
             'apiKeyInstructions': [
-                "Visit https://bazaar.abuse.ch/api#api_key",
-                "Login using a Twitter Account",
-                "Navigate to 'Account Settings'",
-                "The API key is listed under 'Your API Key'",
-                "Visit https://urlhaus.abuse.ch/api/",
-                "Login using a Twitter Account at https://urlhaus.abuse.ch/login/",
-                "Navigate to https://urlhaus.abuse.ch/api/#account",
-                "The API Key is listed under 'API-Key'"
+                "Visit https://auth.abuse.ch/",
+                "Sign in (an account is free)",
+                "Create an Auth-Key; one key works for all abuse.ch platforms",
+                "Paste it into this module's API key setting"
             ],
             'favIcon': "https://abuse.ch/favicon.ico",
             'logo': "https://abuse.ch/images/abusech.svg",
@@ -60,8 +56,9 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
     # Default options
     opts = {
+        'api_key': "",
         'abusefeodoip': True,
-        'abusesslblip': True,
+        'abusesslblip': False,
         'abuseurlhaus': True,
         'checkaffiliates': True,
         'checkcohosts': True,
@@ -72,8 +69,11 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
     # Option descriptions
     optdescs = {
+        'api_key': "abuse.ch Auth-Key (free from https://auth.abuse.ch/). Required for the URLhaus check since 21 October 2026; "
+                   "without it URLhaus is skipped and said so in the scan log.",
         'abusefeodoip': "Enable abuse.ch Feodo IP check?",
-        'abusesslblip': "Enable abuse.ch SSL Backlist IP check?",
+        'abusesslblip': "Enable abuse.ch SSL Blacklist IP check? OFF by default: abuse.ch retired this list on 2025-01-03 and "
+                        "the file is now empty, so it can never match.",
         'abuseurlhaus': "Enable abuse.ch URLhaus check?",
         'checkaffiliates': "Apply checks to affiliates?",
         'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
@@ -90,6 +90,8 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+        self._failed_feeds = set()      # a feed that failed once is not asked again this scan, and the others carry on
+        self._urlhaus_no_key_noted = False
     # What events is this module interested in for input
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -144,6 +146,8 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
         if blacklist is not None:
             return self.parseFeodoTrackerBlacklist(blacklist)
+        if 'feodo' in self._failed_feeds:
+            return None
 
         res = self.fetch_url(
             "https://feodotracker.abuse.ch/downloads/ipblocklist.txt",
@@ -153,13 +157,13 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
         if res['code'] != "200":
             self.error(
-                f"Unexpected HTTP response code {res['code']} from Abuse.ch Abuse.ch Feodo Tracker.")
-            self.errorState = True
+                f"Unexpected HTTP response code {res['code']} from Abuse.ch Feodo Tracker; this list is skipped.")
+            self._failed_feeds.add('feodo')
             return None
 
         if res['content'] is None:
-            self.error("Received no content from Abuse.ch Feodo Tracker")
-            self.errorState = True
+            self.error("Received no content from Abuse.ch Feodo Tracker; this list is skipped.")
+            self._failed_feeds.add('feodo')
             return None
 
         self.cache_put("abusech_feodo", res['content'])
@@ -220,6 +224,8 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
         if blacklist is not None:
             return self.parseSslBlacklist(blacklist)
+        if 'ssl' in self._failed_feeds:
+            return None
 
         res = self.fetch_url(
             "https://sslbl.abuse.ch/blacklist/sslipblacklist.csv",
@@ -229,13 +235,13 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
         if res['code'] != "200":
             self.error(
-                f"Unexpected HTTP response code {res['code']} from Abuse.ch Abuse.ch Feodo Tracker.")
-            self.errorState = True
+                f"Unexpected HTTP response code {res['code']} from the Abuse.ch SSL Blacklist; this list is skipped.")
+            self._failed_feeds.add('ssl')
             return None
 
         if res['content'] is None:
-            self.error("Received no content from Abuse.ch Feodo Tracker")
-            self.errorState = True
+            self.error("Received no content from the Abuse.ch SSL Blacklist; this list is skipped.")
+            self._failed_feeds.add('ssl')
             return None
 
         self.cache_put("abusech_ssl", res['content'])
@@ -300,27 +306,42 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         return False
 
     def retrieveUrlHausBlacklist(self) -> list | None:
-        """RetrieveUrlHausBlacklist."""
+        """Fetch the URLhaus export with the user's Auth-Key. Without a key it is skipped, and the scan log says so once."""
         blacklist = self.cache_get('abusech_urlhaus', 24)
 
         if blacklist is not None:
             return self.parseUrlHausBlacklist(blacklist)
+        if 'urlhaus' in self._failed_feeds:
+            return None
 
+        key = str(self.opts.get('api_key') or "").strip()
+        if not key:
+            if not self._urlhaus_no_key_noted:
+                self._urlhaus_no_key_noted = True
+                self.info("URLhaus is skipped: abuse.ch now needs a free Auth-Key (https://auth.abuse.ch/), set in "
+                          "Settings for this module. Nothing was checked against URLhaus.")
+            return None
+
+        # The key is part of this address (abuse.ch's own format): it is never put in a message or an event
         res = self.fetch_url(
-            "https://urlhaus.abuse.ch/downloads/csv_recent/",
+            f"https://urlhaus-api.abuse.ch/v2/files/exports/{key}/recent.csv",
             timeout=self.opts['_fetchtimeout'],
             useragent=self.opts['_useragent'],
         )
 
+        if res['code'] in ("401", "403", "404"):
+            self.error(f"Abuse.ch URLhaus refused the Auth-Key (HTTP {res['code']}); check the key in Settings. "
+                       "URLhaus is skipped.")
+            self._failed_feeds.add('urlhaus')
+            return None
         if res['code'] != "200":
-            self.error(
-                f"Unexpected HTTP response code {res['code']} from Abuse.ch URL Haus.")
-            self.errorState = True
+            self.error(f"Unexpected HTTP response code {res['code']} from Abuse.ch URLhaus; URLhaus is skipped.")
+            self._failed_feeds.add('urlhaus')
             return None
 
         if res['content'] is None:
-            self.error("Received no content from Abuse.ch URL Haus")
-            self.errorState = True
+            self.error("Received no content from Abuse.ch URLhaus; URLhaus is skipped.")
+            self._failed_feeds.add('urlhaus')
             return None
 
         self.cache_put("abusech_urlhaus", res['content'])
@@ -432,7 +453,7 @@ class sfp_abusech(SpiderFootAsyncPlugin):
             self.debug(
                 f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch URL Haus")
             if self.queryUrlHausBlacklist(eventData, targetType):
-                url = "https://urlhaus.abuse.ch/downloads/csv_recent/"
+                url = "https://urlhaus.abuse.ch/browse/"
                 text = f"Abuse.ch URL Haus Blacklist [{eventData}]\n<SFURL>{url}</SFURL>"
                 evt = SpiderFootEvent(evtType, text, self.__class__.__name__, event)
                 self.notifyListeners(evt)
