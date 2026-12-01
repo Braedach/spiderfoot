@@ -63,7 +63,7 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
     }
 
     optdescs = {
-        'dqs_key': "Spamhaus DQS key (free for non-commercial use, from https://www.spamhaus.com/free-trial/sign-up-for-a-free-data-query-service-account/). "
+        'dqs_key': "Spamhaus DQS key (free for non-commercial use, from https://www.spamhaus.com/data-access/free-data-query-service/). "
                    "Spamhaus refuses the free public zone (zen.spamhaus.org) when the lookup reaches it through a public or shared "
                    "resolver, which is what a home gateway forwarding to Cloudflare or Google is. A DQS key uses your own zone name "
                    "and works through any resolver. Blank = the public zone.",
