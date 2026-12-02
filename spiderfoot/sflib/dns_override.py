@@ -19,6 +19,9 @@ import socket
 
 import dns.resolver
 
+# The real socket functions, kept so the override can be taken off again (tests, and a scan without _dnsserver)
+_SYSTEM = {n: getattr(socket, n) for n in ("getaddrinfo", "gethostbyname", "gethostbyname_ex")}
+
 INTERNAL_SUFFIXES = (".podman", ".local", ".internal", ".lan", ".localdomain", ".svc", ".cluster.local")
 _WRAPPED = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
 
@@ -62,3 +65,10 @@ def install_external_resolver(nameserver: str) -> None:
 
     for n in _WRAPPED:
         setattr(socket, n, _route(n))
+
+
+def uninstall_external_resolver() -> None:
+    """Put the system resolver back: undo install_external_resolver() for the whole process."""
+    dns.resolver.restore_system_resolver()
+    for n, fn in _SYSTEM.items():
+        setattr(socket, n, fn)

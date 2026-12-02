@@ -248,6 +248,13 @@ _GUARDED = [(time, "sleep"), (time, "time"), (time, "monotonic"), (_subprocess, 
 def _no_leaked_stdlib_patches(request):
     before = [(obj, name, getattr(obj, name)) for obj, name in _GUARDED]
     yield
+    # Building a SpiderFoot object with _dnsserver set routes the process's lookups through that server on purpose
+    # (spiderfoot/sflib/dns_override.py). That is production behaviour, not a test leak: undo it before checking.
+    try:
+        from spiderfoot.sflib.dns_override import uninstall_external_resolver
+        uninstall_external_resolver()
+    except Exception:
+        pass
     leaked = []
     for obj, name, original in before:
         if getattr(obj, name) is not original:
