@@ -21,7 +21,7 @@ They only pull images; they never build.
 
 ## 1. Run it (pull published images)
 
-Needs Docker with the compose plugin, or Podman with `podman-compose`. About 2 GB of RAM and 10 GB of disk.
+Needs Docker with the compose plugin, or Podman with `podman-compose`. A host with 16 GB of RAM (the services' memory limits add up to about 11 GB), at least 4 CPU cores and 30 GB of free disk. See the step-by-step guide in [`docs/FORK-NOTES.md`](../docs/FORK-NOTES.md#deploying-this-fork).
 
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git && cd spiderfoot
