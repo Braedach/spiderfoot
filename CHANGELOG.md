@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.60: no secrets in a scan's stored configuration)
+
+### Security
+- **API keys and passwords are no longer copied into every scan's record.** Each scan stored a copy of the whole global configuration in `tbl_scan_config`, including the LLM, embedding, storage and database passwords and every module API key, in plain text, once per scan. Nothing reads them back (a rerun uses the current keys), so `scanConfigSet` now leaves them out. Matching is by word in the option name (153 of the 1,153 distinct stored option names on the production database: `api_key`, `dqs_key`, `*_token`, `*password`, `*pwd`, `*secret`, and the connection strings that can carry a password); usernames, `keyserver_*`, `passwordpages` and `max_tokens` are kept. `SpiderFootDb.scanConfigScrubSecrets()` deletes the copies earlier scans left behind; it is safe to run twice and leaves the rest of each scan's stored configuration alone.
+
 ## Unreleased (rc.58: Spamhaus through a public resolver)
 
 ### Fixed
