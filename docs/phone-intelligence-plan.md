@@ -1,6 +1,6 @@
 # Phone number intelligence: plan for two new modules
 
-Status: `sfp_tool_phonsint` is built (rc.54, PR 137). `sfp_osint_industries` is a proposal and waits for an account and the vendor's API documentation.
+Status: `sfp_tool_phonsint` is built (rc.54, PR 137). `sfp_osint_industries` is **scrapped** (owner, 2026-12-02): API access needs the vendor's Intermediate plan at about 49 pounds a month.
 
 ## Where we are
 
@@ -68,28 +68,18 @@ issues, a small test suite. Dependencies: `phonenumbers`, `httpx[http2]`, `curl_
 - Strict labelling: the report treats a registration as "this number is registered on that site" and a name or masked email as
   what the site disclosed, never as proof of who the target is.
 
-## Module 2: `sfp_osint_industries` (paid, keyed)
+## Module 2: `sfp_osint_industries`: scrapped
 
-OSINT Industries is a paid service that looks a number or an email up across many sites and breaches in one request.
+Decided by the owner on 2026-12-02. The vendor's API documentation (docs.osint.industries, read 2026-12-02) answered the open
+questions: `POST https://api.osint.industries/v2/request` with an `api-key` header, types email, phone, username, name and
+wallet, 1 credit per search (3 more with premium modules), a free credit lookup, and errors 400/401/402/500. But API access
+needs an **Intermediate or Advanced subscription** (about 49 pounds a month), which is not worth it for occasional use. For a
+single case the vendor's website can be used by hand with credits.
 
-**What is not yet verified.** The vendor's own API reference is not public: our search found only marketing pages, a statement
-that API access is by contacting them, and an unaffiliated third-party wrapper that labels its own endpoint as possibly
-offline. We must not guess the endpoint, authentication, request body, response shape or credit cost from that. **The module
-cannot be written until you have an account and the vendor's API documentation**, and ideally one real response for a number
-you own, saved as a test fixture (with personal data removed).
-
-**Design (once the documentation exists):**
-
-- Keyed like the other paid modules (`apikey` flag, `apiKeyInstructions`): off until a key is saved in Settings; the key is
-  entered by the owner, never in the environment, as for AI Connections and the other keys.
-- Event in: `PHONE_NUMBER` (and `EMAILADDR`, if you want it there too). One request per number, cached for the scan so a
-  repeated number never costs a second credit.
-- **Cost guard:** a per-scan request ceiling and a visible "uses credits" note in the module's description, so a large scan
-  cannot spend a balance unnoticed; a clear stop (not a retry loop) on a credit-exhausted or authentication response.
-- **Labelling:** what it returns is information about a person's accounts. Results go in as accounts found for the number,
-  clearly sourced to the module, with the same Confirmed, Likely, Unlikely, Unconfirmed scoring the report already applies
-  to accounts (`hit_scoring.py`), so a registration alone is never presented as the target's identity.
-- Added to the `phone-number` (and, if wanted, `email-address`) profile as optional.
+Also considered on 2026-12-02 and **not added**:
+- `ignorant` (phone on Instagram, Snapchat, Amazon): obsolete (owner).
+- `holehe` (email registrations): last commit 2024-09-10, last PyPI release 1.61 on 2022-07-21, 122 open issues, GPL-3.0. Its job
+  is already done by `sfp_tool_user_scanner`, which checks about 200 sites for an email address and is maintained.
 
 ## Privacy and fair use
 
@@ -109,7 +99,7 @@ for every other module, and nothing here changes it.
 ## Order
 
 1. `sfp_tool_phonsint`: built (rc.54). Next: run it inside the stack against a number and accounts the owner controls.
-2. OSINT Industries waits for an account and the vendor's API documentation (2026-11-30: no account yet).
+2. OSINT Industries: scrapped on 2026-12-02 (API needs a paid Intermediate plan).
 3. The two do not depend on each other.
 
 ## Decisions
