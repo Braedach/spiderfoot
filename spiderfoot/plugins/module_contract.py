@@ -109,7 +109,7 @@ class DataSourceModel(BaseModel):
     website: str | None = None
     model: str | None = None
     references: list[str] = Field(default_factory=list)
-    apiKeyInstructions: str | None = None
+    apiKeyInstructions: str | list[str] | None = None   # modules write a list of steps; a plain string is accepted too
     favIcon: str | None = None
     logo: str | None = None
     description: str | None = None
