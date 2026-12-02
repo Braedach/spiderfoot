@@ -1,26 +1,27 @@
 name: Deployment Validation — Full Stack
 
 on:
+  # The default branch is main (these watched "master", which does not exist, so they never ran). The fork builds its
+  # base image from deploy/docker/Dockerfile.base with the hash-locked deploy/requirements.lock.
   push:
-    branches: [master]
+    branches: [main]
     paths:
-      - "docker/Dockerfile.base"
+      - "deploy/docker/**"
+      - "deploy/requirements.lock"
       - "docker/Dockerfile.api"
-      - "docker-compose.yml"
       - "docker/**"
-      - "requirements.txt"
       - "frontend/**"
       - "cli/**"
       - ".github/workflows/deploy-test.yml"
   pull_request:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.12"
 
 jobs:
   # ─── Job 1: Build the main Docker image ────────────────────────────────────
@@ -37,7 +38,7 @@ jobs:
       - name: Build base image
         run: |
           docker build \
-            -f docker/Dockerfile.base \
+            -f deploy/docker/Dockerfile.base \
             -t spiderfoot-base:latest \
             .
 
@@ -273,7 +274,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 

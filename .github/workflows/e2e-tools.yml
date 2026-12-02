@@ -2,17 +2,17 @@ name: E2E — Active Scan Worker Tools
 
 on:
   push:
-    branches: [master, dev-*]
+    branches: [main]
     paths:
-      - 'docker/Dockerfile.active-scanner'
-      - 'docker/Dockerfile.base'
+      - 'deploy/docker/Dockerfile.active-scanner'
+      - 'deploy/docker/Dockerfile.base'
       - 'modules/sfp_tool_*.py'
       - '.github/workflows/e2e-tools.yml'
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
-      - 'docker/Dockerfile.active-scanner'
-      - 'docker/Dockerfile.base'
+      - 'deploy/docker/Dockerfile.active-scanner'
+      - 'deploy/docker/Dockerfile.base'
       - 'modules/sfp_tool_*.py'
       - '.github/workflows/e2e-tools.yml'
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.12"
 
 jobs:
   # ─── Job 1: Build the active-scanner image ─────────────────────────────────
@@ -46,7 +46,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: docker/Dockerfile.base
+          file: deploy/docker/Dockerfile.base
           push: false
           load: true
           tags: spiderfoot-base:latest
@@ -55,7 +55,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: docker/Dockerfile.active-scanner
+          file: deploy/docker/Dockerfile.active-scanner
           push: false
           load: true
           tags: spiderfoot-active:latest
