@@ -102,7 +102,9 @@ def test_the_statement_is_recorded_with_the_scan_and_only_when_made():
 
 def test_other_profiles_do_not_require_authorisation():
     pm = get_profile_manager()
-    assert sorted(p.name for p in pm.list_profiles() if p.requires_authorisation) == ["network-service-test", "web-app-test"]
+    # Vulnerability Assessment runs the same invasive tools and needs the same confirmation since the profile audit (#167)
+    assert sorted(p.name for p in pm.list_profiles() if p.requires_authorisation) == [
+        "network-service-test", "vuln-assessment", "web-app-test"]
 
 
 def test_network_service_test_profile_is_gated_governed_and_read_only():
