@@ -360,6 +360,24 @@ export const targetApi = {
     api.get<{ status: TargetOnlineStatus }>('/api/target/online', { params: { target, contact }, signal }).then((r) => r.data),
 };
 
+export type KeyImportAction = 'add' | 'same' | 'overwrite' | 'keep' | 'unknown_module' | 'unknown_option' | 'not_a_key';
+
+export interface KeyImportResult {
+  applied: number;
+  dry_run: boolean;
+  counts: Partial<Record<KeyImportAction, number>>;
+  items: { module: string; option: string; action: KeyImportAction }[];
+}
+
+export const keyTransferApi = {
+  /** The modules' API keys as one passphrase-encrypted file (administrators only). */
+  export: (passphrase: string, signal?: AbortSignal) =>
+    api.post<{ bundle: Record<string, unknown>; count: number }>('/api/settings/api-keys/export', { passphrase }, { signal }).then((r) => r.data),
+  /** Preview (apply false) or apply an exported file. Values are never returned. */
+  import: (bundle: Record<string, unknown>, passphrase: string, apply: boolean, overwrite: boolean, signal?: AbortSignal) =>
+    api.post<KeyImportResult>('/api/settings/api-keys/import', { bundle, passphrase, apply, overwrite }, { signal }).then((r) => r.data),
+};
+
 export interface ScanProfile {
   name: string;
   display_name: string;

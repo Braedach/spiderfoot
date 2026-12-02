@@ -19,6 +19,12 @@ from .scan_state_map import (
 log = logging.getLogger("spiderfoot.scan_metadata_service")
 
 
+def _masked_config(config: dict[str, Any] | None) -> dict[str, Any]:
+    """A stored scan configuration with the value of every secret option replaced by a fixed mask (blank stays blank)."""
+    from spiderfoot.db.secret_options import is_secret_option
+    return {k: ("********" if (is_secret_option(k) and str(v or "").strip()) else v) for k, v in (config or {}).items()}
+
+
 class ScanMetadataService:
     """Manages scan metadata, notes, archives, and false-positive flags.
 
@@ -220,7 +226,8 @@ class ScanMetadataService:
 
         ret: dict[str, Any] = {
             "meta": [meta[1], meta[2], meta[3], started, finished, meta[6]],
-            "config": dbh.scanConfigGet(scan_id),
+            # Scans started before the secrets were left out of the stored copy still hold them: never send a value on
+            "config": _masked_config(dbh.scanConfigGet(scan_id)),
             "configdesc": {},
         }
 

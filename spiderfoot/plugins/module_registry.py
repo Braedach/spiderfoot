@@ -40,6 +40,7 @@ import importlib
 import importlib.util
 import logging
 import os
+import sys
 import threading
 import time
 from collections import defaultdict
@@ -346,7 +347,15 @@ class ModuleRegistry:
             raise ImportError(f"Cannot create import spec for {filepath}")
 
         module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        # A module that defines a dataclass under ``from __future__ import annotations`` looks itself up in sys.modules while
+        # it is being executed (sfp__ai_threat_intel failed to load with "'NoneType' object has no attribute '__dict__'").
+        _had = mod_name in sys.modules
+        sys.modules.setdefault(mod_name, module)
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            if not _had:
+                sys.modules.pop(mod_name, None)
 
         # Locate the plugin class
         mod_class = getattr(module, mod_name, None)
