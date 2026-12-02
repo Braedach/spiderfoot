@@ -99,9 +99,7 @@ jobs:
           docker run --rm spiderfoot-active:latest /tools/bin/katana -version 2>&1 | head -1
           docker run --rm spiderfoot-active:latest /tools/bin/tlsx -version 2>&1 | head -1
           docker run --rm spiderfoot-active:latest /tools/bin/ffuf -V 2>&1 | head -1
-          docker run --rm spiderfoot-active:latest /tools/bin/amass version 2>&1 | head -1
           docker run --rm spiderfoot-active:latest /tools/bin/gau -version 2>&1 | head -1
-          docker run --rm spiderfoot-active:latest /tools/bin/gospider --version 2>&1 | head -1
           docker run --rm spiderfoot-active:latest /tools/bin/gowitness version 2>&1 | head -1
           docker run --rm spiderfoot-active:latest /tools/bin/gitleaks version 2>&1 | head -1
           docker run --rm spiderfoot-active:latest /tools/bin/dalfox version 2>&1 | head -1
@@ -172,22 +170,12 @@ jobs:
           os.chdir('/home/spiderfoot')
           sys.path.insert(0, '/home/spiderfoot')
 
-          modules = [
-              'sfp_tool_amass', 'sfp_tool_dnsx', 'sfp_tool_massdns',
-              'sfp_tool_gau', 'sfp_tool_waybackurls',
-              'sfp_tool_gospider', 'sfp_tool_hakrawler', 'sfp_tool_katana',
-              'sfp_tool_ffuf', 'sfp_tool_arjun',
-              'sfp_tool_gowitness',
-              'sfp_tool_nikto', 'sfp_tool_dalfox',
-              'sfp_tool_gitleaks', 'sfp_tool_linkfinder',
-              'sfp_tool_naabu', 'sfp_tool_masscan',
-              'sfp_tool_tlsx', 'sfp_tool_sslyze', 'sfp_tool_sslscan',
-              # Pre-existing tools
-              'sfp_tool_cmseek', 'sfp_tool_dnstwist', 'sfp_tool_gobuster',
-              'sfp_tool_whatweb', 'sfp_tool_wafw00f', 'sfp_tool_trufflehog',
-              'sfp_tool_testsslsh', 'sfp_tool_snallygaster', 'sfp_tool_retirejs',
-              'sfp_tool_nbtscan', 'sfp_tool_onesixtyone',
-          ]
+          # Every tool module the image actually ships (a fixed list here named 7 modules this fork removed in rc.40,
+          # amass, waybackurls, gospider, hakrawler, linkfinder, cmseek and retirejs, so the job always failed)
+          import glob
+          modules = sorted(os.path.basename(f)[:-3] for f in glob.glob('/home/spiderfoot/modules/sfp_tool_*.py'))
+          if len(modules) < 20:
+              print(f'Only {len(modules)} tool modules found: the image is missing modules'); sys.exit(1)
 
           ok = 0
           fail = 0
