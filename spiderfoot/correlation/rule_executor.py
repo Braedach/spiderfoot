@@ -124,6 +124,10 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
             _test_schema = False
             dbh_lock = getattr(dbh, 'dbhLock', None)
             try:
+                # The simplified test schema has no such column on a real database: Postgres logged an ERROR for this probe
+                # for every rule at every scan end (190 per scan). Once it has failed, remember that and skip it.
+                if getattr(dbh, '_sf_simplified_schema', None) is False:
+                    raise RuntimeError("production schema (probe already failed once)")
                 if dbh_lock:
                     with dbh_lock:
                         dbh.dbh.execute(f"SELECT scan_id, type, data FROM tbl_scan_results WHERE scan_id = {ph} LIMIT 1", [scan_id])
@@ -138,8 +142,16 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
                 base_query = f"SELECT type, data, 'test_module' as module, 0 as created, 'ROOT' as source_event_hash FROM tbl_scan_results WHERE scan_id = {ph}"
                 query_params = [scan_id]
                 _test_schema = True
+                try:
+                    dbh._sf_simplified_schema = True
+                except Exception:
+                    pass
 
             except Exception as e:
+                try:
+                    dbh._sf_simplified_schema = False
+                except Exception:
+                    pass
                 # Rollback the failed test query (required for PostgreSQL)
                 try:
                     if hasattr(dbh, 'conn') and dbh.conn:

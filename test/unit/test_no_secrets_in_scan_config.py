@@ -61,3 +61,10 @@ def test_scrub_removes_old_secrets_and_keeps_the_rest():
     cur.execute("SELECT scan_instance_id, component, opt FROM tbl_scan_config ORDER BY 1, 2, 3")
     assert cur.fetchall() == [("S1", "GLOBAL", "_maxthreads"), ("S2", "sfp_a", "cacheperiod")]
     assert m.scanConfigScrubSecrets() == 0          # safe to run again
+
+
+def test_scan_options_endpoint_masks_secret_values():
+    from spiderfoot.scan.scan_metadata_service import _masked_config
+    out = _masked_config({"_maxthreads": "4", "sfp_a:api_key": "REAL-VALUE", "sfp_b:api_key": "", "_pgpassword": "pw"})
+    assert out == {"_maxthreads": "4", "sfp_a:api_key": "********", "sfp_b:api_key": "", "_pgpassword": "********"}
+    assert _masked_config(None) == {}
