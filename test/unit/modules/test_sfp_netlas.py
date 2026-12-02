@@ -1,105 +1,103 @@
-from __future__ import annotations
+"""sfp_netlas against the current Netlas Host Info API (GET https://app.netlas.io/api/host/<host>/, optional Bearer key).
 
-"""Tests for sfp_netlas module."""
+The module called https://api.netlas.io/v1/search, a host that no longer resolves (checked 2026-12-02). Response shapes
+below follow a live keyless answer for a public address and the vendor's API reference. No network.
+"""
+import json
 
-import unittest
-from unittest.mock import patch
+import pytest
+
 from modules.sfp_netlas import sfp_netlas
+from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib import SpiderFoot
-from spiderfoot.events.event import SpiderFootEvent
-from spiderfoot.target import SpiderFootTarget
-from test.unit.utils.test_module_base import TestModuleBase
-from test.unit.utils.test_helpers import safe_recursion
+
+KEY = "netlas-test-key-0123456789"
+HOST = {"ip": "203.0.113.5", "type": "ip", "ptr": ["host.example.net"], "organization": "Example Net",
+        "domains": [f"d{i}.example.org" for i in range(500)], "domains_count": 500,
+        "ports": [{"prot4": "tcp", "protocol": "https", "port": 443}, {"prot4": "udp", "protocol": "dns_udp", "port": 53},
+                  {"prot4": "tcp", "protocol": "https", "port": 443}],
+        "geo": {"country": "US", "city": "Exampleton", "location": {"lat": 37.7, "lon": -97.8}}}
 
 
-class TestModuleNetlas(TestModuleBase):
+def _mod(responses, **opts):
+    m = sfp_netlas()
+    m.setup(SpiderFoot({'_useragent': 'SpiderFoot', '_fetchtimeout': 5}), {})
+    m.opts.update({'_useragent': 'SpiderFoot', 'pause': 0, **opts})
+    m.calls, m.events, m.errors, m.infos = [], [], [], []
+    m.error, m.info = m.errors.append, m.infos.append
+    m.debug = lambda *a, **k: None
+    m.notifyListeners = m.events.append
+    seq = list(responses)
+    def fetch(url, **kw):
+        m.calls.append((url, kw))
+        code, body = seq.pop(0) if seq else (404, {})
+        return {'code': str(code), 'content': json.dumps(body), 'headers': {'Retry-After': '1'}}
+    m.fetch_url = fetch
+    return m
 
-    def setUp(self):
-        super().setUp()
-        self.default_options = {
-            '_debug': False,
-            '_useragent': 'SpiderFoot',
-            '_dnsserver': '',
-            '_fetchtimeout': 5,
-            '_internettlds': 'https://publicsuffix.org/list/effective_tld_names.dat',
-            '_internettlds_cache': 72,
-            '_genericusers': '',
-            '_socks1type': '',
-            '_socks2addr': '',
-            '_socks3port': '',
-            '_socks4user': '',
-            '_socks5pwd': '',
-        }
-        self.sf = SpiderFoot(self.default_options)
-        # Register event emitters if they exist
-        if hasattr(self, 'module'):
-            self.register_event_emitter(self.module)
 
-    def test_setup(self):
-        module = sfp_netlas()
-        module.setup(self.sf, dict())
-        self.assertIsInstance(module, sfp_netlas)
+def _ev(kind="IP_ADDRESS", data="203.0.113.5"):
+    return SpiderFootEvent(kind, data, "sfp_x", SpiderFootEvent("ROOT", data, "", None))
 
-    def test_watchedEvents(self):
-        module = sfp_netlas()
-        module.setup(self.sf, dict())
-        self.assertEqual(module.watchedEvents(), [
-                         "DOMAIN_NAME", "IP_ADDRESS", "IPV6_ADDRESS"])
 
-    @patch('modules.sfp_netlas.sfp_netlas.queryNetlas')
-    def test_handleEvent(self, mock_queryNetlas):
-        module = sfp_netlas()
-        module.setup(self.sf, dict())
+def test_current_endpoint_and_optional_bearer_key():
+    m = _mod([(200, HOST)])
+    m.handleEvent(_ev())
+    assert m.calls[0][0] == "https://app.netlas.io/api/host/203.0.113.5/"
+    assert "Authorization" not in m.calls[0][1]["headers"]          # keyless works (lower rate)
+    m2 = _mod([(200, HOST)], api_key=KEY)
+    m2.handleEvent(_ev())
+    assert m2.calls[0][1]["headers"]["Authorization"] == f"Bearer {KEY}"
 
-        target_value = 'example.com'
-        target_type = 'INTERNET_NAME'
-        target = SpiderFootTarget(target_value, target_type)
-        module.setTarget(target)
 
-        event_type = 'ROOT'
-        event_data = 'example data'
-        event_module = ''
-        source_event = ''
-        evt = SpiderFootEvent(event_type, event_data,
-                              event_module, source_event)
+def test_ports_location_and_a_trimmed_raw_record():
+    m = _mod([(200, HOST)])
+    m.handleEvent(_ev())
+    by = {}
+    for e in m.events:
+        by.setdefault(e.eventType, []).append(e.data)
+    assert by["TCP_PORT_OPEN"] == ["203.0.113.5:443"] and by["UDP_PORT_OPEN"] == ["203.0.113.5:53"]
+    assert by["GEOINFO"] == ["Exampleton, US"] and by["PHYSICAL_COORDINATES"] == ["37.7, -97.8"]
+    raw = json.loads(by["RAW_RIR_DATA"][0])
+    assert "domains" not in raw and len(raw["domains_sample"]) == 20 and raw["domains_count"] == 500
 
-        mock_queryNetlas.return_value = None
-        result = module.handleEvent(evt)
-        self.assertIsNone(result)
 
-        mock_queryNetlas.return_value = {'geoinfo': 'example geoinfo'}
-        result = module.handleEvent(evt)
-        self.assertIsNone(result)
-        self.assertEqual(len(module.sf.events), 1)
-        self.assertEqual(module.sf.events[0].eventType, 'GEOINFO')
-        self.assertEqual(module.sf.events[0].data, 'example geoinfo')
+def test_a_domain_gets_the_record_but_no_port_events():
+    m = _mod([(200, {"type": "domain", "domain": "example.org", "ports": [{"prot4": "tcp", "port": 443}]})])
+    m.handleEvent(_ev("DOMAIN_NAME", "example.org"))
+    assert [e.eventType for e in m.events] == ["RAW_RIR_DATA"]
 
-    def tearDown(self):
-        """Clean up after each test."""
-        super().tearDown()
 
-    def test_handleEvent(self):
-        """
-        Test handleEvent(self, event)
-        """
-        sf = SpiderFoot(self.default_options)
-        module = sfp_netlas()
-        module.setup(sf, dict())
+def test_no_data_is_quiet_and_not_an_error():
+    m = _mod([(404, {"detail": "not found"})])
+    m.handleEvent(_ev())
+    assert m.events == [] and m.errors == [] and not m.errorState
 
-        def new_notifyListeners(self, event):
-            expected = 'MALICIOUS_INTERNET_NAME'
-            if str(event.eventType) != expected:
-                raise Exception(f"Received event {event.eventType}, expected {expected}")
 
-        module.notifyListeners = new_notifyListeners.__get__(module, module.__class__)
+@pytest.mark.parametrize("code", [401, 403, 500])
+def test_refusals_are_one_clear_error_and_stop(code):
+    m = _mod([(code, {}), (200, HOST)], api_key=KEY)
+    m.handleEvent(_ev())
+    m.handleEvent(_ev(data="203.0.113.6"))
+    assert len(m.calls) == 1 and m.errorState and len(m.errors) == 1 and KEY not in m.errors[0]
 
-        event_type = 'ROOT'
-        event_data = 'van1shland.io'
-        event_module = ''
-        source_event = ''
 
-        evt = SpiderFootEvent(event_type, event_data, event_module, source_event)
+def test_rate_limit_waits_for_retry_after_once(monkeypatch):
+    import modules.sfp_netlas as mod
+    waits = []
+    monkeypatch.setattr(mod.time, "sleep", lambda s: waits.append(s))
+    m = _mod([(429, {}), (200, HOST)])
+    m.handleEvent(_ev())
+    assert len(m.calls) == 2 and 1 in waits and not m.errorState
 
-        result = module.handleEvent(evt)
 
-        self.assertIsNone(result)
+def test_per_scan_lookup_limit():
+    m = _mod([(404, {})] * 5, max_hosts=2)
+    for i in range(4):
+        m.handleEvent(_ev(data=f"203.0.113.{i}"))
+    assert len(m.calls) == 2 and len(m.infos) == 1
+
+
+def test_options_match_and_no_key_needed():
+    assert set(sfp_netlas.opts) == set(sfp_netlas.optdescs)
+    assert "apikey" not in sfp_netlas.meta["flags"]

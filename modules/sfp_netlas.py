@@ -1,247 +1,182 @@
-# -*- coding: utf-8 -*-
-# -------------------------------------------------------------------------------
-# Name:        sfp_netlas
-# Purpose:     Search Netlas API for domain, IP address, and other information.
-#
-# Author:      Your Name <your.email@example.com>
-# Copyright:   (c) Your Name
-# Licence:     MIT
-# -------------------------------------------------------------------------------
-
 from __future__ import annotations
 
 """SpiderFoot plug-in module: netlas."""
 
+# -------------------------------------------------------------------------------
+# Name:        sfp_netlas
+# Purpose:     What Netlas's own internet-wide scans saw on an IP address (open ports, services, reverse DNS,
+#              location, network owner), from the Netlas Host Info API.
+# Licence:     MIT
+# -------------------------------------------------------------------------------
+
 import json
 import time
-import urllib
+import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
 class sfp_netlas(SpiderFootAsyncPlugin):
-    """SpiderFoot plug-in for searching Netlas API for domain, IP address, and
-    other information.
-
-    This class is responsible for querying Netlas API to retrieve
-    information about domains, IP addresses, and other related data.
-    """
+    """Open ports, services and ownership of an IP address from Netlas's scans (passive: Netlas, not this server,
+    contacted the host)."""
 
     meta = {
         "name": "Netlas",
-        "summary": "Look up domain and IP address information from Netlas API.",
-        "flags": ["apikey"],
+        "summary": "What Netlas's internet-wide scans saw on an IP address or domain: open ports and services, reverse "
+                   "DNS, location and network owner. Passive: the data comes from Netlas, the target is not contacted. "
+                   "Works without a key at a low rate; a free key raises the limits.",
+        "flags": [],
         "useCases": ["Passive", "Footprint", "Investigate"],
         "categories": ["Search Engines"],
         "dataSource": {
             "website": "https://netlas.io/",
             "model": "FREE_NOAUTH_LIMITED",
             "references": [
-                "https://netlas.io/",
+                "https://docs.netlas.io/api-reference/",
             ],
             "apiKeyInstructions": [
-                "Visit https://netlas.io/signup",
-                "Register a free account",
-                "Visit https://netlas.io/api/",
-                "Your API Key will be listed under 'API Key'.",
+                "Register a free account at https://app.netlas.io/",
+                "Open the profile page from the top-right menu: the API key is shown there",
+                "Paste it into this module's API key setting (optional: the module also works without one, slower)",
             ],
             "favIcon": "https://netlas.io/favicon.ico",
-            "logo": "https://netlas.io/logo.png",
-            "description": "Netlas provides powerful APIs to help you enrich any user experience or automate any workflow.",
+            "logo": "https://netlas.io/favicon.ico",
+            "description": "Netlas scans the internet and indexes what each address and domain answers: ports, "
+                           "protocols, software, certificates, DNS and WHOIS.",
         },
     }
 
-    # Default options
     opts = {
         "api_key": "",
+        "max_hosts": 50,
+        "pause": 1,
     }
 
-    # Option descriptions
     optdescs = {
-        "api_key": "Netlas API key.",
+        "api_key": "Netlas API key (optional; sent as a Bearer token). Without one Netlas answers at a lower rate.",
+        "max_hosts": "Most addresses and domains to look up in one scan. 0 = no limit.",
+        "pause": "Seconds to wait between requests (Netlas allows 60 a minute).",
     }
+
+    API = "https://app.netlas.io/api/host/"
 
     results = None
     errorState = False
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
-        """Set up the module with user options.
-
-        Args:
-            sfc: SpiderFoot instance
-            userOpts (dict): User options
-        """
+        """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
-    def watchedEvents(self) -> list:
-        """Define the events this module is interested in for input.
+        self._lookups = 0
+        self._limit_noted = False
 
-        Returns:
-            list: List of event types
-        """
-        return ["DOMAIN_NAME", "IP_ADDRESS", "IPV6_ADDRESS"]
+    def watchedEvents(self) -> list:
+        """Return the list of events this module watches."""
+        return ["IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME"]
 
     def producedEvents(self) -> list:
-        """Define the events this module produces.
+        """Return the list of events this module produces."""
+        return ["RAW_RIR_DATA", "TCP_PORT_OPEN", "UDP_PORT_OPEN", "GEOINFO", "PHYSICAL_COORDINATES"]
 
-        Returns:
-            list: List of event types
-        """
-        return ["RAW_RIR_DATA", "GEOINFO", "PHYSICAL_COORDINATES", "PROVIDER_TELCO"]
+    def _stop(self, message: str) -> None:
+        self.error(message + " Nothing more is looked up with Netlas in this scan.")
+        self.errorState = True
 
-    def queryNetlas(self, qry: str, qryType: str) -> dict | None:
-        """Query Netlas API for information.
-
-        Args:
-            qry (str): Query string
-            qryType (str): Query type (domain, ip, etc.)
-
-        Returns:
-            dict: Response data
-        """
-        api_key = self.opts["api_key"]
-        if not api_key:
+    def query(self, host: str) -> dict | None:
+        """Host Info for one address or domain, or None (no data, or a failure that has been reported)."""
+        limit = int(self.opts.get("max_hosts", 50) or 0)
+        if limit and self._lookups >= limit:
+            if not self._limit_noted:
+                self._limit_noted = True
+                self.info(f"Netlas: the limit of {limit} lookups for this scan is reached (option max_hosts).")
             return None
+        self._lookups += 1
+        headers = {"Accept": "application/json"}
+        key = str(self.opts.get("api_key") or "").strip()
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
+        url = self.API + urllib.parse.quote(host, safe="") + "/"
 
-        params = urllib.parse.urlencode(
-            {
-                "api_key": api_key,
-                "query": qry.encode("raw_unicode_escape").decode(
-                    "ascii", errors="replace"
-                ),
-                "type": qryType,
-            }
-        )
+        res = None
+        for attempt in range(2):
+            res = self.fetch_url(url, headers=headers, timeout=30, useragent=self.opts.get("_useragent", "SpiderFoot"))
+            if str(res.get("code")) == "429" and attempt == 0:
+                try:
+                    hdrs = {str(k).lower(): v for k, v in (res.get("headers") or {}).items()}
+                    wait = min(int(hdrs.get("retry-after", 10)), 60)
+                except (TypeError, ValueError):
+                    wait = 10
+                time.sleep(wait)
+                continue
+            break
+        time.sleep(float(self.opts.get("pause", 1) or 0))
 
-        res = self.fetch_url(
-            f"https://api.netlas.io/v1/search?{params}",
-            useragent=self.opts["_useragent"],
-        )
-
-        time.sleep(1)
-
-        if not res:
-            self.debug("No response from Netlas API endpoint")
+        code = str(res.get("code"))
+        if code == "200":
+            try:
+                data = json.loads(res.get("content") or "")
+            except ValueError:
+                self._stop("Netlas answered with something that is not JSON.")
+                return None
+            return data if isinstance(data, dict) else None
+        if code in ("404", "204"):
+            self.debug(f"Netlas has no data for {host}")
             return None
-
-        return self.parseApiResponse(res)
-
-    def parseApiResponse(self, res: dict) -> dict | None:
-        """Parse the API response from Netlas.
-
-        Args:
-            res (dict): API response
-
-        Returns:
-            dict or None: Parsed response data or None on error
-        """
-        if not res:
-            self.error("No response from Netlas API.")
-            self.errorState = True
+        if code in ("401", "403"):
+            self._stop(f"Netlas refused the request (HTTP {code}): check the API key, or remove it to use the "
+                       "keyless limit.")
             return None
-
-        code = res.get("code")
         if code == "429":
-            self.error("You are being rate-limited by Netlas API.")
-            self.errorState = True
+            self._stop("Netlas is rate-limiting this server even after waiting.")
             return None
-        elif code == "401":
-            self.error("Unauthorized. Invalid Netlas API key.")
-            self.errorState = True
-            return None
-        elif code == "422":
-            self.error("Usage quota reached. Insufficient API credit.")
-            self.errorState = True
-            return None
-        elif code in ("500", "502", "503"):
-            self.error("Netlas API service is unavailable")
-            self.errorState = True
-            return None
-        elif code == "204":
-            self.debug("No response data for target")
-            return None
-        elif code != "200":
-            self.error(f"Unexpected reply from Netlas API: {code}")
-            self.errorState = True
-            return None
-
-        if res.get("content") is None:
-            return None
-
-        try:
-            return json.loads(res["content"])
-        except Exception as e:
-            self.error(f"Error processing JSON response: {e}")
-            self.errorState = True
+        self._stop(f"Netlas answered HTTP {code}.")
         return None
 
-    def handleEvent(self, event: SpiderFootEvent) -> None:
-        """Handle events sent to this module.
+    @staticmethod
+    def _summary(data: dict) -> dict:
+        """The record without its biggest lists (an address can carry tens of thousands of co-hosted domains)."""
+        out = {k: v for k, v in data.items() if k not in ("domains", "related_domains", "source")}
+        for k in ("domains", "related_domains"):
+            if isinstance(data.get(k), list):
+                out[k + "_sample"] = data[k][:20]
+        return out
 
-        Args:
-            event: SpiderFoot event
-        """
+    def handleEvent(self, event: SpiderFootEvent) -> None:
+        """Handle an event received by this module."""
         if self.errorState:
             return
-
-        eventName = event.eventType
-        srcModuleName = event.module
-        eventData = event.data
-
-        self.debug(f"Received event, {eventName}, from {srcModuleName}")
-
-        if self.opts["api_key"] == "":
-            self.error(
-                f"You enabled {self.__class__.__name__} but did not set any API keys!"
-            )
-            self.errorState = True
+        host = str(event.data or "").strip()
+        if not host or host in self.results:
             return
+        self.results[host] = True
 
-        if eventData in self.results:
-            self.debug(f"Skipping {eventData}, already checked.")
+        data = self.query(host)
+        if not data:
             return
+        name = self.__class__.__name__
+        self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", json.dumps(self._summary(data), default=str), name, event))
 
-        self.results[eventData] = True
-        emitted = set()
-        def emit(evt_type: str, data: str) -> None:
-            """Emit."""
-            key = (evt_type, str(data))
-            if key in emitted:
-                return
-            emitted.add(key)
-            e = SpiderFootEvent(evt_type, data, self.__class__.__name__, event)
-            self.notifyListeners(e)
+        if event.eventType in ("IP_ADDRESS", "IPV6_ADDRESS"):
+            seen = set()
+            for p in data.get("ports") or []:
+                if not isinstance(p, dict) or not p.get("port"):
+                    continue
+                proto = str(p.get("prot4") or "tcp").lower()
+                etype = "UDP_PORT_OPEN" if proto == "udp" else "TCP_PORT_OPEN"
+                value = f"{host}:{p['port']}"
+                if (etype, value) in seen:
+                    continue
+                seen.add((etype, value))
+                self.notifyListeners(SpiderFootEvent(etype, value, name, event))
 
-        if eventName not in self.watchedEvents():
-            return
-
-        if eventName == "DOMAIN_NAME":
-            data = self.queryNetlas(eventData, "domain")
-            # Always emit RAW_RIR_DATA, even if data is None
-            emit("RAW_RIR_DATA", str(data))
-            if not data:
-                return
-            geoinfo = data.get("geoinfo")
-            if geoinfo:
-                emit("GEOINFO", geoinfo)
-
-        elif eventName in ["IP_ADDRESS", "IPV6_ADDRESS"]:
-            data = self.queryNetlas(eventData, "ip")
-            emit("RAW_RIR_DATA", str(data))
-            if not data:
-                return
-            geoinfo = data.get("geoinfo")
-            if geoinfo:
-                emit("GEOINFO", geoinfo)
-            latitude = data.get("latitude")
-            longitude = data.get("longitude")
-            if latitude and longitude:
-                emit(
-                    "PHYSICAL_COORDINATES",
-                    f"{latitude}, {longitude}"
-                )
-
+        geo = data.get("geo") if isinstance(data.get("geo"), dict) else {}
+        place = ", ".join(str(x) for x in (geo.get("city"), geo.get("country")) if x)
+        if place:
+            self.notifyListeners(SpiderFootEvent("GEOINFO", place, name, event))
+        loc = geo.get("location") if isinstance(geo.get("location"), dict) else {}
+        if loc.get("lat") is not None and loc.get("lon") is not None:
+            self.notifyListeners(SpiderFootEvent("PHYSICAL_COORDINATES", f"{loc['lat']}, {loc['lon']}", name, event))
 
 # End of sfp_netlas class
