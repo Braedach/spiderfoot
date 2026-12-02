@@ -215,7 +215,7 @@ def _profile_to_dict(p, all_modules: dict, configured: set[str] | None = None) -
     (keyed) modules whose credentials are saved.
     """
     resolved = p.resolve_modules(all_modules, configured)
-    optional = [m for m in p.optional_modules if m in all_modules]
+    optional = p.optional_candidates(all_modules)
     return {
         "name": p.name,
         "display_name": p.display_name,

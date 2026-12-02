@@ -138,7 +138,12 @@ class sfp_stevenblack_hosts(SpiderFootAsyncPlugin):
                 continue
             if line.startswith('#'):
                 continue
-            host = line.strip().split(" ")[1]
+            # "0.0.0.0 host" (spaces or tabs). A blank or whitespace-only line, or one with no host, used to raise
+            # IndexError and lose the whole list, so every name of the scan went unchecked.
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            host = parts[1]
             # Note: Validation with sf.validHost() is too slow to use here
             # if not self.sf.validHost(host, self.opts['_internettlds']):
             #    continue

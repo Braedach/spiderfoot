@@ -15,6 +15,7 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import ipaddress
 import json
 import time
 
@@ -233,6 +234,11 @@ class sfp_whois(SpiderFootAsyncPlugin):
                 return
 
             ip = netblock[0]
+            # A private, loopback, link-local or reserved range has no public registration (RFC 1918 and the like):
+            # say so plainly instead of logging two errors for every internal scan.
+            if not ipaddress.ip_network(str(netblock.cidr)).is_global:
+                self.info(f"No public WHOIS for {eventData}: it is a private or reserved range")
+                return
             self.debug(f"Sending RDAP query for IP address: {ip}")
 
             try:
