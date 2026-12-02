@@ -1,32 +1,57 @@
 # AI report, search indexing and scan progress
 
-Added in rc.52. Settings are in [`deploy/REFERENCE.md`](../deploy/REFERENCE.md#ai-report-and-search-indexing).
+Settings for all of this are in [`deploy/REFERENCE.md`](../deploy/REFERENCE.md#ai-report-and-search-indexing).
 
 ## The AI report
 
-Press **Generate AI Report** on a scan's AI Report tab. The report is written from the scan's own events and correlations in the database, so it
-works on any finished scan without rescanning.
+Press **Generate AI Report** on a scan's AI Report tab. The report is written from the scan's own events and correlations in
+the database, so it works on any finished scan without rescanning.
 
-- It runs as a background job. The page shows the steps (reading the scan's events, preparing the context, writing the report, formatting), the time
-  spent, and a clear message if it fails. You can leave the page; a refresh picks the job up again.
-- It reads a *digest* of the whole scan: exact counts for every event type and module, the target's own findings, related context, correlations
-  (highest risk first, with their risk and size), what went wrong during the scan, and what was not tested. When a type has more than 200
-  findings, 200 are listed, confirmed-first and spread across hosts, and the report says how many findings each host has. Everything is also in the appendix.
-- The digest is limited to 900,000 characters (`SF_REPORT_DIGEST_MAX_CHARS`). The account-confidence list can take at most a fifth of it, so it
-  cannot crowd out the findings. What does not fit is counted in the report.
-- Expect about three minutes for a scan of 40,000 events. The AI service gives up after ten.
-- The model and key are set on the **AI Connections** page. The report sends the digest text to that provider (Ollama keeps it on your network).
+- It runs as a background job. The page shows the steps (reading the events, preparing the context, writing, formatting),
+  the time spent, and a clear message if it fails. You can leave the page; a refresh picks the job up again.
+- It reads a **digest** of the whole scan: exact counts for every event type and module, the target's own findings, related
+  context, correlations (highest risk first), what went wrong during the scan and what was not tested. When a type has more
+  than 200 findings, 200 are listed (confirmed first, spread across hosts) and the report says how many there were.
+- The digest is limited to 900,000 characters (`SF_REPORT_DIGEST_MAX_CHARS`); the account-confidence list may take at most a
+  fifth of it. What does not fit is counted in the report.
+- Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.
+- The report covers what the scan stored. A module that could not check something says so in the scan log, and the digest
+  includes "what was not tested", so the report should not claim that a source was consulted when it was not.
+
+## Choosing the AI provider
+
+The provider, its key and its model are set on the **AI Connections** page, never in the environment. Only one provider is
+active at a time and there is no automatic fallback to another.
+
+| Provider | Where the digest goes | Tested here |
+|---|---|---|
+| Anthropic | Anthropic's API (a third party) | **yes**, the provider used so far |
+| OpenAI, DeepSeek | the provider's API (a third party) | not yet |
+| Ollama | your own machine or network: nothing leaves | **not yet** (on the list) |
+| Mock | nowhere: canned text, for tests only | test only |
+
+Keys are stored encrypted with the deployment's `SF_JWT_SECRET_KEY`; if that secret changes, saved keys can no longer be
+read and must be entered again.
+
+**Usage limits.** A large scan produces a large digest, and a report can use a lot of a provider's quota or hit a usage cap.
+Ways to reduce it, in order: choose a smaller model for the provider; lower `SF_REPORT_DIGEST_MAX_CHARS`; or run Ollama
+locally, where there is no quota (the model's context size then limits how much of a big scan it can read). Comparing the
+providers on the same scan (time, tokens, quality) is planned.
 
 ## Searching a scan
 
-Finished scans are indexed for search in the background by the AI service: one at a time, at low priority, starting a minute after it starts and
-then every two minutes, for scans that finished in the last 14 days. Searching a scan that is not indexed yet (`POST /api/rag/search` with a
-`scan_id`) starts its indexing ahead of the queue and answers `202` with `indexed`, `total` and `percent`; try again when it says done.
-`GET /api/rag/index/{scan_id}` shows the progress.
+Finished scans are indexed for search in the background by the AI service (`sf-agents`): one at a time, at low priority,
+for scans that finished in the last 14 days. Searching a scan that is not indexed yet (`POST /api/rag/search` with a
+`scan_id`) starts its indexing first and answers `202` with the progress; `GET /api/rag/index/{scan_id}` shows it too.
+
+- **The report does not depend on the index.** It is written from the digest. The index is only for search.
+- Embeddings are made locally (`fastembed`, a small model downloaded once into the shared cache folder; no key needed).
+  Nothing leaves the stack for indexing. Indexing and searching must use the same embedding model, so changing it means
+  re-indexing earlier scans.
 
 ## Scan progress
 
-The scan page shows, under the percentage bar, which modules are working now (with their own progress line where they have one, for example "55 of
-118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result, with a plain note after ten quiet
-minutes. **The bar is not time remaining**: it is the share of modules that have produced a result, so it sits near its top while slow tools and lookups
+The scan page shows which modules are working now (with their own progress line where they have one, for example "55 of
+118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result. **The bar is
+not time remaining**: it is the share of modules that have produced a result, so it sits near its top while slow tools
 finish. There is no estimate of the time left; for an event-driven scan there is no honest one.
