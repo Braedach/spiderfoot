@@ -29,7 +29,7 @@ class sfp_intfiles(SpiderFootAsyncPlugin):
         'name': "Interesting File Finder",
         'summary': "Identifies files of interest linked from the target's website, e.g. office documents and zip files, and checks that the server really serves each one before reporting it.",
         'flags': [],
-        'useCases': ["Footprint", "Passive"],
+        'useCases': ["Footprint"],
         'categories': ["Crawling and Scanning"]
     }
 

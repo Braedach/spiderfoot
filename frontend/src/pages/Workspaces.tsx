@@ -6,7 +6,7 @@ import WorkspaceReportCard from '../components/workspace/WorkspaceReportCard';
 import WorkspaceIaCTab from '../components/workspace/WorkspaceIaCTab';
 import { Briefcase, Plus, Trash2, Target, Copy, CheckCircle2, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
 import { useState } from 'react';
-import { StatusBadge, Toast, Tabs, ConfirmDialog, ModalShell, type ToastType } from '../components/ui';
+import { StatusBadge, Toast, Tabs, ConfirmDialog, ModalShell, InfoNote, type ToastType } from '../components/ui';
 import { Link } from 'react-router-dom';
 
 type WorkspaceTab = 'overview' | 'targets' | 'scans' | 'correlations' | 'geomap' | 'iac' | 'report';
@@ -126,6 +126,13 @@ export default function WorkspacesPage() {
           <Plus className="h-4 w-4" /> New Workspace
         </button>
       </div>
+
+      <InfoNote className="mb-6" title="Workspaces are being reviewed">
+        <p>A workspace groups the targets and scans of one investigation (a client, a person, your own network) so they can
+          be summarised, searched and reported on together. You can create workspaces, add targets and add finished scans.</p>
+        <p>Launching scans from a workspace is not available yet: start each scan from New Scan, then add it here. See
+          docs/workspaces.md for examples and the plan.</p>
+      </InfoNote>
 
       {/* Create Dialog */}
       {showCreate && (
@@ -256,7 +263,7 @@ export default function WorkspacesPage() {
                     }
                     const mods: string[] = [];
                     multiScanMutation.mutate(mods);
-                  }} disabled={targetList.length === 0 || multiScanMutation.isPending}>
+                  }} disabled title="Not available yet: start scans from New Scan and add them to the workspace">
                     <Radar className="h-3.5 w-3.5" /> {multiScanMutation.isPending ? 'Launching...' : 'Launch Scan'}
                   </button>
                 </div>

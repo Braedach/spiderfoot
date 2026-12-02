@@ -17,7 +17,7 @@ import { moduleCredentialStatus } from '../lib/settingsMeta';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
-/* By Use Case: what you are searching for. Each search runs the profile built for that kind of target (the server
+/* By Search Type (was "By Use Case"): what you are searching for. Each search runs the profile built for that kind of target (the server
  * decides which, see GET /api/search-types); "All Modules" is every reliable module. The old Quick Scan, Footprint,
  * Investigate and Passive use cases are profiles now (quick-recon, full-footprint, investigate, passive-only) and live
  * on the By Profile tab: they ignored what was being searched for. */
@@ -391,9 +391,18 @@ export default function NewScanPage() {
           <p>Modules that need an API key are skipped for that service until a key is saved on the Modules page.</p>
         </InfoNote>
 
+        <InfoNote className="mb-4" title="Network filtering changes results">
+          <p>An IDS/IPS, firewall, ad blocker or DNS filter on the network this server uses can block the lookups and
+            requests a scan makes. A blocked service looks the same as one that found nothing, so results go missing
+            without an error. For example, a DNS filter that blocks <code>googletagmanager.com</code> or{' '}
+            <code>api.ipstack.com</code> silently stops the Google Tag Manager and ipstack modules.</p>
+          <p>An IDS/IPS can also block or slow the active modules (port scans, web probes) part way through a scan. Allow
+            the services you rely on, or scan from a network without filtering.</p>
+        </InfoNote>
+
         <Tabs<TabKey>
           tabs={[
-            { key: 'usecase', label: 'By Use Case', icon: Zap },
+            { key: 'usecase', label: 'By Search Type', icon: Zap },
             { key: 'profile', label: 'By Profile', icon: Layers },
             { key: 'data', label: 'By Required Data', icon: FileText },
             { key: 'module', label: 'By Module', icon: ShieldCheck, count: tab === 'module' ? selectedModules.size : undefined },
@@ -493,7 +502,7 @@ export default function NewScanPage() {
             </div>
           )}
 
-          {/* By Use Case: what you are searching for */}
+          {/* By Search Type (was "By Use Case"): what you are searching for */}
           {tab === 'usecase' && (
             <div className="animate-fade-in">
               <p className="text-sm text-dark-400 mb-3">
