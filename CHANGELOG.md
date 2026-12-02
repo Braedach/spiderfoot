@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.62: interface wording that was wrong)
+
+### Fixed
+- **The scope note on New Scan claimed more than the scope guard does.** It said active modules "only act on the target itself" and that other hosts are "never probed". The guard has been in log-only mode since it was built (it records what it would block and does not stop it; only the active-testing profiles enforce it), and one IP scan, rerun with the wrong options, probed about 98 other hosts. The note now says so.
+- **Stale "Data Source Credentials" wording.** That page was folded into Modules; the Access Tokens page, the Documentation page, and two "needs an API key" tooltips still sent people to it. They now point at the Modules page.
+- **An IP address was called "a name that resolves"** in the online hint on New Scan. It now says it is a valid IP address.
+- **The Failed tile on the Dashboard and Scans pages counted aborted scans** without saying so. It now reads "Failed or aborted".
+
 ## Unreleased (rc.58: Spamhaus through a public resolver)
 
 ### Fixed

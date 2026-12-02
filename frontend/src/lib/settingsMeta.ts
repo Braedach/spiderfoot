@@ -1,5 +1,5 @@
 /**
- * Shared metadata for the Settings / Data Source Credentials pages.
+ * Shared metadata for the Settings and Modules pages.
  *
  * Two independent concerns live here:
  *  - Credential detection: which module/global option keys hold a

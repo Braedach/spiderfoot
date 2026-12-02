@@ -298,7 +298,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'API key configuration',
-        content: `Many modules require API keys for third-party services. Configure these on the **Data Source Credentials** page (not Settings > Access Tokens — those are SpiderFoot's own API tokens, a separate thing).\n\nCommon services requiring keys:\n- Shodan, Censys (infrastructure search)\n- VirusTotal (malware/threat intelligence)\n- Have I Been Pwned (breach data)\n- SecurityTrails (DNS history)\n- Hunter.io (email discovery)\n\nModules degrade gracefully if no API key is provided — they simply skip their lookups.`,
+        content: `Many modules require API keys for third-party services. Open **Modules**, expand the module and enter the key in its API key box (not Access Tokens — those are SpiderFoot's own API tokens, a separate thing). **Export keys** and **Import keys** on the Modules page move all of them between installs in one encrypted file.\n\nCommon services requiring keys:\n- Shodan, Censys (infrastructure search)\n- VirusTotal (malware/threat intelligence)\n- Have I Been Pwned (breach data)\n- SecurityTrails (DNS history)\n- Hunter.io (email discovery)\n\nModules degrade gracefully if no API key is provided — they simply skip their lookups.`,
       },
       {
         title: 'Module dependencies',
@@ -348,7 +348,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Access token management',
-        content: `Access tokens provide programmatic access to SpiderFoot's own REST API — distinct from the third-party API keys scan modules need (see Data Source Credentials for those):\n\n1. Navigate to **Access Tokens**\n2. Click "Generate Token"\n3. Set permissions and expiration\n4. Store the token securely — it's shown only once\n\nUse the token in requests via the \`Authorization: Bearer <token>\` header. Tokens can be revoked at any time from the Access Tokens page.`,
+        content: `Access tokens provide programmatic access to SpiderFoot's own REST API — distinct from the third-party API keys scan modules need (those are set on the Modules page):\n\n1. Navigate to **Access Tokens**\n2. Click "Generate Token"\n3. Set permissions and expiration\n4. Store the token securely — it's shown only once\n\nUse the token in requests via the \`Authorization: Bearer <token>\` header. Tokens can be revoked at any time from the Access Tokens page.`,
       },
       {
         title: 'Audit log review and compliance',
