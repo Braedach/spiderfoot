@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: cross-spawn)
+
+### Security
+- **cross-spawn 7.0.6 to 7.1.2 in the frontend's development tools** (Dependabot alert 263, critical: command injection on Windows when spawning batch files). It came in through the API client generator (`@hey-api/openapi-ts`, which pins 7.0.6) and eslint; neither is part of the frontend image, and builds run on Linux. Forced with an npm override; `npm audit` now finds 0 vulnerabilities including development packages, and the generator still runs.
+
 ## Unreleased (rc.61: workspaces under review)
 
 ### Fixed
