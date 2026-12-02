@@ -1,6 +1,6 @@
 # Inside and outside: plan for testing a network from both views
 
-Status: **proposed**, second version (2026-12-02). The first version was rejected because it threw intelligence away. Nothing
+Status: **proposed**, second version (2026-12-02), with the owner's three decisions recorded below. The first version was rejected because it threw intelligence away. Nothing
 here is built.
 
 ## The aim
@@ -28,7 +28,8 @@ Both views keep the full intelligence the scanner can gather. Nothing is dropped
 
 - **Detected automatically** on New Scan when the target is a private address or range; the page says so.
 - **Full active coverage**, read-only, built on the Network Service Test profile: ports and versions (`nmap`, `naabu`),
-  NetBIOS, SNMP, TLS (`tlsx`, `sslscan`, `sslyze`, `testssl.sh`), web (`httpx`, `whatweb`, `wafw00f`, `nikto`, `nuclei`
+  NetBIOS, SNMP (including a read-only check of the default community strings `public` and `private`, owner's decision),
+  TLS (`tlsx`, `sslscan`, `sslyze`, `testssl.sh`), web (`httpx`, `whatweb`, `wafw00f`, `nikto`, `nuclei`
   detection-only), internal reverse DNS.
 - **Full enrichment of everything public it discovers:** the network's public egress address, domains and names found in
   certificates, banners and web pages, software versions (CVE matching through public advisory feeds). These go through the
@@ -37,7 +38,11 @@ Both views keep the full intelligence the scanner can gather. Nothing is dropped
   know anything about it. This is the only lookup that is left out, and the report says so.
 - **Authorisation required** (as for Web Application Test): the scan does not start until the person confirms they are
   authorised to test the network; stored with the scan; a rerun asks again.
-- **Scope guard enforced** to the given address or range, with a default cap of a /24 (larger only with an explicit option).
+- **Scope guard enforced** to the given address or range, with a default cap of a **/16** (owner's decision: most networks
+  use VLANs), changeable in the scan options.
+- **Discovery first, then depth:** a /16 is 65,536 addresses, so the scan first finds which addresses answer (a fast host
+  discovery sweep) and runs the deep checks (versions, TLS, web, nuclei) only on live hosts. A per-scan live-host limit and a
+  visible estimate of the run time keep a large range from running for days unnoticed.
 - **Warnings:** IDS/IPS and endpoint protection will notice and may block (the New Scan filtering note applies); a reachable
   device is not authorised just because it is reachable.
 
@@ -80,12 +85,14 @@ Nessus), Active Directory analysis, password auditing or exploitation; the repor
 1. **Label the view.** Every active result records whether it came from inside or outside; private addresses from a public
    scan become a labelled finding. No change to what is collected.
 2. **Internal mode:** detection on New Scan, the profile, authorisation, the enforced range scope with the /24 cap.
-3. **Outside vantage point:** the proxy option first (cheap), then the remote scanner if the owner wants it.
+3. **Outside vantage point: both options** (owner's decision), each with its own setup guide: the proxy option first
+   (cheap, web and TLS only), then the remote scanner (true external view for every tool). The guides cover what each
+   option sees and misses, the cost, how to secure the remote worker, and how to tell from the report which view a result
+   came from.
 4. **The comparison report.**
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-02)
 
-1. Range cap: /24 by default, larger only with an explicit option?
-2. Outside vantage point: a remote scanner on a small cloud server, the proxy option only, or both?
-3. SNMP default-community check (`public`/`private`, read-only) in internal mode: include it? It is a login attempt in a
-   narrow sense.
+1. **Range cap: /16 by default**, changeable per scan (most networks use VLANs).
+2. **Outside vantage point: both** the proxy and the remote scanner, each with documentation.
+3. **SNMP default-community check: included** in internal mode, read-only.
