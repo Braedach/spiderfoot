@@ -3,7 +3,7 @@
 - A module that contacts the hosts in its events (scope_policy.ACTIVE_MODULES) must not carry the "Passive" use case,
   or "Passive Only" runs it. sfp_cloudfront and sfp_intfiles did.
 - A profile that runs invasive modules must require the authorisation confirmation and enforce the scope guard, unless
-  it is listed below as waiting for the owner's decision (so it cannot be forgotten).
+  the owner has accepted it (listed below).
 """
 import glob
 import importlib
@@ -14,9 +14,10 @@ import pytest
 from spiderfoot.scan.scan_profile import get_profile_manager
 from spiderfoot.scan.scope_policy import ACTIVE_MODULES
 
-# Profiles that run invasive tools without the confirmation today. Each is an open decision for the owner, recorded in
-# the profile-audit PR: Domain (full-footprint) and IP Address are the New Scan defaults.
-PENDING_OWNER_DECISION = {"full-footprint", "investigate", "ip-address", "tools-only"}
+# Profiles that run invasive tools without the confirmation. The owner decided to keep them so (2026-12-02); see
+# the profile-audit PR. Domain (full-footprint) and IP Address are the New Scan defaults.
+# Accepted by the owner on 2026-12-02: these profiles run invasive tools without the confirmation, by design.
+OWNER_ACCEPTED_WITHOUT_CONFIRMATION = {"full-footprint", "investigate", "ip-address", "tools-only"}
 
 
 def _modules():
@@ -48,9 +49,35 @@ def test_passive_only_runs_no_active_module():
 def test_profiles_with_invasive_tools_require_authorisation():
     invasive = {n for n, v in MODULES.items() if "invasive" in (v["flags"] or [])}
     for p in get_profile_manager().list_profiles():
-        if p.name in PENDING_OWNER_DECISION:
+        if p.name in OWNER_ACCEPTED_WITHOUT_CONFIRMATION:
             continue
         resolved = set(p.resolve_modules(MODULES, set(MODULES)))
         if resolved & invasive:
             assert getattr(p, "requires_authorisation", False), f"{p.name} runs {sorted(resolved & invasive)}"
             assert p.option_overrides.get("_scope_guard_mode") == "enforce", p.name
+
+
+def _reachable(profile_name, target_types):
+    """Modules of a profile that can receive at least one event, starting from the target types."""
+    p = get_profile_manager().get(profile_name)
+    resolved = p.resolve_modules(MODULES, set(MODULES))
+    classes = {}
+    for n in resolved:
+        cls = getattr(importlib.import_module("modules." + n), n)()
+        classes[n] = (set(cls.watchedEvents()), set(cls.producedEvents()))
+    avail, reached, changed = set(target_types) | {"ROOT"}, set(), True
+    while changed:
+        changed = False
+        for n, (w, prod) in classes.items():
+            if n not in reached and ("*" in w or w & avail):
+                reached.add(n)
+                avail |= prod
+                changed = True
+    return set(resolved), reached
+
+
+@pytest.mark.parametrize("profile", ["social-media", "quick-recon"])
+def test_every_module_can_fire_on_a_domain(profile):
+    """Social Media Discovery (19 of 38) and Quick Reconnaissance (8) had modules that could never run on a domain."""
+    resolved, reached = _reachable(profile, ["INTERNET_NAME"])
+    assert resolved - reached == set(), sorted(resolved - reached)
