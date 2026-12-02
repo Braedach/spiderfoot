@@ -75,6 +75,7 @@ class sfp_internetdb(SpiderFootAsyncPlugin):
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
         return [
+            "IP_ADDRESS",
             "TCP_PORT_OPEN",
             "VULNERABILITY_CVE_CRITICAL",
             "VULNERABILITY_CVE_HIGH",
