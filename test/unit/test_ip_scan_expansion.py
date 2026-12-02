@@ -57,6 +57,16 @@ def test_the_ip_profile_switches_it_off_and_the_asn_profile_keeps_it_for_its_own
     assert asn.module_option_overrides(mods, ["sfp_ripe"]) == {"sfp_ripe": {"expandasnetblocks": True}}
 
 
+def test_the_asn_scan_checks_its_netblocks_against_the_feeds_but_nothing_else_expands():
+    from modules.sfp_cinsscore import sfp_cinsscore
+    from modules.sfp_torexits import sfp_torexits
+    mods = {"sfp_cinsscore": {"opts": dict(sfp_cinsscore.opts)}, "sfp_torexits": {"opts": dict(sfp_torexits.opts)}}
+    out = get_profile_manager().get("asn").module_option_overrides(mods, list(mods))
+    assert out["sfp_cinsscore"] == {"checknetblocks": True}
+    assert out["sfp_torexits"]["checknetblocks"] is True
+    assert all(v is False for k, v in out["sfp_torexits"].items() if k != "checknetblocks")
+
+
 def test_the_person_and_domain_profiles_are_untouched():
     mods = {"sfp_ripe": {"opts": dict(sfp_ripe.opts)}}
     for name in ("person-name", "email-address", "phone-number", "full-footprint"):
