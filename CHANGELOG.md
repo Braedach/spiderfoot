@@ -7,6 +7,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - **Rerun used the global defaults instead of the options the original scan ran with.** The Rerun button (and rerun-multi) restarted a scan with the same module list but the current default settings, so everything the scan was started with was lost: a profile's own settings (the IP Address Intelligence profile turns netblock, subnet and ASN expansion off and uses 4 threads) came back as netblock and subnet lookups on, ASN expansion on and 24 threads. A rerun of an IP address scan therefore expanded across the whole network that owns the address (956 netblocks, about 115 other hosts with open ports and 98 probed by httpx in one scan). A rerun now puts back the options the scan started with (profile settings, thread count, scope guard mode, stealth level). Credentials and infrastructure settings are not restored: the current ones are used. A scan that was started with the "authorised to test" confirmation (an active-testing profile) is not rerun: Rerun refuses it, and rerun-multi skips it, until the confirmation is given again from New Scan. Before this, a rerun of such a scan started with no confirmation and with the scope guard back in log-only mode.
+## Unreleased (rc.59: errors found by reading the rc.57 logs)
+
+### Fixed
+- **A module never loaded.** `sfp__ai_threat_intel` failed discovery on every scan start ("'NoneType' object has no attribute '__dict__'") because a module that defines a dataclass under `from __future__ import annotations` looks itself up while it is being imported, and the registry had not registered it yet. The registry now does, for the import only.
+- **A contract warning for about 260 modules at every scan start.** Modules write `apiKeyInstructions` as a list of steps; the contract model only accepted a string. It accepts both.
+- **`sfp_internetdb` emitted an event it did not declare** (`IP_ADDRESS`, for the addresses in a netblock) and was warned about it 31 times in one scan. It is declared.
+- **Postgres logged `column "scan_id" does not exist` 190 times at every scan end.** The correlation executor probed for a simplified test schema on every rule. A failed probe is now remembered.
 
 ## Unreleased (rc.58: Spamhaus through a public resolver)
 
