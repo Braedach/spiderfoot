@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.1.0
+# Version: 1.2.0
 # Created: 2026-10-23
 #
 # Summary:
@@ -78,6 +78,8 @@
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.2.0 (2026-12-02) - The frontend image is built with SF_VERSION=<tag>, so the
+#     interface shows the release it belongs to (it showed a hand-typed 6.0.1).
 #   1.1.0 (2026-10-23) - Scan gate: every image is scanned (Trivy gates, Grype
 #     cross-checks) before ANY push, and a CycloneDX SBOM per image is attached to
 #     the Release. base and frontend now build from the fork-owned, hardened
@@ -318,7 +320,8 @@ build_service() {   # $1 = service
       dockerfile="deploy/docker/Dockerfile.active-scanner"; ctx="$REPO_ROOT"
       extra+=(--build-arg "BASE_IMAGE=spiderfoot-base:${TAG}") ;;
     frontend)
-      dockerfile="deploy/docker/Dockerfile.frontend"; ctx="$REPO_ROOT/frontend" ;;
+      dockerfile="deploy/docker/Dockerfile.frontend"; ctx="$REPO_ROOT/frontend"
+      extra+=(--build-arg "SF_VERSION=${TAG}") ;;
     *) error "Unknown service ${svc}"; exit 1 ;;
   esac
   info "Building ${svc} (${local_ref})..."

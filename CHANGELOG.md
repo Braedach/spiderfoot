@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: interface shows the real version)
+
+### Fixed
+- **The sidebar and the About box said "SpiderFoot v6.0.1"** on a v6.1.0 rc.59 deployment: the number was typed into the interface by hand and never updated. The frontend image is now built with the release tag (`deploy/publish.sh` 1.2.0 passes `SF_VERSION=<tag>`), so the interface shows exactly what is deployed, for example `v6.1.0-bd.1-rc.60`. A build without it says "development build". A test fails if a hand-typed version comes back.
+
 ## Unreleased (rc.61: network filtering warning)
 
 ### Added
