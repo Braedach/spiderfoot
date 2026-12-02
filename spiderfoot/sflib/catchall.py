@@ -62,7 +62,7 @@ def fingerprint(response: dict | None) -> tuple[str, str, int, str] | None:
     for k, v in (response.get("headers") or {}).items():
         if str(k).lower() == "content-type":
             ctype = str(v).lower().split(";", 1)[0].strip()
-    return code, ctype, len(raw), hashlib.sha1(raw[:4096]).hexdigest()
+    return code, ctype, len(raw), hashlib.sha1(raw[:4096], usedforsecurity=False).hexdigest()
 
 
 def content_fingerprint(content) -> str | None:
@@ -79,7 +79,7 @@ def content_fingerprint(content) -> str | None:
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return None
-    return hashlib.sha1(text.encode("utf-8", errors="replace")).hexdigest()
+    return hashlib.sha1(text.encode("utf-8", errors="replace"), usedforsecurity=False).hexdigest()
 
 
 class CatchAllBaseline:

@@ -1,16 +1,18 @@
 name: CI - Test & Lint
 
+# The default branch is main: the old triggers (master) meant this never ran after the fork's rename.
 on:
   push:
-    branches: [master, dev-*]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  PYTHON_VERSION: "3.11"
+  PYTHON_VERSION: "3.12"
   GO_VERSION: "1.22"
 
 jobs:
@@ -99,67 +101,26 @@ jobs:
           GOOS=darwin GOARCH=arm64 go build -trimpath -o /dev/null .
 
   test:
-    name: Test (Python ${{ matrix.python-version }})
+    # The production images run Python 3.12 with the exact packages in deploy/requirements.lock. The tests run in an image
+    # built from that lock (deploy/docker/Dockerfile.test), with a time limit per test (scripts/run-tests.sh).
+    name: Unit tests (production lock, Python 3.12)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
+      - name: Run the unit suite
+        run: TEST_TIMEOUT=300 scripts/run-tests.sh test/unit
 
-      - name: Install dependencies
-        run: |
-          pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest pytest-cov pytest-xdist pytest-asyncio
-
-      - name: Run unit tests
-        run: |
-          pytest test/unit/ \
-            -v \
-            --tb=short \
-            --cov=spiderfoot \
-            --cov-report=xml:coverage.xml \
-            --cov-report=term-missing \
-            --cov-fail-under=70 \
-            -n auto
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        if: matrix.python-version == '3.11'
-        with:
-          files: coverage.xml
-          flags: unittests
-          fail_ci_if_error: false
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
-      - name: Upload coverage to Codacy
-        if: matrix.python-version == '3.11' && env.CODACY_PROJECT_TOKEN != ''
-        uses: codacy/codacy-coverage-reporter-action@v1
-        with:
-          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
-          coverage-reports: coverage.xml
-        env:
-          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-
-      - name: Upload coverage artifact
+      - name: Upload results
+        if: always()
         uses: actions/upload-artifact@v4
-        if: matrix.python-version == '3.11'
         with:
-          name: coverage-report
-          path: coverage.xml
+          name: unit-test-results
+          path: test-results/
 
   frontend:
-    name: Frontend Lint & Test
+    name: Frontend (types, tests, lint, audit)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -168,10 +129,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Set up Node.js (as the frontend image builds)
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -179,16 +140,16 @@ jobs:
         run: npm ci
 
       - name: TypeScript type-check
-        run: npx tsc --noEmit
+        run: npx tsc --noEmit -p .
 
-      - name: ESLint
-        run: npx eslint src/ --max-warnings=0 || true
+      - name: Tests
+        run: npx vitest run
 
-      - name: Run tests
-        run: npx vitest run --reporter=verbose
+      - name: ESLint (errors fail the build)
+        run: npx eslint src/
 
-      - name: Run tests with coverage
-        run: npx vitest run --coverage --reporter=json --outputFile=test-results.json || true
+      - name: Dependency audit (what the release gate checks)
+        run: npm audit --omit=dev
 
   integration-test:
     name: Integration Tests
