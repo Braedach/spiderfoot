@@ -76,6 +76,8 @@ def test_web_app_test_profile_widens_nuclei_but_stays_detection_only():
     tags = set(prof.module_options["sfp_nuclei"]["baseline_tags"].split(","))
     assert {"ssl", "graphql", "swagger", "openapi", "cors", "jwt", "redirect", "crlf", "exposure", "misconfig"} <= tags
     assert not tags & {"default-login", "intrusive", "dos", "fuzz", "bruteforce"}
-    # the module's own exclusion of dos, fuzz and intrusive templates must not be overridden by the profile
-    assert "template_exclude_tags" not in prof.module_options["sfp_nuclei"]
+    # dos, fuzz and intrusive templates stay excluded. Since 2c1d384c (2026-11-22) the profile pins that exclusion itself
+    # (NUCLEI_SAFETY), so an old saved default can never clear it; it must still name all three.
+    excluded = set(prof.module_options["sfp_nuclei"]["template_exclude_tags"].split(","))
+    assert {"dos", "fuzz", "intrusive"} <= excluded
     assert "template_exclude_tags" in __import__("modules.sfp_nuclei", fromlist=["x"]).sfp_nuclei.opts
