@@ -1,6 +1,6 @@
 """A rerun must run with the options the original scan ran with (a profile's settings), not the global defaults:
 the rerun of an IP address scan once expanded across the provider's whole network."""
-from spiderfoot.api.routers.scan import _config_from_scan
+from spiderfoot.api.routers.scan import _config_from_scan, _needs_fresh_authorisation
 
 
 def _cfg():
@@ -52,3 +52,19 @@ def test_input_is_not_modified_and_unknown_options_ignored():
 
 def test_empty_stored_config_changes_nothing():
     assert _config_from_scan(_cfg(), {}) == _cfg()
+
+
+def test_only_scan_start_options_are_restored_not_infrastructure():
+    cfg = {**_cfg(), "_pghost": "db-now", "_redis_host": "redis-now", "_scope_guard_mode": "log"}
+    stored = {**STORED, "_pghost": "db-old", "_redis_host": "redis-old", "_scope_guard_mode": "enforce", "_stealth_level": "paranoid"}
+    out = _config_from_scan(cfg, stored)
+    assert out["_pghost"] == "db-now" and out["_redis_host"] == "redis-now"
+    assert out["_scope_guard_mode"] == "enforce"           # an active scan's guard stays enforcing
+    assert out["_stealth_level"] == "paranoid"
+
+
+def test_authorised_scans_need_a_fresh_confirmation():
+    assert _needs_fresh_authorisation({"_authorised_to_test": "1"}) is True
+    assert _needs_fresh_authorisation({"_authorised_to_test": "True"}) is True
+    assert _needs_fresh_authorisation({"_maxthreads": "4"}) is False
+    assert _needs_fresh_authorisation({}) is False
