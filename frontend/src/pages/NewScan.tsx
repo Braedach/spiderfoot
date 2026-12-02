@@ -292,7 +292,9 @@ export default function NewScanPage() {
             ) : onlineHint?.status === 'offline' ? (
               <span className="text-amber-400">Did not answer on web ports (443, 80). It may be down or filtering; a scan may find little.</span>
             ) : onlineHint?.status === 'resolves' ? (
-              <span className="text-dark-400">The name resolves. This search makes no contact with the target, so no online check was made.</span>
+              <span className="text-dark-400">
+                {hintKind === 'ip' ? 'This is a valid IP address.' : 'The name resolves.'} This search makes no contact with the target, so no online check was made.
+              </span>
             ) : onlineHint?.status === 'unresolved' ? (
               <span className="text-amber-400">That name does not resolve. Check the spelling; a scan may find little.</span>
             ) : null}
@@ -384,8 +386,8 @@ export default function NewScanPage() {
       <div className="card animate-fade-in-up" style={{ animationDelay: '100ms' }}>
         <label className="section-label mb-4 block">Module Selection</label>
 
-        <InfoNote className="mb-4" title="Scans stay in scope">
-          <p>Discovery modules report whatever they find, including third-party hosts. Active modules (port scans, web and TLS probes, fuzzers) only act on the target itself: addresses that belong to someone else, such as shared CDN infrastructure, are listed in the results but never probed.</p>
+        <InfoNote className="mb-4" title="Scope guard: log-only for most scans">
+          <p>Discovery modules report whatever they find, including third-party hosts. Active modules (port scans, web and TLS probes, fuzzers) are meant to act only on the target itself, and addresses that belong to someone else, such as shared CDN infrastructure, are not meant to be probed. The guard that enforces this is in log-only mode for most scans: it records what it would block in the scan log but does not stop it yet, so a scan can still contact other hosts. Active-testing profiles enforce it.</p>
           <p>Modules that need an API key are skipped for that service until a key is saved on the Modules page.</p>
         </InfoNote>
 
@@ -715,7 +717,7 @@ export default function NewScanPage() {
                                   </span>
                                 )}
                                 {credStatus === 'missing' && (
-                                  <span className="text-yellow-500" title="Needs an API key — set it on Data Source Credentials">
+                                  <span className="text-yellow-500" title="Needs an API key — set it on the Modules page">
                                     <Lock className="h-3 w-3" />
                                   </span>
                                 )}
