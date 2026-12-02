@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: export and import the modules' API keys)
+
+### Added
+- **Export and import of the modules' API keys.** On the **Modules** page, **Export keys** saves every module API key (`api_key`, `dqs_key`, tokens, passwords) to one file, always encrypted with a passphrase you choose (at least 12 characters; scrypt and AES-256-GCM, a fresh salt and nonce each time; the passphrase is never stored, so a lost one cannot be recovered). **Import keys** reads such a file and shows a **preview first**: which keys would be added, which are already the same, which would replace an existing key, and which are skipped (no such module here, no such setting). Nothing changes until you press Apply. An import only sets key settings of modules that exist, fills keys that are blank, replaces an existing key only if you tick "Replace keys that are already set here", and never deletes anything. Values are never shown in the preview or written to a log, and the audit log never records the body of a request about keys. Administrators only (`POST /api/settings/api-keys/export` and `/import`). The older `GET /api/config/export`, which returns the whole configuration as plain JSON, is unchanged.
+
 ## Unreleased (rc.60: no secrets in a scan's stored configuration)
 
 ### Security
