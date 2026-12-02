@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: DeHashed API v2)
+
+### Fixed
+- **`sfp_dehashed` used DeHashed's retired API and could never return anything.** It called `GET https://api.dehashed.com/search` with a username and key; that address now answers 404 ("Need Help? Visit .../documentation/api", checked 2026-12-02), and DeHashed's documentation says the old API "has been entirely deprecated and replaced". The module is rewritten for API v2 from the vendor's documentation (2 July 2026): `POST /v2/search` with the key in a `Dehashed-Api-Key` header, search-guide queries (`email:` for an address, `email_domain:` for a domain), de-duplication on, and the list-valued fields v2 returns. Only the target's own address is reported from a record that lists several. Each refusal is one clear error and stops the module (400: a key made before v2 must be refreshed; 401: a search subscription AND API credits are needed; 403: no credits; 429 is retried once). A per-scan request limit (`max_requests`, default 10) protects credits. The `api_key_username` setting is gone (v2 uses the key alone).
+
 ## Unreleased (rc.60: rerun restores list options)
 
 ### Fixed

@@ -13,7 +13,6 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import base64
 import json
 import time
 
@@ -22,13 +21,14 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
 class sfp_dehashed(SpiderFootAsyncPlugin):
-    """Dehashed API integration for SpiderFoot"""
+    """Breach records from DeHashed (API v2)."""
 
     __name__ = "sfp_dehashed"
 
     meta = {
         'name': "Dehashed",
-        'summary': "Gather breach data from Dehashed API.",
+        'summary': "Breach records (email, password, hash, username, phone, address) from the DeHashed API v2. Needs a "
+                   "DeHashed search subscription AND API credits; each request uses credits, so a per-scan limit applies.",
         'flags': ["apikey"],
         'useCases': ["Footprint", "Investigate", "Passive"],
         'categories': ["Leaks, Dumps and Breaches"],
@@ -36,42 +36,41 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
             'website': "https://www.dehashed.com/",
             'model': "COMMERCIAL_ONLY",
             'references': [
-                "https://www.dehashed.com/docs"
+                "https://app.dehashed.com/documentation/api",
+                "https://app.dehashed.com/documentation/search-guide",
             ],
             'apiKeyInstructions': [
-                "Visit https://www.dehashed.com/register"
-                "Register a free account",
-                "Visit https://www.dehashed.com/profile",
-                "Your API key is listed under 'API Key'",
+                "Sign in at https://app.dehashed.com/",
+                "Subscriptions: buy a Search subscription and API credits (both are needed for the API)",
+                "Generate (or refresh) the API key on the Subscriptions page: keys made before the v2 API no longer work",
+                "Paste the key into this module's API key setting",
             ],
             'favIcon': "https://www.dehashed.com/assets/img/favicon.ico",
             'logo': "https://www.dehashed.com/assets/img/logo.png",
-            'description': "Have you been compromised? "
-            "DeHashed provides free deep-web scans and protection against credential leaks. "
-            "A modern personal asset search engine created for "
-            "security analysts, journalists, security companies, "
-            "and everyday people to help secure accounts and provide insight on compromised assets. "
-            "Free breach alerts & breach notifications.",
+            'description': "DeHashed indexes breached and leaked records and returns the record itself (which "
+            "email, username, password or hash, phone and address leaked, and from which source).",
         }
     }
 
     # Default options
     opts = {
-        'api_key_username': '',
         'api_key': '',
-        'per_page': 10000,
-        'max_pages': 2,
-        'pause': 1
+        'per_page': 1000,
+        'max_pages': 1,
+        'max_requests': 10,
+        'pause': 1,
     }
 
     # Option descriptions
     optdescs = {
-        'api_key_username': 'Dehashed username.',
-        'api_key': 'Dehashed API key.',
-        'per_page': 'Maximum number of results per page.(Max: 10000)',
-        'max_pages': 'Maximum number of pages to fetch(Max: 10 pages)',
-        'pause': 'Number of seconds to wait between each API call.'
+        'api_key': "DeHashed API key (v2). Keys made before the v2 API must be refreshed on the Subscriptions page.",
+        'per_page': "Records per request (1 to 10,000).",
+        'max_pages': "Most pages to fetch for one email address or domain.",
+        'max_requests': "Most API requests in one scan (each uses DeHashed credits). 0 = no limit.",
+        'pause': "Seconds to wait between requests.",
     }
+
+    API = "https://api.dehashed.com/v2/search"
 
     results = None
     errorState = False
@@ -81,185 +80,143 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
-    # What events is this module interested in for input
+        self._requests = 0
+        self._limit_noted = False
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
-        return [
-            "DOMAIN_NAME",
-            "EMAILADDR"
-        ]
+        return ["DOMAIN_NAME", "EMAILADDR"]
 
-    # What events this module produces
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
-        return [
-            'EMAILADDR',
-            'EMAILADDR_COMPROMISED',
-            'PASSWORD_COMPROMISED',
-            'HASH_COMPROMISED',
-            'RAW_RIR_DATA'
-        ]
+        return ['EMAILADDR', 'EMAILADDR_COMPROMISED', 'PASSWORD_COMPROMISED', 'HASH_COMPROMISED', 'RAW_RIR_DATA']
 
-    # Query Dehashed
-    def query(self, event: SpiderFootEvent, per_page: int, start: int) -> dict | None:
-        """Query the data source."""
+    @staticmethod
+    def _search_query(event: SpiderFootEvent) -> str | None:
+        """The DeHashed query (search guide syntax) for an event, or None."""
+        value = str(event.data or "").strip().replace('"', '')
+        if len(value) < 4 or len(value) > 200:          # the API rejects queries under 4 or over 255 characters
+            return None
         if event.eventType == "EMAILADDR":
-            queryString = f"https://api.dehashed.com/search?query=email:\"{event.data}\"&page={start}&size={self.opts['per_page']}"
+            return f"email:{value}"
         if event.eventType == "DOMAIN_NAME":
-            queryString = f"https://api.dehashed.com/search?query=email:\"@{event.data}\"&page={start}&size={self.opts['per_page']}"
+            return f"email_domain:{value}"          # everyone with an address at the domain
+        return None
 
-        token = (base64.b64encode(self.opts['api_key_username'].encode(
-            'utf8') + ":".encode('utf-8') + self.opts['api_key'].encode('utf-8'))).decode('utf-8')
-        headers = {
-            'Accept': 'application/json',
-            'Authorization': f'Basic {token}'
-        }
+    def _stop(self, message: str) -> None:
+        self.error(message)
+        self.errorState = True
 
-        res = self.fetch_url(queryString,
-                               headers=headers,
-                               timeout=15,
-                               useragent=self.opts['_useragent'],
-                               verify=True)
-
-        time.sleep(self.opts['pause'])
-
-        if res['code'] == "400":
-            self.error(
-                "Too many requests were performed in a small amount of time. Please wait a bit before querying the API.")
-            time.sleep(5)
-            res = self.fetch_url(queryString, headers=headers, timeout=15,
-                                   useragent=self.opts['_useragent'], verify=True)
-
-        if res['code'] == "401":
-            self.error("Invalid API credentials")
-            self.errorState = True
+    def query(self, search: str, page: int) -> dict | None:
+        """One search request. None on any failure (the reason is logged once and the module stops)."""
+        limit = int(self.opts.get('max_requests', 10) or 0)
+        if limit and self._requests >= limit:
+            if not self._limit_noted:
+                self._limit_noted = True
+                self.info(f"DeHashed: the limit of {limit} requests for this scan is reached (option max_requests); "
+                          "further addresses are not searched.")
             return None
+        self._requests += 1
+        body = {"query": search, "page": page, "size": max(1, min(int(self.opts.get('per_page', 1000)), 10000)),
+                "de_dupe": True, "regex": False, "wildcard": False}
+        headers = {"Accept": "application/json", "Content-Type": "application/json",
+                   "Dehashed-Api-Key": str(self.opts.get('api_key') or "").strip()}
 
-        if res['code'] != "200":
-            self.error("Unable to fetch data from Dehashed.")
-            self.errorState = True
-            return None
+        res = None
+        for attempt in range(2):
+            res = self.fetch_url(self.API, postData=json.dumps(body), headers=headers, timeout=30,
+                                 useragent=self.opts.get('_useragent', 'SpiderFoot'))
+            if str(res.get('code')) == "429" and attempt == 0:
+                time.sleep(5)                       # 20 requests a second is the documented ceiling
+                continue
+            break
+        time.sleep(float(self.opts.get('pause', 1) or 0))
 
-        if res['content'] is None:
-            self.debug('No response from Dehashed')
-            return None
+        code = str(res.get('code'))
+        if code == "200":
+            try:
+                data = json.loads(res.get('content') or "")
+            except ValueError:
+                self._stop("DeHashed answered with something that is not JSON. Nothing more is searched.")
+                return None
+            if isinstance(data, dict) and 'balance' in data:
+                self.debug(f"DeHashed credits left: {data.get('balance')}")
+            return data if isinstance(data, dict) else None
+        reason = {
+            "400": "DeHashed refused the request (often an API key made before the v2 API: refresh it on the "
+                   "Subscriptions page and enter the new one).",
+            "401": "DeHashed refused the key: the API needs a search subscription AND API credits.",
+            "403": "DeHashed: not enough API credits.",
+            "429": "DeHashed is rate-limiting this address.",
+        }.get(code, f"DeHashed answered HTTP {code}.")
+        self._stop(reason + " Nothing more is searched with DeHashed in this scan.")
+        return None
 
-        try:
-            return json.loads(res['content'])
-        except Exception as e:
-            self.debug(f"Error processing JSON response: {e}")
-            return None
+    @staticmethod
+    def _values(row: dict, key: str) -> list[str]:
+        """A v2 field as a list of strings (v2 returns lists; omitted when empty)."""
+        v = row.get(key)
+        if v is None:
+            return []
+        if isinstance(v, list):
+            return [str(x) for x in v if x not in (None, "")]
+        return [str(v)] if str(v) else []
 
-    # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         eventName = event.eventType
-        srcModuleName = event.module
         eventData = event.data
 
-        if srcModuleName == self.__class__.__name__:
+        if event.module == self.__class__.__name__ or self.errorState:
             return
-
         if eventData in self.results:
             return
-
-        if self.errorState:
-            return
-
         self.results[eventData] = True
 
-        self.debug(f"Received event, {eventName}, from {srcModuleName}")
-
-        if self.opts['api_key'] == "" or self.opts['api_key_username'] == "":
-            self.error(
-                "You enabled sfp_dehashed but did not set an API key/API Key Username!")
-            self.errorState = True
+        if not str(self.opts.get('api_key') or "").strip():
+            self._stop("You enabled sfp_dehashed but did not set a DeHashed API key; nothing was searched.")
             return
 
-        currentPage = 1
-        maxPages = self.opts['max_pages']
-        perPage = self.opts['per_page']
+        search = self._search_query(event)
+        if not search:
+            return
 
-        while currentPage <= maxPages:
-            if self.checkForStop():
+        emitted = set()
+        for page in range(1, max(1, int(self.opts.get('max_pages', 1))) + 1):
+            if self.checkForStop() or self.errorState:
                 return
-
-            if self.errorState:
-                break
-
-            data = self.query(event, perPage, currentPage)
-
+            data = self.query(search, page)
             if not data:
                 return
-
-            breachResults = set()
-            emailResults = set()
-
-            if not data.get('entries'):
-                return
-
-            for row in data.get('entries'):
+            entries = data.get('entries') or []
+            for row in entries:
                 if self.checkForStop():
                     return
-
-                email = row.get('email')
-                password = row.get('password')
-                passwordHash = row.get('hashed_password')
-                leakSource = row.get('database_name', 'Unknown')
-
-                if f"{email} [{leakSource}]" in breachResults:
-                    continue
-
-                breachResults.add(f"{email} [{leakSource}]")
-
-                if eventName == "EMAILADDR":
-                    if email == eventData:
-                        evt = SpiderFootEvent(
-                            'EMAILADDR_COMPROMISED', f"{email} [{leakSource}]", self.__class__.__name__, event)
-                        self.notifyListeners(evt)
-
-                        if password:
-                            evt = SpiderFootEvent(
-                                'PASSWORD_COMPROMISED', f"{email}:{password} [{leakSource}]", self.__class__.__name__, event)
-                            self.notifyListeners(evt)
-
-                        if passwordHash:
-                            evt = SpiderFootEvent(
-                                'HASH_COMPROMISED', f"{email}:{passwordHash} [{leakSource}]", self.__class__.__name__, event)
-                            self.notifyListeners(evt)
-
-                        evt = SpiderFootEvent(
-                            'RAW_RIR_DATA', str(row), self.__class__.__name__, event)
-                        self.notifyListeners(evt)
-
-                if eventName == "DOMAIN_NAME":
-                    pevent = SpiderFootEvent(
-                        "EMAILADDR", email, self.__class__.__name__, event)
-                    if email not in emailResults:
-                        self.notifyListeners(pevent)
-                        emailResults.add(email)
-
-                    evt = SpiderFootEvent(
-                        'EMAILADDR_COMPROMISED', f"{email} [{leakSource}]", self.__class__.__name__, pevent)
-                    self.notifyListeners(evt)
-
-                    if password:
-                        evt = SpiderFootEvent(
-                            'PASSWORD_COMPROMISED', f"{email}:{password} [{leakSource}]", self.__class__.__name__, pevent)
-                        self.notifyListeners(evt)
-
-                    if passwordHash:
-                        evt = SpiderFootEvent(
-                            'HASH_COMPROMISED', f"{email}:{passwordHash} [{leakSource}]", self.__class__.__name__, pevent)
-                        self.notifyListeners(evt)
-
-                    evt = SpiderFootEvent(
-                        'RAW_RIR_DATA', str(row), self.__class__.__name__, pevent)
-                    self.notifyListeners(evt)
-
-            currentPage += 1
-
-            if data.get('total') < self.opts['per_page']:
+                source = str(row.get('database_name') or 'Unknown')
+                emails = self._values(row, 'email')
+                passwords = self._values(row, 'password')
+                hashes = self._values(row, 'hashed_password')
+                for email in emails:
+                    if eventName == "EMAILADDR" and email.lower() != str(eventData).lower():
+                        continue                    # a record that also lists other addresses: keep only the target's
+                    key = f"{email}|{source}"
+                    if key in emitted:
+                        continue
+                    emitted.add(key)
+                    parent = event
+                    if eventName == "DOMAIN_NAME":
+                        parent = SpiderFootEvent("EMAILADDR", email, self.__name__, event)
+                        if email not in emitted:
+                            emitted.add(email)
+                            self.notifyListeners(parent)
+                    self.notifyListeners(SpiderFootEvent('EMAILADDR_COMPROMISED', f"{email} [{source}]", self.__name__, parent))
+                    for pw in passwords:
+                        self.notifyListeners(SpiderFootEvent('PASSWORD_COMPROMISED', f"{email}:{pw} [{source}]", self.__name__, parent))
+                    for h in hashes:
+                        self.notifyListeners(SpiderFootEvent('HASH_COMPROMISED', f"{email}:{h} [{source}]", self.__name__, parent))
+                    self.notifyListeners(SpiderFootEvent('RAW_RIR_DATA', json.dumps(row, default=str), self.__name__, parent))
+            total = int(data.get('total') or 0)
+            if page * int(self.opts.get('per_page', 1000)) >= total:
                 break
 
 # End of sfp_dehashed class
