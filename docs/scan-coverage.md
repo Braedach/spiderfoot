@@ -38,7 +38,7 @@ on, even after a newer release changes the default.
 ## Known CVEs for a project's own advisories
 
 `sfp_cve_by_version` keeps each project's published GitHub advisories for 12 hours (`github_cache_hours`), so many scans share
-one request and a rate-limited address keeps its findings. See [CVEs by software version](cve-by-version.md).
+one request and a rate-limited address keeps its findings.
 
 ## Comparing two scans
 
