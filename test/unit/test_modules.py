@@ -193,6 +193,11 @@ class TestSpiderFootModuleLoading(TestModuleBase):
             if module in exceptions:
                 continue
             
+            # A module whose key is optional (it works without one, at a lower rate) is not labelled "apikey", which would
+            # keep it out of keyless scans: its data source model says so (FREE_NOAUTH_*), as for sfp_netlas
+            model = str(((m.get('meta') or {}).get('dataSource') or {}).get('model', ''))
+            if model.startswith("FREE_NOAUTH"):
+                continue
             for opt in opts:
                 if "api_key" in opt.lower():
                     self.assertIn("apikey", labels, f"Module {module} has api_key option but no apikey label")
