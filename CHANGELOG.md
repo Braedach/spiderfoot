@@ -3,6 +3,49 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: workspaces under review)
+
+### Fixed
+- **Workspace "Launch Scan" claimed to start scans and started none.** The page sent an empty module list, and the server answered "Multi-target scan started for N targets" without starting anything. The server now answers that launching scans from a workspace is not available yet, the button is off, and the Workspaces page says the feature is under review. Creating workspaces, adding targets and adding finished scans are unchanged.
+
+### Documentation
+- `docs/workspaces.md`: what a workspace is, four examples of use, what does not work yet, and the plan to rebuild it (launching scans the New Scan way, a workspace report, the inside-and-outside comparison, scans over time).
+
+## Unreleased (rc.61: profile audit)
+
+### Fixed
+- **"Passive Only" ran a module that contacts the target.** `sfp_intfiles` (which requests each file link it reports) and `sfp_cloudfront` carried the "Passive" use case, so the Passive Only profile included them; `sfp_httpx` carried it too. All three are in the scope guard's list of modules that contact hosts; they no longer claim to be passive. A test now fails if any such module is marked passive.
+- **Vulnerability Assessment ran the invasive tools without asking.** It selects sqlmap, ffuf, dalfox, nuclei, masscan, gobuster, katana and nikto, like Web Application Test, but did not require the "authorised to test" confirmation or enforce the scope guard. It now does both. A test fails if another profile runs invasive tools without them, except the four listed as waiting for the owner's decision.
+- **Social Media Discovery could not work on a domain.** It selected the social modules, which need an email address, username or name, but nothing that finds one, so 19 of its 38 modules never ran. It now also runs free modules that find a domain's people and addresses first (WHOIS, PGP keyservers, email format and search modules, Keybase, ARIN, the email extractor). The identity tools (maigret, user-scanner, phonsint, web search) still only act on person targets, as set by their own `person_targets_only` option. `sfp_wigle` (WiFi networks near map coordinates) is no longer in it.
+- **Quick Reconnaissance had eight page analysers and no crawler**, so they never ran. It now makes one light crawl of the target's own site (at most 30 pages, 2 levels deep); the description says that this is its only contact with the target.
+- The Domain, IP Address, Investigate and External Tools Only profiles keep running invasive tools without the confirmation: the owner's decision (2026-12-02), recorded in the profile audit test.
+## Unreleased (rc.61: "By Search Type")
+
+### Changed
+- **New Scan: the "By Use Case" tab is now "By Search Type"** (owner's decision). It lists the six searches (domain, IP address, email address, phone number, person name, ASN), each running its own profile; "By Profile" next to it still lists every profile.
+
+## Unreleased (rc.61: interface shows the real version)
+
+### Fixed
+- **The sidebar and the About box said "SpiderFoot v6.0.1"** on a v6.1.0 rc.59 deployment: the number was typed into the interface by hand and never updated. The frontend image is now built with the release tag (`deploy/publish.sh` 1.2.0 passes `SF_VERSION=<tag>`), so the interface shows exactly what is deployed, for example `v6.1.0-bd.1-rc.60`. A build without it says "development build". A test fails if a hand-typed version comes back.
+
+## Unreleased (rc.61: network filtering warning)
+
+### Added
+- **New Scan warns that network filtering changes results.** An IDS/IPS, firewall, ad blocker or DNS filter on the server's network can block a scan's lookups and requests, and a blocked service looks the same as one that found nothing. The note gives the two cases found by the endpoint audit: a DNS filter blocking `googletagmanager.com` and `api.ipstack.com` silently stopped the Google Tag Manager and ipstack modules until both were allowed.
+## Unreleased (rc.61: dead modules removed, Netlas rewritten)
+
+### Removed
+- **`sfp_apivoid`, `sfp_emailcrawlr` and `sfp_mandiant_ti`.** Their API hosts no longer exist (`endpoint.apivoid.com`, `api.emailcrawlr.com` and `api.mandiant.com` have no DNS answer from any resolver, found by the endpoint audit on 2026-12-02), so they could never return anything. None was in a scan profile, and each covered ground the free reputation, email and threat sources already cover. APIVoid now has a different paid API; Mandiant's data is part of Google Threat Intelligence.
+
+### Fixed
+- **`sfp_netlas` was a placeholder calling an API host that no longer exists** (`api.netlas.io`). It is rewritten for the current Netlas Host Info API (`GET https://app.netlas.io/api/host/<address or domain>/`, key as a Bearer token, from the vendor's API reference): for an IP address it reports the open TCP and UDP ports Netlas's own scans saw, the location, and the record (with the co-hosted domain list cut to a sample: a public address can carry tens of thousands). It is passive: Netlas, not this server, contacted the host. It works without a key at a lower rate; a free key raises the limit. A 429 waits for Netlas's Retry-After once; a refused key is one clear error. A per-scan lookup limit (`max_hosts`, default 50) applies. Checked live without a key against a public resolver address: ports 443, 53 and 853, location and the record came back.
+
+## Unreleased (rc.61: DeHashed API v2)
+
+### Fixed
+- **`sfp_dehashed` used DeHashed's retired API and could never return anything.** It called `GET https://api.dehashed.com/search` with a username and key; that address now answers 404 ("Need Help? Visit .../documentation/api", checked 2026-12-02), and DeHashed's documentation says the old API "has been entirely deprecated and replaced". The module is rewritten for API v2 from the vendor's documentation (2 July 2026): `POST /v2/search` with the key in a `Dehashed-Api-Key` header, search-guide queries (`email:` for an address, `email_domain:` for a domain), de-duplication on, and the list-valued fields v2 returns. Only the target's own address is reported from a record that lists several. Each refusal is one clear error and stops the module (400: a key made before v2 must be refreshed; 401: a search subscription AND API credits are needed; 403: no credits; 429 is retried once). A per-scan request limit (`max_requests`, default 10) protects credits. The `api_key_username` setting is gone (v2 uses the key alone).
+
 ## Unreleased (rc.60: rerun restores list options)
 
 ### Fixed

@@ -5,7 +5,7 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib import SpiderFoot
 from modules.sfp_ripe import sfp_ripe
 
-NETINFO = '{"data": {"prefix": "101.160.0.0/11", "asns": ["1221"]}}'
+NETINFO = '{"data": {"prefix": "198.32.0.0/11", "asns": ["64500"]}}'
 WHOIS = '{"data": {"records": [], "irr_records": [], "authorities": ["apnic"]}}'
 
 
@@ -23,7 +23,7 @@ def answers(*contents):
 def test_a_timeout_is_retried_and_the_answer_is_kept():
     m = make(retrywait=0)
     with patch.object(m, "fetch_url", side_effect=answers(None, None, WHOIS)) as fetch, patch("modules.sfp_ripe.time.sleep"):
-        res = m.fetchRir("https://stat.ripe.net/data/whois/data.json?resource=101.160.0.0/11")
+        res = m.fetchRir("https://stat.ripe.net/data/whois/data.json?resource=198.32.0.0/11")
     assert res["content"] == WHOIS and fetch.call_count == 3
     assert m.lastContent == WHOIS
 
@@ -55,10 +55,10 @@ def test_an_ip_whose_first_whois_times_out_still_yields_its_netblock():
         c = replies[key].pop(0) if len(replies[key]) > 1 else replies[key][0]
         return {"content": c, "code": "200" if c else None}
     with patch.object(m, "fetch_url", side_effect=fake), patch("modules.sfp_ripe.time.sleep"), \
-            patch.object(m, "netblockAs", return_value="1221"):
-        root = SpiderFootEvent("ROOT", "101.185.137.187", "", "")
-        m.handleEvent(SpiderFootEvent("IP_ADDRESS", "101.185.137.187", "sfp_x", root))
-    assert ("NETBLOCK_OWNER", "101.160.0.0/11") in seen
+            patch.object(m, "netblockAs", return_value="64500"):
+        root = SpiderFootEvent("ROOT", "198.51.100.187", "", "")
+        m.handleEvent(SpiderFootEvent("IP_ADDRESS", "198.51.100.187", "sfp_x", root))
+    assert ("NETBLOCK_OWNER", "198.32.0.0/11") in seen
 
 
 def test_defaults_and_descriptions_agree():

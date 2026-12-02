@@ -119,7 +119,7 @@ class sfp_names(SpiderFootAsyncPlugin):
         # For RAW_RIR_DATA, there are only specific modules we
         # expect to see RELEVANT names within.
         if eventName == "RAW_RIR_DATA":
-            if srcModuleName not in ["sfp_builtwith", "sfp_clearbit", "sfp_emailcrawlr",
+            if srcModuleName not in ["sfp_builtwith", "sfp_clearbit",
                                      "sfp_fullcontact", "sfp_github", "sfp_hunter",
                                      "sfp_opencorporates", "sfp_slideshare", "sfp_jsonwhoiscom",
                                      "sfp_gravatar", "sfp_keybase"]:

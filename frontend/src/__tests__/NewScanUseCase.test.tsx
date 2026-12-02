@@ -1,5 +1,5 @@
 /**
- * New Scan > By Use Case: the six searches (domain, IP address, email, phone, person name, ASN) plus All Modules. The
+ * New Scan > By Search Type: the six searches (domain, IP address, email, phone, person name, ASN) plus All Modules. The
  * page picks the search that matches the typed target, warns when the chosen one does not fit, and launches the profile
  * built for the search.
  */
@@ -62,7 +62,7 @@ const isSelected = (testId: string) => screen.getByTestId(testId).className.incl
 
 beforeEach(() => { create.mockClear(); });
 
-describe('New Scan > By Use Case', () => {
+describe('New Scan > By Search Type', () => {
   it('offers the six searches and All Modules, and no longer the generic use cases', async () => {
     renderPage();
     for (const key of ['domain', 'ip', 'email', 'phone', 'name', 'asn', 'all']) {
@@ -222,5 +222,16 @@ describe('New Scan > By Use Case', () => {
     fireEvent.click(screen.getByText('Launch Scan'));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create.mock.calls[0][0].subject_label).toBeUndefined();
+  });
+});
+
+describe('New Scan tab names', () => {
+  it('the search tab is called By Search Type (owner, 2026-12-02), next to By Profile', async () => {
+    const { render, screen } = await import('@testing-library/react');
+    void render; void screen;
+    const src = (await import('fs')).readFileSync(require('path').resolve(__dirname, '../pages/NewScan.tsx'), 'utf8');
+    expect(src).toContain("label: 'By Search Type'");
+    expect(src).toContain("label: 'By Profile'");
+    expect(src).not.toContain("label: 'By Use Case'");
   });
 });

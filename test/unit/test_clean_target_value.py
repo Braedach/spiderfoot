@@ -26,7 +26,7 @@ def test_quotes_that_mark_the_type_are_removed(value, target_type, expected):
 
 @pytest.mark.parametrize("value,target_type", [
     ("demo.testfire.net", "INTERNET_NAME"), ("jane@example.com", "EMAILADDR"), ("+61491570156", "PHONE_NUMBER"),
-    ("101.185.137.187", "IP_ADDRESS"), ("AS64500", "BGP_AS_OWNER"),
+    ("198.51.100.187", "IP_ADDRESS"), ("AS64500", "BGP_AS_OWNER"),
 ])
 def test_other_target_types_are_untouched(value, target_type):
     assert clean_target_value(value, target_type) == value

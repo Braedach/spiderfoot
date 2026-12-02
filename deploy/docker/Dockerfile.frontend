@@ -61,6 +61,10 @@ RUN npm ci --no-audit --no-fund
 # Copy source & build
 COPY . .
 
+# The release tag shown in the interface (deploy/publish.sh passes it; a local build shows "development build")
+ARG SF_VERSION=
+ENV VITE_SF_VERSION=$SF_VERSION
+
 # Override the outDir so Vite builds into /app/dist (not ../spiderfoot/static/react)
 RUN npx vite build --outDir dist
 

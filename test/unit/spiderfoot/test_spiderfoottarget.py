@@ -177,13 +177,13 @@ class TestSpiderFootTarget(TestModuleBase):
     def test_mark_ip_shared_never_demotes_the_literal_ip_target(self):
         # The exact use case this must never break: a user explicitly
         # searches an IP address (e.g. the scope-guard validation's own
-        # 101.189.0.149) and a historical/passive-DNS-style discovery
+        # 203.0.113.149) and a historical/passive-DNS-style discovery
         # module reports a stale prior-occupant hostname for it - common
         # on residential/dynamic IPs. That must never block scanning the
         # address the user actually authorised.
-        target = SpiderFootTarget("101.189.0.149", "IP_ADDRESS")
-        target.markIPShared("101.189.0.149")
-        self.assertFalse(target.isSharedIP("101.189.0.149"))
+        target = SpiderFootTarget("203.0.113.149", "IP_ADDRESS")
+        target.markIPShared("203.0.113.149")
+        self.assertFalse(target.isSharedIP("203.0.113.149"))
 
     def test_mark_ip_shared_never_demotes_an_address_in_the_owned_netblock(self):
         target = SpiderFootTarget("203.0.113.0/24", "NETBLOCK_OWNER")
@@ -214,9 +214,9 @@ class TestSpiderFootTarget(TestModuleBase):
         self.assertTrue(target.isSharedIP("151.101.3.7"))
 
     def test_is_directly_authorised_scope_ip_target(self):
-        target = SpiderFootTarget("101.189.0.149", "IP_ADDRESS")
-        self.assertTrue(target.isDirectlyAuthorisedScope("101.189.0.149"))
-        self.assertFalse(target.isDirectlyAuthorisedScope("101.189.0.150"))
+        target = SpiderFootTarget("203.0.113.149", "IP_ADDRESS")
+        self.assertTrue(target.isDirectlyAuthorisedScope("203.0.113.149"))
+        self.assertFalse(target.isDirectlyAuthorisedScope("203.0.113.150"))
 
     def test_is_directly_authorised_scope_netblock_target(self):
         target = SpiderFootTarget("203.0.113.0/24", "NETBLOCK_OWNER")

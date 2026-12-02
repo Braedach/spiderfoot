@@ -28,7 +28,7 @@ class sfp_httpx(SpiderFootAsyncPlugin):
         "name": "Tool - httpx",
         "summary": "HTTP probing and technology detection using ProjectDiscovery httpx.",
         "flags": ["tool", "slow"],
-        "useCases": ["Investigate", "Footprint", "Passive"],
+        "useCases": ["Investigate", "Footprint"],
         "categories": ["Content Analysis"],
         "toolDetails": {
             "binaryName": "httpx",
