@@ -14,6 +14,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A contract warning for about 260 modules at every scan start.** Modules write `apiKeyInstructions` as a list of steps; the contract model only accepted a string. It accepts both.
 - **`sfp_internetdb` emitted an event it did not declare** (`IP_ADDRESS`, for the addresses in a netblock) and was warned about it 31 times in one scan. It is declared.
 - **Postgres logged `column "scan_id" does not exist` 190 times at every scan end.** The correlation executor probed for a simplified test schema on every rule. A failed probe is now remembered.
+## Unreleased (rc.60: no secrets in a scan's stored configuration)
+
+### Security
+- **API keys and passwords are no longer copied into every scan's record.** Each scan stored a copy of the whole global configuration in `tbl_scan_config`, including the LLM, embedding, storage and database passwords and every module API key, in plain text, once per scan. Nothing reads them back (a rerun uses the current keys), so `scanConfigSet` now leaves them out. Matching is by word in the option name (153 of the 1,153 distinct stored option names on the production database: `api_key`, `dqs_key`, `*_token`, `*password`, `*pwd`, `*secret`, and the connection strings that can carry a password); usernames, `keyserver_*`, `passwordpages` and `max_tokens` are kept. `SpiderFootDb.scanConfigScrubSecrets()` deletes the copies earlier scans left behind; it is safe to run twice and leaves the rest of each scan's stored configuration alone.
 
 ## Unreleased (rc.58: Spamhaus through a public resolver)
 
