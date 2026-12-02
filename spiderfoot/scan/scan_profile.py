@@ -379,15 +379,20 @@ class ProfileManager:
             name="quick-recon",
             display_name="Quick Reconnaissance",
             description=(
-                "Fast passive scan using only modules that don't "
-                "require API keys and are not slow or invasive."
+                "Fast scan using modules that need no API key and are not slow or invasive, plus one light crawl of "
+                "the target's own web site (at most 30 pages, 2 levels deep) so the page analysers have something "
+                "to read. That crawl is the only contact with the target."
             ),
             category=ProfileCategory.RECONNAISSANCE,
             use_cases=["Passive"],
+            # The page analysers (pageinfo, webframework, webserver, cookie, errors, strangeheaders, social, bitcoin)
+            # read crawled pages, and without a crawler they never ran (profile audit 2026-12-02).
+            include_modules=["sfp_spider"],
+            module_options={"sfp_spider": {"maxpages": 30, "maxlevels": 2}},
             exclude_flags=["apikey", "slow", "invasive", "tool", "tor"],
             max_threads=5,
             timeout_minutes=30,
-            tags=["quick", "passive", "no-api"],
+            tags=["quick", "light", "no-api"],
         ))
 
         self.register(ScanProfile(
@@ -459,6 +464,14 @@ class ProfileManager:
             ),
             category=ProfileCategory.SOCIAL,
             include_categories=["Social Media", "Secondary Networks"],
+            # Started on a domain, the social modules had nothing to work on: they need an email address, username or
+            # name, and nothing in the profile produced one (19 of 38 modules could never fire; profile audit
+            # 2026-12-02). These free modules find the people and addresses of a domain first.
+            include_modules=["sfp_dnsresolve", "sfp_whois", "sfp_email", "sfp_emailformat", "sfp_pgp", "sfp_skymem",
+                             "sfp_grep_app", "sfp_keybase", "sfp_arin"],
+            # WiFi networks near map coordinates: in the "Secondary Networks" category, but not social media, and nothing
+            # here produces coordinates
+            exclude_modules=["sfp_wigle"],
             exclude_flags=["tor", "invasive"],
             tags=["social", "osint", "profiles"],
         ))
