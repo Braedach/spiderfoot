@@ -391,6 +391,15 @@ export default function NewScanPage() {
           <p>Modules that need an API key are skipped for that service until a key is saved on the Modules page.</p>
         </InfoNote>
 
+        <InfoNote className="mb-4" title="Network filtering changes results">
+          <p>An IDS/IPS, firewall, ad blocker or DNS filter on the network this server uses can block the lookups and
+            requests a scan makes. A blocked service looks the same as one that found nothing, so results go missing
+            without an error. For example, a DNS filter that blocks <code>googletagmanager.com</code> or{' '}
+            <code>api.ipstack.com</code> silently stops the Google Tag Manager and ipstack modules.</p>
+          <p>An IDS/IPS can also block or slow the active modules (port scans, web probes) part way through a scan. Allow
+            the services you rely on, or scan from a network without filtering.</p>
+        </InfoNote>
+
         <Tabs<TabKey>
           tabs={[
             { key: 'usecase', label: 'By Use Case', icon: Zap },
