@@ -68,3 +68,22 @@ def test_authorised_scans_need_a_fresh_confirmation():
     assert _needs_fresh_authorisation({"_authorised_to_test": "True"}) is True
     assert _needs_fresh_authorisation({"_maxthreads": "4"}) is False
     assert _needs_fresh_authorisation({}) is False
+
+
+def test_list_options_come_back_as_lists():
+    cfg = {"__modules__": {"sfp_spider": {"opts": {"start": ["http://", "https://"], "ports": [80, 443], "empty": []}}}}
+    stored = {"sfp_spider:start": "http://,https://", "sfp_spider:ports": "80,8080", "sfp_spider:empty": "x"}
+    out = _config_from_scan(cfg, stored)["__modules__"]["sfp_spider"]["opts"]
+    assert out["start"] == ["http://", "https://"]          # not the string, which was walked letter by letter
+    assert out["ports"] == [80, 8080]
+    assert out["empty"] == []
+
+
+def test_every_option_round_trips_through_storage_unchanged():
+    """The real serialiser, then the restore: a rerun must get back exactly what the scan had."""
+    from spiderfoot.sflib.config import configSerialize
+    opts = {"start": ["http://", "https://"], "ports": [80, 443], "flag": True, "off": False, "n": 7, "s": "text"}
+    cfg = {"_maxthreads": 4, "__modules__": {"sfp_x": {"opts": dict(opts)}}}
+    stored = {k: str(v) for k, v in configSerialize(cfg).items()}    # the database returns text
+    out = _config_from_scan({"_maxthreads": 24, "__modules__": {"sfp_x": {"opts": dict(opts)}}}, stored)
+    assert out["__modules__"]["sfp_x"]["opts"] == opts and out["_maxthreads"] == 4

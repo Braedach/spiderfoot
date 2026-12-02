@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.60: rerun restores list options)
+
+### Fixed
+- **A rerun restored list options as text** (found by the rc.59 verification). The rc.59 rerun fix put back the original scan's options, but a list (the crawler's start schemes `http://,https://`, file-type filters and similar) came back as one string. The crawler then walked it letter by letter and asked for `h<address>`, so a rerun of an IP scan found 94 events where the original and a fresh control scan found 257 (crawler 95 to 0, nikto 57 to 9). Lists are now restored as lists, with the same rules as the configuration loader. A new test sends every option type through the real serialiser and back.
+
 ## Unreleased (rc.59: rerun keeps its options, no secrets in scan records, API key export and import, log fixes, interface wording)
 
 ### Added

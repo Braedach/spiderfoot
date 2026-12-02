@@ -257,7 +257,19 @@ _CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secre
 
 
 def _as_stored_type(current, value: str):
-    """A stored (text) option value in the type the option currently has."""
+    """A stored (text) option value in the type the option currently has (the same rules as ``configUnserialize``)."""
+    if isinstance(current, list):
+        # Lists are stored comma-joined. Restoring one as a string broke the crawler on rc.59: its start list
+        # "http://,https://" was walked character by character and every page request went to "h<address>".
+        if not current:
+            return current
+        text = str(value)
+        if isinstance(current[0], int):
+            try:
+                return [int(x) for x in text.split(",")] if text else []
+            except ValueError:
+                return current
+        return text.split(",") if text else []
     if isinstance(current, bool):
         return str(value).strip().lower() in ("1", "true", "yes", "on")
     if isinstance(current, int):
