@@ -29,6 +29,11 @@ _N, _R, _P = 2 ** 15, 8, 1
 class BundleError(ValueError):
     """The file cannot be used. The message is safe to show: it never contains a value or a passphrase."""
 
+    @property
+    def public_message(self) -> str:
+        """The fixed text written by this module (never data from the file or the request)."""
+        return str(self.args[0]) if self.args else "The file cannot be used."
+
 
 def _b64(b: bytes) -> str:
     return base64.b64encode(b).decode("ascii")
