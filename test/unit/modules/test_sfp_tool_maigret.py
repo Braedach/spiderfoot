@@ -52,9 +52,12 @@ class TestMaigretModule(TestModuleBase):
                     json.dump(report, fh)
             return MagicMock(returncode=returncode, stdout="", stderr="")
 
-        self._orig = mod.subprocess.run
+        # each call restores what it replaced (a shared self._orig was overwritten by a second call in the same test,
+        # which left a fake subprocess.run installed for the rest of the run)
+        orig = mod.subprocess.run
         mod.subprocess.run = fake_run
-        self.addCleanup(lambda: setattr(mod.subprocess, "run", self._orig))
+        self.addCleanup(setattr, mod.subprocess, "run", orig)
+        self._orig = orig
         return m
 
     def _ev(self, data, etype="USERNAME"):

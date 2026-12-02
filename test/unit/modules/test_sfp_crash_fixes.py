@@ -129,8 +129,9 @@ class TestSubfinderRoot(TestModuleBase):
             return MagicMock(returncode=0, stderr="", stdout="")
 
         import modules.sfp_subfinder as mod
-        mod.subprocess.run, self._orig = fake_run, mod.subprocess.run
-        self.addCleanup(lambda: setattr(mod.subprocess, "run", self._orig))
+        orig = mod.subprocess.run
+        mod.subprocess.run, self._orig = fake_run, orig
+        self.addCleanup(setattr, mod.subprocess, "run", orig)
         return m
 
     def test_a_host_name_target_is_enumerated_from_the_root_event(self):
