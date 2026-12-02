@@ -31,7 +31,7 @@ describe('detectSearchType', () => {
   });
 
   it('does not mistake an IPv4 address for a phone number or an ASN', () => {
-    expect(detectSearchType('101.185.137.187')).toBe('ip');
+    expect(detectSearchType('198.51.100.187')).toBe('ip');
   });
 
   it('does not mistake an email address for a domain', () => {
