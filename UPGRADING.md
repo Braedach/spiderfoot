@@ -5,6 +5,17 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Upgrading to rc.62 (from rc.55 to rc.61): non-breaking
+
+No stack-file, database, dependency or environment change: set `SPIDERFOOT_TAG` and redeploy. rc.60 was never published (its scan gate failed); rc.61 carries its contents. What changes in use:
+
+- **Rerun** keeps the original scan's options (lists included since rc.60), and refuses a scan that was started with the "authorised to test" confirmation: start that one again from New Scan.
+- **New scans store no API keys or passwords** in their record, and the Scan Settings tab masks any that older records hold. To remove the copies older scans left behind, back up the database and run `SpiderFootDb.scanConfigScrubSecrets()` once (safe to run twice).
+- **Keys that checks now need to run at all:** an abuse.ch Auth-Key (free) for ThreatFox and the abuse.ch module, and a Spamhaus DQS key (free for non-commercial use) when the host's resolver forwards to a public one such as Cloudflare. Both go on the Modules page, which can now export and import all keys in one encrypted file.
+- **Modules removed:** `sfp_talosintel`, `sfp_apivoid`, `sfp_emailcrawlr` and `sfp_mandiant_ti` (their sources are gone). `sfp_dehashed` and `sfp_netlas` were rewritten for their current APIs, so a saved key for either works again.
+- **Profiles:** New Scan's first tab is now "By Search Type". Vulnerability Assessment asks for the "authorised to test" confirmation, Passive Only no longer runs modules that contact the target, and from rc.62 a keyed module picked by category joins a scan only once its key is saved. Quick Recon now crawls the target's own site lightly, and on a domain with many names it can run for hours.
+- **Workspaces:** "Launch Scan" from a workspace is switched off (it started nothing); start scans from New Scan.
+
 ## Upgrading to rc.55 (from rc.54): memory limits in the stack file
 
 **rc.55 changes the stack file** (`deploy/stack-podman.yml` 2.18.0, `deploy/stack-docker.yml` 2.8.0): every service now has `mem_limit` and `memswap_limit`. If you manage the stack yourself, add them (the stack file must come from the tag you deploy) and check the host has room for about 11.3 GB of limits; see `deploy/REFERENCE.md`, "Memory limits". If you already added limits by hand, keep yours. No database change.

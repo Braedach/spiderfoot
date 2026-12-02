@@ -3,6 +3,17 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.62: fixes from the rc.61 verification scans)
+
+### Fixed
+- **Keyed modules picked by a profile's category ran without a key** and logged a setup error each ("Discord bot token is required." and the like: 8 of the 14 log entries of a Social Media scan of a domain). A keyed module chosen by category, flag or use case now joins a scan only once its key is saved, like a profile's optional modules, and the profile lists it as inactive until then.
+- **Hudson Rock dropped every rate-limited lookup** (HTTP 429): one Quick Recon lost 260, each an address or username never checked for infostealer exposure. A rate-limited lookup is retried after the server's Retry-After, or after 5, 15 and 45 seconds, and only one that still fails is reported.
+- **The StevenBlack hosts list was lost for the whole scan** when a line held only whitespace (`IndexError`). Such lines are skipped.
+- **WHOIS logged two errors for every private range** (an internal scan). A private or reserved netblock is now noted once as having no public record.
+
+### Changed
+- The E2E tool workflow checks the tool modules and binaries the image actually ships (it named seven modules removed in rc.40 and always failed). CI only.
+
 ## Unreleased (rc.61: frontend base image security fixes)
 
 ### Security
