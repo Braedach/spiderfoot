@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: "By Search Type")
+
+### Changed
+- **New Scan: the "By Use Case" tab is now "By Search Type"** (owner's decision). It lists the six searches (domain, IP address, email address, phone number, person name, ASN), each running its own profile; "By Profile" next to it still lists every profile.
+
 ## Unreleased (rc.61: interface shows the real version)
 
 ### Fixed
