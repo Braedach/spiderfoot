@@ -83,3 +83,21 @@ describe('NewScan', () => {
     expect((await screen.findByTestId('stealth-scope-note')).textContent).toMatch(/External tools.*do not use this setting/s);
   });
 });
+
+describe('NewScan wording that must stay true', () => {
+  it('the scope note says the guard is log-only, not that third-party hosts are never probed', async () => {
+    render(<NewScan />, { wrapper: createWrapper() });
+    expect(await screen.findByText('Scope guard: log-only for most scans')).toBeInTheDocument();
+    expect(screen.queryByText(/never probed/i)).toBeNull();
+  });
+
+  it('an IP address is called a valid address, not a name that resolves', async () => {
+    const { targetApi } = await import('../../lib/api');
+    (targetApi.online as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ status: 'resolves' });
+    render(<NewScan />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByPlaceholderText(/target|domain|IP/i), { target: { value: '203.0.113.10' } });
+    const hint = await screen.findByTestId('online-hint', {}, { timeout: 3000 });
+    await waitFor(() => expect(hint.textContent).toMatch(/valid IP address/i));
+    expect(hint.textContent).not.toMatch(/name resolves/i);
+  });
+});

@@ -90,7 +90,7 @@ export default function DashboardPage() {
         <StatCard label="Total Scans" value={total} icon={Radar} color="text-spider-400" loading={scansLoading} delay={0} />
         <StatCard label="Running" value={running} icon={Activity} color="status-text-running" loading={scansLoading} delay={60} />
         <StatCard label="Completed" value={finished} icon={CheckCircle} color="status-text-finished" loading={scansLoading} delay={120} />
-        <StatCard label="Failed" value={failed} icon={XCircle} color="status-text-failed" loading={scansLoading} delay={180} />
+        <StatCard label="Failed or aborted" value={failed} icon={XCircle} color="status-text-failed" loading={scansLoading} delay={180} />
       </div>
 
       {/* Main Grid */}

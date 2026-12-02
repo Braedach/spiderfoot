@@ -3,7 +3,7 @@
  *
  * Bearer tokens for programmatic access to SpiderFoot's own REST API —
  * distinct from the third-party API keys scan modules need (see the
- * Data Source Credentials page for those).
+ * Modules page for those).
  * Create, list, revoke, and delete tokens.
  * Users can manage their own tokens; admins can manage all tokens.
  * Supports fine-grained permissions: allowed modules/endpoints, rate limits.
@@ -172,7 +172,7 @@ export default function ApiKeysPage() {
           </h1>
           <p className="text-dark-400 text-sm mt-1">
             Bearer tokens for programmatic access to the SpiderFoot API, with fine-grained permissions.
-            For a scan module&apos;s own third-party API key, see Data Source Credentials.
+            A scan module&apos;s own third-party API key is set on the Modules page, not here.
           </p>
         </div>
         <button
