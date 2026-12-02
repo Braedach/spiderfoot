@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: frontend base image security fixes)
+
+### Security
+- **The frontend image's Alpine packages had new high-severity fixes** (the rc.60 scan gate stopped the build): BusyBox 1.37.0-r31 (CVE-2026-140044, fixed in r32) and OpenSSL 3.5.9 (CVE-2026-107494, CVE-2026-124709, fixed in 3.5.10-r0). The nginx base is re-pinned to the newest 1.30 image (1.30.8), which still carried them, so they are upgraded from Alpine during the build like the earlier brotli, expat and libxml2 fixes. Trivy finds no fixable high or critical issue in the rebuilt image.
+
 ## Unreleased (rc.61: cross-spawn)
 
 ### Security
