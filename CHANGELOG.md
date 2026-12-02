@@ -11,6 +11,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Social Media Discovery could not work on a domain.** It selected the social modules, which need an email address, username or name, but nothing that finds one, so 19 of its 38 modules never ran. It now also runs free modules that find a domain's people and addresses first (WHOIS, PGP keyservers, email format and search modules, Keybase, ARIN, the email extractor). The identity tools (maigret, user-scanner, phonsint, web search) still only act on person targets, as set by their own `person_targets_only` option. `sfp_wigle` (WiFi networks near map coordinates) is no longer in it.
 - **Quick Reconnaissance had eight page analysers and no crawler**, so they never ran. It now makes one light crawl of the target's own site (at most 30 pages, 2 levels deep); the description says that this is its only contact with the target.
 - The Domain, IP Address, Investigate and External Tools Only profiles keep running invasive tools without the confirmation: the owner's decision (2026-12-02), recorded in the profile audit test.
+## Unreleased (rc.61: "By Search Type")
+
+### Changed
+- **New Scan: the "By Use Case" tab is now "By Search Type"** (owner's decision). It lists the six searches (domain, IP address, email address, phone number, person name, ASN), each running its own profile; "By Profile" next to it still lists every profile.
 
 ## Unreleased (rc.61: interface shows the real version)
 
