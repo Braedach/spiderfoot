@@ -21,7 +21,10 @@ class TestShodanNotFound(TestModuleBase):
         m.notifyListeners = self.events.append
         m.fetch_url = lambda *a, **k: {"code": "404", "content": json.dumps(answer)}
         import modules.sfp_shodan as mod
+        # mod.time is the standard time module: replacing its sleep must be undone, or every later test loses time.sleep
+        orig_sleep = mod.time.sleep
         mod.time.sleep = lambda s: None
+        self.addCleanup(setattr, mod.time, "sleep", orig_sleep)
         return m
 
     def test_not_found_is_not_an_error(self):

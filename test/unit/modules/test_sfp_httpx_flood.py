@@ -39,8 +39,9 @@ class TestHttpxFlood(TestModuleBase):
             return MagicMock(returncode=0, stderr="")
 
         self._patch = MagicMock(side_effect=fake_run)
-        mod.subprocess.run, self._orig = self._patch, mod.subprocess.run
-        self.addCleanup(lambda: setattr(mod.subprocess, "run", self._orig))
+        orig = mod.subprocess.run
+        mod.subprocess.run, self._orig = self._patch, orig
+        self.addCleanup(setattr, mod.subprocess, "run", orig)
         return m
 
     def _ev(self, etype, data):

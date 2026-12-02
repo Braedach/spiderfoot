@@ -51,7 +51,7 @@ def export_keys(body: ExportRequest):
     try:
         bundle = encrypt(items, body.passphrase)
     except BundleError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=e.public_message) from e
     log.info("api_keys.exported count=%d", len(items))
     return {"bundle": bundle, "count": len(items)}
 
@@ -64,7 +64,7 @@ def import_keys(body: ImportRequest):
     try:
         items = decrypt(body.bundle, body.passphrase)
     except BundleError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=e.public_message) from e
 
     modules = _modules()
     steps = plan(items, modules, body.overwrite)

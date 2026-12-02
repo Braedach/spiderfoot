@@ -97,9 +97,17 @@ def pytest_configure(config):
 
 
 def start_global_timeout():
-    """Create a global timeout thread with safe error handling."""
+    """Optionally end the whole run after SF_TEST_GLOBAL_TIMEOUT seconds (0 or unset = no limit).
+
+    This used to be a fixed 30 minutes, which killed every full run of the suite (it takes longer) without a result.
+    Hung tests are handled one at a time by pytest-timeout (scripts/run-tests.sh sets a limit per test).
+    """
+    limit = int(os.environ.get("SF_TEST_GLOBAL_TIMEOUT", "0") or 0)
+    if limit <= 0:
+        return
+
     def timeout_thread():
-        time.sleep(1800)  # 30-minute global timeout
+        time.sleep(limit)
         with contextlib.suppress(Exception):
             # Use print instead of logging to avoid closed file issues
             print("Global timeout exceeded. Terminating test run.", file=sys.stderr, flush=True)
@@ -225,3 +233,33 @@ def session_cleanup():
     # Now shutdown the logging system to clean up handlers and streams
     with contextlib.suppress(Exception):
         logging.shutdown()
+
+
+# Standard-library functions that tests replace with fakes. A test that leaves one replaced changes every test after it
+# (time.sleep made a no-op stopped timing tests from waiting; a leftover fake subprocess.run answered for real tools), so
+# the whole run became order-dependent and stalled. This guard puts the original back and fails the test that leaked it.
+import socket as _socket
+import subprocess as _subprocess
+_GUARDED = [(time, "sleep"), (time, "time"), (time, "monotonic"), (_subprocess, "run"), (_subprocess, "Popen"),
+            (_socket, "socket"), (_socket, "getaddrinfo"), (_socket, "gethostbyname")]
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_stdlib_patches(request):
+    before = [(obj, name, getattr(obj, name)) for obj, name in _GUARDED]
+    yield
+    # Building a SpiderFoot object with _dnsserver set routes the process's lookups through that server on purpose
+    # (spiderfoot/sflib/dns_override.py). That is production behaviour, not a test leak: undo it before checking.
+    try:
+        from spiderfoot.sflib.dns_override import uninstall_external_resolver
+        uninstall_external_resolver()
+    except Exception:
+        pass
+    leaked = []
+    for obj, name, original in before:
+        if getattr(obj, name) is not original:
+            leaked.append(f"{obj.__name__}.{name}")
+            setattr(obj, name, original)
+    if leaked:
+        pytest.fail(f"{request.node.nodeid} left {', '.join(leaked)} replaced; restore it (addCleanup or monkeypatch)",
+                    pytrace=False)

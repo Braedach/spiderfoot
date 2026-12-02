@@ -223,3 +223,4 @@ pyvenv.cfg
 
 # Thread reaper backup files #
 *.threadreaper_backup
+test-results/
