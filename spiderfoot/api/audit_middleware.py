@@ -35,6 +35,13 @@ log = logging.getLogger("spiderfoot.api.audit")
 _DEFAULT_EXCLUDES = {"/health", "/health/live", "/health/ready", "/health/startup", "/metrics"}
 
 
+_SENSITIVE_PATH_PARTS = ("/api-keys", "/credentials", "/auth/", "/login", "/password", "/sso")
+
+
+def _is_sensitive_path(path: str) -> bool:
+    return any(part in path for part in _SENSITIVE_PATH_PARTS)
+
+
 class AuditLoggingMiddleware(BaseHTTPMiddleware):
     """ASGI middleware that logs every API request for audit purposes.
 
@@ -76,7 +83,8 @@ class AuditLoggingMiddleware(BaseHTTPMiddleware):
 
         # Read body for write methods if enabled
         body_snippet = ""
-        if self._log_body and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        # A request that carries a passphrase, a key file or a credential is never body-logged, whatever the setting
+        if self._log_body and request.method in ("POST", "PUT", "PATCH", "DELETE") and not _is_sensitive_path(path):
             try:
                 body = await request.body()
                 body_str = body.decode("utf-8", errors="replace")

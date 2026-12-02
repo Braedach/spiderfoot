@@ -10,6 +10,7 @@ import {
   PageHeader, SearchInput, StatCard, EmptyState, TableSkeleton, Toast, InfoNote, type ToastType,
 } from '../components/ui';
 import ModuleOptionsEditor from '../components/ModuleOptionsEditor';
+import ApiKeyTransfer from '../components/ApiKeyTransfer';
 import { moduleHasCredential, moduleCredentialStatus } from '../lib/settingsMeta';
 
 type FilterKey = 'all' | 'needs_credential' | 'credential_missing';
@@ -74,7 +75,9 @@ export default function ModulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Modules" subtitle={`${modules.length} data collection modules. Open one to edit its options and API key`} />
+      <PageHeader title="Modules" subtitle={`${modules.length} data collection modules. Open one to edit its options and API key`}>
+        <ApiKeyTransfer onResult={(type, message) => setToast({ type, message })} />
+      </PageHeader>
 
       <InfoNote title="What modules are" className="mb-4">
         <p>Each module collects one kind of information (DNS, certificates, breach data, web content, port scans and so on). A scan runs the modules you pick, and each one reacts to what the others find.</p>
