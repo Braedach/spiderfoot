@@ -101,3 +101,13 @@ describe('NewScan wording that must stay true', () => {
     expect(hint.textContent).not.toMatch(/name resolves/i);
   });
 });
+
+describe('NewScan: network filtering warning', () => {
+  it('warns that IDS/IPS and DNS filtering hide results, with the two example domains', async () => {
+    render(<NewScan />, { wrapper: createWrapper() });
+    expect(await screen.findByText('Network filtering changes results')).toBeInTheDocument();
+    expect(screen.getByText('googletagmanager.com')).toBeInTheDocument();
+    expect(screen.getByText('api.ipstack.com')).toBeInTheDocument();
+    expect(screen.getByText(/IDS\/IPS, firewall, ad blocker or DNS filter/)).toBeInTheDocument();
+  });
+});
