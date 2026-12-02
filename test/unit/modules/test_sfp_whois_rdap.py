@@ -61,9 +61,10 @@ class TestWhoisRdap(TestModuleBase):
             result.get = lambda k, d=None: {"registrar": "Old Registrar"}.get(k, d)
             return result
 
-        self._orig = mod.whois.whois
+        orig = mod.whois.whois
         mod.whois.whois = fake_whois
-        self.addCleanup(lambda: setattr(mod.whois, "whois", self._orig))
+        self.addCleanup(setattr, mod.whois, "whois", orig)
+        self._orig = orig
         return m
 
     def _ev(self, etype="DOMAIN_NAME", data="example.com"):
