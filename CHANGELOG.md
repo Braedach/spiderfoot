@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: network filtering warning)
+
+### Added
+- **New Scan warns that network filtering changes results.** An IDS/IPS, firewall, ad blocker or DNS filter on the server's network can block a scan's lookups and requests, and a blocked service looks the same as one that found nothing. The note gives the two cases found by the endpoint audit: a DNS filter blocking `googletagmanager.com` and `api.ipstack.com` silently stopped the Google Tag Manager and ipstack modules until both were allowed.
 ## Unreleased (rc.61: dead modules removed, Netlas rewritten)
 
 ### Removed
