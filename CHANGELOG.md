@@ -14,6 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A contract warning for about 260 modules at every scan start.** Modules write `apiKeyInstructions` as a list of steps; the contract model only accepted a string. It accepts both.
 - **`sfp_internetdb` emitted an event it did not declare** (`IP_ADDRESS`, for the addresses in a netblock) and was warned about it 31 times in one scan. It is declared.
 - **Postgres logged `column "scan_id" does not exist` 190 times at every scan end.** The correlation executor probed for a simplified test schema on every rule. A failed probe is now remembered.
+## Unreleased (rc.61: export and import the modules' API keys)
+
+### Added
+- **Export and import of the modules' API keys.** On the **Modules** page, **Export keys** saves every module API key (`api_key`, `dqs_key`, tokens, passwords) to one file, always encrypted with a passphrase you choose (at least 12 characters; scrypt and AES-256-GCM, a fresh salt and nonce each time; the passphrase is never stored, so a lost one cannot be recovered). **Import keys** reads such a file and shows a **preview first**: which keys would be added, which are already the same, which would replace an existing key, and which are skipped (no such module here, no such setting). Nothing changes until you press Apply. An import only sets key settings of modules that exist, fills keys that are blank, replaces an existing key only if you tick "Replace keys that are already set here", and never deletes anything. Values are never shown in the preview or written to a log, and the audit log never records the body of a request about keys. Administrators only (`POST /api/settings/api-keys/export` and `/import`). The older `GET /api/config/export`, which returns the whole configuration as plain JSON, is unchanged.
+- **"API Key Exists" on the Modules page.** A module whose key is set now shows an **API Key Exists** badge next to the unlocked padlock, there is an **API Key Exists** filter beside Needs API Key and Key Missing, and a fourth tile counts them. Modules with two credential settings count only when both are set.
+
 ## Unreleased (rc.60: no secrets in a scan's stored configuration)
 
 ### Security
