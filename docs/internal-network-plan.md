@@ -1,84 +1,91 @@
-# Internal network scans: plan
+# Inside and outside: plan for testing a network from both views
 
-Status: **proposed** (owner's question, 2026-12-02). Nothing here is built.
+Status: **proposed**, second version (2026-12-02). The first version was rejected because it threw intelligence away. Nothing
+here is built.
 
-## What happens today with an internal address or range
+## The aim
 
-Read from the code, not run:
+An end user wants to find the holes in their own network from both sides:
 
-- A private address (`192.168.x.x`, `10.x`, `172.16-31.x`, `100.64/10`, IPv6 ULA) or a private range is accepted as an IP or
-  netblock target. Nothing marks it as internal.
-- Every passive module still runs and sends the internal addresses to outside services (AbuseIPDB, ThreatFox, Shodan, Netlas,
-  the blocklists...). They can know nothing about a private address, so the result is empty, the quota is spent, and third
-  parties learn the internal addressing.
-- Active modules (nmap, naabu, nikto, httpx, TLS tools) do scan the internal host, because the server sits on the LAN. For a
-  range, the scope guard treats every address in the block as in scope (log-only for most profiles).
-- No authorisation step, no warning, no profile made for it. The New Scan online hint also probes a private address.
-- The reverse case is also unhandled: a **public** target whose names resolve to private addresses (published internal DNS)
-  hands internal hosts to the active modules.
+- **outside in:** what an attacker on the internet can see and reach;
+- **inside out:** every host, port and service inside the network;
+- and, most useful of all, **the difference between the two.**
 
-## Proposal
+Both views keep the full intelligence the scanner can gather. Nothing is dropped; things are labelled.
 
-### 1. An "Internal network" search type
-- **Detected automatically** on New Scan when the target is a private address or range; the page says so and selects it.
-- **Profile `internal-network`**, built on the existing Network Service Test profile:
-  - active, read-only modules only: ports and service versions (`nmap`, `naabu`), NetBIOS (`nbtscan`), SNMP (`onesixtyone`,
-    read-only community check), TLS (`tlsx`, `sslscan`, `sslyze`, `testssl.sh`), web (`httpx`, `whatweb`, `wafw00f`, `nikto`,
-    `nuclei` with the detection-only template set), CVEs by service version (`sfp_cve_by_version`, which only asks public
-    advisory feeds about software names and versions, never about addresses);
-  - **no third-party lookups about the target**: nothing about the internal network leaves the building, no quota spent;
-  - internal DNS: reverse lookups through the network's own resolver.
+## What happens today (read from the code, not run)
+
+- A private address or range (`192.168/16`, `10/8`, `172.16/12`, `100.64/10`, IPv6 ULA) is accepted as a target, but nothing
+  marks it as internal, there is no authorisation step and no warning.
+- Passive modules send private addresses to outside services, which cannot know anything about them: empty answers and
+  spent quota.
+- The scanner sits **inside** the owner's network. When it probes the network's own public address, the traffic loops back
+  to the gateway (hairpin NAT): the rc.59 IP scan of the owner's address saw the gateway's own "UniFi OS" page on 443. So
+  today's "external" result for one's own address is really an inside view, and nothing says so.
+- A public name that resolves to a private address (published internal DNS) is probed from inside without being labelled.
+
+## Mode 1: Internal (inside out)
+
+- **Detected automatically** on New Scan when the target is a private address or range; the page says so.
+- **Full active coverage**, read-only, built on the Network Service Test profile: ports and versions (`nmap`, `naabu`),
+  NetBIOS, SNMP, TLS (`tlsx`, `sslscan`, `sslyze`, `testssl.sh`), web (`httpx`, `whatweb`, `wafw00f`, `nikto`, `nuclei`
+  detection-only), internal reverse DNS.
+- **Full enrichment of everything public it discovers:** the network's public egress address, domains and names found in
+  certificates, banners and web pages, software versions (CVE matching through public advisory feeds). These go through the
+  normal passive modules exactly as in an external scan.
+- **Skipped only where nothing can come back:** an outside service is not asked about a *private* address, because it cannot
+  know anything about it. This is the only lookup that is left out, and the report says so.
 - **Authorisation required** (as for Web Application Test): the scan does not start until the person confirms they are
-  authorised to test the network; the statement is stored with the scan and a rerun asks again.
-- **Scope guard enforced** to the given address or range. Range size capped (default /24, 256 addresses; larger needs an
-  explicit option), with a per-scan host limit.
-- **Warnings on the page**: IDS/IPS and endpoint protection will notice and may block; results are the view from inside, not
-  the internet's view; scanning devices you do not own (a landlord's router, a neighbour's) is not authorised just because
-  they are reachable.
+  authorised to test the network; stored with the scan; a rerun asks again.
+- **Scope guard enforced** to the given address or range, with a default cap of a /24 (larger only with an explicit option).
+- **Warnings:** IDS/IPS and endpoint protection will notice and may block (the New Scan filtering note applies); a reachable
+  device is not authorised just because it is reachable.
 
-### 2. Public targets stay public
-For a public target, a discovered **private** address (or a name that resolves to one) is out of scope for active modules,
-enforced, not logged. It is still reported as a finding ("this public name publishes an internal address"), because for an
-analyst that leak is itself the finding.
+## Mode 2: External (outside in)
 
-### 3. Report for an internal scan
-Grouped by host: open ports and services with versions, weak TLS, web findings, SNMP/NetBIOS disclosure, CVEs by version
-with severity, and hosts that answered but exposed nothing. A comparison with the previous internal scan of the same range
-(new hosts, new ports, closed ports) is the most useful view for repeated runs.
+- Today's public scans, plus an **outside vantage point** for the active modules, so the view really is the internet's:
+  - **Option A, a remote scanner:** a small cloud server running the active scanner image as a remote worker. It gives the
+    true external view for every active tool (ports, TLS, web). Costs a few dollars a month; the owner decides.
+  - **Option B, a proxy:** web and TLS requests go through an outside proxy (the existing proxy setting). Cheap, but port
+    scanners cannot use it, so port results would still be the inside view.
+  - **No vantage point configured:** the scan runs as today, and the report says plainly that active results were gathered
+    **from inside the network** (for the network's own addresses, through the gateway).
+- **Private addresses found during a public scan are kept, not dropped:** reported as a finding ("this public name publishes
+  an internal address"), labelled with the view they were reached from, and offered as the starting point of an internal
+  scan.
 
-## Is the result worth a cybersecurity analyst's time?
+## The comparison (the point of having both)
 
-Honest answer: **as an unauthenticated exposure and inventory sweep, yes; as an internal penetration test or vulnerability
-assessment, no.**
+For the same network, with one internal and one external scan:
 
-What it would give an analyst:
-- an asset and service inventory of the range, with versions, and the delta between runs;
-- known-CVE candidates from service versions (leads to verify, not confirmed vulnerabilities);
-- TLS weaknesses, exposed admin and management interfaces, default web pages, anonymous or unsigned SMB, open SNMP,
-  open DNS resolvers, outdated web servers: the usual "low-hanging" internal findings;
-- the published-internal-address finding for public targets.
+| Category | Meaning |
+|---|---|
+| Reachable from the internet, intended | what the owner meant to expose (the owner marks these once) |
+| Reachable from the internet, **not intended** | the holes: services, admin pages or ports an attacker can reach |
+| Inside only | expected, or a sign of weak segmentation if sensitive services sit on the same network as everything else |
+| Published but internal | internal addresses or names leaked through public DNS, certificates or pages |
+| Changed since the last pair of scans | new hosts, new ports, closed ports, new versions |
 
-What it would not give (and should not claim to):
-- **credentialed checks** (patch levels, local misconfigurations): that is the job of OpenVAS/Greenbone or Nessus with
-  credentials;
-- Active Directory analysis (BloodHound-style paths, Kerberos, GPO), lateral-movement testing, password audits or exploitation:
-  SpiderFoot is detection-only by design;
-- segmentation testing between VLANs, unless the server is placed in each segment;
-- wireless, physical or IoT protocol testing beyond IP services.
+The report groups findings by host and service, with severity from weak TLS, exposed management interfaces, CVE matches and
+nuclei findings.
 
-So the right positioning is: **a quick, repeatable, read-only internal exposure check**, good for a home lab, a small office
-or the first hour of an internal assessment, with its limits printed in the report. Building it is worthwhile because most of
-the pieces exist (Network Service Test, the web tools, the CVE module, the scope guard); the new work is detection of
-internal targets, the no-third-party rule, the enforced range scope with a cap, the warnings, and the per-host report.
+## What this is, and is not, for an analyst
+
+It is a repeatable, read-only exposure check from both sides, with the difference spelled out: good for a home lab or small
+office, and for the first hours of an assessment. It is not a credentialed vulnerability assessment (OpenVAS/Greenbone,
+Nessus), Active Directory analysis, password auditing or exploitation; the report says so.
 
 ## Order of work
-1. Public targets: private addresses out of scope for active modules (fixes a live problem now).
-2. Internal detection on New Scan and the `internal-network` profile, with authorisation and the range cap.
-3. The per-host report and the comparison with the previous scan.
+
+1. **Label the view.** Every active result records whether it came from inside or outside; private addresses from a public
+   scan become a labelled finding. No change to what is collected.
+2. **Internal mode:** detection on New Scan, the profile, authorisation, the enforced range scope with the /24 cap.
+3. **Outside vantage point:** the proxy option first (cheap), then the remote scanner if the owner wants it.
+4. **The comparison report.**
 
 ## Decisions for the owner
-1. Range cap: /24 by default, larger only with an explicit option? (Recommended: yes.)
-2. SNMP community check (`public`/`private`, read-only): include it? It is a login attempt in a narrow sense.
-   (Recommended: include, read-only, off for ranges larger than /24.)
-3. Should the online hint on New Scan check private addresses? (Recommended: yes for an internal search, since that is the
-   network being tested.)
+
+1. Range cap: /24 by default, larger only with an explicit option?
+2. Outside vantage point: a remote scanner on a small cloud server, the proxy option only, or both?
+3. SNMP default-community check (`public`/`private`, read-only) in internal mode: include it? It is a login attempt in a
+   narrow sense.
