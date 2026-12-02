@@ -201,6 +201,11 @@ class ScanProfile:
         # Exclude specific modules
         selected -= set(self.exclude_modules)
 
+        # A keyed module picked up by category, flag or use case is treated like an optional module: it joins only once
+        # its key is saved. Before rc.62 every keyed module in a category ran keyless and logged an error at setup
+        # ("Discord bot token is required." and the like; 8 of the 14 entries of a Social Media scan of a domain).
+        selected -= self.keyed_filter_modules(all_modules, selected) - (configured_modules or set())
+
         # Include specific modules (always added)
         selected.update(self.include_modules)
 
@@ -214,6 +219,34 @@ class ScanProfile:
                 selected.add(mod_name)
                 break
         return sorted(selected)
+
+    @staticmethod
+    def keyed_filter_modules(all_modules: dict[str, dict], candidates: set[str]) -> set[str]:
+        """The modules of ``candidates`` that cannot work until a credential is saved.
+
+        A module counts when it carries the ``apikey`` flag, its data source does not say a key is optional
+        (``FREE_NOAUTH_*``), and it has at least one credential option. A module whose credential options cannot be
+        told apart from its other options is left in, rather than skipped forever.
+        """
+        keyed: set[str] = set()
+        for name in candidates:
+            info = all_modules.get(name) or {}
+            meta = info.get("meta") or {}
+            if "apikey" not in (meta.get("flags") or []):
+                continue
+            model = str((meta.get("dataSource") or {}).get("model") or "")
+            if model.startswith("FREE_NOAUTH"):
+                continue
+            opts = info.get("opts") or {}
+            if any(_CREDENTIAL_OPT.search(str(k)) and k not in _NOT_CREDENTIALS for k in opts):
+                keyed.add(name)
+        return keyed
+
+    def optional_candidates(self, all_modules: dict[str, dict]) -> list[str]:
+        """Every module this profile would add once its key is saved: ``optional_modules`` plus keyed filter picks."""
+        filtered = set(self.resolve_modules(all_modules, set(all_modules))) - set(self.include_modules)
+        keyed = self.keyed_filter_modules(all_modules, filtered)
+        return sorted({m for m in self.optional_modules if m in all_modules} | keyed)
 
     def module_option_overrides(self, all_modules: dict[str, dict], selected: list[str]) -> dict[str, dict[str, Any]]:
         """Per-module option values this profile sets for a scan of ``selected`` modules.

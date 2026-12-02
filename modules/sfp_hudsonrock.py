@@ -67,6 +67,8 @@ class sfp_hudsonrock(SpiderFootAsyncPlugin):
     errorState = False
 
     BASE_URL = "https://cavalier.hudsonrock.com/api/json/v2/osint-tools"
+    # pauses (seconds) before each retry of a rate-limited (HTTP 429) lookup
+    RETRY_WAITS = (5, 15, 45)
 
     def setup(self, sfc, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -116,11 +118,25 @@ class sfp_hudsonrock(SpiderFootAsyncPlugin):
         """Execute an HTTP GET against the Cavalier API and return parsed JSON."""
         time.sleep(self.opts.get('delay', 1))
 
-        res = self.fetch_url(
-            url,
-            timeout=self.opts.get('_fetchtimeout', 15),
-            useragent="SpiderFoot",
-        )
+        # A rate-limited lookup is retried after a pause (the server's Retry-After when it sends one), instead of being
+        # dropped: a Quick Recon of one domain lost 260 lookups to HTTP 429 before rc.62, each one an address or
+        # username never checked for infostealer exposure.
+        res = None
+        for wait in self.RETRY_WAITS + (None,):
+            res = self.fetch_url(
+                url,
+                timeout=self.opts.get('_fetchtimeout', 15),
+                useragent="SpiderFoot",
+            )
+            if res is None or str(res.get('code', '')) != '429' or wait is None:
+                break
+            retry_after = str(((res.get('headers') or {}).get('Retry-After') or '')).strip()
+            pause = min(int(retry_after), 120) if retry_after.isdigit() else wait
+            self.debug(f"Hudson Rock rate limit for {qry}; retrying in {pause}s")
+            for _ in range(pause):
+                if self.checkForStop():
+                    return None
+                time.sleep(1)
 
         if res is None:
             self.info(f"No response from Hudson Rock for {qry}")
@@ -133,7 +149,8 @@ class sfp_hudsonrock(SpiderFootAsyncPlugin):
             return None
 
         if code in ('429',):
-            self.error("Hudson Rock API rate-limited — consider increasing the delay option.")
+            self.error(f"Hudson Rock still rate-limited after {len(self.RETRY_WAITS)} retries; {qry} was not checked. "
+                       "Raise the delay option to slow the lookups.")
             return None
 
         if code not in ('200',):
