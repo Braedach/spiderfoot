@@ -56,3 +56,15 @@ describe('WorkspacesPage', () => {
     expect(document.title).toContain('Workspaces');
   });
 });
+
+describe('Workspaces: under review', () => {
+  it('says so on the page', async () => {
+    const { render, screen } = await import('@testing-library/react');
+    const { MemoryRouter } = await import('react-router-dom');
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const Page = (await import('../../pages/Workspaces')).default;
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Page /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Workspaces are being reviewed')).toBeInTheDocument();
+    expect(screen.getByText(/Launching scans from a workspace is not available yet/)).toBeInTheDocument();
+  });
+});
