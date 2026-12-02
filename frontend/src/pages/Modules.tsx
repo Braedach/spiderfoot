@@ -150,7 +150,7 @@ export default function ModulesPage() {
                           <div className="flex items-center gap-2 cursor-pointer">
                             <span className="text-sm font-medium text-foreground">{m.name.replace('sfp_', '')}</span>
                             {credStatus === 'missing' && (
-                              <span className="text-yellow-500" title="Needs an API key — set it on Data Source Credentials">
+                              <span className="text-yellow-500" title="Needs an API key — set it on the Modules page">
                                 <Lock className="h-3 w-3" />
                               </span>
                             )}

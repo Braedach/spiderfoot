@@ -49,7 +49,7 @@ export default function SettingsPage() {
   /* Sidebar sections: one per non-empty global group, plus one per module
      that has non-credential opts. Modules whose *only* opts are
      credentials (API keys, tokens, passwords) don't appear here at all —
-     they live on the Data Source Credentials page instead. */
+     they live on the Modules page instead. */
   const sections = useMemo(() => {
     const groupCounts = new Map<string, number>();
     for (const [k] of globalOptions) {
