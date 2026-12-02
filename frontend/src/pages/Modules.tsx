@@ -13,7 +13,7 @@ import ModuleOptionsEditor from '../components/ModuleOptionsEditor';
 import ApiKeyTransfer from '../components/ApiKeyTransfer';
 import { moduleHasCredential, moduleCredentialStatus } from '../lib/settingsMeta';
 
-type FilterKey = 'all' | 'needs_credential' | 'credential_missing';
+type FilterKey = 'all' | 'needs_credential' | 'credential_missing' | 'key_exists';
 
 export default function ModulesPage() {
   useDocumentTitle('Modules');
@@ -54,6 +54,7 @@ export default function ModulesPage() {
     }
     if (filter === 'needs_credential') list = list.filter((m) => moduleHasCredential(m.opts));
     if (filter === 'credential_missing') list = list.filter((m) => moduleCredentialStatus(m.opts) === 'missing');
+    if (filter === 'key_exists') list = list.filter((m) => moduleCredentialStatus(m.opts) === 'configured');
     return list;
   }, [modules, search, filter]);
 
@@ -72,6 +73,10 @@ export default function ModulesPage() {
     () => modules.filter((m) => moduleHasCredential(m.opts)).length,
     [modules],
   );
+  const keyExistsCount = useMemo(
+    () => modules.filter((m) => moduleCredentialStatus(m.opts) === 'configured').length,
+    [modules],
+  );
 
   return (
     <div className="space-y-6">
@@ -88,10 +93,11 @@ export default function ModulesPage() {
       </InfoNote>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <StatCard label="Total" value={modules.length} icon={Cpu} color="text-spider-400" loading={isLoading} delay={0} />
         <StatCard label="Categories" value={categories.length} icon={Shield} color="text-blue-400" loading={isLoading} delay={60} />
         <StatCard label="Need an API Key" value={needsCredentialCount} icon={KeyRound} color="text-yellow-400" loading={isLoading} delay={120} />
+        <StatCard label="API Key Exists" value={keyExistsCount} icon={Unlock} color="text-green-400" loading={isLoading} delay={180} />
       </div>
 
       {/* Toolbar */}
@@ -106,6 +112,7 @@ export default function ModulesPage() {
           {([
             ['all', 'All'],
             ['needs_credential', 'Needs API Key'],
+            ['key_exists', 'API Key Exists'],
             ['credential_missing', 'Key Missing'],
           ] as [FilterKey, string][]).map(([f, label]) => (
             <button
@@ -148,9 +155,12 @@ export default function ModulesPage() {
                               </span>
                             )}
                             {credStatus === 'configured' && (
-                              <span className="text-green-400" title="API key configured">
-                                <Unlock className="h-3 w-3" />
-                              </span>
+                              <>
+                                <span className="text-green-400" title="API key configured">
+                                  <Unlock className="h-3 w-3" />
+                                </span>
+                                <span className="badge bg-green-900/30 text-green-400 text-[9px] px-1 py-0" data-testid="key-exists-badge">API Key Exists</span>
+                              </>
                             )}
                             {m.flags?.includes('slow') && (
                               <span className="badge bg-yellow-900/30 text-yellow-400 text-[9px] px-1 py-0">Slow</span>

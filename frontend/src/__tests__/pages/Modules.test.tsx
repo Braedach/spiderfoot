@@ -1,7 +1,7 @@
 /**
  * Smoke tests for Modules page.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -41,5 +41,25 @@ describe('Modules', () => {
     await waitFor(() => {
       expect(screen.getByText(/No modules found/i)).toBeTruthy();
     });
+  });
+});
+
+describe('Modules: API Key Exists', () => {
+  const mods = [
+    { name: 'sfp_abusech', descr: 'abuse', cats: ['Reputation Systems'], opts: { api_key: 'SET' } },
+    { name: 'sfp_hunter', descr: 'hunter', cats: ['Reputation Systems'], opts: { api_key: '' } },
+    { name: 'sfp_dnsresolve', descr: 'dns', cats: ['DNS'], opts: { cacheperiod: 18 } },
+  ];
+
+  it('shows a badge, a count and a filter for modules whose key is set', async () => {
+    const { dataApi } = await import('../../lib/api');
+    (dataApi.modules as ReturnType<typeof vi.fn>).mockResolvedValue({ items: mods });
+    render(<Modules />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getAllByTestId('key-exists-badge')).toHaveLength(1));
+    expect(screen.getAllByText('API Key Exists').length).toBeGreaterThanOrEqual(2);   // tile, filter and badge
+    fireEvent.click(screen.getByRole('button', { name: 'API Key Exists' }));
+    await waitFor(() => expect(screen.queryByText('hunter')).toBeNull());
+    expect(screen.getByText('abusech')).toBeTruthy();
+    expect(screen.queryByText('dnsresolve')).toBeNull();
   });
 });
