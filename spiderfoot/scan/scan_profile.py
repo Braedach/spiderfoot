@@ -840,9 +840,9 @@ class ProfileManager:
                 "sfp_dnsresolve", "sfp_countryname", "sfp_ipapico_modern", "sfp_hosting", "sfp_ripe", "sfp_whois",
                 "sfp_internetdb",          # ports, hostnames and known CVEs from Shodan's free InternetDB
                 # reputation: blocklists, threat feeds, Tor exit nodes
-                "sfp_abusech", "sfp_alienvaultiprep", "sfp_blocklistde", "sfp_cinsscore", "sfp_cleantalk",
+                "sfp_alienvaultiprep", "sfp_blocklistde", "sfp_cinsscore", "sfp_cleantalk",
                 "sfp_dronebl", "sfp_emergingthreats", "sfp_fortinet", "sfp_greensnow", "sfp_isc", "sfp_maltiverse",
-                "sfp_multiproxy", "sfp_spamcop", "sfp_spamhaus", "sfp_threatfox", "sfp_torexits",
+                "sfp_multiproxy", "sfp_spamcop", "sfp_spamhaus", "sfp_torexits",
                 "sfp_uceprotect", "sfp_voipbl", "sfp_vxvault", "sfp_zoneh",
                 # names seen on the address (data only: never contacted unless they resolve to it)
                 "sfp_rapiddns", "sfp_hackertarget", "sfp_mnemonic",
@@ -854,6 +854,8 @@ class ProfileManager:
                 "sfp_webserver", "sfp_webframework", "sfp_pageinfo", "sfp_email", "sfp_company",
             ],
             optional_modules=[
+                # abuse.ch and ThreatFox need a (free) abuse.ch Auth-Key since 2026: keyed, so they join once it is saved
+                "sfp_abusech", "sfp_threatfox",
                 "sfp_shodan", "sfp_censys", "sfp_greynoise", "sfp_abuseipdb", "sfp_virustotal", "sfp_alienvault",
                 "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_criminalip", "sfp_netlas", "sfp_zoomeye",
                 "sfp_fofa", "sfp_ipqualityscore", "sfp_pulsedive", "sfp_securitytrails", "sfp_spur", "sfp_xforce",
