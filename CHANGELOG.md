@@ -3,6 +3,27 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.59: rerun keeps the scan's options)
+
+### Fixed
+- **Rerun used the global defaults instead of the options the original scan ran with.** The Rerun button (and rerun-multi) restarted a scan with the same module list but the current default settings, so everything the scan was started with was lost: a profile's own settings (the IP Address Intelligence profile turns netblock, subnet and ASN expansion off and uses 4 threads) came back as netblock and subnet lookups on, ASN expansion on and 24 threads. A rerun of an IP address scan therefore expanded across the whole network that owns the address (956 netblocks, about 115 other hosts with open ports and 98 probed by httpx in one scan). A rerun now puts back the options the scan started with (profile settings, thread count, scope guard mode, stealth level). Credentials and infrastructure settings are not restored: the current ones are used. A scan that was started with the "authorised to test" confirmation (an active-testing profile) is not rerun: Rerun refuses it, and rerun-multi skips it, until the confirmation is given again from New Scan. Before this, a rerun of such a scan started with no confirmation and with the scope guard back in log-only mode.
+## Unreleased (rc.59: errors found by reading the rc.57 logs)
+
+### Fixed
+- **A module never loaded.** `sfp__ai_threat_intel` failed discovery on every scan start ("'NoneType' object has no attribute '__dict__'") because a module that defines a dataclass under `from __future__ import annotations` looks itself up while it is being imported, and the registry had not registered it yet. The registry now does, for the import only.
+- **A contract warning for about 260 modules at every scan start.** Modules write `apiKeyInstructions` as a list of steps; the contract model only accepted a string. It accepts both.
+- **`sfp_internetdb` emitted an event it did not declare** (`IP_ADDRESS`, for the addresses in a netblock) and was warned about it 31 times in one scan. It is declared.
+- **Postgres logged `column "scan_id" does not exist` 190 times at every scan end.** The correlation executor probed for a simplified test schema on every rule. A failed probe is now remembered.
+## Unreleased (rc.61: export and import the modules' API keys)
+
+### Added
+- **Export and import of the modules' API keys.** On the **Modules** page, **Export keys** saves every module API key (`api_key`, `dqs_key`, tokens, passwords) to one file, always encrypted with a passphrase you choose (at least 12 characters; scrypt and AES-256-GCM, a fresh salt and nonce each time; the passphrase is never stored, so a lost one cannot be recovered). **Import keys** reads such a file and shows a **preview first**: which keys would be added, which are already the same, which would replace an existing key, and which are skipped (no such module here, no such setting). Nothing changes until you press Apply. An import only sets key settings of modules that exist, fills keys that are blank, replaces an existing key only if you tick "Replace keys that are already set here", and never deletes anything. Values are never shown in the preview or written to a log, and the audit log never records the body of a request about keys. Administrators only (`POST /api/settings/api-keys/export` and `/import`). The older `GET /api/config/export`, which returns the whole configuration as plain JSON, is unchanged.
+- **"API Key Exists" on the Modules page.** A module whose key is set now shows an **API Key Exists** badge next to the unlocked padlock, there is an **API Key Exists** filter beside Needs API Key and Key Missing, and a fourth tile counts them. Modules with two credential settings count only when both are set.
+
+## Unreleased (rc.60: no secrets in a scan's stored configuration)
+
+### Security
+- **API keys and passwords are no longer copied into every scan's record.** Each scan stored a copy of the whole global configuration in `tbl_scan_config`, including the LLM, embedding, storage and database passwords and every module API key, in plain text, once per scan. Nothing reads them back (a rerun uses the current keys), so `scanConfigSet` now leaves them out. Matching is by word in the option name (153 of the 1,153 distinct stored option names on the production database: `api_key`, `dqs_key`, `*_token`, `*password`, `*pwd`, `*secret`, and the connection strings that can carry a password); usernames, `keyserver_*`, `passwordpages` and `max_tokens` are kept. `SpiderFootDb.scanConfigScrubSecrets()` deletes the copies earlier scans left behind; it is safe to run twice and leaves the rest of each scan's stored configuration alone.
 ## Unreleased (rc.62: interface wording that was wrong)
 
 ### Fixed

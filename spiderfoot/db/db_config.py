@@ -133,6 +133,9 @@ class ConfigManager:
         # A request header for an authenticated test is a credential: held in Redis for the scan, never stored here.
         from spiderfoot.auth_headers import SECRET_SCAN_OPTS
         optMap = {k: v for k, v in optMap.items() if k not in SECRET_SCAN_OPTS}
+        # API keys and passwords are not copied into every scan's record (nothing reads them back from there).
+        from spiderfoot.db.secret_options import without_secrets
+        optMap = without_secrets(optMap)
         if not optMap:
             return
         ph = get_placeholder(self.db_type)
@@ -192,6 +195,25 @@ class ConfigManager:
                         time.sleep(DB_RETRY_BACKOFF_BASE * (attempt + 1))
                         continue
                     raise OSError("SQL error encountered when fetching configuration") from e
+
+    def scanConfigScrubSecrets(self) -> int:
+        """Delete the secrets that earlier scans copied into ``tbl_scan_config``. Returns the number of rows deleted.
+
+        Safe to run more than once. Only rows whose option name holds a secret are removed; the rest of each scan's stored
+        configuration is untouched.
+        """
+        from spiderfoot.db.secret_options import is_secret_option
+        ph = get_placeholder(self.db_type)
+        with self.dbhLock:
+            self.dbh.execute("SELECT DISTINCT component, opt FROM tbl_scan_config")
+            pairs = [(c, o) for c, o in self.dbh.fetchall()
+                     if is_secret_option(o if c == "GLOBAL" else f"{c}:{o}")]
+            deleted = 0
+            for component, opt in pairs:
+                self.dbh.execute(f"DELETE FROM tbl_scan_config WHERE component = {ph} AND opt = {ph}", [component, opt])
+                deleted += max(self.dbh.rowcount or 0, 0)
+            self.conn.commit()
+        return deleted
 
     def scanConfigClear(self, instanceId: str) -> None:
         """Delete per-scan configuration from the database."""
