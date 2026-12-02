@@ -227,9 +227,8 @@ describe('New Scan > By Search Type', () => {
 
 describe('New Scan tab names', () => {
   it('the search tab is called By Search Type (owner, 2026-12-02), next to By Profile', async () => {
-    const { render, screen } = await import('@testing-library/react');
-    void render; void screen;
-    const src = (await import('fs')).readFileSync(require('path').resolve(__dirname, '../pages/NewScan.tsx'), 'utf8');
+    const { resolve } = await import('path');
+    const src = (await import('fs')).readFileSync(resolve(__dirname, '../pages/NewScan.tsx'), 'utf8');
     expect(src).toContain("label: 'By Search Type'");
     expect(src).toContain("label: 'By Profile'");
     expect(src).not.toContain("label: 'By Use Case'");
