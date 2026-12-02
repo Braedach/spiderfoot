@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.61: profile audit)
+
+### Fixed
+- **"Passive Only" ran a module that contacts the target.** `sfp_intfiles` (which requests each file link it reports) and `sfp_cloudfront` carried the "Passive" use case, so the Passive Only profile included them; `sfp_httpx` carried it too. All three are in the scope guard's list of modules that contact hosts; they no longer claim to be passive. A test now fails if any such module is marked passive.
+- **Vulnerability Assessment ran the invasive tools without asking.** It selects sqlmap, ffuf, dalfox, nuclei, masscan, gobuster, katana and nikto, like Web Application Test, but did not require the "authorised to test" confirmation or enforce the scope guard. It now does both. A test fails if another profile runs invasive tools without them, except the four listed as waiting for the owner's decision.
+
 ## Unreleased (rc.61: interface shows the real version)
 
 ### Fixed

@@ -442,8 +442,12 @@ class ProfileManager:
                 "Reputation Systems",
             ],
             exclude_flags=["tor", "errorprone"],
+            # It runs the invasive tools (sqlmap, ffuf, dalfox, nuclei, masscan...), exactly as Web Application Test does,
+            # so it needs the same confirmation and the scope guard enforced (profile audit, 2026-12-02)
+            option_overrides={"_scope_guard_mode": "enforce"},
+            requires_authorisation=True,
             max_threads=3,
-            tags=["security", "vulnerability", "assessment"],
+            tags=["security", "vulnerability", "assessment", "active", "authorised-only"],
         ))
 
         self.register(ScanProfile(
