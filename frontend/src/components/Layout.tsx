@@ -142,7 +142,9 @@ const SERVICE_LINKS: ServiceLink[] = [
   { name: 'Vector',     url: '/health/vector', internal: false, desc: 'Data pipeline',   healthKey: 'vector'   },
 ];
 
-const APP_VERSION = '6.0.1';
+// The build this interface belongs to (for example v6.1.0-bd.1-rc.60), set by deploy/publish.sh at image build time. It was
+// a hand-typed '6.0.1' that nobody updated, so the sidebar named a version that was never deployed.
+const APP_VERSION: string = import.meta.env.VITE_SF_VERSION || 'development build';
 
 export default function Layout() {
   const [showAbout, setShowAbout] = useState(false);
@@ -375,7 +377,7 @@ export default function Layout() {
             </div>
           ) : null}
           <div className="px-3 py-2">
-            <p className="text-xs text-dark-500">SpiderFoot v{APP_VERSION}</p>
+            <p className="text-xs text-dark-500">SpiderFoot {APP_VERSION}</p>
           </div>
         </div>
       </aside>
@@ -401,7 +403,7 @@ export default function Layout() {
           <div className="text-center">
             <img src="/spiderfoot-header-dark.png" alt="SpiderFoot" className="h-16 mx-auto mb-4" />
             <p className="text-dark-400 text-sm mt-1">Open Source Intelligence Automation</p>
-            <p className="text-spider-400 font-mono text-sm mt-3">v{APP_VERSION}</p>
+            <p className="text-spider-400 font-mono text-sm mt-3">{APP_VERSION}</p>
             <div className="mt-6 space-y-2 text-sm text-dark-400">
               <p>An OSINT automation tool for reconnaissance.</p>
               <p>
