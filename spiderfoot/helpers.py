@@ -1441,7 +1441,7 @@ _problematic_modules = [
     'sfp_cloudfront', 'sfp_deepinfo', 'sfp_fofa', 'sfp_greynoise_community',
     'sfp_leakcheck', 'sfp_rocketreach', 'sfp_threatjammer', 'sfp_tool_gobuster',
     'sfp_whoisfreaks', 'sfp_netlas', 'sfp_zoomeye', 'sfp_nameapi',
-    'sfp_cisco_umbrella', 'sfp_mandiant_ti', 'sfp_myspace'
+    'sfp_cisco_umbrella', 'sfp_myspace'
 ]
 
 for _module_name in _problematic_modules:

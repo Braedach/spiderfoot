@@ -7,6 +7,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - **New Scan warns that network filtering changes results.** An IDS/IPS, firewall, ad blocker or DNS filter on the server's network can block a scan's lookups and requests, and a blocked service looks the same as one that found nothing. The note gives the two cases found by the endpoint audit: a DNS filter blocking `googletagmanager.com` and `api.ipstack.com` silently stopped the Google Tag Manager and ipstack modules until both were allowed.
+## Unreleased (rc.61: dead modules removed, Netlas rewritten)
+
+### Removed
+- **`sfp_apivoid`, `sfp_emailcrawlr` and `sfp_mandiant_ti`.** Their API hosts no longer exist (`endpoint.apivoid.com`, `api.emailcrawlr.com` and `api.mandiant.com` have no DNS answer from any resolver, found by the endpoint audit on 2026-12-02), so they could never return anything. None was in a scan profile, and each covered ground the free reputation, email and threat sources already cover. APIVoid now has a different paid API; Mandiant's data is part of Google Threat Intelligence.
+
+### Fixed
+- **`sfp_netlas` was a placeholder calling an API host that no longer exists** (`api.netlas.io`). It is rewritten for the current Netlas Host Info API (`GET https://app.netlas.io/api/host/<address or domain>/`, key as a Bearer token, from the vendor's API reference): for an IP address it reports the open TCP and UDP ports Netlas's own scans saw, the location, and the record (with the co-hosted domain list cut to a sample: a public address can carry tens of thousands). It is passive: Netlas, not this server, contacted the host. It works without a key at a lower rate; a free key raises the limit. A 429 waits for Netlas's Retry-After once; a refused key is one clear error. A per-scan lookup limit (`max_hosts`, default 50) applies. Checked live without a key against a public resolver address: ports 443, 53 and 853, location and the record came back.
 
 ## Unreleased (rc.61: DeHashed API v2)
 
