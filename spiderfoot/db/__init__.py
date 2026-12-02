@@ -673,6 +673,9 @@ class SpiderFootDb:
     def scanConfigGet(self, scan_id: str) -> dict | None:
         """Retrieve scan-specific configuration."""
         return self._config.scanConfigGet(scan_id)
+    def scanConfigScrubSecrets(self) -> int:
+        """Delete the API keys and passwords that earlier scans copied into their stored configuration."""
+        return self._config.scanConfigScrubSecrets()
     def scanConfigDelete(self, *args: Any, **kwargs: Any) -> bool:
         """Stub for API/test compatibility. Does nothing."""
         return True
