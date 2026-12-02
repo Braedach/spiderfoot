@@ -45,7 +45,7 @@ class TestModuleTorexits(TestModuleBase):
 class TestTorexitsNetblocks(unittest.TestCase):
     """A netblock must be checked against the exit list, never enumerated."""
 
-    EXITS = ["101.160.5.9", "203.0.113.7", "2001:db8::1"]
+    EXITS = ["198.32.5.9", "203.0.113.7", "2001:db8::1"]
 
     def _module(self):
         from spiderfoot import SpiderFootEvent
@@ -69,10 +69,10 @@ class TestTorexitsNetblocks(unittest.TestCase):
         import time
         mod, root, Evt = self._module()
         t = time.time()
-        mod.handleEvent(Evt("NETBLOCK_OWNER", "101.160.0.0/11", "sfp_ripe", root))
+        mod.handleEvent(Evt("NETBLOCK_OWNER", "198.32.0.0/11", "sfp_ripe", root))
         self.assertLess(time.time() - t, 2)
         self.assertEqual(mod.calls, 1)
-        self.assertEqual(mod.out, [("IP_ADDRESS", "101.160.5.9"), ("TOR_EXIT_NODE", "101.160.5.9")])
+        self.assertEqual(mod.out, [("IP_ADDRESS", "198.32.5.9"), ("TOR_EXIT_NODE", "198.32.5.9")])
 
     def test_ip_events_reuse_the_parsed_list(self):
         mod, root, Evt = self._module()
@@ -94,6 +94,6 @@ class TestTorexitsNetblocks(unittest.TestCase):
     def test_checknetblocks_off_skips_netblock(self):
         mod, root, Evt = self._module()
         mod.opts["checknetblocks"] = False
-        mod.handleEvent(Evt("NETBLOCK_OWNER", "101.160.0.0/11", "sfp_ripe", root))
+        mod.handleEvent(Evt("NETBLOCK_OWNER", "198.32.0.0/11", "sfp_ripe", root))
         self.assertEqual(mod.calls, 0)
         self.assertEqual(mod.out, [])
