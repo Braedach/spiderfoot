@@ -263,6 +263,13 @@ class TestNotFoundStatusPreserved:
                           json={"targets": [], "modules": []})
         assert resp.status_code == 400
 
+    def test_multi_scan_does_not_claim_to_start_anything(self, client):
+        """It answered "Multi-target scan started" without starting a scan (found 2026-12-02)."""
+        wid = _create(client).json()["workspace_id"]
+        resp = client.post(f"/workspaces/{wid}/multi-scan", json={"targets": ["example.com"], "modules": ["sfp_dnsresolve"]})
+        assert resp.status_code == 501
+        assert "not available yet" in resp.text and "started" not in resp.text.lower()
+
     def test_remove_unknown_scan_404(self, client):
         wid = _create(client).json()["workspace_id"]
         # Scan never linked -> remove_scan returns falsy -> 404, not 500.
