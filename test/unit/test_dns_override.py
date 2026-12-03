@@ -51,7 +51,8 @@ def _install_with_fakes(monkeypatch):
         monkeypatch.setattr(socket, n, fake_system(n))
 
     def fake_override(resolver):
-        assert resolver.nameservers == ["1.1.1.1"]
+        # rc.63: the configured server is asked over DNS over TLS (port 853), which a gateway cannot rewrite
+        assert [(n.address, n.port) for n in resolver.nameservers] == [("1.1.1.1", 853)]
         for n in dns_override._WRAPPED:
             setattr(socket, n, fake_external(n))
 

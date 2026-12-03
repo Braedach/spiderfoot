@@ -386,8 +386,8 @@ export default function NewScanPage() {
       <div className="card animate-fade-in-up" style={{ animationDelay: '100ms' }}>
         <label className="section-label mb-4 block">Module Selection</label>
 
-        <InfoNote className="mb-4" title="Scope guard: log-only for most scans">
-          <p>Discovery modules report whatever they find, including third-party hosts. Active modules (port scans, web and TLS probes, fuzzers) are meant to act only on the target itself, and addresses that belong to someone else, such as shared CDN infrastructure, are not meant to be probed. The guard that enforces this is in log-only mode for most scans: it records what it would block in the scan log but does not stop it yet, so a scan can still contact other hosts. Active-testing profiles enforce it.</p>
+        <InfoNote className="mb-4" title="Scope guard: active modules stay on the target">
+          <p>Discovery modules report whatever they find, including third-party hosts. Active modules (port scans, web and TLS probes, fuzzers) are meant to act only on the target itself, and addresses that belong to someone else, such as shared CDN infrastructure, are not meant to be probed. The scope guard enforces this and the scan log lists what it blocked. A scan of a public target never contacts a private address, or a name that resolves to one on this network (split-horizon DNS): to test your internal network, scan its address or range, which uses this network's own DNS.</p>
           <p>Modules that need an API key are skipped for that service until a key is saved on the Modules page.</p>
         </InfoNote>
 

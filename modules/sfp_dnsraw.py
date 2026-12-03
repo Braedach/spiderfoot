@@ -17,12 +17,11 @@ from __future__ import annotations
 
 import re
 
-import dns.query
 import dns.rdatatype
-import dns.resolver
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib.dns_override import scan_resolver
 
 
 class sfp_dnsraw(SpiderFootAsyncPlugin):
@@ -104,16 +103,10 @@ class sfp_dnsraw(SpiderFootAsyncPlugin):
                 return
 
             try:
-                req = dns.message.make_query(
-                    eventData, dns.rdatatype.from_text(rec))
-
-                if self.opts.get('_dnsserver', "") != "":
-                    n = self.opts['_dnsserver']
-                else:
-                    ns = dns.resolver.get_default_resolver()
-                    n = ns.nameservers[0]
-
-                res = dns.query.udp(req, n, timeout=30)
+                # the scan's own DNS (encrypted for a public target): a raw UDP query to the configured server can
+                # be rewritten by the gateway, and the system resolver gives the LAN's split-horizon answers
+                res = scan_resolver(timeout=30).resolve(
+                    eventData, dns.rdatatype.from_text(rec), raise_on_no_answer=False).response
 
                 if not len(res.answer):
                     continue

@@ -92,7 +92,7 @@ class ConfigManager:
         '_searxng_timeout': 20,
         '_searxng_results': 10,
         '_strict_scope': True,
-        '_scope_guard_mode': 'log',
+        '_scope_guard_mode': 'enforce',
         '_scope_asn_authorised': False,
         '_scope_asn_max_addresses': 256,
         '_cdn_asn_check': True,
@@ -108,8 +108,10 @@ class ConfigManager:
             " @C:\\useragents.txt or @/home/bob/useragents.txt. Or supply a URL to load the list from there."
         ),
         '_dnsserver': (
-            "Override the default resolver with another DNS server."
-            " For example, 8.8.8.8 is Google's open DNS server."
+            "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted"
+            " DNS (DNS over TLS, port 853) so a gateway cannot rewrite its answers; it must support DNS over TLS"
+            " (1.1.1.1, 9.9.9.9 and 8.8.8.8 do). Scans of a private address or range always use this network's own"
+            " resolver. Leave empty to use this network's own resolver for every scan."
         ),
         '_fetchtimeout': "Number of seconds before giving up on a HTTP request.",
         '_internettlds': "List of Internet TLDs.",
@@ -148,8 +150,9 @@ class ConfigManager:
         '_searxng_results': "Results kept from each search.",
         '_modulesenabled': "Modules enabled for the scan.",
         '_scope_guard_mode': (
-            "Scope guard for active modules (web and TLS probes, port scanners, crawlers). 'log' records what it would"
-            " block and blocks nothing extra; 'enforce' refuses contact with hosts outside the target's scope; 'off'"
+            "Scope guard for active modules (web and TLS probes, port scanners, crawlers). 'enforce' (the default)"
+            " refuses contact with hosts outside the target's scope, and for a public target with any private address"
+            " or any name that resolves to one on this network; 'log' only records what it would block; 'off'"
             " disables it. Passive lookups and identity tools are never blocked."
         ),
         '_scope_asn_authorised': (
