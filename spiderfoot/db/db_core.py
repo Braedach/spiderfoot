@@ -500,7 +500,7 @@ class DbCore:
                         log.info("Created PostgreSQL connection pool (max=%s)",
                                  opts.get('__db_max_connections', 20))
 
-                self.conn = DbCore._pool.getconn()
+                self.conn = DbCore._checkout()
                 self.dbh = self.conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
                 self._owns_pooled_conn = True
             except Exception as e:
@@ -536,6 +536,33 @@ class DbCore:
                     raise OSError("Failed to populate event types") from e
         else:
             raise ValueError(f"Unsupported database type: {self.db_type}")
+
+    @staticmethod
+    def _checkout():
+        """A live connection from the pool.
+
+        After Postgres restarts (it was killed for memory on 2026-12-03 and recovered within a second), every pooled
+        connection is dead, and the pool hands them out anyway: the API failed every request with "connection already
+        closed" until it was restarted. Each connection is now tested with a trivial query and replaced if dead.
+        """
+        import psycopg2
+        pool = DbCore._pool
+        last: Exception | None = None
+        for _ in range(int(getattr(pool, "maxconn", 20)) + 1):
+            conn = pool.getconn()
+            if not conn.closed:
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT 1")
+                    conn.rollback()
+                    return conn
+                except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
+                    last = e
+            try:
+                pool.putconn(conn, close=True)
+            except Exception:
+                pass
+        raise OSError(f"No live PostgreSQL connection: {last}")
 
     def get_schema_version(self) -> int:
         """Return the current schema version (int) or 0 if not set."""
@@ -654,7 +681,8 @@ class DbCore:
             if self.conn:
                 if getattr(self, '_owns_pooled_conn', False) and hasattr(DbCore, '_pool') and DbCore._pool and not DbCore._pool.closed:
                     try:
-                        DbCore._pool.putconn(self.conn)
+                        # a connection that broke while in use is discarded, not handed to the next request
+                        DbCore._pool.putconn(self.conn, close=bool(self.conn.closed))
                     except Exception:
                         self.conn.close()
                 else:

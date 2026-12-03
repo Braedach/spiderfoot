@@ -18,6 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -82,8 +83,7 @@ class sfp_quad9(SpiderFootAsyncPlugin):
 
     def query(self, qry: str) -> bool:
         """Query the data source."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["9.9.9.9"]
+        res = provider_resolver([("9.9.9.9", "dns.quad9.net")])
 
         try:
             addrs = res.resolve(qry)

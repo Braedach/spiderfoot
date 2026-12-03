@@ -34,7 +34,7 @@ class sfp_opencorporates(SpiderFootAsyncPlugin):
         'categories': ["Search Engines"],
         'dataSource': {
             'website': "https://opencorporates.com",
-            'model': "FREE_NOAUTH_LIMITED",
+            'model': "FREE_AUTH_LIMITED",  # a key is required for every request since 2026; free for open-data projects
             'references': [
                 "https://api.opencorporates.com/documentation/API-Reference"
             ],
@@ -62,7 +62,8 @@ class sfp_opencorporates(SpiderFootAsyncPlugin):
 
     optdescs = {
         'confidence': "Confidence that the search result objects are correct (numeric value between 0 and 100).",
-        'api_key': 'OpenCorporates.com API key. Without this you will be limited to 50 look-ups per day.'
+        'api_key': "OpenCorporates.com API key. Required: the API refuses every request without one (free for open-data"
+        " projects under its open licence, otherwise a paid plan)."
     }
 
     results = None
@@ -211,13 +212,12 @@ class sfp_opencorporates(SpiderFootAsyncPlugin):
                         "RAW_RIR_DATA", "Possible full name: " + n, self.__name__, sevt)
                     self.notifyListeners(e)
 
-    _warned_no_key = False
 
     def _invalid_key(self) -> None:
         """The saved key was refused: say so once and stop, instead of failing and logging on every event."""
         if not self.errorState:
             self.error("OpenCorporates refused the saved API key (invalid or expired); this module stops for the rest "
-                       "of the scan. Fix or clear the key on the Credentials page.")
+                       "of the scan. Replace the key on the Modules page.")
         self.errorState = True
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
@@ -236,10 +236,13 @@ class sfp_opencorporates(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
-        if self.opts['api_key'] == '' and not self._warned_no_key:
-            self._warned_no_key = True
-            self.info(
-                f"{self.__class__.__name__} has no API key, so queries are limited to 50 per day and 200 per month.")
+        if not self.opts['api_key']:
+            # rc.62 reported "refused the saved API key" with no key saved: the API now answers 401 to every
+            # request without one, so nothing was ever checked keyless.
+            self.error(f"You did not set an API key for {self.__class__.__name__}: OpenCorporates now requires one, so "
+                       "no company was looked up.")
+            self.errorState = True
+            return
 
         res = self.searchCompany(f"{eventData}*")
 

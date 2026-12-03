@@ -17,6 +17,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -76,8 +77,7 @@ class sfp_dns_for_family(SpiderFootAsyncPlugin):
         if not qaddr:
             return None
 
-        res = dns.resolver.Resolver()
-        res.nameservers = ["94.130.180.225", "78.47.64.161"]
+        res = provider_resolver([("94.130.180.225", None), ("78.47.64.161", None)])
 
         try:
             return res.resolve(qaddr)
@@ -89,6 +89,12 @@ class sfp_dns_for_family(SpiderFootAsyncPlugin):
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
+            return
+        # DNS for Family has no DNS over TLS, so it can only be asked over plain DNS, which this network may answer itself.
+        if plain_dns_intercepted():
+            self.info("DNS for Family was not checked: this network redirects plain DNS to its own server, so the answers"
+                      " would be that server's, not DNS for Family's.")
+            self.errorState = True
             return
         eventName = event.eventType
         eventData = event.data

@@ -264,6 +264,9 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             # Get host address
             addr_elem = host.find('address')
             host_addr = addr_elem.get('addr', '') if addr_elem is not None else ''
+            # The address nmap actually scanned (given a name, it picks one address; the others are not scanned).
+            if host_addr and isinstance(self.results, dict):
+                self.results[f"addr:{host_addr}"] = True
 
             # OS detection
             os_elem = host.find('.//osmatch')
@@ -360,6 +363,13 @@ class sfp_nmap(SpiderFootAsyncPlugin):
 
         return []
 
+    def _addresses(self, name: str) -> list:
+        """The IPv4 addresses ``name`` resolves to now (empty when it does not resolve). nmap runs without -6."""
+        try:
+            return sorted(set(self.sf.resolveHost(name) or []))
+        except Exception:
+            return []
+
     def handleEvent(self, event):
         """Handle incoming events by running Nmap scans."""
         eventName = event.eventType
@@ -377,6 +387,20 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             self.debug(f"Skipping {eventData}, already scanned.")
             return
         self.results[eventData] = True
+
+        # An address is port-scanned once: rc.61 scanned one server 22 times, once for each name pointing at it, for
+        # the same 3 open ports. Only addresses nmap reported scanning are recorded (_parse_nmap_xml), so a run that
+        # failed or timed out, or an address of a name that nmap did not pick, is still scanned when it comes up.
+        # Results are reported by address, so a skipped duplicate loses nothing. Scan type, timing and scripts are
+        # unchanged: fewer duplicate runs means fewer probes, which suits the slow and stealthy settings too.
+        if eventName in ("INTERNET_NAME", "DOMAIN_NAME"):
+            addrs = self._addresses(eventData)
+            if addrs and all(f"addr:{a}" in self.results for a in addrs):
+                self.debug(f"Skipping {eventData}: its addresses {', '.join(addrs)} were already scanned.")
+                return
+        elif eventName == "IP_ADDRESS" and f"addr:{eventData}" in self.results:
+            self.debug(f"Skipping {eventData}: already scanned through a name that resolves to it.")
+            return
 
         if eventName == 'NETBLOCK_OWNER':
             if not self.opts.get('scan_netblocks', False):

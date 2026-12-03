@@ -18,6 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -73,8 +74,7 @@ class sfp_adguard_dns(SpiderFootAsyncPlugin):
 
     def queryDefaultDNS(self, qaddr: str):
         """Query DefaultDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["94.140.14.14", "94.140.15.15"]
+        res = provider_resolver([("94.140.14.14", "dns.adguard-dns.com"), ("94.140.15.15", "dns.adguard-dns.com")])
 
         try:
             return res.resolve(qaddr)
@@ -85,8 +85,7 @@ class sfp_adguard_dns(SpiderFootAsyncPlugin):
 
     def queryFamilyDNS(self, qaddr: str):
         """Query FamilyDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["94.140.14.15", "94.140.15.16"]
+        res = provider_resolver([("94.140.14.15", "family.adguard-dns.com"), ("94.140.15.16", "family.adguard-dns.com")])
 
         try:
             return res.resolve(qaddr)

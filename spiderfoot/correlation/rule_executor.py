@@ -128,14 +128,22 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
                 # for every rule at every scan end (190 per scan). Once it has failed, remember that and skip it.
                 if getattr(dbh, '_sf_simplified_schema', None) is False:
                     raise RuntimeError("production schema (probe already failed once)")
+                # Ask whether the column exists instead of querying it: the failing query was logged by Postgres as an
+                # ERROR on every scan (seen again on rc.62). SQLite test databases have no information_schema.
+                probe = ("SELECT 1 FROM information_schema.columns WHERE table_name = 'tbl_scan_results'"
+                         " AND column_name = 'scan_id'") if db_type == 'postgresql' else \
+                    f"SELECT scan_id FROM tbl_scan_results WHERE scan_id = {ph} LIMIT 1"
+                params = [] if db_type == 'postgresql' else [scan_id]
                 if dbh_lock:
                     with dbh_lock:
-                        dbh.dbh.execute(f"SELECT scan_id, type, data FROM tbl_scan_results WHERE scan_id = {ph} LIMIT 1", [scan_id])
-                        test_row = dbh.dbh.fetchone()
+                        dbh.dbh.execute(probe, params)
+                        found = dbh.dbh.fetchone()
                 else:
                     # For tests without lock
-                    dbh.dbh.execute(f"SELECT scan_id, type, data FROM tbl_scan_results WHERE scan_id = {ph} LIMIT 1", [scan_id])
-                    test_row = dbh.dbh.fetchone()
+                    dbh.dbh.execute(probe, params)
+                    found = dbh.dbh.fetchone()
+                if db_type == 'postgresql' and not found:
+                    raise RuntimeError("production schema (no scan_id column)")
 
                 # Use simplified schema for tests — generate deterministic hashes
                 import hashlib

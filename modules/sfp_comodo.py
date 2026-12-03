@@ -18,6 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -85,8 +86,7 @@ class sfp_comodo(SpiderFootAsyncPlugin):
 
     def query(self, qaddr: str) -> bool:
         """Query the data source."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["8.26.56.26", "8.20.247.20"]
+        res = provider_resolver([("8.26.56.26", None), ("8.20.247.20", None)])
 
         try:
             addrs = res.resolve(qaddr)
@@ -102,6 +102,12 @@ class sfp_comodo(SpiderFootAsyncPlugin):
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
+            return
+        # Comodo Secure DNS has no DNS over TLS, so it can only be asked over plain DNS, which this network may answer itself.
+        if plain_dns_intercepted():
+            self.info("Comodo Secure DNS was not checked: this network redirects plain DNS to its own server, so the answers"
+                      " would be that server's, not Comodo Secure DNS's.")
+            self.errorState = True
             return
         eventName = event.eventType
         eventData = event.data
