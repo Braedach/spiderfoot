@@ -416,8 +416,8 @@ def cymruAsnLookup(ip: str, timeout: float = 3.0) -> int | None:
         else:
             nibbles = addr.format(netaddr.ipv6_verbose).replace(":", "")
             name = ".".join(reversed(nibbles)) + ".origin6.asn.cymru.com"
-        resolver = dns.resolver.Resolver()
-        resolver.lifetime = resolver.timeout = timeout
+        from spiderfoot.sflib.dns_override import scan_resolver
+        resolver = scan_resolver(timeout=timeout)
         for rr in resolver.resolve(name, "TXT"):
             first = str(rr).strip('"').split("|")[0].split()[0]
             return int(first)

@@ -21,7 +21,6 @@ from copy import deepcopy
 from contextlib import suppress
 from collections import OrderedDict
 
-import dns.resolver
 
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
@@ -246,11 +245,12 @@ class SpiderFootScanner():
         # scan start are seen; modules reach it through target.scopePolicy.
         self.__scopePolicy = scope_policy.ScopePolicy(
             self.__target,
-            mode=str(self.__config.get('_scope_guard_mode', 'log')).lower(),
+            mode=str(self.__config.get('_scope_guard_mode', 'enforce')).lower(),
             asn_authorised=bool(self.__config.get('_scope_asn_authorised', False)),
             asn_max_addresses=int(self.__config.get('_scope_asn_max_addresses', 256)),
             cdn_lookup=lambda ip: self.__target.isKnownCdnIP(ip, self.__cdnRanges, self._cdnAsnLookup()),
             resolver=self._resolveForScope,
+            local_resolver=self._resolveLocally,
         )
         self.__target.scopePolicy = self.__scopePolicy
 
@@ -322,13 +322,30 @@ class SpiderFootScanner():
         else:
             self.__sf.socksProxy = None
 
-        # Improved exception handling for DNS override
+        # DNS: a public target is resolved through the configured server over TLS, so a gateway that rewrites plain DNS
+        # cannot hand it private answers; an internal target (a private address or range) uses the network's own
+        # resolver, the only one that knows its devices. No silent fallback: if the encrypted server cannot be
+        # reached the scan stops and says why.
         try:
-            if self.__config['_dnsserver']:
-                from spiderfoot.sflib.dns_override import install_external_resolver
-                install_external_resolver(self.__config['_dnsserver'])
+            from spiderfoot.sflib.dns_override import (check_external_resolver, install_external_resolver,
+                                                       uninstall_external_resolver)
+            dnsserver = str(self.__config.get('_dnsserver') or '').strip()
+            if self.__scopePolicy.internal:
+                uninstall_external_resolver()
+                self.__sf.status("Internal target: names are resolved by this network's own DNS server.")
+            elif dnsserver:
+                problem = check_external_resolver(dnsserver)
+                if problem:
+                    raise RuntimeError(
+                        f"the DNS server {dnsserver} could not be reached over encrypted DNS (DNS over TLS, port 853):"
+                        f" {problem}. Allow outbound TCP 853 to it, or clear the DNS server in Settings to use this"
+                        " network's own resolver (whose answers a gateway may rewrite)")
+                install_external_resolver(dnsserver)
+                self.__sf.status(f"Names are resolved by {dnsserver} over encrypted DNS (DNS over TLS).")
             else:
-                dns.resolver.restore_system_resolver()
+                uninstall_external_resolver()
+                self.__sf.status("No DNS server is set: names are resolved by this network's own DNS server,"
+                                 " whose answers a gateway may rewrite.")
         except Exception as e:
             self.__sf.status(f"Scan [{self.__scanId}] failed to set DNS resolver: {e}")
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
@@ -914,6 +931,11 @@ class SpiderFootScanner():
             return list(self.__sf.resolveHost(name) or []) + list(self.__sf.resolveHost6(name) or [])
         except Exception:
             return []
+
+    def _resolveLocally(self, name: str) -> list:
+        """Addresses the host's own DNS gives for a name: what the external tools will connect to."""
+        from spiderfoot.sflib.dns_override import system_addresses
+        return system_addresses(name)
 
     def _runEgressCanaries(self) -> None:
         """Checks at scan start (DNS, and the configured proxy); a failure is logged and the scan carries on."""

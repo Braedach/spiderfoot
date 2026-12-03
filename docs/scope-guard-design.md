@@ -1,9 +1,42 @@
 # Scope guard: design
 
-Status: IMPLEMENTED in log-only mode (2026-11-16). `spiderfoot/scan/scope_policy.py` holds the policy; the dispatch gate
-(`shouldDispatchToModule`) and the egress check (`fetch_url`) both use it. Setting `_scope_guard_mode`: `off`, `log`
-(default: decisions are recorded in the scan log, nothing extra is blocked) or `enforce`. Written after the rc.39
-validation scans.
+Status: IMPLEMENTED and **enforced by default from rc.63** (log-only from 2026-11-16 to rc.62).
+`spiderfoot/scan/scope_policy.py` holds the policy; the dispatch gate (`shouldDispatchToModule`) and the egress check
+(`fetch_url`) both use it. Setting `_scope_guard_mode`: `enforce` (default), `log` (decisions are recorded in the scan
+log, nothing extra is blocked) or `off`. Written after the rc.39 validation scans; the DNS section was added after rc.62.
+
+### rc.62: why log-only was not enough
+
+The rollout below stopped after its first two steps, so every profile but the three active-testing ones stayed in
+log-only mode. The rc.62 domain scan of the owner's own domain then showed what that costs, and a gap enforcing alone
+would not have closed:
+
+- The owner's gateway redirects every plain DNS query to itself, whatever server it is addressed to (proven: a query to
+  an address with no DNS server behind it was answered). Its split-horizon records gave the domain's names LAN addresses,
+  although the setting said 1.1.1.1. Of 32 local names, 30 do not exist publicly at all.
+- Active modules were handed those names: nmap scanned the gateway and a server, the crawler crawled internal services,
+  and arjun sent 161 requests to a third-party site whose form it found on one of them. The guard logged all of it.
+- A domain target authorised every name under the domain, whatever it resolved to, so enforcing would still have let
+  the tools reach the LAN by name. And the tools resolve names through the network's DNS, not the scan's.
+
+## DNS: which resolver a scan uses
+
+| Target | Resolver | Why |
+|---|---|---|
+| Public: a domain or name, a public address or range, an ASN, an email, phone, name or username | The server in Settings (`_dnsserver`), over **DNS over TLS** (port 853) | A gateway cannot rewrite TLS, so the answers are the public ones. If the server cannot be reached over TLS the scan stops and says why; it never falls back to plain DNS on its own. With the setting empty, every scan uses the network's own resolver, and the scan log says its answers may be rewritten. |
+| Internal: a private address or range (RFC 1918, CGNAT 100.64/10, loopback, link-local, IPv6 ULA) | The network's own resolver | Only it knows the printer, the streaming box and the laptops, and private reverse lookups must not be sent to a public server. |
+
+- Modules that need their own resolver start from `dns_override.scan_resolver()`, never a bare
+  `dns.resolver.Resolver()` (which reads resolv.conf) or `nameservers = [_dnsserver]` (plain DNS).
+- The external tools resolve through the container's DNS, which is the network's. So the guard also asks the network's
+  DNS (`dns_override.system_addresses()`): for a public target, a name that resolves to a private address by either the
+  scan's DNS or the network's is refused (split-horizon DNS). Such a name is still recorded as data: that internal names
+  of the target can be found publicly is itself a finding.
+- The resolver is per process. The scan worker runs each scan in its own process (Celery prefork, two at a time), so two
+  scans never share one.
+- Not covered yet: the DNS-filter reputation modules (Quad9, AdGuard, CleanBrowsing, OpenDNS and others) query their
+  provider over plain DNS, which the same gateway answers itself, so on such a network they report the gateway's view.
+  They need each provider's encrypted endpoint (a separate change).
 
 ### What was built, and what it was checked against
 
@@ -55,9 +88,9 @@ flagged `invasive`, and most modules that connect to a host are not flagged. A c
 
 | Target | In scope for ACTIVE contact | Passive lookups |
 |---|---|---|
-| IP / IPv6 | the address itself, plus names verified to resolve to it now (reverse-DNS name set at scan start) | allowed for any related data |
-| Netblock | addresses inside the block; names resolving into it | allowed |
-| Domain / hostname | the name, its parents and subdomains; resolved IPs only if not shared (CDN range or proven shared) | allowed |
+| IP / IPv6 | the address itself, plus names verified to resolve to it now (reverse-DNS name set at scan start); for a public address, never a private address or a name that resolves to one here | allowed for any related data |
+| Netblock | addresses inside the block; names resolving into it. A private address or block is an **internal** scan (network DNS) | allowed |
+| Domain / hostname | the name, its parents and subdomains, unless the name resolves to a private address (by the scan's DNS or the network's); resolved IPs only if not shared (CDN range or proven shared) and never a private address | allowed |
 | ASN | **none by default.** Active contact requires an explicit per-scan authorisation option and a hard address cap | allowed |
 | Email, phone, name, username | **none.** No active contact with hosts found along the way. Vendor lookups and the identity tools only | allowed |
 
@@ -93,6 +126,11 @@ A module that contacts hosts and is in no class fails a unit test (lint), so it 
 
 ## Rollout (so the intelligence side cannot regress)
 
+Status: steps 1 and 2 done (rc.39 to rc.62); from rc.63 the guard enforces for every target type at once (steps 3 and
+4), with the DNS rules above, because rc.62 showed the cost of waiting. The rc.63 verification scans are compared with
+rc.62's: anything the guard now refuses must match rc.62's "would block" lines, and no passive, vendor or identity module
+may lose output.
+
 1. Ship all layers in **log-only** mode: they record what they would block.
 2. Compare against the saved baselines of the rc.39 scans (phone, email, name event counts per module). Any passive, vendor
    or identity module whose output changes is a bug in the guard.
@@ -116,4 +154,7 @@ A module that contacts hosts and is in no class fails a unit test (lint), so it 
 1. For a domain target, should hosts that resolve to a shared IP still be contacted by *hostname* (web request to the
    name, as today), with only the bare-IP scans blocked? (Recommended: yes, as today.)
 2. For ASN: is "passive only unless an explicit per-scan authorisation" the right default? (Recommended: yes.)
-3. Log-only for how long? (Recommended: one full set of validation scans, then enforce.)
+3. Log-only for how long? (Recommended: one full set of validation scans, then enforce.) **Answered by rc.62: enforce
+   from rc.63.**
+4. Which resolver? **Decided 2026-12-03:** the server in Settings, over DNS over TLS, for public targets; the network's
+   own resolver for internal ones (a public resolver would hide the internal devices an internal scan is for).

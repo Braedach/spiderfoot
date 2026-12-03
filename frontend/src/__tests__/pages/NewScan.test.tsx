@@ -87,7 +87,7 @@ describe('NewScan', () => {
 describe('NewScan wording that must stay true', () => {
   it('the scope note says the guard is log-only, not that third-party hosts are never probed', async () => {
     render(<NewScan />, { wrapper: createWrapper() });
-    expect(await screen.findByText('Scope guard: log-only for most scans')).toBeInTheDocument();
+    expect(await screen.findByText('Scope guard: active modules stay on the target')).toBeInTheDocument();
     expect(screen.queryByText(/never probed/i)).toBeNull();
   });
 

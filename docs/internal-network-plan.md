@@ -23,6 +23,9 @@ Both views keep the full intelligence the scanner can gather. Nothing is dropped
   to the gateway (hairpin NAT): the rc.59 IP scan of the owner's address saw the gateway's own "UniFi OS" page on 443. So
   today's "external" result for one's own address is really an inside view, and nothing says so.
 - A public name that resolves to a private address (published internal DNS) is probed from inside without being labelled.
+  **Changed in rc.63:** a public scan no longer contacts such a name or any private address, and resolves names over DNS
+  over TLS; a private address or range is scanned with the network's own resolver (see `docs/scope-guard-design.md`,
+  "DNS: which resolver a scan uses").
 
 ## Mode 1: Internal (inside out)
 

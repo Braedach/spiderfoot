@@ -140,7 +140,7 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   _vcorr_auto_index: { group: 'vector', label: 'Auto-Index on Completion', description: 'Automatically index scan events into Qdrant when a scan finishes.' },
 
   // Network / proxy
-  _dnsserver: { group: 'network', label: 'DNS Server', description: "Override the default resolver, e.g. Google's 8.8.8.8." },
+  _dnsserver: { group: 'network', label: 'DNS Server', description: "Used over encrypted DNS (DNS over TLS, port 853) for scans of public targets, so a gateway cannot rewrite the answers; it must support DNS over TLS (1.1.1.1, 9.9.9.9, 8.8.8.8). Scans of a private address or range use this network's own resolver. Empty: this network's own resolver for every scan." },
   _dnstimeout: { group: 'network', label: 'DNS Timeout', description: 'DNS lookup timeout in seconds.' },
   _fetchtimeout: { group: 'network', label: 'Fetch Timeout', description: 'Seconds before giving up on an HTTP request.' },
   _internettlds: { group: 'network', label: 'Internet TLD List URL', description: 'Source URL for the list of Internet TLDs.' },
