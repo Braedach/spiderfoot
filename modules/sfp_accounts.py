@@ -376,11 +376,10 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             content = self.cache_get("sfaccounts_state_v3", 72)
             if content:
                 if content != "None":  # "None" is written to the cached file when no sites are distrusted
-                    delsites = list()
-                    for line in content.split("\n"):
-                        if line == '':
-                            continue
-                        delsites.append(line)
+                    # Older builds cached the list itself, and the modern cache hands back whatever type was
+                    # stored, so accept a list as well as the newline-joined text.
+                    lines = content if isinstance(content, list) else str(content).split("\n")
+                    delsites = [line for line in lines if line]
                     self.sites = [
                         d for d in self.sites if d['name'] not in delsites]
             else:
@@ -399,7 +398,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
                 else:
                     # The caching code needs *some* content
                     delsites = "None"
-                self.cache_put("sfaccounts_state_v3", delsites)
+                self.cache_put("sfaccounts_state_v3", delsites if isinstance(delsites, str) else "\n".join(delsites))
 
             self.distrustedChecked = True
 
