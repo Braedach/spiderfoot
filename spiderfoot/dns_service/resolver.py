@@ -191,7 +191,7 @@ def public_addresses(upstream, name: str) -> list[str] | None:
 class LocalUpstream:
     """This network's own DNS: the servers in sf-dns's own /etc/resolv.conf (podman's or Docker's, then the gateway)."""
 
-    def __init__(self, servers: list[str] | None = None, timeout: float = 4.0):
+    def __init__(self, servers: list[str] | None = None, timeout: float = 2.0):
         self.servers = servers if servers is not None else self._from_resolv_conf()
         self.timeout = timeout
 

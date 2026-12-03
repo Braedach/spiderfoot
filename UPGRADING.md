@@ -9,7 +9,7 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 **rc.64 adds a service and a network to the stack file** (`deploy/stack-podman.yml` 2.20.0, `deploy/stack-docker.yml` 2.10.0). Take the stack file from the tag and redeploy: there are 10 containers (9 without the "scan" profile). No database change.
 
-- **sf-dns** resolves every name a scan and its tools look up ([`docs/dns.md`](docs/dns.md)). The scan workers join the new network `spiderfoot-dns-net` (default `172.31.253.0/24`, sf-dns at `172.31.253.53`). If that subnet is in use on your network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` in the stack's environment.
+- **sf-dns** resolves every name a scan and its tools look up ([`docs/dns.md`](docs/dns.md)). The scan workers join the new network `spiderfoot-dns-net` (default `10.89.253.0/24`, sf-dns at `10.89.253.53`). If that subnet is in use on your network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` in the stack's environment.
 - **The DNS server setting** now also takes `tls://ADDRESS#NAME` and an `https://` DNS over HTTPS address. Set it (for example `1.1.1.1`) to get encrypted DNS for the tools too; with it empty everything uses your network's DNS, as before rc.63.
 - **The scope guard** also refuses, for a public target, a name the public DNS does not know but your network does (an internal name under your own domain), whatever its address, IPv6 included.
 - `sf-api` no longer applies the DNS server setting to itself, so your own services (SearXNG, Ollama) resolve with your network's DNS whatever the setting.

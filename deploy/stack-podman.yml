@@ -103,7 +103,7 @@
 #   2.20.0 (2026-12-04) - New service sf-dns (rc.64, docs/dns.md): the DNS server of both scan workers, so every lookup a scan and its
 #     tools make asks the DNS server in Settings encrypted (DNS over TLS, or DNS over HTTPS), with this network's DNS for stack names,
 #     private reverse lookups and names the internet does not know. New network spiderfoot-dns-net (SF_DNS_SUBNET, default
-#     172.31.253.0/24; sf-dns at SF_DNS_ADDRESS, default 172.31.253.53); the workers join it and get dns: and SF_DNS_SERVICE.
+#     10.89.253.0/24; sf-dns at SF_DNS_ADDRESS, default 10.89.253.53); the workers join it and get dns: and SF_DNS_SERVICE.
 #     Needs images v6.1.0-bd.1-rc.64 or later. Breaking: redeploy from this file.
 #   2.19.0 (2026-12-03) - Postgres mem_limit and memswap_limit 256m -> 512m. On 2026-12-03 sf-postgres was killed for memory (signal 9)
 #     while serving the scan list after a 33,000-event scan. Postgres alone needs 128 MB of shared_buffers, about 5-10 MB a connection, and
@@ -262,7 +262,7 @@ services:
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
       # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
-      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-172.31.253.53}
+      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT. The
       # scanner-side publish code (commit 1bead36e) was reverted on
       # 2026-09-11 after a scan looked stalled post-deploy; turned out to
@@ -286,7 +286,7 @@ services:
       - ALL
     # every lookup in this container (modules and external tools) goes to sf-dns
     dns:
-      - ${SF_DNS_ADDRESS:-172.31.253.53}
+      - ${SF_DNS_ADDRESS:-10.89.253.53}
     networks:
       - spiderfoot-net
       - spiderfoot-dns-net
@@ -328,7 +328,7 @@ services:
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
       # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
-      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-172.31.253.53}
+      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT, same as
       # sf-celery-worker above (reverted 2026-09-11, kept for later).
       - SF_EVENTBUS_BACKEND=redis
@@ -356,7 +356,7 @@ services:
       - NET_RAW
     # every lookup in this container (modules and external tools) goes to sf-dns
     dns:
-      - ${SF_DNS_ADDRESS:-172.31.253.53}
+      - ${SF_DNS_ADDRESS:-10.89.253.53}
     networks:
       - spiderfoot-net
       - spiderfoot-dns-net
@@ -573,7 +573,7 @@ services:
     networks:
       spiderfoot-net: {}
       spiderfoot-dns-net:
-        ipv4_address: ${SF_DNS_ADDRESS:-172.31.253.53}
+        ipv4_address: ${SF_DNS_ADDRESS:-10.89.253.53}
 
   # Tor client for the dark-web modules. Used ONLY to reach .onion addresses (Settings > Tor); ordinary
   # requests never pass through it. It is on by default: it builds Tor circuits from this host as soon as
@@ -638,7 +638,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: ${SF_DNS_SUBNET:-172.31.253.0/24}
+        - subnet: ${SF_DNS_SUBNET:-10.89.253.0/24}
   # The second network sf-api (model list) and sf-agents (chat) join, ONLY so they can reach Ollama as http://ollama:11434.
   # Default: an empty network this stack creates (spiderfoot-llm-net); attach your Ollama container to it, or ignore it if
   # you do not use Ollama. To join an EXISTING external network instead (as baden does, see deploy/REFERENCE.md "Ollama and

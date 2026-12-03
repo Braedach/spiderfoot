@@ -112,10 +112,10 @@ class sfp_nmap(SpiderFootAsyncPlugin):
 
     optdescs = {
         'nmap_path': "Path to the nmap binary.",
-        'scan_type': "Scan type: 'default' (auto-detect), 'syn' (requires root), 'connect', 'udp', 'comprehensive'.",
+        'scan_type': "Scan type: 'default' (SYN when raw sockets are allowed, else connect), 'syn' (stealth), 'connect', 'udp', 'comprehensive'. SYN, UDP and OS detection need raw sockets: root, or NMAP_PRIVILEGED=1 with CAP_NET_RAW as in the active worker; without them nmap falls back to a connect scan.",
         'port_range': "Port range: '-F' (fast/top 100), '--top-ports 1000', or '1-65535'.",
         'service_detection': "Enable service/version detection (-sV).",
-        'os_detection': "Enable OS detection (-O, requires root).",
+        'os_detection': "Enable OS detection (-O, needs raw sockets like SYN).",
         'script_scan': "NSE scripts or categories to run (e.g. 'default', 'safe', 'ssh-hostkey'). Empty = none. Login guessing, exploit, fuzzing, denial-of-service, intrusive and vuln scripts are refused.",
         'service_checks': "Also run a fixed list of read-only service checks (SSH, FTP, SMB, mail, remote access, databases, LDAP, DNS, HTTP, SNMP). No logins are tried.",
         'timing': "Timing template: T0 (paranoid) to T5 (insane). Default T3.",
@@ -140,7 +140,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._nmap_checked = False
         self._nmap_available = False
-        self._is_root = os.geteuid() == 0 if hasattr(os, 'geteuid') else False
+        self._is_root = self._raw_sockets_allowed()
 
     def watchedEvents(self):
         # NETBLOCK_OWNER always: the private range an internal scan targets is scanned even with scan_netblocks off
@@ -202,6 +202,19 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             return IPNetwork(netblock) in IPNetwork(target.targetValue)
         except Exception:
             return False
+
+    @staticmethod
+    def _raw_sockets_allowed() -> bool:
+        """True when nmap may use raw sockets: SYN (stealth), UDP and OS detection.
+
+        Root, or NMAP_PRIVILEGED set: the active worker runs as uid 1000 with CAP_NET_RAW (nmap carries it as a file
+        capability) and NMAP_PRIVILEGED=1, which tells nmap to trust it. Before rc.64 only root counted, so in the worker
+        every SYN, UDP and OS-detection choice silently became a TCP connect scan (-sT) or was dropped; a SYN scan as
+        uid 1000 was verified in the production worker on 2026-12-04.
+        """
+        if hasattr(os, 'geteuid') and os.geteuid() == 0:
+            return True
+        return os.environ.get('NMAP_PRIVILEGED', '').strip().lower() not in ('', '0', 'false', 'no')
 
     def _build_nmap_cmd(self, target: str, netblock: bool = False) -> list[str]:
         """Build nmap command-line arguments."""
