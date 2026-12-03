@@ -16,7 +16,6 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import json
-import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -67,65 +66,46 @@ class sfp_commoncrawl(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.indexBase = list()
         self.errorState = False
-    def search(self, target: str) -> str | None:
-        """Search the data source."""
+    def search(self, target: str) -> list | None:
+        """Search each index; a 404 means the index holds no capture of the target (not an error)."""
         ret = list()
+        unavailable = 0
         for index in self.indexBase:
             url = f"https://index.commoncrawl.org/{index}-index?url={target}/*&output=json"
-            res = self.fetch_url(url, timeout=60,
-                                   useragent="SpiderFoot")
-
-            if res['code'] in ["400", "401", "402", "403", "404"]:
-                self.error("CommonCrawl search doesn't seem to be available.")
-                self.errorState = True
-                return None
-
-            if not res['content']:
-                self.error("CommonCrawl search doesn't seem to be available.")
-                self.errorState = True
-                return None
-
+            res = self.fetch_url(url, timeout=60, useragent="SpiderFoot")
+            code = str(res.get('code') or '')
+            if code == "404":
+                continue
+            if code != "200" or not res.get('content'):
+                # the index server times out under load (504 seen 2026-12-03): say what was not checked
+                unavailable += 1
+                self.info(f"CommonCrawl index {index} did not answer for {target} (HTTP {code or 'none'}); "
+                          "that index was not checked.")
+                continue
             ret.append(res['content'])
-
+        if unavailable == len(self.indexBase):
+            self.error(f"CommonCrawl did not answer for {target}: no index was checked.")
+            return None
         return ret
 
     def getLatestIndexes(self) -> list:
-        """Get LatestIndexes."""
-        url = "https://index.commoncrawl.org/"
-        res = self.fetch_url(url, timeout=60,
-                               useragent="SpiderFoot")
+        """The newest index ids, from collinfo.json.
 
-        if res['code'] in ["400", "401", "402", "403", "404"]:
-            self.error(
-                "CommonCrawl index collection doesn't seem to be available.")
+        The index home page now builds its list in the browser, so the old scrape of it found no ids and the module
+        stopped with "Not able to find latest CommonCrawl indexes" (rc.62). collinfo.json is the published list.
+        """
+        res = self.fetch_url("https://index.commoncrawl.org/collinfo.json", timeout=60, useragent="SpiderFoot")
+        try:
+            ids = [c["id"] for c in json.loads(res.get('content') or "[]") if str(c.get("id", "")).startswith("CC-MAIN-")]
+        except (ValueError, TypeError, KeyError):
+            ids = []
+        newest = sorted(set(ids), reverse=True)[0:self.opts['indexes']]
+        if not newest:
+            self.error("CommonCrawl's list of indexes (collinfo.json) could not be read; nothing was checked.")
             self.errorState = True
             return list()
-
-        if not res['content']:
-            self.error(
-                "CommonCrawl index collection doesn't seem to be available.")
-            self.errorState = True
-            return list()
-
-        indexes = re.findall(r".*(CC-MAIN-\d+-\d+).*", str(res['content']))
-        indexlist = dict()
-        for m in indexes:
-            ms = m.replace("CC-MAIN-", "").replace("-", "")
-            indexlist[ms] = True
-
-        topindexes = sorted(list(indexlist.keys()), reverse=True)[
-            0:self.opts['indexes']]
-
-        if len(topindexes) < self.opts['indexes']:
-            self.error("Not able to find latest CommonCrawl indexes.")
-            self.errorState = True
-            return list()
-
-        retindex = list()
-        for i in topindexes:
-            retindex.append("CC-MAIN-" + str(i)[0:4] + "-" + str(i)[4:6])
-        self.debug("CommonCrawl indexes: " + str(retindex))
-        return retindex
+        self.debug("CommonCrawl indexes: " + str(newest))
+        return newest
 
     # What events is this module interested in for input
     def watchedEvents(self) -> list:
@@ -160,16 +140,10 @@ class sfp_commoncrawl(SpiderFootAsyncPlugin):
             self.indexBase = self.getLatestIndexes()
 
         if not self.indexBase:
-            self.error("Unable to fetch CommonCrawl index.")
-            return
-
-        if len(self.indexBase) == 0:
-            self.error("Unable to fetch CommonCrawl index.")
             return
 
         data = self.search(eventData)
         if not data:
-            self.error("Unable to obtain content from CommonCrawl.")
             return
 
         sent = list()

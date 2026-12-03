@@ -40,21 +40,22 @@ class TestOpenCorporatesNoise(TestModuleBase):
         assert len(self.fetches) == 1                          # it did not keep calling with a key that is refused
         assert m.errorState
 
-    def test_the_no_key_note_is_an_info_line_and_appears_once(self):
-        m = self._module("404")
+    def test_without_a_key_it_says_so_once_and_asks_nothing(self):
+        # rc.63: the API answers 401 to every request without a key; rc.62 blamed a "saved key" that did not exist
+        m = self._module("401")
         for name in ("Alpha Pty Ltd", "Beta Pty Ltd"):
             m.handleEvent(self._event(name))
-        assert not self.errors
-        assert len([i for i in self.infos if "no API key" in i]) == 1
+        assert len(self.errors) == 1 and "did not set an API key" in self.errors[0]
+        assert not self.fetches and m.errorState
 
     def test_no_answer_at_all_does_not_crash(self):
-        m = self._module("200")
+        m = self._module("200", api_key="placeholder")
         m.fetch_url = lambda url, **kw: None
         m.handleEvent(self._event("Alpha Pty Ltd"))
         assert not self.errors
 
     def test_a_rate_limit_is_still_an_error(self):
-        m = self._module("403")
+        m = self._module("403", api_key="placeholder")
         m.handleEvent(self._event("Alpha Pty Ltd"))
         assert any("rate-limited" in e for e in self.errors)
 

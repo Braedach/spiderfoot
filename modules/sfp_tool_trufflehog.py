@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from subprocess import PIPE, Popen, TimeoutExpired
 from urllib.parse import urlparse
 
@@ -51,7 +52,8 @@ class sfp_tool_trufflehog(SpiderFootAsyncPlugin):
     }
 
     optdescs = {
-        'trufflehog_path': "Path to your trufflehog binary (v3). Must be set.",
+        'trufflehog_path': "Path to your trufflehog binary (v3). Leave empty to use the one installed in the image"
+                           " (found on PATH, or /tools/bin/trufflehog).",
         'verify': "Let TruffleHog verify each secret it finds by trying it against the issuing service's API? "
                   "OFF by default: verification sends the discovered credential to a third party (GitHub, AWS, Slack...) "
                   "as a live login attempt, which an assessment may not be authorised to do.",
@@ -87,14 +89,10 @@ class sfp_tool_trufflehog(SpiderFootAsyncPlugin):
         if self.errorState:
             return
 
-        if not self.opts['trufflehog_path']:
-            self.error(
-                "You enabled sfp_tool_trufflehog but did not set a path to the tool!")
-            self.errorState = True
-            return
-
-        exe = self.opts['trufflehog_path']
-        if self.opts['trufflehog_path'].endswith('/'):
+        # An empty path used to stop the module ("did not set a path to the tool") although the image ships the
+        # binary: it never ran on rc.62. Find it the way the other tool modules do.
+        exe = self.opts['trufflehog_path'] or shutil.which("trufflehog") or "/tools/bin/trufflehog"
+        if exe.endswith('/'):
             exe = f"{exe}trufflehog"
 
         if not os.path.isfile(exe):
