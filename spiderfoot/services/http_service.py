@@ -441,9 +441,9 @@ class HttpService:
         Returns:
             Connected socket
         """
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # resolves through socket.getaddrinfo, so a scan's DNS server (DNS over TLS) is used, not the system resolver
+        sock = socket.create_connection((host, port), timeout)
         sock.settimeout(timeout)
-        sock.connect((host, port))
         return sock
 
     def safe_ssl_socket(
@@ -466,11 +466,9 @@ class HttpService:
         context.verify_mode = ssl.CERT_NONE
         context.minimum_version = ssl.TLSVersion.TLSv1_2
 
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock = socket.create_connection((host, port), timeout)  # resolved through socket.getaddrinfo (see safe_socket)
         sock.settimeout(timeout)
-        ssl_sock = context.wrap_socket(sock, server_hostname=host)
-        ssl_sock.connect((host, port))
-        return ssl_sock
+        return context.wrap_socket(sock, server_hostname=host)
 
     def parse_cert(
         self,
