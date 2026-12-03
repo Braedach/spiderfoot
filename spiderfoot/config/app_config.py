@@ -583,8 +583,10 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "from there."
     ),
     "_dnsserver": (
-        "Override the default resolver with another DNS server. "
-        "For example, 8.8.8.8 is Google's open DNS server."
+        "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted "
+        "DNS (DNS over TLS, port 853) so a gateway cannot rewrite its answers; it must support DNS over TLS "
+        "(1.1.1.1, 9.9.9.9 and 8.8.8.8 do). Scans of a private address or range always use this network's own "
+        "resolver. Leave empty to use this network's own resolver for every scan."
     ),
     "_fetchtimeout": "Number of seconds before giving up on a HTTP request.",
     "_internettlds": "List of Internet TLDs.",

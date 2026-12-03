@@ -16,7 +16,8 @@ Modes (setting ``_scope_guard_mode``):
 
 * ``off``     - the policy is not consulted.
 * ``log``     - decisions are made and recorded ("would block"), nothing extra is blocked.
-* ``enforce`` - blocked contact is refused.
+* ``enforce`` - blocked contact is refused (the default since rc.63; until then it was ``log``, and the rc.62 domain
+  scan's active modules reached the owner's LAN and a third-party site that the guard had only logged).
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ import threading
 import urllib.parse
 from dataclasses import dataclass
 from typing import Callable, Iterable
+
+from spiderfoot.sflib.dns_override import is_private_address, is_private_network
 
 # Modules that connect to the host named in an event (web, TLS, ports, crawling, scanners). Reviewed 2026-11-16 from
 # the module code and the rc.39 IP-scan evidence. A module that contacts event hosts and is not listed here fails
@@ -62,6 +65,23 @@ HOST_EVENT_TYPES = frozenset({
 })
 
 MODES = ("off", "log", "enforce")
+
+# IP and range targets; the rest (names, ASNs, people) are public by nature
+_ADDRESS_TARGETS = ("IP_ADDRESS", "IPV6_ADDRESS", "NETBLOCK_OWNER", "NETBLOCKV6_OWNER")
+
+
+def _private(value: str) -> bool:
+    """On a local network: RFC 1918, CGNAT 100.64/10, loopback, link-local, IPv6 ULA (see dns_override)."""
+    return is_private_address(value)
+
+
+def is_internal_target(target_type: str, value: str) -> bool:
+    """True when the scan is of the owner's internal network: a private address or a private range.
+
+    An internal scan uses the network's own resolver (only it knows the printer, the streaming box and the laptops),
+    and its scope is the address or range itself. Every other scan is public.
+    """
+    return target_type in _ADDRESS_TARGETS and is_private_network(value)
 
 # Second-level public suffixes, enough to compare a vendor's domain (not a full public-suffix list)
 _SLD = {"com.au", "net.au", "org.au", "edu.au", "gov.au", "co.uk", "org.uk", "ac.uk", "gov.uk", "co.nz", "co.jp",
@@ -127,9 +147,10 @@ def registrable(host: str) -> str:
 class ScopePolicy:
     """What an active module may contact, for one scan's target."""
 
-    def __init__(self, target, mode: str = "log", *, asn_authorised: bool = False, asn_max_addresses: int = 256,
+    def __init__(self, target, mode: str = "enforce", *, asn_authorised: bool = False, asn_max_addresses: int = 256,
                  cdn_lookup: Callable[[str], str | None] | None = None,
-                 resolver: Callable[[str], Iterable[str]] | None = None) -> None:
+                 resolver: Callable[[str], Iterable[str]] | None = None,
+                 local_resolver: Callable[[str], Iterable[str]] | None = None) -> None:
         """Create the policy.
 
         Args:
@@ -139,15 +160,21 @@ class ScopePolicy:
             asn_max_addresses (int): hard cap on distinct addresses contacted for an ASN target.
             cdn_lookup: ip -> provider name when the address is a known shared edge, else None.
             resolver: name -> list of addresses; used to verify that a hostname resolves to an IP target now.
+            local_resolver: name -> list of addresses from the host's own DNS, which is what the external tools
+                (nmap, httpx, katana...) use. A public target's name that resolves to a private address there is
+                split-horizon DNS: contacting it by name would reach the internal host.
         """
         self.target = target
-        self.mode = mode if mode in MODES else "log"
+        self.mode = mode if mode in MODES else "enforce"
         self.asn_authorised = asn_authorised
         self.asn_max_addresses = asn_max_addresses
         self._cdn_lookup = cdn_lookup
         self._resolver = resolver
+        self._local_resolver = local_resolver
+        self.internal = is_internal_target(target.targetType, target.targetValue)
         self._lock = threading.Lock()
         self._resolved: dict[str, frozenset[str]] = {}
+        self._local: dict[str, frozenset[str]] = {}
         self._discovered: set[str] = set()
         self._asn_contacted: set[str] = set()
         self.counts: dict[tuple[str, str], int] = {}
@@ -170,20 +197,30 @@ class ScopePolicy:
 
     # ----------------------------------------------------------------------------------------- decisions
 
-    def _resolves_to_target(self, name: str) -> bool:
-        """A hostname is the IP target's own only if it resolves to the target's address now."""
-        if self._resolver is None:
-            return False
+    def _lookup(self, cache: dict[str, frozenset[str]], fn, name: str) -> frozenset[str]:
+        if fn is None:
+            return frozenset()
         with self._lock:
-            cached = self._resolved.get(name)
+            cached = cache.get(name)
         if cached is None:
             try:
-                cached = frozenset(str(a).lower() for a in (self._resolver(name) or []))
+                cached = frozenset(str(a).lower() for a in (fn(name) or []))
             except Exception:
                 cached = frozenset()
             with self._lock:
-                self._resolved[name] = cached
-        return any(self._ip_in_authorised_scope(a) for a in cached)
+                cache[name] = cached
+        return cached
+
+    def _resolves_to_target(self, name: str) -> bool:
+        """A hostname is the IP target's own only if it resolves to the target's address now."""
+        return any(self._ip_in_authorised_scope(a) for a in self._lookup(self._resolved, self._resolver, name))
+
+    def _private_answer(self, name: str) -> str | None:
+        """For a public target: the private address this name leads to, from the scan's DNS or the tools' DNS."""
+        for a in sorted(self._lookup(self._resolved, self._resolver, name) | self._lookup(self._local, self._local_resolver, name)):
+            if _private(a):
+                return a
+        return None
 
     def _ip_in_authorised_scope(self, ip: str) -> bool:
         """The literal authorised address or block for IP and netblock targets."""
@@ -221,6 +258,8 @@ class ScopePolicy:
         if _is_ip(host):
             if self._ip_in_authorised_scope(host):
                 return Decision(True, "the authorised address or block")
+            if not self.internal and _private(host):
+                return Decision(False, "private address: a public target's scan does not contact the internal network")
             if host in self.target.getAddresses():
                 provider = self._cdn_lookup(host) if self._cdn_lookup else None
                 if provider:
@@ -236,10 +275,14 @@ class ScopePolicy:
             # reverse-DNS name set at scan start counts; its parent domain does not (that is the ISP's).
             if self.target.matches(host, includeParents=False, includeChildren=True):
                 return Decision(True, "the target's own reverse-DNS name")
-            if self._resolves_to_target(host):
-                return Decision(True, "resolves to the authorised address now")
-            return Decision(False, "name does not resolve to the authorised address")
+            if not self._resolves_to_target(host):
+                return Decision(False, "name does not resolve to the authorised address")
+            if not self.internal and self._private_answer(host):
+                return Decision(False, "name resolves to a private address on this network (split-horizon DNS)")
+            return Decision(True, "resolves to the authorised address now")
         if self.target.matches(host, includeParents=True, includeChildren=True):
+            if self._private_answer(host):
+                return Decision(False, "name resolves to a private address on this network (split-horizon DNS)")
             return Decision(True, "the target's own name or subdomain")
         return Decision(False, "name is not the target's")
 

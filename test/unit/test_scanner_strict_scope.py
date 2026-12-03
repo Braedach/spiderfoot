@@ -84,14 +84,38 @@ class TestStrictScopeGate(TestScannerBase):
 
         self.assertTrue(scanner.shouldDispatchToModule(invasive, event))
 
-    def test_name_phone_username_targets_are_unrestricted(self):
-        # matches() always returns True for these target types - scope has no
-        # natural meaning for a name/phone/username search.
+    def test_name_phone_username_targets_make_no_active_contact(self):
+        # rc.63: the scope guard is enforced by default, and a person search (name, phone, username, email) owns no
+        # host, so an address it turns up is looked up, never port-scanned or probed.
         scanner = self._build_scanner("+15551234567", "PHONE_NUMBER")
         invasive = _FakeModule("sfp_nmap", flags=["invasive"])
         event = SpiderFootEvent("IP_ADDRESS", "198.51.100.9", "sfp_phone", None)
 
-        self.assertTrue(scanner.shouldDispatchToModule(invasive, event))
+        self.assertFalse(scanner.shouldDispatchToModule(invasive, event))
+
+    def test_internal_range_scan_still_port_scans_its_devices(self):
+        # rc.63: nmap must keep working on internal scans (printers, streaming boxes, laptops on the LAN)
+        scanner = self._build_scanner("10.20.30.0/24", "NETBLOCK_OWNER")
+        nmap = _FakeModule("sfp_nmap", flags=["slow", "invasive"])
+        inside = SpiderFootEvent("IP_ADDRESS", "10.20.30.40", "sfp_netblock", None)
+        outside = SpiderFootEvent("IP_ADDRESS", "10.99.0.1", "sfp_netblock", None)
+
+        self.assertTrue(scanner.shouldDispatchToModule(nmap, inside))
+        self.assertFalse(scanner.shouldDispatchToModule(nmap, outside))
+
+    def test_internal_address_scan_still_port_scans_that_address(self):
+        scanner = self._build_scanner("10.20.30.40", "IP_ADDRESS")
+        nmap = _FakeModule("sfp_nmap", flags=["slow", "invasive"])
+        event = SpiderFootEvent("IP_ADDRESS", "10.20.30.40", "ROOT", None)
+
+        self.assertTrue(scanner.shouldDispatchToModule(nmap, event))
+
+    def test_public_address_scan_still_port_scans_that_address(self):
+        scanner = self._build_scanner("203.0.113.5", "IP_ADDRESS")
+        nmap = _FakeModule("sfp_nmap", flags=["slow", "invasive"])
+        event = SpiderFootEvent("IP_ADDRESS", "203.0.113.5", "ROOT", None)
+
+        self.assertTrue(scanner.shouldDispatchToModule(nmap, event))
 
     # -- Shared/CDN IP gate (found 2026-11-13: a legitimately-registered --
     # -- alias IP can still be a shared CDN edge serving unrelated sites --
