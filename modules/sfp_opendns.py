@@ -18,6 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -94,8 +95,7 @@ class sfp_opendns(SpiderFootAsyncPlugin):
         if not qaddr:
             return None
 
-        res = dns.resolver.Resolver()
-        res.nameservers = ["208.67.222.123", "208.67.220.123"]
+        res = provider_resolver([("208.67.222.123", "familyshield.opendns.com"), ("208.67.220.123", "familyshield.opendns.com")])
 
         try:
             return res.resolve(qaddr)

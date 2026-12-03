@@ -58,26 +58,34 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
-        content = self.cache_get("subjack-fingerprints", 48)
-        if content is None:
-            url = "https://raw.githubusercontent.com/haccer/subjack/master/fingerprints.json"
-            res = self.fetch_url(url, useragent="SpiderFoot")
-
-            if res['content'] is None:
-                self.error(f"Unable to fetch {url}")
+        # subjack moved its list into subjack/ (the old path now answers "404: Not Found"), and that 404
+        # page was cached for 48 hours as if it were the list: the module stopped on every rc.62 scan. Only a list that
+        # parses is cached now, and the cache key changed so an old cached 404 page is never read.
+        url = "https://raw.githubusercontent.com/haccer/subjack/master/subjack/fingerprints.json"
+        fingerprints = self._parse_fingerprints(self.cache_get("subjack-fingerprints-v2", 48))
+        if fingerprints is None:
+            res = self.fetch_url(url, useragent="SpiderFoot") or {}
+            fingerprints = self._parse_fingerprints(res.get('content'))
+            if fingerprints is None:
+                self.error(f"The subdomain takeover fingerprint list could not be read from {url}"
+                           f" (HTTP {res.get('code')}); no takeover checks were made.")
                 self.errorState = True
                 return
+            self.cache_put("subjack-fingerprints-v2", res['content'])
+        self.fingerprints = fingerprints
 
-            self.cache_put("subjack-fingerprints", res['content'])
-            content = res['content']
-
+    @staticmethod
+    def _parse_fingerprints(content) -> list | None:
+        """The fingerprint list, or None when ``content`` is not one (a 404 page, an HTML error, nothing)."""
         try:
-            self.fingerprints = json.loads(content)
-        except Exception as e:
-            self.error(
-                f"Unable to parse subdomain takeover fingerprints list: {e}")
-            self.errorState = True
-            return
+            data = json.loads(content) if isinstance(content, (str, bytes)) else content
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(data, list) or not data:
+            return None
+        if not all(isinstance(d, dict) and isinstance(d.get("cname"), list) for d in data):
+            return None
+        return data
 
     # What events is this module interested in for input
     def watchedEvents(self) -> list:

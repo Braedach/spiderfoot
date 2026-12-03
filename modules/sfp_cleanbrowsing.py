@@ -19,6 +19,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -86,8 +87,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
     def queryFamilyDNS(self, qaddr: str) -> bool:
         """Query FamilyDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["185.228.168.168", "185.228.168.169"]
+        res = provider_resolver([("185.228.168.168", "family-filter-dns.cleanbrowsing.org"), ("185.228.168.169", "family-filter-dns.cleanbrowsing.org")])
 
         try:
             addrs = res.resolve(qaddr)
@@ -102,8 +102,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
     def queryAdultDNS(self, qaddr: str) -> bool:
         """Query AdultDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["185.228.168.10", "185.228.169.11"]
+        res = provider_resolver([("185.228.168.10", "adult-filter-dns.cleanbrowsing.org"), ("185.228.169.11", "adult-filter-dns.cleanbrowsing.org")])
 
         try:
             addrs = res.resolve(qaddr)
@@ -118,8 +117,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
     def querySecurityDNS(self, qaddr: str) -> bool:
         """Query SecurityDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["185.228.168.9", "185.228.169.9"]
+        res = provider_resolver([("185.228.168.9", "security-filter-dns.cleanbrowsing.org"), ("185.228.169.9", "security-filter-dns.cleanbrowsing.org")])
 
         try:
             addrs = res.resolve(qaddr)

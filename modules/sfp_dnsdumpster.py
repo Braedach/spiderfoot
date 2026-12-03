@@ -15,9 +15,9 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import re
-
-from bs4 import BeautifulSoup
+import json
+import time
+import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -28,20 +28,36 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
     meta = {
         "name": "DNSDumpster",
         "summary": "Passive subdomain enumeration using HackerTarget's DNSDumpster",
+        "flags": ["apikey"],
         "useCases": ["Investigate", "Footprint", "Passive"],
         "categories": ["Passive DNS"],
         "dataSource": {
             "website": "https://dnsdumpster.com/",
-            "model": "FREE_NOAUTH_UNLIMITED",
-            "description": "DNSdumpster.com is a FREE domain research tool that can discover hosts related to a domain.",
+            "model": "FREE_AUTH_LIMITED",
+            "references": ["https://dnsdumpster.com/developer/"],
+            "apiKeyInstructions": [
+                "Create a free account at https://dnsdumpster.com/membership/",
+                "Sign in: the API key is shown on the account dashboard",
+                "Free accounts get up to 50 records per domain and one request every 2 seconds",
+            ],
+            "description": "DNSdumpster.com is a domain research tool that can discover hosts related to a domain.",
         }
     }
 
     # Default options
-    opts = {}
+    opts = {
+        "api_key": "",
+    }
 
     # Option descriptions
-    optdescs = {}
+    optdescs = {
+        "api_key": "DNSDumpster API key (free account). Required: the web page this module used to read now needs a "
+        "browser check, so only the API works.",
+    }
+
+    _API = "https://api.dnsdumpster.com/domain/"
+    _MIN_INTERVAL = 2.0  # the API allows one request every 2 seconds
+    _last_call = 0.0
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -59,72 +75,41 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
         return ["INTERNET_NAME", "INTERNET_NAME_UNRESOLVED"]
 
     def query(self, domain: str) -> list:
-        """Query the data source."""
-        ret = []
-        # first, get the CSRF tokens
-        url = "https://dnsdumpster.com"
-        res1 = self.fetch_url(
-            url,
-            useragent=self.opts.get("_useragent", "Spiderfoot")
-        )
-        if res1["code"] not in ["200"]:
-            self.error(
-                f"Bad response code \"{res1['code']}\" from DNSDumpster")
-        else:
-            self.debug(
-                f"Valid response code \"{res1['code']}\" from DNSDumpster")
-        html = BeautifulSoup(str(res1["content"]), features="lxml")
-        csrftoken = None
-        csrfmiddlewaretoken = None
-        try:
-            for cookie in res1["headers"].get("set-cookie", "").split(";"):
-                k, v = cookie.split('=', 1)
-                if k == "csrftoken":
-                    csrftoken = str(v)
-            csrfmiddlewaretoken = html.find(
-                "input", {"name": "csrfmiddlewaretoken"}).attrs.get("value")
-        except (ValueError, AttributeError, KeyError, TypeError):
-            pass
-
-        # Abort if we didn't get the tokens
-        if not csrftoken or not csrfmiddlewaretoken:
-            self.error("Error obtaining CSRF tokens")
+        """The host names DNSDumpster's API lists for ``domain`` (A, NS, MX and CNAME records)."""
+        wait = self._MIN_INTERVAL - (time.monotonic() - self._last_call)
+        if wait > 0:
+            time.sleep(wait)
+        self._last_call = time.monotonic()
+        res = self.fetch_url(
+            self._API + urllib.parse.quote(domain, safe=""),
+            headers={"X-API-Key": self.opts["api_key"]},
+            timeout=self.opts.get("_fetchtimeout", 30),
+            useragent=self.opts.get("_useragent", "SpiderFoot"),
+        ) or {}
+        code = str(res.get("code") or "")
+        if code in ("401", "403"):
+            self.error("DNSDumpster refused the saved API key (invalid or expired); this module stops for the rest of "
+                       "the scan. Replace the key on the Modules page.")
             self.errorState = True
-            return ret
-
-        self.debug("Successfully obtained CSRF tokens")
-
-        # Otherwise, do the needful
-        url = "https://dnsdumpster.com/"
-        subdomains = set()
-        res2 = self.fetch_url(
-            url,
-            cookies={
-                "csrftoken": csrftoken
-            },
-            postData={
-                "csrfmiddlewaretoken": csrfmiddlewaretoken,
-                "targetip": str(domain).lower(),
-                "user": "free"
-            },
-            headers={
-                "origin": "https://dnsdumpster.com",
-                "referer": "https://dnsdumpster.com/"
-            },
-            useragent=self.opts.get("_useragent", "Spiderfoot")
-        )
-        if res2["code"] not in ["200"]:
-            self.error(
-                f"Bad response code \"{res2['code']}\" from DNSDumpster")
-            return ret
-
-        html = BeautifulSoup(str(res2["content"]), features="lxml")
-        escaped_domain = re.escape(domain)
-        match_pattern = re.compile(r"^[\w\.-]+\." + escaped_domain + r"$")
-        for subdomain in html.findAll(text=match_pattern):
-            subdomains.add(str(subdomain).strip().lower())
-
-        return list(subdomains)
+            return []
+        if code == "429":
+            self.error(f"DNSDumpster rate limit reached; {domain} was not checked.")
+            return []
+        if code != "200":
+            self.error(f"DNSDumpster did not answer for {domain} (HTTP {code or 'none'}); it was not checked.")
+            return []
+        try:
+            data = json.loads(res.get("content") or "{}")
+        except ValueError:
+            self.error(f"DNSDumpster sent an unreadable answer for {domain}; it was not checked.")
+            return []
+        hosts = set()
+        for kind in ("a", "ns", "mx", "cname"):
+            for rec in data.get(kind) or []:
+                host = rec.get("host") if isinstance(rec, dict) else None
+                if host:
+                    hosts.add(str(host).strip().rstrip(".").lower())
+        return sorted(hosts)
 
     def _emitEvent(self, source: str, host: str) -> None:
         """SendEvent."""
@@ -138,6 +123,12 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
+            return
+
+        if not self.opts.get("api_key"):
+            self.error("You did not set an API key for sfp_dnsdumpster: DNSDumpster now answers only through its API "
+                       "(a free account gives a key).")
+            self.errorState = True
             return
 
         query = str(event.data).lower()
