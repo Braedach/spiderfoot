@@ -682,7 +682,10 @@ class DbCore:
                 if getattr(self, '_owns_pooled_conn', False) and hasattr(DbCore, '_pool') and DbCore._pool and not DbCore._pool.closed:
                     try:
                         # a connection that broke while in use is discarded, not handed to the next request
-                        DbCore._pool.putconn(self.conn, close=bool(self.conn.closed))
+                        if isinstance(self.conn.closed, int) and self.conn.closed:
+                            DbCore._pool.putconn(self.conn, close=True)
+                        else:
+                            DbCore._pool.putconn(self.conn)
                     except Exception:
                         self.conn.close()
                 else:

@@ -281,10 +281,11 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                 timeout=int(self.opts.get("max_runtime", self.opts.get("timeout", 30) * 10)),  # wall-clock limit
             )
         except subprocess.TimeoutExpired:
+            site = cmd[cmd.index("-u") + 1] if "-u" in cmd else "a target"  # the URL only: never the command line
             if os.path.getsize(output_file.name) > 0:
-                self.error(f"Gobuster timed out on {cmd[cmd.index('-u') + 1] if '-u' in cmd else 'a target'}; using the results found before the limit")
+                self.error(f"Gobuster timed out on {site}; using the results found before the limit")
                 return output_file.name
-            self.error(f"Gobuster timed out on {cmd[cmd.index('-u') + 1] if '-u' in cmd else 'a target'}; nothing was found before the limit")
+            self.error(f"Gobuster timed out on {site}; nothing was found before the limit")
             self._discard(output_file.name)
             return None
         except Exception as e:
