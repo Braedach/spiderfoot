@@ -120,7 +120,7 @@ class OpenAPIGenerator:
             },
             "contact": {
                 "name": "Van1sh  <van1sh@van1shland.io>" ,
-                "url": "https://github.com/poppopjmp/spiderfoot",
+                "url": "https://github.com/Braedach/spiderfoot",
             },
         }
 
