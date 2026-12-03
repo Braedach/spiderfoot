@@ -375,7 +375,7 @@ def test_probe_upstream_records_a_failure_and_a_recovery():
 ])
 def test_system_health_reports_sf_dns(monkeypatch, answer, expected):
     from spiderfoot.api.routers import health
-    monkeypatch.setenv("SF_DNS_ADDRESS", "10.20.30.53")
+    monkeypatch.setenv("SF_DNS_HEALTH_ADDRESS", "10.20.30.53")
     monkeypatch.setattr(srv, "status", lambda address: answer)
     result = health._check_sf_dns()
     assert result["status"] == expected
@@ -385,16 +385,16 @@ def test_system_health_reports_sf_dns(monkeypatch, answer, expected):
 
 def test_sf_dns_is_a_core_service_only_where_it_is_deployed(monkeypatch):
     from spiderfoot.api.routers import health
-    monkeypatch.delenv("SF_DNS_ADDRESS", raising=False)
+    monkeypatch.delenv("SF_DNS_HEALTH_ADDRESS", raising=False)
     assert "sf_dns" not in health._get_core_subsystems()
     assert health._check_sf_dns()["status"] == "unknown"
-    monkeypatch.setenv("SF_DNS_ADDRESS", "10.20.30.53")
+    monkeypatch.setenv("SF_DNS_HEALTH_ADDRESS", "10.20.30.53")
     assert "sf_dns" in health._get_core_subsystems()
 
 
 def test_a_down_sf_dns_makes_the_system_down_and_is_marked_core(monkeypatch):
     from spiderfoot.api.routers import health
-    monkeypatch.setenv("SF_DNS_ADDRESS", "10.20.30.53")
+    monkeypatch.setenv("SF_DNS_HEALTH_ADDRESS", "10.20.30.53")
     up = lambda: {"status": "up"}  # noqa: E731
     checks = {name: up for name in health._SUBSYSTEM_CHECKS}
     checks["sf_dns"] = lambda: {"status": "down", "message": "x"}
