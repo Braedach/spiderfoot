@@ -421,7 +421,7 @@ def _check_sf_dns() -> dict[str, Any]:
     Settings over encrypted DNS, so a scan stops at its start check.
     """
     import os
-    address = os.environ.get("SF_DNS_ADDRESS", "").strip()
+    address = os.environ.get("SF_DNS_HEALTH_ADDRESS", "").strip()
     if not address:
         return {"status": "unknown", "message": "Not configured (this stack has no sf-dns)"}
     try:
@@ -433,7 +433,7 @@ def _check_sf_dns() -> dict[str, Any]:
         return {"status": "down", "address": address,
                 "message": f"sf-dns does not answer at {address}: no scan can start. Check that the sf-dns container"
                            " is running, and that sf-dns and both scan workers still have this fixed address"
-                           " (SF_DNS_ADDRESS, SF_DNS_SUBNET in the stack file)."}
+                           " (SF_DNS_ADDRESS, SF_DNS_SUBNET in the stack's environment)."}
     upstream = str(st.get("upstream") or "unknown")
     if upstream.startswith("failing"):
         return {"status": "degraded", "address": address, "upstream": upstream,
@@ -480,7 +480,7 @@ def _get_core_subsystems() -> set[str]:
     """Return the set of core subsystems based on current configuration."""
     import os
     core = {"postgresql", "redis", "celery"}
-    if os.environ.get("SF_DNS_ADDRESS", "").strip():
+    if os.environ.get("SF_DNS_HEALTH_ADDRESS", "").strip():
         core.add("sf_dns")  # without it no scan can start
     if os.environ.get("SF_MINIO_ENDPOINT", "").strip():
         core.add("minio")
