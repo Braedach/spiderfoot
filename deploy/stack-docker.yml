@@ -111,6 +111,8 @@
 #     tools make asks the DNS server in Settings encrypted (DNS over TLS, or DNS over HTTPS), with this network's DNS for stack names,
 #     private reverse lookups and names the internet does not know. New network spiderfoot-dns-net (SF_DNS_SUBNET, default
 #     10.89.253.0/24; sf-dns at SF_DNS_ADDRESS, default 10.89.253.53); the workers join it and get dns: and SF_DNS_SERVICE.
+#     sf-api joins spiderfoot-dns-net and gets SF_DNS_ADDRESS, only for System Health's sf-dns check. The fixed address is essential:
+#     see the comment on the sf-dns service.
 #     Needs images v6.1.0-bd.1-rc.64 or later. Breaking: redeploy from this file.
 #   2.9.0 (2026-12-03) - Mirrors stack-podman.yml 2.19.0. Postgres mem_limit and memswap_limit 256m -> 512m. On 2026-12-03 sf-postgres was killed for memory (signal 9)
 #     while serving the scan list after a 33,000-event scan. Postgres alone needs 128 MB of shared_buffers, about 5-10 MB a connection, and
@@ -209,6 +211,8 @@ services:
       - SF_QDRANT_GRPC_PORT=6334
       - SF_QDRANT_PREFIX=sf_
       - SF_AGENTS_URL=http://sf-agents:8100
+      # System Health asks sf-dns at the workers' fixed address (sf-api's own lookups do not use sf-dns)
+      - SF_DNS_ADDRESS=${SF_DNS_ADDRESS:-10.89.253.53}
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
@@ -232,6 +236,7 @@ services:
       spiderfoot-net:
         aliases:
           - api
+      spiderfoot-dns-net: {}   # only for System Health's sf-dns check
 
   sf-celery-worker:
     image: ghcr.io/braedach/spiderfoot-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
@@ -553,9 +558,16 @@ services:
   # DNS over TLS (or DNS over HTTPS for an https:// address), and only a name the public DNS does not know falls back to
   # this network's DNS (so a local SearXNG or an internal scan's devices still resolve). With no DNS server in Settings
   # it simply forwards to this network's DNS. It reads the setting from the database every 60 seconds.
-  # It listens on plain DNS (port 53) on the stack's networks only: spiderfoot-dns-net has a fixed subnet, because
-  # "dns:" needs an address, not a name. Change SF_DNS_SUBNET and SF_DNS_ADDRESS together if the default subnet
-  # collides with one of yours. No port is published.
+  # It listens on plain DNS (port 53) on the stack's networks only. No port is published.
+  #
+  # THE FIXED ADDRESS IS ESSENTIAL. The workers' "dns:" takes an IP address, never a name, so sf-dns must always be at
+  # SF_DNS_ADDRESS (default 10.89.253.53) inside SF_DNS_SUBNET (default 10.89.253.0/24). If sf-dns is not at that
+  # address, nothing resolves in the workers and no scan can start (each scan checks sf-dns first and stops with an
+  # error). So:
+  #   - change SF_DNS_SUBNET and SF_DNS_ADDRESS only together, and only if the default subnet is in use on your network;
+  #   - keep the subnet inside a range your host firewall lets containers send DNS from (10.89.0.0/16 is Podman's own
+  #     range; a 172.31.x test subnet was silently dropped by the production host's firewall);
+  #   - the dashboard's System Health shows "sf dns" as a core service: red means scans cannot run.
   sf-dns:
     image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-dns

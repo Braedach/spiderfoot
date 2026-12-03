@@ -12,6 +12,7 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 - **sf-dns** resolves every name a scan and its tools look up ([`docs/dns.md`](docs/dns.md)). The scan workers join the new network `spiderfoot-dns-net` (default `10.89.253.0/24`, sf-dns at `10.89.253.53`). If that subnet is in use on your network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` in the stack's environment.
 - **The DNS server setting** now also takes `tls://ADDRESS#NAME` and an `https://` DNS over HTTPS address. Set it (for example `1.1.1.1`) to get encrypted DNS for the tools too; with it empty everything uses your network's DNS, as before rc.63.
 - **The scope guard** also refuses, for a public target, a name the public DNS does not know but your network does (an internal name under your own domain), whatever its address, IPv6 included.
+- **The fixed address is essential**: the workers find sf-dns only by `SF_DNS_ADDRESS`. If it is wrong, nothing resolves in the workers and no scan starts. System Health shows sf-dns as a core service (`sf-api` also joins `spiderfoot-dns-net` for that check). A host firewall must let containers in `SF_DNS_SUBNET` send DNS; the default `10.89.253.0/24` is inside Podman's own range.
 - `sf-api` no longer applies the DNS server setting to itself, so your own services (SearXNG, Ollama) resolve with your network's DNS whatever the setting.
 
 ## Upgrading to rc.63 (from rc.62): stack-file change, DNS and scope guard

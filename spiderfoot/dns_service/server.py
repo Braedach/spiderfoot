@@ -135,6 +135,12 @@ def _refresher(resolver: Resolver, stop: threading.Event) -> None:
                          "resolved by this network's DNS")
         except Exception as e:  # keep the last good setting
             log.warning("sf-dns: could not read the DNS server setting (%s); keeping the current one", e)
+        before = resolver.upstream_status
+        after = resolver.probe_upstream()
+        if after != before and after.startswith("failing"):
+            log.warning("sf-dns: the DNS server in Settings does not answer (%s): public lookups fail until it does", after)
+        elif after != before and after == "ok" and before.startswith("failing"):
+            log.info("sf-dns: the DNS server in Settings answers again")
         if time.monotonic() - last_stats > STATS_SECONDS:
             log.info("sf-dns answers so far: %s", resolver.stats)
             last_stats = time.monotonic()
@@ -175,3 +181,21 @@ def run(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     sys.exit(run(sys.argv[1:]))
+
+
+def status(address: str, port: int = 53, timeout: float = 3.0) -> dict:
+    """sf-dns's own view for the dashboard: {"answering": bool, "upstream": "none" | "ok" | "untested" | "failing: ..."}."""
+    import dns.query
+    import dns.rdatatype
+    try:
+        q = dns.message.make_query("health.sf-dns.", dns.rdatatype.TXT)
+        resp = dns.query.udp(q, address, port=port, timeout=timeout)
+    except Exception as e:
+        return {"answering": False, "error": f"{type(e).__name__}: {e}"}
+    upstream = "unknown"
+    for rrset in resp.answer:
+        for rd in rrset:
+            text = b"".join(rd.strings).decode(errors="replace")
+            if text.startswith("upstream="):
+                upstream = text[len("upstream="):]
+    return {"answering": resp.rcode() == dns.rcode.NOERROR, "upstream": upstream}

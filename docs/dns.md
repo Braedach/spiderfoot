@@ -54,6 +54,19 @@ answers the stack's names and passes everything else to sf-dns, the address in `
 (127.0.0.11) does the same. Either way every lookup reaches sf-dns. Podman also copies the host's `/etc/hosts` into each
 container, so the host's own name resolves to 127.0.1.1 inside the workers.
 
+## System Health
+
+The dashboard's System Health lists **DNS (sf-dns)** as a core service. sf-api joins sf-dns's network only to ask it, at
+the same fixed address the workers use:
+
+| Shown | Meaning | What to do |
+|---|---|---|
+| healthy | sf-dns answers; the DNS server in Settings answers over encrypted DNS (or none is set) | nothing |
+| degraded | sf-dns answers, but cannot reach the DNS server in Settings: scans stop at their start check | allow outbound TCP 853 (443 for an https:// server), or change the server in Settings |
+| down | sf-dns does not answer at its fixed address: no scan can start | check the sf-dns container, and that `SF_DNS_ADDRESS` and `SF_DNS_SUBNET` match in the stack |
+
+Any core service that is down or degraded is shown first, in a "Needs attention" box with what to do.
+
 ## Tools that do not use sf-dns, or that need care
 
 | Tool or module | Resolver | Notes |
