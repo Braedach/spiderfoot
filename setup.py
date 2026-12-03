@@ -31,7 +31,7 @@ setup(
     description="SpiderFoot - Open Source Intelligence Automation Tool",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/poppopjmp/spiderfoot",
+    url="https://github.com/Braedach/spiderfoot",
     packages=find_packages(),
     classifiers=[
         "Development Status :: 5 - Production/Stable",

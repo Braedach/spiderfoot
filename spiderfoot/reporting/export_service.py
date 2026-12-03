@@ -342,7 +342,7 @@ class ExportService:
                     "driver": {
                         "name": "SpiderFoot",
                         "version": scan_info.get("version", "5.10+"),
-                        "informationUri": "https://github.com/poppopjmp/spiderfoot",
+                        "informationUri": "https://github.com/Braedach/spiderfoot",
                     }
                 },
                 "results": results,

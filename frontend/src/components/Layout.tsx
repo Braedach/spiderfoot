@@ -408,7 +408,7 @@ export default function Layout() {
               <p>An OSINT automation tool for reconnaissance.</p>
               <p>
                 <a
-                  href="https://github.com/poppopjmp/spiderfoot"
+                  href="https://github.com/Braedach/spiderfoot"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-spider-400 hover:text-spider-300 underline decoration-spider-600/50 underline-offset-2"
