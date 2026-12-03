@@ -109,12 +109,24 @@ def is_private_network(value: object) -> bool:
 
 
 def make_resolver(nameserver: str | None, *, encrypted: bool = True, timeout: float | None = None) -> dns.resolver.Resolver:
-    """A resolver for ``nameserver`` (over TLS unless ``encrypted`` is False), or the system resolver when None."""
+    """A resolver for ``nameserver`` (over TLS unless ``encrypted`` is False), or the system resolver when None.
+
+    ``nameserver`` takes the DNS server setting's forms: ``1.1.1.1``, ``tls://1.1.1.1#cloudflare-dns.com`` or an
+    ``https://`` DNS over HTTPS address.
+    """
     if not nameserver:
         resolver = dns.resolver.Resolver()
     else:
+        from spiderfoot.dns_service.resolver import parse_upstream
         resolver = dns.resolver.Resolver(configure=False)
-        resolver.nameservers = [dns.nameserver.DoTNameserver(nameserver, 853) if encrypted else nameserver]
+        kind, address, tls_name, port = parse_upstream(nameserver)
+        if kind == "doh":
+            server = dns.nameserver.DoHNameserver(address)
+        elif encrypted:
+            server = dns.nameserver.DoTNameserver(address, port, hostname=tls_name)
+        else:
+            server = address
+        resolver.nameservers = [server]
     if timeout:
         resolver.timeout = resolver.lifetime = float(timeout)
     return resolver

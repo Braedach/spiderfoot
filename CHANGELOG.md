@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)
+
+- **New service sf-dns** ([docs/dns.md](docs/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
+- The DNS server setting accepts `tls://ADDRESS#NAME` and `https://` (DNS over HTTPS) as well as an address.
+- Scope guard: for a public target, a name only this network knows (the public DNS has no address for it) is refused, whatever its address, IPv6 included.
+- naabu and massdns ask sf-dns in the stack instead of their bundled public resolvers on plain port 53.
+- `sf-api` no longer applies the DNS server setting to itself: Web Search (a local SearXNG) broke on rc.63 when it was set. Your own service hosts (SearXNG, Ollama, Tika ...) always resolve with this network's DNS.
+- nmap: an address whose first run found fewer than 2 open ports is run once more (rc.63's duplicate filter kept only the first run, which masscan and naabu starve at scan start). Stealth, timing and scan type are unchanged.
+- sslcert and the other TLS sockets resolve through the scan's resolver (they connected by name and bypassed it).
+
 ## Unreleased (rc.63: scope, DNS and fixes from the rc.62 scans)
 
 ### Security
