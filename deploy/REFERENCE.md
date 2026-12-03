@@ -155,12 +155,14 @@ host (Beszel):
 | `sf-api` | 2.5 GB | about 1.9 GB |
 | `sf-agents` | 1.5 GB | about 1 GB (a large AI report digest) |
 | `sf-celery-worker` | 512 MB | about 0.3 GB |
-| `sf-postgres`, `sf-qdrant` | 256 MB each | about 50 MB and 77 MB |
+| `sf-postgres` | 512 MB (256 MB until stack-podman.yml 2.19.0) | about 75 MB in 1-minute samples, but a single large query can need several times that for a few seconds |
+| `sf-qdrant` | 256 MB | about 77 MB |
 | `sf-tor` | 128 MB | about 23 MB |
 | `sf-redis`, `sf-frontend-ui` | 64 MB each | 32 MB and 9 MB |
 
-The sum is about 11.3 GB, so size the host for the limits plus whatever else it runs (the production LXC has 16 GB). If a container is
-killed for memory (`podman inspect` shows `OOMKilled`), raise the active worker first. The limits were first applied in the Dockhand copy
+The sum is about 11.6 GB, so size the host for the limits plus whatever else it runs (the production LXC has 16 GB). If a container is
+killed for memory (`podman inspect` shows `OOMKilled`), raise the active worker first. Postgres was raised to 512 MB on
+2026-12-03 after it was killed serving the scan list of a 33,000-event scan; Beszel's 1-minute samples do not show such spikes. The limits were first applied in the Dockhand copy
 of the compose on 2026-11-26; a deploy from an older repo stack file drops them.
 
 ### Tor
