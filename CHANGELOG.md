@@ -3,6 +3,25 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.63: scope, DNS and fixes from the rc.62 scans)
+
+### Security
+- **Active modules reached the owner's LAN during a public domain scan.** The scope guard only logged, and a gateway that redirects all plain DNS to itself gave split-horizon LAN answers even to queries addressed to a public resolver. A public target's names are now resolved by the DNS server in Settings over DNS over TLS (port 853); the scan stops if it cannot be reached. Internal targets (private addresses and ranges) use the network's own DNS. The scope guard is enforced by default and, for a public target, refuses private addresses and names that resolve to one. Person searches make no active contact with any host.
+
+### Fixed
+- The API failed every request after a Postgres restart (dead pooled connections); connections are now checked and replaced. Postgres memory limit 256 MB to 512 MB.
+- nmap scanned the same server once per name pointing at it; each address is now scanned once (settings unchanged).
+- ffuf fuzzed only 5 of about 70 sites at their root: roots and sub-folders now have separate budgets, the limit is reported, catch-all sites are dropped.
+- gobuster gave up on sites answering every path; it retries with that page excluded.
+- CommonCrawl, trufflehog, subdomain takeover and DNSDumpster (now its API, free key) were not working.
+- DNS filter modules (Quad9, AdGuard, CleanBrowsing, OpenDNS, Cloudflare) are asked over DNS over TLS; those offering only plain DNS say "not checked" when the network redirects it.
+- OpenCorporates now requires a key and no longer blames a key that was never saved; four other keyed modules were labelled key-optional.
+- Name scans lost every account lookup after a cached site list (sfp_accounts).
+- Project links pointed at the upstream repository.
+
+### Added
+- ASN profile checks announced netblocks against reputation feeds.
+
 ## Unreleased (rc.62: fixes from the rc.61 verification scans)
 
 ### Fixed
