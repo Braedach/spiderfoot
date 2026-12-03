@@ -265,8 +265,8 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             addr_elem = host.find('address')
             host_addr = addr_elem.get('addr', '') if addr_elem is not None else ''
             # The address nmap actually scanned (given a name, it picks one address; the others are not scanned).
-            if host_addr and isinstance(self.results, dict):
-                self.results[f"addr:{host_addr}"] = True
+            if host_addr:
+                self._note_run(host_addr)
 
             # OS detection
             os_elem = host.find('.//osmatch')
@@ -310,6 +310,8 @@ class sfp_nmap(SpiderFootAsyncPlugin):
                     service_product, service_version, service_extra
                 ])).strip()
 
+                if host_addr:
+                    self._addr_state(host_addr)["ports"].add(f"{protocol}/{portid}")
                 findings.append({
                     'type': 'port',
                     'host': host_addr,
@@ -370,6 +372,35 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         except Exception:
             return []
 
+    # An address is done after this many runs, or sooner once a run found at least MIN_PORTS_DONE open ports.
+    MAX_RUNS_PER_ADDRESS = 2
+    MIN_PORTS_DONE = 2
+
+    def _addr_state(self, addr: str) -> dict:
+        """Runs made against ``addr`` and the ports they found (kept in the scan's own results store)."""
+        store = self.results if isinstance(self.results, dict) else self.__dict__.setdefault("_nmap_addr", {})
+        key = f"addr:{addr}"
+        if not isinstance(store.get(key), dict):
+            store[key] = {"runs": 0, "ports": set(), "emitted": set()}
+        return store[key]
+
+    def _note_run(self, addr: str) -> None:
+        self._addr_state(addr)["runs"] += 1
+
+    def _address_done(self, addr: str) -> bool:
+        """True when ``addr`` needs no further run.
+
+        One run per address was not enough: the first run starts seconds into a scan, while masscan and naabu probe the
+        same host, and on rc.63 it found only 1 of 4 open ports on testfire (rc.62's later runs on the IP and www found
+        all 4). So an address that showed fewer than MIN_PORTS_DONE open ports gets one more run when a later event
+        points at it; MAX_RUNS_PER_ADDRESS caps it (rc.61 ran 22 times on one server).
+        """
+        key = f"addr:{addr}"
+        st = self.results.get(key) if isinstance(self.results, dict) else None
+        if not isinstance(st, dict) or st["runs"] == 0:
+            return False
+        return st["runs"] >= self.MAX_RUNS_PER_ADDRESS or len(st["ports"]) >= self.MIN_PORTS_DONE
+
     def handleEvent(self, event):
         """Handle incoming events by running Nmap scans."""
         eventName = event.eventType
@@ -395,10 +426,10 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         # unchanged: fewer duplicate runs means fewer probes, which suits the slow and stealthy settings too.
         if eventName in ("INTERNET_NAME", "DOMAIN_NAME"):
             addrs = self._addresses(eventData)
-            if addrs and all(f"addr:{a}" in self.results for a in addrs):
+            if addrs and all(self._address_done(a) for a in addrs):
                 self.debug(f"Skipping {eventData}: its addresses {', '.join(addrs)} were already scanned.")
                 return
-        elif eventName == "IP_ADDRESS" and f"addr:{eventData}" in self.results:
+        elif eventName == "IP_ADDRESS" and self._address_done(eventData):
             self.debug(f"Skipping {eventData}: already scanned through a name that resolves to it.")
             return
 
@@ -442,6 +473,12 @@ class sfp_nmap(SpiderFootAsyncPlugin):
                 port_info = f"{host}:{port}/{protocol}"
                 if service:
                     port_info += f" ({service})"
+
+                if host and port:
+                    emitted = self._addr_state(host)["emitted"]
+                    if f"{protocol}/{port}" in emitted:
+                        continue  # already reported by an earlier run on this address
+                    emitted.add(f"{protocol}/{port}")
 
                 if protocol == 'tcp':
                     evt = SpiderFootEvent(

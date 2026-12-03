@@ -127,9 +127,11 @@ def safeSSLSocket(host: str, port: int, timeout: int) -> 'ssl.SSLSocket':
     """Create a TLS-wrapped socket connection with a timeout."""
     context = ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
-    s = socket.socket()
+    # create_connection resolves through socket.getaddrinfo, which a scan's DNS server (DNS over TLS) answers;
+    # socket.connect((name, port)) resolves inside C with the system resolver and skipped it (rc.63: sfp_sslcert
+    # found no certificate on a domain whose names the local gateway does not resolve)
+    s = socket.create_connection((host, int(port)), int(timeout))
     s.settimeout(int(timeout))
-    s.connect((host, int(port)))
     sock = context.wrap_socket(s, server_hostname=host)
     sock.do_handshake()
     return sock
