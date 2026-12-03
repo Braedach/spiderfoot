@@ -19,6 +19,7 @@ import dns.resolver
 import socket
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -78,8 +79,7 @@ class sfp_cloudflaredns(SpiderFootAsyncPlugin):
 
     def queryFamilyDNS(self, qaddr: str):
         """Query FamilyDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["1.1.1.3", "1.0.0.3"]
+        res = provider_resolver([("1.1.1.3", "family.cloudflare-dns.com"), ("1.0.0.3", "family.cloudflare-dns.com")])
 
         try:
             return res.resolve(qaddr)
@@ -90,8 +90,7 @@ class sfp_cloudflaredns(SpiderFootAsyncPlugin):
 
     def queryMalwareDNS(self, qaddr: str):
         """Query MalwareDNS."""
-        res = dns.resolver.Resolver()
-        res.nameservers = ["1.1.1.2", "1.0.0.2"]
+        res = provider_resolver([("1.1.1.2", "security.cloudflare-dns.com"), ("1.0.0.2", "security.cloudflare-dns.com")])
 
         try:
             return res.resolve(qaddr)

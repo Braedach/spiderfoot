@@ -70,7 +70,9 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "filter_codes": "",
         "filter_size": "",
         "extensions": "",
-        "max_targets": 50,
+        "max_targets": 100,
+        "max_subdirs_per_host": 2,
+        "catchall_threshold": 300,
         "run_timeout": 300,
         "auto_calibrate": True,
     }
@@ -87,7 +89,11 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "filter_codes": "HTTP status codes to filter out (comma-separated).",
         "filter_size": "Filter responses by size (comma-separated).",
         "extensions": "File extensions to fuzz (e.g. php,asp,html).",
-        "max_targets": "Maximum number of targets to fuzz.",
+        "max_targets": "Most sites (scheme, host and port) fuzzed at their root. Every site's root is fuzzed before"
+        " any sub-folder can use up the run budget; the scan log says when this limit is reached.",
+        "max_subdirs_per_host": "Sub-folders fuzzed per site, after its root (0 = roots only).",
+        "catchall_threshold": "A run that matches more paths than this is treated as a site that answers every path"
+        " (a catch-all page that -ac did not filter): its matches are not kept, and the scan log says so. 0 disables.",
         "run_timeout": "Total run timeout per target in seconds.",
         "auto_calibrate": "Auto-calibrate (ffuf -ac) to filter a site's own false-positive responses "
         "before matching. Without it, a single-page app that serves its index page for any path "
@@ -102,6 +108,14 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
         self._runs = 0
+        self._subdirs = {}
+        self._cap_noted = False
+
+    def _note_cap(self, message: str) -> None:
+        """Say once per scan that the site limit was reached."""
+        if not getattr(self, "_cap_noted", False):
+            self._cap_noted = True
+            self.info(message)
 
     def watchedEvents(self):
         return ["DOMAIN_NAME", "LINKED_URL_INTERNAL"]
@@ -139,9 +153,23 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         if directory in self.results:
             return
         self.results[directory] = True
-        if self._runs >= self.opts["max_targets"]:
-            return
-        self._runs += 1
+        # Roots and sub-folders have separate budgets. One shared, first-come cap let rc.62 spend 33 of its 50 runs
+        # on sub-folders of 3 sites, so only 5 of about 70 sites were fuzzed at all, and nothing said so.
+        parts = urllib.parse.urlsplit(directory)
+        site = f"{parts.scheme}://{parts.netloc}"
+        if parts.path in ("", "/"):
+            if self._runs >= self.opts["max_targets"]:
+                self._note_cap(f"ffuf reached its limit of {self.opts['max_targets']} sites; {site} and any later"
+                               " site are not fuzzed (raise max_targets to cover more).")
+                return
+            self._runs += 1
+        else:
+            subdirs = self.__dict__.setdefault("_subdirs", {})
+            done = subdirs.get(site, 0)
+            if done >= self.opts.get("max_subdirs_per_host", 2):
+                self.debug(f"ffuf: sub-folder limit reached for {site}; {directory} not fuzzed")
+                return
+            subdirs[site] = done + 1
 
         binary = self._find_binary()
         if not binary:
@@ -202,6 +230,12 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
                         return
 
                 results = data_json.get("results", [])
+                limit = int(self.opts.get("catchall_threshold", 300) or 0)
+                if limit and len(results) > limit:
+                    # rc.61 kept 908 such "paths" from one single-page app (/ac, /abuse, /academic ...)
+                    self.info(f"ffuf matched {len(results)} paths on {base_url}: the site appears to answer every"
+                              " path, so these matches are not kept.")
+                    return
                 skipped = 0
                 for result in results:
                     url = result.get("url", "")

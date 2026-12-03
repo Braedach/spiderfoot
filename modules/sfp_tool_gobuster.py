@@ -281,10 +281,11 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                 timeout=int(self.opts.get("max_runtime", self.opts.get("timeout", 30) * 10)),  # wall-clock limit
             )
         except subprocess.TimeoutExpired:
+            site = cmd[cmd.index("-u") + 1] if "-u" in cmd else "a target"  # the URL only: never the command line
             if os.path.getsize(output_file.name) > 0:
-                self.error("Gobuster execution timed out; using the results found before the limit")
+                self.error(f"Gobuster timed out on {site}; using the results found before the limit")
                 return output_file.name
-            self.error("Gobuster execution timed out")
+            self.error(f"Gobuster timed out on {site}; nothing was found before the limit")
             self._discard(output_file.name)
             return None
         except Exception as e:
@@ -293,10 +294,25 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             return None
 
         if result.returncode != 0:
-            self.error(f"Failed to execute gobuster (exit {result.returncode}): {result.stderr.strip()}")
+            self._last_wildcard_length = self._wildcard_length(result.stderr)
+            if self._last_wildcard_length is None:
+                self.error(f"Failed to execute gobuster (exit {result.returncode}): {result.stderr.strip()}")
             self._discard(output_file.name)
             return None
         return output_file.name
+
+    @staticmethod
+    def _wildcard_length(stderr: str) -> int | None:
+        """The response length gobuster reports when it refuses a site that answers every path, else None.
+
+        gobuster 3.8 stops with "the server returns a status code that matches the provided options for non existing
+        urls. <url> => 200 (Length: 1576)" when the soft-404 probe did not catch the catch-all (rc.62: 5 such sites).
+        """
+        import re
+        if "non existing urls" not in (stderr or ""):
+            return None
+        m = re.search(r"\(Length: (\d+)\)", stderr)
+        return int(m.group(1)) if m else None
 
     def run_remote_tool(self, target_url: str) -> dict | None:
         """Run remote tool."""
@@ -477,7 +493,15 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             proxy = f"{self.sf.opts.get('_socks1type')}://{self.sf.opts.get('_socks2addr')}:{self.sf.opts.get('_socks3port')}"
             cmd.extend(["--proxy", proxy])
 
+        self._last_wildcard_length = None
         output_file = self.execute_command(cmd)
+        if not output_file and self._last_wildcard_length is not None and "--exclude-length" not in cmd:
+            # the site answers every path with the same page: run again, excluding that page's length
+            self.info(f"gobuster: {eventData} answers every path with a {self._last_wildcard_length}-byte page;"
+                      " running again with that length excluded.")
+            output_file = self.execute_command(cmd + ["--exclude-length", str(self._last_wildcard_length)])
+            if not output_file and self._last_wildcard_length is not None:
+                self.error(f"gobuster: {eventData} answers every path in more than one way; it was not brute-forced.")
         if not output_file:
             return
 

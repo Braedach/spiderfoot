@@ -18,6 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -90,8 +91,7 @@ class sfp_yandexdns(SpiderFootAsyncPlugin):
         if not qaddr:
             return None
 
-        res = dns.resolver.Resolver()
-        res.nameservers = ["77.88.8.7", "77.88.8.3"]
+        res = provider_resolver([("77.88.8.7", None), ("77.88.8.3", None)])
 
         try:
             return res.resolve(qaddr)
@@ -103,6 +103,12 @@ class sfp_yandexdns(SpiderFootAsyncPlugin):
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
+            return
+        # Yandex DNS has no DNS over TLS, so it can only be asked over plain DNS, which this network may answer itself.
+        if plain_dns_intercepted():
+            self.info("Yandex DNS was not checked: this network redirects plain DNS to its own server, so the answers"
+                      " would be that server's, not Yandex DNS's.")
+            self.errorState = True
             return
         eventName = event.eventType
         eventData = event.data

@@ -18,6 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -77,15 +78,7 @@ class sfp_opennic(SpiderFootAsyncPlugin):
 
     def queryOpenNIC(self, qaddr: str):
         """Query OpenNIC."""
-        res = dns.resolver.Resolver()
-        # https://servers.opennicproject.org/
-        res.nameservers = [
-            "192.3.165.37",
-            "35.211.96.150",
-            "51.89.88.77",
-            "94.247.43.254",
-            "138.197.140.189"
-        ]
+        res = provider_resolver([("192.3.165.37", None), ("35.211.96.150", None), ("51.89.88.77", None), ("94.247.43.254", None), ("138.197.140.189", None)])
 
         try:
             return res.resolve(qaddr)
@@ -136,6 +129,12 @@ class sfp_opennic(SpiderFootAsyncPlugin):
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
+            return
+        # OpenNIC has no DNS over TLS, so it can only be asked over plain DNS, which this network may answer itself.
+        if plain_dns_intercepted():
+            self.info("OpenNIC was not checked: this network redirects plain DNS to its own server, so the answers"
+                      " would be that server's, not OpenNIC's.")
+            self.errorState = True
             return
         eventName = event.eventType
         eventData = event.data
