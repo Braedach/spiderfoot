@@ -360,6 +360,15 @@ class ScanProfile:
 
 
 # Module options that expand a scan beyond the target: they look up the netblock, subnet or neighbours of an address.
+# Reputation feeds an ASN scan checks the AS's announced netblocks against. Each downloads its list once (cached) and
+# matches it locally, so the cost does not grow with the size of the AS and no address of the AS is contacted. Modules
+# that query one address at a time (the DNS blocklists, InternetDB, Shodan, Censys, GreyNoise, VirusTotal) are left out:
+# across a whole AS that is tens of thousands of queries, and the keyed ones would spend the account's quota.
+ASN_FEED_MODULES = (
+    "sfp_blocklistde", "sfp_cinsscore", "sfp_emergingthreats", "sfp_alienvaultiprep", "sfp_greensnow", "sfp_voipbl",
+    "sfp_cleantalk", "sfp_torexits",
+)
+
 EXPANSION_OPTION_KEYS = (
     "netblocklookup", "subnetlookup", "netblockscan", "scan_netblocks", "expandasnetblocks",
     # reputation feeds that check every address in an owned netblock
@@ -909,7 +918,9 @@ class ProfileManager:
             display_name="ASN Intelligence",
             description=(
                 "Who operates an autonomous system and what it announces: registry ownership, contacts and country, "
-                "from public registries only. No active contact with any address: scanning an ASN's address space "
+                "and whether its announced netblocks appear on public reputation and blocklist feeds (matched "
+                "against downloaded feeds, not by querying each address). No active contact with any address: "
+                "scanning an ASN's address space "
                 "needs the explicit \"active contact authorised for this ASN\" setting, a per-scan decision, and "
                 "even then stays within a hard address cap. No ASN has been tested live; see "
                 "docs/scope-guard-design.md."
@@ -917,12 +928,17 @@ class ProfileManager:
             category=ProfileCategory.RECONNAISSANCE,
             include_modules=[
                 "sfp_ripe", "sfp_whois", "sfp_company", "sfp_countryname", "sfp_email",
+                *ASN_FEED_MODULES,
             ],
+            # abuse.ch (URLhaus and Feodo Tracker) matches the same way, but needs its free Auth-Key
+            optional_modules=["sfp_abusech"],
             exclude_flags=["errorprone", "tor", "invasive", "tool"],
             disable_expansion=True,
             # The target of an ASN scan is the AS itself, so listing the netblocks that AS announces is the scan, not a
-            # wander to someone else's network. Every other expansion stays off.
-            module_options={"sfp_ripe": {"expandasnetblocks": True}},
+            # wander to someone else's network, and checking those netblocks against the reputation feeds is the
+            # point of it ("does this AS host abuse?"). Every other expansion stays off.
+            module_options={"sfp_ripe": {"expandasnetblocks": True},
+                            **{m: {"checknetblocks": True} for m in (*ASN_FEED_MODULES, "sfp_abusech")}},
             max_threads=2,
             timeout_minutes=30,
             tags=["asn", "registry", "passive"],

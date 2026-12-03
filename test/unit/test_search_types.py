@@ -92,10 +92,12 @@ def test_the_ip_profile_resolves_to_a_working_set(catalog):
     assert {"sfp_shodan", "sfp_greynoise", "sfp_abuseipdb"} <= set(with_keys) and len(with_keys) > len(chosen)
 
 
-def test_the_asn_profile_is_registry_only_with_no_active_or_tool_module(catalog):
+def test_the_asn_profile_is_passive_with_no_active_or_tool_module(catalog):
+    from spiderfoot.scan.scan_profile import ASN_FEED_MODULES
     p = get_profile_manager().get("asn")
     chosen = p.resolve_modules(catalog, set())
-    assert set(chosen) >= {"sfp_ripe", "sfp_whois", "sfp__stor_db"}
+    assert set(chosen) >= {"sfp_ripe", "sfp_whois", "sfp__stor_db", *ASN_FEED_MODULES}
+    assert "sfp_abusech" not in chosen and "sfp_abusech" in p.resolve_modules(catalog, {"sfp_abusech"})
     for m in chosen:
         assert not flags(catalog, m) & {"invasive", "tool", "tor"}, m
     for active in ("sfp_nmap", "sfp_httpx", "sfp_spider", "sfp_sslcert", "sfp_tool_naabu"):
