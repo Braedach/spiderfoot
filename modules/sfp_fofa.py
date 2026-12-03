@@ -33,7 +33,7 @@ class sfp_fofa(SpiderFootAsyncPlugin):
         'categories': ["Search Engines"],
         'dataSource': {
             'website': "https://fofa.info/",
-            'model': "FREE_NOAUTH_LIMITED",
+            'model': "FREE_AUTH_LIMITED",
             'references': [
                 "https://en.fofa.info/api",
             ],

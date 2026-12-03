@@ -32,7 +32,7 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
         'categories': ["Public Registries"],
         'dataSource': {
             'website': "https://etherscan.io",
-            'model': "FREE_NOAUTH_UNLIMITED",
+            'model': "FREE_AUTH_UNLIMITED",
             'references': [
                 "https://etherscan.io/apis"
             ],
