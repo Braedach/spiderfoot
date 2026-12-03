@@ -25,6 +25,12 @@ class sfp_telegram(SpiderFootAsyncPlugin):
             "website": "https://telegram.org/",
             "model": "FREE_AUTH_LIMITED",  # needs an API ID and hash from my.telegram.org, and channels to watch
             "references": ["https://core.telegram.org/"],
+            "apiKeyInstructions": [
+                "Sign in at https://my.telegram.org with the phone number of a Telegram account",
+                "Open 'API development tools' and create an application",
+                "Copy the App api_id and api_hash into this module's API ID and API hash",
+                "List the channels to watch (e.g. @channel1,@channel2)",
+            ],
             "description": "Telegram user and group discovery.",
         },
     }
