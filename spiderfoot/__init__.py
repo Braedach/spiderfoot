@@ -13,7 +13,7 @@ from .__version__ import __version__
 __author__ = "Steve Micallef, Agostino Panico"
 __license__ = "MIT"
 __email__ = "steve@binarypool.com, van1sh@van1shland.io"
-__url__ = "https://github.com/poppopjmp/spiderfoot"
+__url__ = "https://github.com/Braedach/spiderfoot"
 
 # Core imports for package
 from .db import SpiderFootDb

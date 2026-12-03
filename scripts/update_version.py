@@ -54,7 +54,7 @@ def update_readme():
     
     # Update Stable Release badge version (both badge and link)
     new_content = re.sub(
-        r'(\[!\[Stable Release\]\(https://img\.shields\.io/badge/version-)(\d+\.\d+\.\d+)(-blue\.svg\)\]\(https://github.com/poppopjmp/spiderfoot/releases/tag/v)(\d+\.\d+\.\d+)(\))',
+        r'(\[!\[Stable Release\]\(https://img\.shields\.io/badge/version-)(\d+\.\d+\.\d+)(-blue\.svg\)\]\(https://github.com/Braedach/spiderfoot/releases/tag/v)(\d+\.\d+\.\d+)(\))',
         lambda m: f"{m.group(1)}{version}{m.group(3)}{version}{m.group(5)}",
         content
     )
