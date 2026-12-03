@@ -40,10 +40,19 @@ sf-dns itself listens with plain DNS on the stack's own networks only. No port i
 
 The workers' `dns:` needs an IP address, so sf-dns has a fixed one on its own network `spiderfoot-dns-net`:
 
-- the subnet defaults to `172.31.253.0/24`, set by `SF_DNS_SUBNET`;
-- the address defaults to `172.31.253.53`, set by `SF_DNS_ADDRESS`.
+- the subnet defaults to `10.89.253.0/24`, set by `SF_DNS_SUBNET`;
+- the address defaults to `10.89.253.53`, set by `SF_DNS_ADDRESS`.
 
 If that subnet is used on your network, set both variables in the stack's environment and change them together.
+
+The default sits inside `10.89.0.0/16`, the range Podman gives its own networks, so a host firewall that already lets
+containers reach DNS keeps working. A host firewall that admits only some container ranges must admit this one too:
+the first test on a Podman host used `172.31.253.0/24`, and the host's firewall dropped every query to sf-dns.
+
+On Podman the workers' `/etc/resolv.conf` lists Podman's own DNS forwarder (aardvark-dns), not sf-dns: the forwarder
+answers the stack's names and passes everything else to sf-dns, the address in `dns:`. On Docker the embedded resolver
+(127.0.0.11) does the same. Either way every lookup reaches sf-dns. Podman also copies the host's `/etc/hosts` into each
+container, so the host's own name resolves to 127.0.1.1 inside the workers.
 
 ## Tools that do not use sf-dns, or that need care
 

@@ -171,9 +171,9 @@ of the compose on 2026-11-26; a deploy from an older repo stack file drops them.
 the tools it runs goes through one policy (see `docs/dns.md`). It is built from the base image, runs as uid 1000 with a
 read-only root and no capabilities, and binds port 53 by lowering `net.ipv4.ip_unprivileged_port_start` inside its
 own container. It has a fixed address on its own network `spiderfoot-dns-net`: `SF_DNS_ADDRESS` (default
-`172.31.253.53`) in `SF_DNS_SUBNET` (default `172.31.253.0/24`); change both if that subnet is in use on your network.
+`10.89.253.53`) in `SF_DNS_SUBNET` (default `10.89.253.0/24`); change both if that subnet is in use on your network.
 It reads the DNS server setting from the database every 60 seconds. `sf-api` does not use it.
-Check it from a worker: `python3 -c "import dns.resolver as r; x=r.Resolver(); x.nameservers=['172.31.253.53']; print(x.resolve('example.com','A')[0])"`.
+Check it from a worker: `python3 -c "import dns.resolver as r; x=r.Resolver(); x.nameservers=['10.89.253.53']; print(x.resolve('example.com','A')[0])"`.
 
 ### Tor
 

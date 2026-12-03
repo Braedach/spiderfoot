@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `sf-api` no longer applies the DNS server setting to itself: Web Search (a local SearXNG) broke on rc.63 when it was set. Your own service hosts (SearXNG, Ollama, Tika ...) always resolve with this network's DNS.
 - nmap: an address whose first run found fewer than 2 open ports is run once more (rc.63's duplicate filter kept only the first run, which masscan and naabu starve at scan start). Stealth, timing and scan type are unchanged.
 - sslcert and the other TLS sockets resolve through the scan's resolver (they connected by name and bypassed it).
+- nmap: SYN (stealth) scans, UDP scans and OS detection now run in the active worker. It runs as uid 1000 with raw-socket permission and `NMAP_PRIVILEGED=1`, but the module only counted root, so every such choice silently became a TCP connect scan (`-sT`) or was dropped. The default scan type is now a SYN scan there.
+- sf-dns network default `10.89.253.0/24` (sf-dns at `10.89.253.53`): inside Podman's own range, so a host firewall that lets containers reach DNS keeps working. Tested on a Podman host (podman 5.4, podman-compose 1.3) and a Docker host.
 - Internal scans: nmap scans the private range the scan targets (host discovery, then the usual scan type, timing and scripts) and reports each live host, so the other modules follow on them. Before, an internal range scan produced 2 events. Other netblocks still need `scan_netblocks`.
 - crt.sh: a request that times out is retried (it counted as an answer), and one lost query no longer switches the module off for the rest of the scan.
 - nbtscan and onesixtyone find the binary installed in the image when their path setting is empty (they stopped with an error).

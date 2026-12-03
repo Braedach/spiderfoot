@@ -169,3 +169,23 @@ def test_a_single_address_command_is_unchanged():
     m = _nmap("10.20.30.0/24", timing="T1", scan_type="connect")
     cmd = m._build_nmap_cmd("10.20.30.5")
     assert "-Pn" in cmd and "-T1" in cmd and "-sT" in cmd and not any(a.startswith("-PS") for a in cmd)
+
+
+# ---------------------------------------------------------------------------------------------- nmap raw sockets
+
+@pytest.mark.parametrize("env,scan_type,expected", [
+    ("1", "default", "-sS"), ("1", "syn", "-sS"), ("1", "udp", "-sU"), ("1", "connect", "-sT"),
+    ("", "default", "-sT"), ("", "syn", "-sT"), ("0", "syn", "-sT"),
+])
+def test_nmap_uses_raw_scans_in_the_worker(monkeypatch, env, scan_type, expected):
+    """The active worker is uid 1000 with CAP_NET_RAW and NMAP_PRIVILEGED=1; before rc.64 only root got -sS."""
+    import os
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    if env:
+        monkeypatch.setenv("NMAP_PRIVILEGED", env)
+    else:
+        monkeypatch.delenv("NMAP_PRIVILEGED", raising=False)
+    m = _nmap("10.20.30.0/24", scan_type=scan_type, os_detection=True, timing="T2")
+    cmd = m._build_nmap_cmd("10.20.30.5")
+    assert expected in cmd and "-T2" in cmd
+    assert ("-O" in cmd) == (env == "1")  # OS detection needs raw sockets too
