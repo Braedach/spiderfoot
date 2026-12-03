@@ -12,6 +12,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `sf-api` no longer applies the DNS server setting to itself: Web Search (a local SearXNG) broke on rc.63 when it was set. Your own service hosts (SearXNG, Ollama, Tika ...) always resolve with this network's DNS.
 - nmap: an address whose first run found fewer than 2 open ports is run once more (rc.63's duplicate filter kept only the first run, which masscan and naabu starve at scan start). Stealth, timing and scan type are unchanged.
 - sslcert and the other TLS sockets resolve through the scan's resolver (they connected by name and bypassed it).
+- Internal scans: nmap scans the private range the scan targets (host discovery, then the usual scan type, timing and scripts) and reports each live host, so the other modules follow on them. Before, an internal range scan produced 2 events. Other netblocks still need `scan_netblocks`.
+- crt.sh: a request that times out is retried (it counted as an answer), and one lost query no longer switches the module off for the rest of the scan.
+- nbtscan and onesixtyone find the binary installed in the image when their path setting is empty (they stopped with an error).
+- Telegram is labelled as needing credentials (API ID, API hash and channels), so scans leave it out until they are saved.
+- Modules that require an API key are not enabled by default unless an API key is entered (README).
 
 ## Unreleased (rc.63: scope, DNS and fixes from the rc.62 scans)
 

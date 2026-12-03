@@ -105,6 +105,8 @@ flowchart LR
 | By Required Data | the modules producing the chosen data, plus those that feed them |
 | By Module | exactly the modules ticked |
 
+Modules that require an API key are not enabled by default unless an API key is entered (Modules page).
+
 ## Deploying this fork
 
 Step by step for a first install. The commands are for Docker; Podman works the same with `podman-compose` and

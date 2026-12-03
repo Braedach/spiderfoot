@@ -134,24 +134,58 @@ class DoTUpstream:
 class DoHUpstream:
     """DNS over HTTPS with one kept-alive HTTP client."""
 
-    def __init__(self, url: str, timeout: float = 5.0):
+    def __init__(self, url: str, timeout: float = 5.0, client=None):
         import httpx
         self.url, self.timeout = url, timeout
-        self._client = httpx.Client(timeout=timeout, http2=False)
+        self._client = client or httpx.Client(timeout=timeout, http2=False)
 
     def describe(self) -> str:
         return f"{urlsplit(self.url).hostname} over DNS over HTTPS"
 
     def query(self, q: dns.message.Message) -> dns.message.Message:
-        return dns.query.https(q, self.url, timeout=self.timeout, session=self._client)
+        # RFC 8484 POST, done here: dnspython 2.9 needs the separate httpx2 package for DNS over HTTPS (not in the lock),
+        # and without it fell through to HTTP/3 and failed every lookup on the first test deployment
+        q.id = 0  # RFC 8484: 0 for cache friendliness
+        resp = self._client.post(self.url, content=q.to_wire(), timeout=self.timeout,
+                                 headers={"content-type": "application/dns-message", "accept": "application/dns-message"})
+        if resp.status_code != 200:
+            raise dns.exception.DNSException(f"DNS over HTTPS server answered HTTP {resp.status_code}")
+        answer = dns.message.from_wire(resp.content)
+        if not q.is_response(answer):
+            raise dns.exception.DNSException("DNS over HTTPS answer does not match the question")
+        return answer
 
 
-def make_upstream(spec: str | None):
+def make_upstream(spec: str | None, timeout: float = 5.0):
     parsed = parse_upstream(spec)
     if parsed is None:
         return None
     kind, address, tls_name, port = parsed
-    return DoHUpstream(address) if kind == "doh" else DoTUpstream(address, tls_name, port)
+    return DoHUpstream(address, timeout) if kind == "doh" else DoTUpstream(address, tls_name, port, timeout)
+
+
+def check_upstream(spec: str, timeout: float = 8.0) -> str | None:
+    """None when the DNS server setting answers (encrypted); otherwise why not."""
+    try:
+        make_upstream(spec, timeout).query(dns.message.make_query(".", dns.rdatatype.NS))
+        return None
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+
+
+def public_addresses(upstream, name: str) -> list[str] | None:
+    """The IPv4 and IPv6 addresses the public DNS gives for ``name``: [] when it has none, None when it could not be
+    asked (no proof either way)."""
+    out: list[str] = []
+    for rdtype in ADDRESS_TYPES:
+        try:
+            resp = upstream.query(dns.message.make_query(name, rdtype))
+        except Exception:
+            return None
+        if resp.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
+            return None
+        out.extend(rd.to_text() for rrset in resp.answer if rrset.rdtype == rdtype for rd in rrset)
+    return out
 
 
 class LocalUpstream:

@@ -18,12 +18,12 @@ class sfp_telegram(SpiderFootAsyncPlugin):
     meta = {
         'name': "Telegram Channel Monitor",
         'summary': "Monitors specified Telegram channels for new messages and emits events.",
-        'flags': ["security"],
+        'flags': ["security", "apikey"],
         'useCases': [ "Passive", "Investigate"],
         'categories': ["Social Media"],
         "dataSource": {
             "website": "https://telegram.org/",
-            "model": "FREE_NOAUTH_LIMITED",
+            "model": "FREE_AUTH_LIMITED",  # needs an API ID and hash from my.telegram.org, and channels to watch
             "references": ["https://core.telegram.org/"],
             "description": "Telegram user and group discovery.",
         },
@@ -71,7 +71,8 @@ class sfp_telegram(SpiderFootAsyncPlugin):
         api_hash = self.opts.get("api_hash")
         channels = self.opts.get("channels")
         if not api_id or not api_hash or not channels:
-            self.error("Telegram API credentials and channels must be set.")
+            self.error("You enabled sfp_telegram but did not set an API ID, API hash and channels to watch "
+                       "(get the ID and hash at https://my.telegram.org).")
             self.errorState = True
             return False
         return True
@@ -86,7 +87,8 @@ class sfp_telegram(SpiderFootAsyncPlugin):
         poll_interval = int(self.opts.get("poll_interval", 60))
         max_messages = int(self.opts.get("max_messages", 10))
         if not api_id or not api_hash or not channels:
-            self.error("Telegram API credentials and channels must be set.")
+            self.error("You enabled sfp_telegram but did not set an API ID, API hash and channels to watch "
+                       "(get the ID and hash at https://my.telegram.org).")
             self.errorState = True
             return
         self._client = TelegramClient("sfp_telegram", api_id, api_hash)
