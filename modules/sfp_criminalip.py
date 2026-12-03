@@ -32,7 +32,7 @@ class sfp_criminalip(SpiderFootAsyncPlugin):
         "categories": ["Search Engines"],
         "dataSource": {
             "website": "https://www.criminalip.io/",
-            "model": "FREE_NOAUTH_LIMITED",
+            "model": "FREE_AUTH_LIMITED",
             "references": [
                 "https://www.criminalip.io/",
             ],

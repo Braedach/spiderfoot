@@ -33,7 +33,7 @@ class sfp_abstractapi(SpiderFootAsyncPlugin):
         "categories": ["Search Engines"],
         "dataSource": {
             "website": "https://app.abstractapi.com/",
-            "model": "FREE_NOAUTH_LIMITED",
+            "model": "FREE_AUTH_LIMITED",
             "references": [
                 "https://app.abstractapi.com/",
             ],
