@@ -76,7 +76,8 @@ class SpiderFoot:
         self._ssl_context = self._scan_ssl_context
 
         if self.opts.get('_dnsserver', "") != "":
-            from spiderfoot.sflib.dns_override import install_external_resolver
+            from spiderfoot.sflib.dns_override import install_external_resolver, register_service_hosts
+            register_service_hosts(self.opts)
             install_external_resolver(self.opts['_dnsserver'])
 
     @property

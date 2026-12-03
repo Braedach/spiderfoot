@@ -328,7 +328,8 @@ class SpiderFootScanner():
         # reached the scan stops and says why.
         try:
             from spiderfoot.sflib.dns_override import (check_external_resolver, install_external_resolver,
-                                                       uninstall_external_resolver)
+                                                       register_service_hosts, uninstall_external_resolver)
+            register_service_hosts(self.__config)  # the user's own services (SearXNG ...) stay on the local DNS
             dnsserver = str(self.__config.get('_dnsserver') or '').strip()
             if self.__scopePolicy.internal:
                 uninstall_external_resolver()

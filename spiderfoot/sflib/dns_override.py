@@ -34,6 +34,36 @@ _WRAPPED = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
 # The resolver install_external_resolver() put in place, or None (the system resolver)
 _ACTIVE: dns.resolver.Resolver | None = None
 
+# Settings that hold the address of one of the user's own services (their SearXNG, Ollama, Tika, phoneinfoga ...).
+# Those hosts are infrastructure, not scan targets: they are resolved by this network's own DNS, which is often the only
+# one that knows them. rc.63 sent them to the public DNS server too, and Web Search could not reach a SearXNG at a
+# local-only name. Public services (keyservers, blocklists, IntelX) are not listed and stay on the scan's resolver.
+SERVICE_URL_KEYS = frozenset({"_searxng_url", "api_base", "agents_url", "tika_url", "api_endpoint", "wappalyzer_api_url"})
+_SERVICE_HOSTS: set[str] = set()
+
+
+def service_hosts(config: object) -> set[str]:
+    """The host names in ``config`` (nested dicts, as the settings and a scan's config are) under SERVICE_URL_KEYS."""
+    from urllib.parse import urlsplit
+    found: set[str] = set()
+    stack = [config]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            for key, val in item.items():
+                if key in SERVICE_URL_KEYS and isinstance(val, str) and "://" in val:
+                    host = (urlsplit(val.strip()).hostname or "").rstrip(".").lower()
+                    if host:
+                        found.add(host)
+                elif isinstance(val, dict):
+                    stack.append(val)
+    return found
+
+
+def register_service_hosts(config: object) -> None:
+    """Resolve the user's own service hosts found in ``config`` with the system resolver from now on."""
+    _SERVICE_HOSTS.update(service_hosts(config))
+
 
 def is_internal_name(host: object) -> bool:
     """True for names that must use the system resolver."""
@@ -42,7 +72,7 @@ def is_internal_name(host: object) -> bool:
     if not isinstance(host, str):
         return True
     h = host.rstrip(".").lower()
-    if not h or "." not in h or h.endswith(INTERNAL_SUFFIXES):
+    if not h or "." not in h or h.endswith(INTERNAL_SUFFIXES) or h in _SERVICE_HOSTS:
         return True
     try:
         ipaddress.ip_address(h)
