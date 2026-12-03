@@ -56,12 +56,9 @@ which go back on the queue. The scan ends when every queue is empty and every mo
 
 ```mermaid
 flowchart TD
-    T["Target<br/>domain, IP, range, ASN, email, phone, name"] --> C{"a private address or range?<br/>(RFC 1918, CGNAT, ULA)"}
-    C -->|"yes: internal scan"| RI["names resolved by this network's own DNS<br/>(the only one that knows its devices)"]
-    C -->|"no: public scan"| RP["names resolved by the DNS server in Settings,<br/>over DNS over TLS (port 853):<br/>a gateway cannot rewrite the answers"]
-    RP -.->|"server unreachable over TLS"| XF["scan stops and says why<br/>(no silent fallback)"]
-    RI -->|one starting event| Q(["Event queue"])
-    RP -->|one starting event| Q
+    T["Target<br/>domain, IP, range, ASN, email, phone, name"] -->|one starting event| Q(["Event queue"])
+    D["sf-dns: every lookup of the scan and its tools<br/>stack names, private reverse lookups: this network's DNS<br/>everything else: the DNS server in Settings, encrypted (TLS or HTTPS)<br/>a name the internet does not know: this network's DNS"] -.- Q
+    D -.->|"sf-dns or the DNS server unreachable at scan start"| XF["scan stops and says why<br/>(no silent fallback)"]
     Q --> W{"does the module watch<br/>this event type?"}
     W -->|no| X1["not sent"]
     W -->|yes| A{"does the module contact hosts?<br/>(active module)"}
@@ -85,14 +82,15 @@ flowchart LR
     H -.->|"no heartbeat for 180 s"| X["marked failed"]
 ```
 
-- A public target's names are resolved by the DNS server in Settings over DNS over TLS (port 853). Plain DNS can be
-  rewritten on the way: a gateway that redirects every DNS query to itself (UniFi does) answered "1.1.1.1" with its own
-  split-horizon records, and the rc.62 domain scan's active modules reached the owner's LAN. If that server cannot be
-  reached over TLS the scan stops and says so. A private address or range is an internal scan and uses this network's own
-  DNS. Names inside the stack (`sf-redis`, `sf-postgres` ...) always use the container network's DNS.
-- The external tools (nmap, httpx, katana ...) resolve names through this network's DNS, not the scan's. The scope guard
-  therefore refuses, for a public target, any name that resolves to a private address by either, so a tool cannot be led
-  into the LAN by a split-horizon name.
+- Every lookup a scan makes, by SpiderFoot's modules and the external tools (nmap, httpx, katana ...) alike, goes to
+  sf-dns, the stack's DNS server (rc.64, [docs/dns.md](dns.md)). It asks the DNS server in Settings over DNS over TLS
+  (or DNS over HTTPS for an `https://` address), so a gateway that redirects every plain DNS query to itself (UniFi does)
+  cannot answer for it; the rc.62 domain scan's active modules reached the owner's LAN that way, and in rc.63 the tools
+  still resolved through the gateway. Stack names and private reverse lookups, and names the internet does not know,
+  are answered by this network's DNS, so internal scans and your own services (a local SearXNG) still work.
+- For a public target the scope guard refuses a name that resolves to a private address, and a name only this network
+  knows (the public DNS has no address for it), whatever its address: private IPv4, ULA or a global IPv6 on your LAN.
+  A private address or range is an internal scan and keeps those names.
 - The server sits inside your network, so its probes of your own public address reach your router from the inside, not as
   the internet sees it (see `docs/internal-network-plan.md`).
 - Network filtering (IDS/IPS, ad blockers, DNS filters) can hide results without an error; New Scan warns about it.

@@ -20,6 +20,8 @@ from spiderfoot import SpiderFootEvent
 class sfp_tool_massdns(SpiderFootAsyncPlugin):
     """High-performance bulk DNS resolution via massdns."""
 
+    SF_DNS_CONCURRENT = 100  # lookups in flight when massdns asks the stack's sf-dns
+
     meta = {
         "name": "Tool - massdns",
         "summary": "High-performance bulk DNS resolution using massdns.",
@@ -108,13 +110,25 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
             input_path = inf.name
         output_path = input_path + ".out"
 
+        # In the stack, ask sf-dns (rc.64, docs/dns.md) instead of the public resolvers list: those are asked over plain
+        # port 53, which a gateway can intercept and answer with its own (LAN) records. sf-dns is one server, so the
+        # number of lookups in flight is capped.
+        concurrent = int(self.opts["concurrent"])
+        resolvers_path = None
+        sf_dns = os.environ.get("SF_DNS_SERVICE", "").strip()
+        if sf_dns:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".resolvers", delete=False) as rf:
+                rf.write(sf_dns + "\n")
+                resolvers = resolvers_path = rf.name
+            concurrent = min(concurrent, self.SF_DNS_CONCURRENT)
+
         cmd = [
             binary,
             "-r", resolvers,
             "-t", self.opts["record_type"],
             "-o", "S",  # simple output: name type value
             "-w", output_path,
-            "-s", str(self.opts["concurrent"]),
+            "-s", str(concurrent),
             "--quiet",
             input_path,
         ]
@@ -157,7 +171,9 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
         except Exception as e:
             self.error(f"massdns error: {e}")
         finally:
-            for p in (input_path, output_path):
+            for p in (input_path, output_path, resolvers_path):
+                if not p:
+                    continue
                 try:
                     os.unlink(p)
                 except OSError:

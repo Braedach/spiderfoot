@@ -1,0 +1,309 @@
+"""sf-dns resolution policy: public DNS first (encrypted), this network's DNS for what the internet does not know."""
+from __future__ import annotations
+
+import ipaddress
+import logging
+import socket
+import ssl
+import threading
+import time
+from collections import OrderedDict
+from urllib.parse import urlsplit
+
+import dns.exception
+import dns.flags
+import dns.message
+import dns.name
+import dns.query
+import dns.rcode
+import dns.rdataclass
+import dns.rdatatype
+import dns.reversename
+
+log = logging.getLogger("spiderfoot.dns_service")
+
+HEALTH_NAME = dns.name.from_text("health.sf-dns.")
+LOCAL_SUFFIXES = ("dns.podman.", "local.", "internal.", "lan.", "localdomain.", "home.arpa.")
+_PRIVATE_NETS = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+    "fc00::/7", "fe80::/10", "::1/128"))
+ADDRESS_TYPES = (dns.rdatatype.A, dns.rdatatype.AAAA)
+
+
+def reverse_is_private(qname: dns.name.Name) -> bool:
+    """True for a PTR name of a private or local address (10.in-addr.arpa, 168.192.in-addr.arpa, fd..ip6.arpa ...)."""
+    try:
+        addr = ipaddress.ip_address(dns.reversename.to_address(qname))
+    except Exception:
+        text = qname.to_text().lower()
+        # a partial reverse zone (e.g. "168.192.in-addr.arpa.") is private when its prefix is
+        return text.endswith(("10.in-addr.arpa.", "168.192.in-addr.arpa.", "127.in-addr.arpa.", "254.169.in-addr.arpa.",
+                              "d.f.ip6.arpa.", "c.f.ip6.arpa.", "8.e.f.ip6.arpa.", "9.e.f.ip6.arpa.", "a.e.f.ip6.arpa.",
+                              "b.e.f.ip6.arpa.")) or any(text.endswith(f"{n}.172.in-addr.arpa.") for n in range(16, 32))
+    return any(addr in net for net in _PRIVATE_NETS)
+
+
+
+def is_local_name(qname: dns.name.Name) -> bool:
+    """Names that only this network can answer: single labels, stack and local suffixes, private reverse lookups."""
+    text = qname.to_text().lower()
+    if len(qname.labels) <= 2:  # "sf-redis." is ('sf-redis', '')
+        return True
+    if text.endswith(LOCAL_SUFFIXES):
+        return True
+    if text.endswith((".in-addr.arpa.", ".ip6.arpa.")):
+        return reverse_is_private(qname)
+    return False
+
+
+# ------------------------------------------------------------------------------------------------- upstreams
+
+def parse_upstream(spec: str | None) -> tuple[str, str, str | None, int] | None:
+    """The DNS server setting as (kind, address, tls-name, port), or None when empty.
+
+    Accepted: ``1.1.1.1`` (DNS over TLS, certificate checked against the address), ``tls://1.1.1.1#cloudflare-dns.com``
+    (DNS over TLS with a name to check), ``https://cloudflare-dns.com/dns-query`` (DNS over HTTPS).
+    """
+    spec = str(spec or "").strip()
+    if not spec:
+        return None
+    if spec.startswith("https://"):
+        return ("doh", spec, None, 443)
+    if spec.startswith("tls://"):
+        spec = spec[len("tls://"):]
+    tls_name = None
+    if "#" in spec:
+        spec, tls_name = spec.split("#", 1)
+    port = 853
+    if spec.count(":") == 1 and not spec.startswith("["):
+        spec, p = spec.rsplit(":", 1)
+        port = int(p)
+    spec = spec.strip("[]")
+    ipaddress.ip_address(spec)  # raises for a name: the server must be given by address
+    return ("dot", spec, tls_name or None, port)
+
+
+class DoTUpstream:
+    """DNS over TLS with a small pool of kept-open connections (a TLS handshake per lookup would be slow)."""
+
+    def __init__(self, address: str, tls_name: str | None, port: int = 853, timeout: float = 5.0, pool: int = 4):
+        self.address, self.tls_name, self.port, self.timeout = address, tls_name, port, timeout
+        self._ctx = ssl.create_default_context()
+        if not tls_name:
+            self._ctx.check_hostname = False  # the certificate chain is still verified; the address is what we dial
+        self._idle: list[ssl.SSLSocket] = []
+        self._lock = threading.Lock()
+        self._pool = pool
+
+    def describe(self) -> str:
+        return f"{self.address} over DNS over TLS"
+
+    def _connect(self) -> ssl.SSLSocket:
+        raw = socket.create_connection((self.address, self.port), self.timeout)
+        return self._ctx.wrap_socket(raw, server_hostname=self.tls_name or self.address)
+
+    def query(self, q: dns.message.Message) -> dns.message.Message:
+        for attempt in (0, 1):
+            with self._lock:
+                sock = self._idle.pop() if self._idle else None
+            fresh = sock is None
+            if fresh:
+                sock = self._connect()
+            try:
+                sock.settimeout(self.timeout)
+                dns.query.send_tcp(sock, q, expiration=time.time() + self.timeout)
+                resp, _ = dns.query.receive_tcp(sock, expiration=time.time() + self.timeout)
+            except Exception:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+                if fresh or attempt:
+                    raise
+                continue  # a kept-open connection the server closed: try once on a new one
+            with self._lock:
+                if len(self._idle) < self._pool:
+                    self._idle.append(sock)
+                    sock = None
+            if sock is not None:
+                sock.close()
+            return resp
+        raise dns.exception.Timeout()
+
+
+class DoHUpstream:
+    """DNS over HTTPS with one kept-alive HTTP client."""
+
+    def __init__(self, url: str, timeout: float = 5.0):
+        import httpx
+        self.url, self.timeout = url, timeout
+        self._client = httpx.Client(timeout=timeout, http2=False)
+
+    def describe(self) -> str:
+        return f"{urlsplit(self.url).hostname} over DNS over HTTPS"
+
+    def query(self, q: dns.message.Message) -> dns.message.Message:
+        return dns.query.https(q, self.url, timeout=self.timeout, session=self._client)
+
+
+def make_upstream(spec: str | None):
+    parsed = parse_upstream(spec)
+    if parsed is None:
+        return None
+    kind, address, tls_name, port = parsed
+    return DoHUpstream(address) if kind == "doh" else DoTUpstream(address, tls_name, port)
+
+
+class LocalUpstream:
+    """This network's own DNS: the servers in sf-dns's own /etc/resolv.conf (podman's or Docker's, then the gateway)."""
+
+    def __init__(self, servers: list[str] | None = None, timeout: float = 4.0):
+        self.servers = servers if servers is not None else self._from_resolv_conf()
+        self.timeout = timeout
+
+    @staticmethod
+    def _from_resolv_conf(path: str = "/etc/resolv.conf") -> list[str]:
+        out = []
+        try:
+            for line in open(path):
+                parts = line.split()
+                if len(parts) >= 2 and parts[0] == "nameserver":
+                    out.append(parts[1])
+        except OSError:
+            pass
+        return out or ["127.0.0.11"]
+
+    def query(self, q: dns.message.Message) -> dns.message.Message:
+        """The first answer that has records; else the first answer at all. A container on two networks gets one
+        server per network, and each may know only its own network's names."""
+        last: Exception | None = None
+        first = None
+        for server in self.servers:
+            try:
+                resp, _ = dns.query.udp_with_fallback(q, server, timeout=self.timeout)
+            except Exception as e:  # try the next server
+                last = e
+                continue
+            if resp.rcode() == dns.rcode.NOERROR and resp.answer:
+                return resp
+            first = first or resp
+        if first is not None:
+            return first
+        raise last or dns.exception.Timeout()
+
+
+# ------------------------------------------------------------------------------------------------- policy
+
+def _has_answer(resp: dns.message.Message | None, qtype: int) -> bool:
+    if resp is None or resp.rcode() != dns.rcode.NOERROR:
+        return False
+    return any(rr.rdtype == qtype or rr.rdtype == dns.rdatatype.CNAME for rr in resp.answer)
+
+
+class Resolver:
+    """Answers one query by the sf-dns policy, with a small cache."""
+
+    MAX_TTL = 300
+    NEG_TTL = 60
+    CACHE_SIZE = 20000
+
+    def __init__(self, upstream=None, local: LocalUpstream | None = None):
+        self.upstream = upstream
+        self.local = local or LocalUpstream()
+        self._cache: OrderedDict = OrderedDict()
+        self._lock = threading.Lock()
+        self.stats = {"local": 0, "public": 0, "fallback": 0, "servfail": 0, "cached": 0}
+
+    def set_upstream(self, upstream) -> None:
+        with self._lock:
+            self.upstream = upstream
+            self._cache.clear()
+
+    # cache ------------------------------------------------------------------------------------------------
+    def _cache_get(self, key):
+        with self._lock:
+            item = self._cache.get(key)
+            if item and item[0] > time.monotonic():
+                self._cache.move_to_end(key)
+                return item[1]
+            if item:
+                del self._cache[key]
+        return None
+
+    def _cache_put(self, key, resp: dns.message.Message) -> None:
+        if resp.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
+            return
+        ttls = [rr.ttl for rr in resp.answer] if resp.answer else []
+        ttl = min(min(ttls), self.MAX_TTL) if ttls else self.NEG_TTL
+        with self._lock:
+            self._cache[key] = (time.monotonic() + max(ttl, 1), resp)
+            while len(self._cache) > self.CACHE_SIZE:
+                self._cache.popitem(last=False)
+
+    def _ask(self, where, qname, qtype, label: str):
+        key = (label, qname, qtype)
+        cached = self._cache_get(key)
+        if cached is not None:
+            self.stats["cached"] += 1
+            return cached
+        q = dns.message.make_query(qname, qtype)
+        resp = where.query(q)
+        self._cache_put(key, resp)
+        return resp
+
+    # policy -----------------------------------------------------------------------------------------------
+    def _public_has_no_address(self, qname) -> bool:
+        """True when the public DNS has no A and no AAAA for this name (an empty name, or one with other records)."""
+        for t in ADDRESS_TYPES:
+            resp = self._ask(self.upstream, qname, t, "public")
+            if _has_answer(resp, t):
+                return False
+        return True
+
+    def answer(self, request: dns.message.Message) -> dns.message.Message:
+        """The response to ``request`` (one question)."""
+        if not request.question:
+            return self._reply(request, None, dns.rcode.FORMERR)
+        question = request.question[0]
+        qname, qtype = question.name, question.rdtype
+
+        if qname == HEALTH_NAME:
+            return self._reply(request, None, dns.rcode.NOERROR)
+
+        upstream = self.upstream
+        try:
+            if upstream is None or is_local_name(qname):
+                self.stats["local"] += 1
+                return self._reply(request, self._ask(self.local, qname, qtype, "local"))
+
+            public = self._ask(upstream, qname, qtype, "public")
+            nxdomain = public.rcode() == dns.rcode.NXDOMAIN
+            nodata = public.rcode() == dns.rcode.NOERROR and not _has_answer(public, qtype)
+            fall_back = nxdomain or (nodata and qtype in ADDRESS_TYPES and self._public_has_no_address(qname))
+            if fall_back:
+                try:
+                    local = self._ask(self.local, qname, qtype, "local")
+                except Exception:
+                    local = None
+                if _has_answer(local, qtype):
+                    self.stats["fallback"] += 1
+                    return self._reply(request, local)
+            self.stats["public"] += 1
+            return self._reply(request, public)
+        except Exception as e:
+            # no silent fallback to this network's DNS: its answer for a public name may be a rewritten one
+            log.warning("sf-dns: %s %s failed: %s", qname, dns.rdatatype.to_text(qtype), e)
+            self.stats["servfail"] += 1
+            return self._reply(request, None, dns.rcode.SERVFAIL)
+
+    @staticmethod
+    def _reply(request: dns.message.Message, source: dns.message.Message | None, rcode: int | None = None):
+        reply = dns.message.make_response(request)
+        reply.flags |= dns.flags.RA
+        if source is not None:
+            reply.set_rcode(source.rcode())
+            reply.answer = list(source.answer)
+            reply.authority = list(source.authority)
+        else:
+            reply.set_rcode(rcode if rcode is not None else dns.rcode.SERVFAIL)
+        return reply
