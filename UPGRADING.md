@@ -5,6 +5,10 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Upgrading to rc.63 (from rc.62): stack-file change
+
+**`sf-postgres` memory goes from 256 MB to 512 MB** (`deploy/stack-podman.yml` 2.19.0, `deploy/stack-docker.yml` 2.9.0). If you manage the stack yourself, raise `mem_limit` and `memswap_limit` on `sf-postgres` to `512m`. Without it, Postgres can be killed while listing large scans. No database change.
+
 ## Upgrading to rc.62 (from rc.55 to rc.61): non-breaking
 
 No stack-file, database, dependency or environment change: set `SPIDERFOOT_TAG` and redeploy. rc.60 was never published (its scan gate failed); rc.61 carries its contents. What changes in use:

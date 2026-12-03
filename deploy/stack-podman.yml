@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.18.0
+# Version: 2.19.0
 # Created: 2026-08-06
-# Updated: 2026-12-01
+# Updated: 2026-12-03
 #
 # Summary:
 #   Purpose:
@@ -99,6 +99,10 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.19.0 (2026-12-03) - Postgres mem_limit and memswap_limit 256m -> 512m. On 2026-12-03 sf-postgres was killed for memory (signal 9)
+#     while serving the scan list after a 33,000-event scan. Postgres alone needs 128 MB of shared_buffers, about 5-10 MB a connection, and
+#     up to work_mem x hash_mem_multiplier x 3 parallel workers per sort or hash; Beszel's 1-minute samples miss such spikes (peak shown: 75 MB).
+#     Raised in the Dockhand copy the same day. No other change.
 #   2.18.0 (2026-12-01) - Memory limits: every service has mem_limit and memswap_limit (equal, so no swap), sized from 30 days of Beszel
 #     working-set data on the production host (active worker 6g, api 2.5g, agents 1.5g, celery worker 512m, postgres and qdrant 256m, tor 128m,
 #     redis and frontend 64m). They were first set in the Dockhand copy of the compose on 2026-11-26; a deploy from this file would have dropped
@@ -123,8 +127,8 @@ services:
   sf-postgres:
     image: docker.io/library/postgres:15-alpine
     container_name: sf-postgres
-    mem_limit: 256m
-    memswap_limit: 256m     # same as mem_limit: this container cannot use swap
+    mem_limit: 512m
+    memswap_limit: 512m     # same as mem_limit: this container cannot use swap
     hostname: sf-postgres
     restart: always
     environment:
