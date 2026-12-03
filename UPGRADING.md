@@ -5,9 +5,12 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## Upgrading to rc.63 (from rc.62): stack-file change
+## Upgrading to rc.63 (from rc.62): stack-file change, DNS and scope guard
 
 **`sf-postgres` memory goes from 256 MB to 512 MB** (`deploy/stack-podman.yml` 2.19.0, `deploy/stack-docker.yml` 2.9.0). If you manage the stack yourself, raise `mem_limit` and `memswap_limit` on `sf-postgres` to `512m`. Without it, Postgres can be killed while listing large scans. No database change.
+
+- **Scans resolve names over encrypted DNS.** For a public target, the DNS server in Settings is asked over DNS over TLS (port 853), so a gateway that rewrites plain DNS cannot hand a scan its LAN's answers. Allow outbound TCP 853 to that server (1.1.1.1, 9.9.9.9 and 8.8.8.8 support it); if it cannot be reached the scan stops and says why. A private address or range is scanned with the network's own resolver. Leave the setting empty to use the network's resolver for every scan.
+- **The scope guard enforces by default** (it only logged before, except in the active-testing profiles). A scan of a public target no longer contacts a private address, or a name that resolves to one on your network; to test your internal network, scan its address or range. Set `_scope_guard_mode` to `log` to go back to logging only.
 
 ## Upgrading to rc.62 (from rc.55 to rc.61): non-breaking
 

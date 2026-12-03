@@ -19,10 +19,9 @@ import random
 import threading
 import time
 
-import dns.resolver
-
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib.dns_override import scan_resolver
 
 
 class sfp_tldsearch(SpiderFootAsyncPlugin):
@@ -92,12 +91,7 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
 
     def tryTld(self, target: str, tld: str) -> None:
         """TryTld."""
-        resolver = dns.resolver.Resolver()
-        resolver.timeout = 1
-        resolver.lifetime = 1
-        resolver.search = list()
-        if self.opts.get('_dnsserver', "") != "":
-            resolver.nameservers = [self.opts['_dnsserver']]
+        resolver = scan_resolver(timeout=1)  # the scan's own DNS: encrypted for a public target (see dns_override)
 
         if self.opts['skipwildcards'] and self.sf.checkDnsWildcard(tld):
             return

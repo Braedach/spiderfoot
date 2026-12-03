@@ -15,10 +15,9 @@ from __future__ import annotations
 # Licence:     MIT
 # -----------------------------------------------------------------------------
 
-import dns.resolver
-
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib.dns_override import scan_resolver
 
 
 class sfp_dnscommonsrv(SpiderFootAsyncPlugin):
@@ -117,9 +116,7 @@ class sfp_dnscommonsrv(SpiderFootAsyncPlugin):
 
         self.events[eventDataHash] = True
 
-        res = dns.resolver.Resolver()
-        if self.opts.get('_dnsserver', "") != "":
-            res.nameservers = [self.opts['_dnsserver']]
+        res = scan_resolver()  # the scan's own DNS: encrypted for a public target (see dns_override)
 
         self.debug("Iterating through possible SRV records.")
 

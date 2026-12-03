@@ -10,6 +10,11 @@ every scan silently fell back to running in-process.
 
 This wraps the override: internal names go to the system resolver, everything
 else to the configured server.
+
+The configured server is reached over DNS over TLS (port 853). Plain DNS (port 53) can be rewritten on the way: a home
+gateway that redirects every DNS query to itself (UniFi does) answered "1.1.1.1" queries with its own split-horizon
+records, so a public domain scan was handed private LAN addresses and its active modules scanned the owner's network.
+TLS cannot be redirected without failing, so the answers are the server's own.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from __future__ import annotations
 import ipaddress
 import socket
 
+import dns.nameserver
 import dns.resolver
 
 # The real socket functions, kept so the override can be taken off again (tests, and a scan without _dnsserver)
@@ -24,6 +30,9 @@ _SYSTEM = {n: getattr(socket, n) for n in ("getaddrinfo", "gethostbyname", "geth
 
 INTERNAL_SUFFIXES = (".podman", ".local", ".internal", ".lan", ".localdomain", ".svc", ".cluster.local")
 _WRAPPED = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
+
+# The resolver install_external_resolver() put in place, or None (the system resolver)
+_ACTIVE: dns.resolver.Resolver | None = None
 
 
 def is_internal_name(host: object) -> bool:
@@ -42,14 +51,95 @@ def is_internal_name(host: object) -> bool:
         return False
 
 
-def install_external_resolver(nameserver: str) -> None:
-    """Resolve public names via ``nameserver``; keep internal names on the system resolver."""
+# Addresses that belong to a local network, not the internet: RFC 1918, CGNAT (RFC 6598), loopback, link-local, IPv6
+# ULA (RFC 4193). Deliberately explicit: ipaddress's is_global also excludes the documentation ranges, which are neither.
+PRIVATE_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+    "fc00::/7", "fe80::/10", "::1/128"))
+
+
+def is_private_address(value: object) -> bool:
+    """True for an address on a local network (RFC 1918, CGNAT, loopback, link-local, IPv6 ULA)."""
+    try:
+        addr = ipaddress.ip_address(str(value).strip("[]").split("%")[0])
+    except ValueError:
+        return False
+    if getattr(addr, "ipv4_mapped", None):
+        addr = addr.ipv4_mapped
+    return any(addr.version == n.version and addr in n for n in PRIVATE_NETWORKS)
+
+
+def is_private_network(value: object) -> bool:
+    """True when the whole address or range lies on a local network."""
+    try:
+        net = ipaddress.ip_network(str(value).strip(), strict=False)
+    except ValueError:
+        return False
+    return any(net.version == n.version and net.subnet_of(n) for n in PRIVATE_NETWORKS)
+
+
+def make_resolver(nameserver: str | None, *, encrypted: bool = True, timeout: float | None = None) -> dns.resolver.Resolver:
+    """A resolver for ``nameserver`` (over TLS unless ``encrypted`` is False), or the system resolver when None."""
+    if not nameserver:
+        resolver = dns.resolver.Resolver()
+    else:
+        resolver = dns.resolver.Resolver(configure=False)
+        resolver.nameservers = [dns.nameserver.DoTNameserver(nameserver, 853) if encrypted else nameserver]
+    if timeout:
+        resolver.timeout = resolver.lifetime = float(timeout)
+    return resolver
+
+
+def scan_resolver(timeout: float | None = None) -> dns.resolver.Resolver:
+    """A fresh resolver that asks what the scan's lookups ask (the encrypted server when one is installed).
+
+    Modules that need their own resolver (their own timeout, raw record types) must start from this one: a bare
+    ``dns.resolver.Resolver()`` reads the container's resolv.conf, and a ``nameservers = [_dnsserver]`` sends plain DNS
+    that a gateway can rewrite.
+    """
+    current = _ACTIVE or dns.resolver.Resolver()
+    resolver = dns.resolver.Resolver(configure=False)
+    resolver.nameservers = list(current.nameservers)
+    resolver.search = []
+    resolver.timeout, resolver.lifetime = current.timeout, current.lifetime
+    if timeout:
+        resolver.timeout = resolver.lifetime = float(timeout)
+    return resolver
+
+
+def system_addresses(host: str) -> list[str]:
+    """The addresses the host's own resolver gives for ``host``: what nmap, httpx and the other tools will connect to.
+
+    Tools run as separate programs and resolve through the container's DNS, never through this process's override, so
+    a name the encrypted server calls public can still lead a tool to a private address (split-horizon DNS).
+    """
+    try:
+        return sorted({info[4][0] for info in _SYSTEM["getaddrinfo"](host, None)})
+    except (OSError, UnicodeError):
+        return []
+
+
+def check_external_resolver(nameserver: str, timeout: float = 8.0) -> str | None:
+    """None when ``nameserver`` answers over TLS; otherwise why it does not (asked once, at scan start)."""
+    try:
+        make_resolver(nameserver, timeout=timeout).resolve(".", "NS")
+        return None
+    except Exception as e:  # any failure means the scan cannot trust its lookups
+        return f"{type(e).__name__}: {e}"
+
+
+def install_external_resolver(nameserver: str, *, encrypted: bool = True) -> None:
+    """Resolve public names via ``nameserver`` (over TLS); keep internal names on the system resolver."""
     dns.resolver.restore_system_resolver()
     system = {n: getattr(socket, n) for n in _WRAPPED}
 
-    resolver = dns.resolver.Resolver()
-    resolver.nameservers = [nameserver]
+    global _ACTIVE
+    resolver = make_resolver(nameserver, encrypted=encrypted)
     dns.resolver.override_system_resolver(resolver)
+    # override_system_resolver() patches the socket functions only; dns.resolver.resolve() and new modules' resolvers
+    # must ask the same server
+    dns.resolver.default_resolver = resolver
+    _ACTIVE = resolver
     external = {n: getattr(socket, n) for n in _WRAPPED}
 
     def _route(name: str):
@@ -69,6 +159,9 @@ def install_external_resolver(nameserver: str) -> None:
 
 def uninstall_external_resolver() -> None:
     """Put the system resolver back: undo install_external_resolver() for the whole process."""
+    global _ACTIVE
     dns.resolver.restore_system_resolver()
     for n, fn in _SYSTEM.items():
         setattr(socket, n, fn)
+    dns.resolver.reset_default_resolver()
+    _ACTIVE = None

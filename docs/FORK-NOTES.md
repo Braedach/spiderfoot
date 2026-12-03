@@ -56,13 +56,18 @@ which go back on the queue. The scan ends when every queue is empty and every mo
 
 ```mermaid
 flowchart TD
-    T["Target<br/>domain, IP, range, ASN, email, phone, name"] -->|one starting event| Q(["Event queue"])
+    T["Target<br/>domain, IP, range, ASN, email, phone, name"] --> C{"a private address or range?<br/>(RFC 1918, CGNAT, ULA)"}
+    C -->|"yes: internal scan"| RI["names resolved by this network's own DNS<br/>(the only one that knows its devices)"]
+    C -->|"no: public scan"| RP["names resolved by the DNS server in Settings,<br/>over DNS over TLS (port 853):<br/>a gateway cannot rewrite the answers"]
+    RP -.->|"server unreachable over TLS"| XF["scan stops and says why<br/>(no silent fallback)"]
+    RI -->|one starting event| Q(["Event queue"])
+    RP -->|one starting event| Q
     Q --> W{"does the module watch<br/>this event type?"}
     W -->|no| X1["not sent"]
     W -->|yes| A{"does the module contact hosts?<br/>(active module)"}
     A -->|no: lookups, parsers| MQ
-    A -->|yes| G["scope guard<br/>is this host the target's?"]
-    G -->|"out of scope: enforced profiles drop it;<br/>others log it"| X2["counted in the scan log"]
+    A -->|yes| G["scope guard (enforced by default)<br/>is this host the target's?<br/>public scan: never a private address,<br/>nor a name that resolves to one here"]
+    G -->|"out of scope: refused"| X2["counted in the scan log"]
     G -->|in scope| MQ["module's own queue"]
     MQ --> R["module runs<br/>(shared worker pool)"]
     R --> E["new events"]
@@ -80,8 +85,14 @@ flowchart LR
     H -.->|"no heartbeat for 180 s"| X["marked failed"]
 ```
 
-- The DNS server setting is used for public names only; names inside the stack (`sf-redis`, `sf-postgres` ...) always use
-  the container network's DNS.
+- A public target's names are resolved by the DNS server in Settings over DNS over TLS (port 853). Plain DNS can be
+  rewritten on the way: a gateway that redirects every DNS query to itself (UniFi does) answered "1.1.1.1" with its own
+  split-horizon records, and the rc.62 domain scan's active modules reached the owner's LAN. If that server cannot be
+  reached over TLS the scan stops and says so. A private address or range is an internal scan and uses this network's own
+  DNS. Names inside the stack (`sf-redis`, `sf-postgres` ...) always use the container network's DNS.
+- The external tools (nmap, httpx, katana ...) resolve names through this network's DNS, not the scan's. The scope guard
+  therefore refuses, for a public target, any name that resolves to a private address by either, so a tool cannot be led
+  into the LAN by a split-horizon name.
 - The server sits inside your network, so its probes of your own public address reach your router from the inside, not as
   the internet sees it (see `docs/internal-network-plan.md`).
 - Network filtering (IDS/IPS, ad blockers, DNS filters) can hide results without an error; New Scan warns about it.
