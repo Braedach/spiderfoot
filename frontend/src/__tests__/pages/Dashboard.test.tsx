@@ -22,6 +22,7 @@ vi.mock('../../lib/api', async () => {
 });
 
 import Dashboard from '../../pages/Dashboard';
+import { healthApi } from '../../lib/api';
 
 function createWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -45,5 +46,32 @@ describe('Dashboard', () => {
     await waitFor(() => {
       expect(screen.getByText(/No scans yet/i)).toBeTruthy();
     });
+  });
+
+  it('says which core service needs attention, and what to do', async () => {
+    vi.mocked(healthApi.dashboard).mockResolvedValueOnce({
+      status: 'down',
+      uptime_seconds: 60,
+      core: ['postgresql', 'sf_dns'],
+      components: {
+        postgresql: { status: 'up', core: true },
+        sf_dns: { status: 'down', core: true, message: 'sf-dns does not answer at 10.89.253.53: no scan can start.' },
+        tor: { status: 'down', message: 'not core' },
+      },
+    });
+    render(<Dashboard />, { wrapper: createWrapper() });
+    const box = await screen.findByTestId('health-attention');
+    expect(box.textContent).toContain('DNS (sf-dns): down');
+    expect(box.textContent).toContain('no scan can start');
+    expect(box.textContent).not.toContain('Tor');
+  });
+
+  it('shows no attention box when the core services are healthy', async () => {
+    vi.mocked(healthApi.dashboard).mockResolvedValueOnce({
+      status: 'up', uptime_seconds: 60, core: ['redis'], components: { redis: { status: 'up', core: true } },
+    });
+    render(<Dashboard />, { wrapper: createWrapper() });
+    await screen.findByText('Redis');
+    expect(screen.queryByTestId('health-attention')).toBeNull();
   });
 });

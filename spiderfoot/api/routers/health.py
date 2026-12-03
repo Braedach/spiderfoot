@@ -414,6 +414,41 @@ def _check_tor() -> dict[str, Any]:
     return {**cached, "endpoint": key}
 
 
+def _check_sf_dns() -> dict[str, Any]:
+    """sf-dns, the scan workers' DNS server (docs/dns.md), asked at the fixed address the workers use.
+
+    Down: it does not answer there, so no scan can start. Degraded: it answers, but cannot reach the DNS server set in
+    Settings over encrypted DNS, so a scan stops at its start check.
+    """
+    import os
+    address = os.environ.get("SF_DNS_ADDRESS", "").strip()
+    if not address:
+        return {"status": "unknown", "message": "Not configured (this stack has no sf-dns)"}
+    try:
+        from spiderfoot.dns_service.server import status
+    except ImportError:
+        return {"status": "unknown", "message": "sf-dns check not available"}
+    st = status(address)
+    if not st.get("answering"):
+        return {"status": "down", "address": address,
+                "message": f"sf-dns does not answer at {address}: no scan can start. Check that the sf-dns container"
+                           " is running, and that sf-dns and both scan workers still have this fixed address"
+                           " (SF_DNS_ADDRESS, SF_DNS_SUBNET in the stack file)."}
+    upstream = str(st.get("upstream") or "unknown")
+    if upstream.startswith("failing"):
+        return {"status": "degraded", "address": address, "upstream": upstream,
+                "message": "sf-dns answers, but the DNS server in Settings cannot be reached over encrypted DNS"
+                           f" ({upstream[len('failing: '):]}): scans stop at their start check. Allow outbound TCP 853"
+                           " (or 443 for an https:// server), or change the DNS server in Settings."}
+    if upstream == "none":
+        return {"status": "up", "address": address, "upstream": upstream,
+                "message": f"Answering at {address}. No DNS server is set in Settings: every name is resolved by this"
+                           " network's DNS, which a gateway may rewrite."}
+    return {"status": "up", "address": address, "upstream": upstream,
+            "message": f"Answering at {address}; the DNS server in Settings answers over encrypted DNS"
+                       + ("" if upstream == "ok" else " (not checked yet)") + "."}
+
+
 # -----------------------------------------------------------------------
 # Subsystem registry — run all checks
 # -----------------------------------------------------------------------
@@ -426,6 +461,7 @@ _SUBSYSTEM_CHECKS = {
     "vector": _check_vector,
     "minio": _check_minio,
     "tor": _check_tor,
+    "sf_dns": _check_sf_dns,
     "app_config": _check_app_config,
     "report_storage": _check_report_storage,
     "scan_hooks": _check_scan_hooks,
@@ -444,6 +480,8 @@ def _get_core_subsystems() -> set[str]:
     """Return the set of core subsystems based on current configuration."""
     import os
     core = {"postgresql", "redis", "celery"}
+    if os.environ.get("SF_DNS_ADDRESS", "").strip():
+        core.add("sf_dns")  # without it no scan can start
     if os.environ.get("SF_MINIO_ENDPOINT", "").strip():
         core.add("minio")
     if os.environ.get("SF_QDRANT_HOST", "").strip() or os.environ.get("SF_VECTOR_URL", "").strip():
@@ -478,10 +516,14 @@ def run_all_checks() -> dict[str, Any]:
         elif status == "degraded" and overall == "up":
             overall = "degraded"
 
+    for name in core_subsystems:
+        if name in components:
+            components[name]["core"] = True
     return {
         "status": overall,
         "uptime_seconds": round(time.time() - _startup_time, 1),
         "components": components,
+        "core": sorted(core_subsystems & set(components)),
     }
 
 

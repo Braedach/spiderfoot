@@ -661,6 +661,8 @@ export interface HealthComponent {
   status: string;
   message?: string;
   latency_ms?: number;
+  /** A core service: down or degraded means the system needs attention. */
+  core?: boolean;
   [key: string]: unknown;
 }
 
@@ -668,6 +670,8 @@ export interface HealthResponse {
   status: 'up' | 'degraded' | 'down';
   uptime_seconds: number;
   components: Record<string, HealthComponent>;
+  /** Components whose failure makes the whole system down or degraded (e.g. the database, sf-dns). */
+  core?: string[];
 }
 
 export const healthApi = {

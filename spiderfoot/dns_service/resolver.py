@@ -19,6 +19,7 @@ import dns.rcode
 import dns.rdataclass
 import dns.rdatatype
 import dns.reversename
+import dns.rrset
 
 log = logging.getLogger("spiderfoot.dns_service")
 
@@ -247,11 +248,28 @@ class Resolver:
         self._cache: OrderedDict = OrderedDict()
         self._lock = threading.Lock()
         self.stats = {"local": 0, "public": 0, "fallback": 0, "servfail": 0, "cached": 0}
+        # what the health name reports: "none" (no DNS server set), "ok", "untested" or "failing: <why>"
+        self.upstream_status = "none" if upstream is None else "untested"
 
     def set_upstream(self, upstream) -> None:
         with self._lock:
             self.upstream = upstream
             self._cache.clear()
+            self.upstream_status = "none" if upstream is None else "untested"
+
+    def probe_upstream(self) -> str:
+        """Ask the DNS server in Settings for the root name servers; record and return the result for the health name."""
+        upstream = self.upstream
+        if upstream is None:
+            status = "none"
+        else:
+            try:
+                upstream.query(dns.message.make_query(".", dns.rdatatype.NS))
+                status = "ok"
+            except Exception as e:
+                status = f"failing: {type(e).__name__}: {e}"[:200]
+        self.upstream_status = status
+        return status
 
     # cache ------------------------------------------------------------------------------------------------
     def _cache_get(self, key):
@@ -302,7 +320,11 @@ class Resolver:
         qname, qtype = question.name, question.rdtype
 
         if qname == HEALTH_NAME:
-            return self._reply(request, None, dns.rcode.NOERROR)
+            reply = self._reply(request, None, dns.rcode.NOERROR)
+            if qtype == dns.rdatatype.TXT:  # the dashboard's health check: can sf-dns reach the DNS server in Settings?
+                text = self.upstream_status.replace("\\", "/").replace('"', "'")
+                reply.answer.append(dns.rrset.from_text_list(HEALTH_NAME, 0, "IN", "TXT", [f'"upstream={text}"']))
+            return reply
 
         upstream = self.upstream
         try:

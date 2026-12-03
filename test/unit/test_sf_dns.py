@@ -349,3 +349,56 @@ def test_massdns_asks_sf_dns_in_the_stack_with_a_capped_rate(monkeypatch, tmp_pa
     assert seen["resolvers"] == "10.20.30.53"
     assert cmd[cmd.index("-s") + 1] == str(sfp_tool_massdns.SF_DNS_CONCURRENT)
     assert not __import__("os").path.exists(cmd[cmd.index("-r") + 1])  # the temporary list is removed
+
+
+# ------------------------------------------------------------------------------------------------ System Health
+
+def test_the_health_name_reports_the_upstream_state(running_server):
+    status = srv.status("127.0.0.1", port=running_server)
+    assert status["answering"] and status["upstream"] in ("untested", "ok")
+
+
+def test_probe_upstream_records_a_failure_and_a_recovery():
+    res = make(FakeDns(fail=True), FakeDns())
+    assert res.probe_upstream().startswith("failing")
+    res.set_upstream(FakeDns())
+    assert res.upstream_status == "untested" and res.probe_upstream() == "ok"
+    res.set_upstream(None)
+    assert res.probe_upstream() == "none"
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ({"answering": False, "error": "Timeout"}, "down"),
+    ({"answering": True, "upstream": "failing: TimeoutError: timed out"}, "degraded"),
+    ({"answering": True, "upstream": "ok"}, "up"),
+    ({"answering": True, "upstream": "none"}, "up"),
+])
+def test_system_health_reports_sf_dns(monkeypatch, answer, expected):
+    from spiderfoot.api.routers import health
+    monkeypatch.setenv("SF_DNS_ADDRESS", "10.20.30.53")
+    monkeypatch.setattr(srv, "status", lambda address: answer)
+    result = health._check_sf_dns()
+    assert result["status"] == expected
+    if expected == "down":
+        assert "no scan can start" in result["message"]
+
+
+def test_sf_dns_is_a_core_service_only_where_it_is_deployed(monkeypatch):
+    from spiderfoot.api.routers import health
+    monkeypatch.delenv("SF_DNS_ADDRESS", raising=False)
+    assert "sf_dns" not in health._get_core_subsystems()
+    assert health._check_sf_dns()["status"] == "unknown"
+    monkeypatch.setenv("SF_DNS_ADDRESS", "10.20.30.53")
+    assert "sf_dns" in health._get_core_subsystems()
+
+
+def test_a_down_sf_dns_makes_the_system_down_and_is_marked_core(monkeypatch):
+    from spiderfoot.api.routers import health
+    monkeypatch.setenv("SF_DNS_ADDRESS", "10.20.30.53")
+    up = lambda: {"status": "up"}  # noqa: E731
+    checks = {name: up for name in health._SUBSYSTEM_CHECKS}
+    checks["sf_dns"] = lambda: {"status": "down", "message": "x"}
+    monkeypatch.setattr(health, "_SUBSYSTEM_CHECKS", checks)
+    result = health.run_all_checks()
+    assert result["status"] == "down"
+    assert result["components"]["sf_dns"]["core"] is True and "sf_dns" in result["core"]

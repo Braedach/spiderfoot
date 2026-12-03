@@ -12,6 +12,7 @@ import {
   PageHeader, StatCard, StatusBadge, RiskPills, EmptyState, TableSkeleton,
 } from '../components/ui';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { componentLabel, coreProblems } from '../lib/health';
 
 export default function DashboardPage() {
   useDocumentTitle('Dashboard');
@@ -167,20 +168,45 @@ export default function DashboardPage() {
                 <span className="text-dark-400 text-sm">Uptime</span>
                 <span className="text-foreground font-mono text-sm">{uptime}</span>
               </div>
+              {/* A core service that is down or degraded needs addressing: say so first, with what to do */}
+              {(() => {
+                const problems = coreProblems(health?.components, health?.core);
+                if (problems.length === 0) return null;
+                return (
+                  <div role="alert" data-testid="health-attention"
+                       className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 space-y-2">
+                    <p className="text-sm font-semibold health-down flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4" /> Needs attention
+                    </p>
+                    {problems.map(([name, comp]) => (
+                      <div key={name} className="text-xs">
+                        <span className={comp.status === 'down' ? 'health-down font-medium' : 'health-degraded font-medium'}>
+                          {componentLabel(name)}: {comp.status}
+                        </span>
+                        {comp.message && <p className="text-dark-300 mt-0.5">{comp.message}</p>}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
               {/* Always show core component status */}
               <div className="pt-3 border-t border-dark-700/50">
                 <p className="section-label mb-3">Components</p>
                 <div className="space-y-2">
                   {health?.components && Object.keys(health.components).length > 0 ? (
                     (Object.entries(health.components) as [string, HealthComponent][])
-                      .sort(([, a], [, b]) => {
-                        // Sort: up first, then degraded, then unknown, then down
-                        const order: Record<string, number> = { up: 0, degraded: 1, unknown: 2, down: 3 };
-                        return (order[a.status] ?? 2) - (order[b.status] ?? 2);
+                      .sort(([an, a], [bn, b]) => {
+                        // Problems first (down, degraded), then core services, then the rest
+                        const order: Record<string, number> = { down: 0, degraded: 1, up: 2, unknown: 3 };
+                        const diff = (order[a.status] ?? 3) - (order[b.status] ?? 3);
+                        return diff !== 0 ? diff : Number(!a.core) - Number(!b.core) || an.localeCompare(bn);
                       })
                       .map(([name, comp]) => (
                       <div key={name} className="flex items-center justify-between text-xs" title={comp.message ?? undefined}>
-                        <span className="text-dark-300 capitalize">{name.replace(/_/g, ' ')}</span>
+                        <span className="text-dark-300 flex items-center gap-1.5">
+                          {componentLabel(name)}
+                          {comp.core === true && <span className="text-[10px] uppercase tracking-wide text-dark-500 border border-dark-600 rounded px-1">core</span>}
+                        </span>
                         <span className="flex items-center gap-2">
                           <span className={comp.status === 'up' ? 'health-up' : comp.status === 'degraded' ? 'health-degraded' : comp.status === 'unknown' ? 'health-unknown' : 'health-down'}>
                             {name === 'tor'

@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)
 
 - **New service sf-dns** ([docs/dns.md](docs/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
+- System Health: sf-dns is a core service (sf-api checks it at the workers' fixed address, so it joins `spiderfoot-dns-net`). A core service that is down or degraded now opens a "Needs attention" box at the top of the panel with what to do; problems are listed first and core services are marked.
 - The DNS server setting accepts `tls://ADDRESS#NAME` and `https://` (DNS over HTTPS) as well as an address.
 - Scope guard: for a public target, a name only this network knows (the public DNS has no address for it) is refused, whatever its address, IPv6 included.
 - naabu and massdns ask sf-dns in the stack instead of their bundled public resolvers on plain port 53.
