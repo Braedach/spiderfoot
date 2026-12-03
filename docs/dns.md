@@ -59,4 +59,13 @@ If that subnet is used on your network, set both variables in the stack's enviro
 | testssl | sf-dns | Reports "Internal error" for a name that does not resolve |
 | sf-api (Web Search, AI connections, the GUI) | this network's DNS, never sf-dns | Your own services (SearXNG, Ollama, Tika) resolve as before |
 
-Outside the stack (a scan run from the command line, or a stack file without sf-dns), the scanner still uses the in-process encrypted resolver of rc.63, which external tools do not see.
+Outside the stack (a scan run from the command line, or a stack file without sf-dns), the scanner still uses the in-process encrypted resolver of rc.63, which external tools do not see. There, only DNS over TLS is available: DNS over HTTPS is done by sf-dns itself (dnspython's own needs the `httpx2` package, which is not installed).
+
+## Tested
+
+On the Docker build host (2026-12-04), with the real base image and a gateway that intercepts plain DNS:
+
+- with the setting blank, public names under the gateway's own domain did not resolve, as before;
+- with `1.1.1.1`, `tls://9.9.9.9#dns.quad9.net` and a DNS over HTTPS address, they resolved publicly, while LAN-only names, stack names and private reverse lookups still resolved;
+- 1,000 lookups from 100 threads finished in 1.5 s (DoT) and 6.3 s (DoH) with no errors;
+- sf-dns used 23 to 52 MB of its 128 MB and stopped cleanly.

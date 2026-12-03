@@ -50,8 +50,9 @@ Guides: [AI report, search indexing and scan progress](docs/ai-report.md).
 
 ## API keys worth adding
 
-Everything works without keys, but keys add intelligence. Enter them on the **Modules** page (never in the environment). A module
-with no key is skipped silently. Free plans change, so check a plan's current limits before relying on it. Free first, then one
+Everything works without keys, but keys add intelligence. Enter them on the **Modules** page (never in the environment).
+**Modules that require an API key are not enabled by default unless an API key is entered**: a scan leaves them out until their
+key is saved. Free plans change, so check a plan's current limits before relying on it. Free first, then one
 or two paid options per search type:
 
 | Search type | Free keys, best first | Worth paying for |

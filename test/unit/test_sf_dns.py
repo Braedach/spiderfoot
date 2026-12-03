@@ -76,8 +76,30 @@ def test_make_resolver_takes_the_same_forms():
     dot = make_resolver("tls://9.9.9.9#dns.quad9.net").nameservers[0]
     assert isinstance(dot, dns.nameserver.DoTNameserver)
     assert (dot.address, dot.port, dot.hostname) == ("9.9.9.9", 853, "dns.quad9.net")
-    doh = make_resolver("https://dns.example/dns-query").nameservers[0]
-    assert isinstance(doh, dns.nameserver.DoHNameserver)
+    with pytest.raises(ValueError, match="sf-dns"):  # dnspython's own DoH needs httpx2, which is not installed
+        make_resolver("https://dns.example/dns-query")
+
+
+def test_dns_over_https_with_a_kept_alive_client():
+    """A real DoH exchange (wire format over POST) against a fake server: the first deployment failed every DoH lookup."""
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST" and request.headers["content-type"] == "application/dns-message"
+        q = dns.message.from_wire(request.content)
+        resp = dns.message.make_response(q)
+        resp.answer.append(dns.rrset.from_text_list(q.question[0].name, 60, "IN", "A", ["203.0.113.10"]))
+        return httpx.Response(200, content=resp.to_wire(), headers={"content-type": "application/dns-message"})
+
+    up = r.DoHUpstream("https://dns.example/dns-query", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert addresses(up.query(dns.message.make_query("www.example.com.", "A"))) == ["203.0.113.10"]
+    assert r.public_addresses(up, "www.example.com.") == ["203.0.113.10"]  # the fake answers A records only
+
+
+def test_public_addresses_tells_none_from_could_not_ask():
+    assert r.public_addresses(FakeDns({"a.example.": {"A": ["203.0.113.1"]}}), "a.example.") == ["203.0.113.1"]
+    assert r.public_addresses(FakeDns(), "nothing.example.") == []
+    assert r.public_addresses(FakeDns(fail=True), "a.example.") is None
 
 
 # ------------------------------------------------------------------------------------------------ local names

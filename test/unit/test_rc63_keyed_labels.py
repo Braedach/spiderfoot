@@ -30,7 +30,8 @@ def test_no_module_that_stops_without_its_key_says_the_key_is_optional(catalog):
     assert not wrong, f"these stop without a key but are labelled key-optional: {wrong}"
 
 
-@pytest.mark.parametrize("name", ["sfp_criminalip", "sfp_fofa", "sfp_abstractapi", "sfp_etherscan", "sfp_opencorporates", "sfp_dnsdumpster"])
+@pytest.mark.parametrize("name", ["sfp_criminalip", "sfp_fofa", "sfp_abstractapi", "sfp_etherscan", "sfp_opencorporates", "sfp_dnsdumpster",
+                                  "sfp_telegram"])
 def test_the_modules_the_rc62_scan_ran_without_keys_are_now_left_out_until_a_key_is_saved(catalog, name):
     assert name in ScanProfile.keyed_filter_modules(catalog, {name})
 

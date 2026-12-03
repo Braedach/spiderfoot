@@ -564,7 +564,8 @@ services:
     hostname: sf-dns
     restart: always
     user: "1000:1000"
-    entrypoint: ["python3", "-m", "spiderfoot.dns_service"]
+    # the file is run directly: "-m spiderfoot.dns_service" would load the whole spiderfoot package (over 128 MB)
+    entrypoint: ["python3", "/home/spiderfoot/spiderfoot/dns_service/server.py"]
     # port 53 without root or a capability: the lowest unprivileged port is lowered inside this container only
     sysctls:
       - net.ipv4.ip_unprivileged_port_start=53
@@ -582,7 +583,7 @@ services:
       - sf-postgres
     healthcheck:
       # answers its own health name; does not depend on the internet being reachable
-      test: ["CMD", "python3", "-m", "spiderfoot.dns_service", "--check"]
+      test: ["CMD", "python3", "/home/spiderfoot/spiderfoot/dns_service/server.py", "--check"]
       interval: 30s
       timeout: 5s
       retries: 3

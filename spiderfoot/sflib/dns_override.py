@@ -121,7 +121,9 @@ def make_resolver(nameserver: str | None, *, encrypted: bool = True, timeout: fl
         resolver = dns.resolver.Resolver(configure=False)
         kind, address, tls_name, port = parse_upstream(nameserver)
         if kind == "doh":
-            server = dns.nameserver.DoHNameserver(address)
+            # dnspython 2.9 needs the httpx2 package for DNS over HTTPS, which is not installed; sf-dns does its own
+            raise ValueError("DNS over HTTPS (an https:// DNS server) works only through the stack's sf-dns service;"
+                             " outside it use an address for DNS over TLS")
         elif encrypted:
             server = dns.nameserver.DoTNameserver(address, port, hostname=tls_name)
         else:

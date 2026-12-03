@@ -1,11 +1,7 @@
-"""Run sf-dns: ``python -m spiderfoot.dns_service`` (serve) or ``python -m spiderfoot.dns_service --check``."""
-import os
+"""``python -m spiderfoot.dns_service [--check]`` (development; the stack runs server.py directly, see there)."""
 import sys
 
-from spiderfoot.dns_service.server import check, main
+from spiderfoot.dns_service.server import run
 
 if __name__ == "__main__":
-    if "--check" in sys.argv:
-        port = int(os.environ.get("SF_DNS_LISTEN", "0.0.0.0:53").rsplit(":", 1)[1])
-        sys.exit(check(port=port))
-    main()
+    sys.exit(run(sys.argv[1:]))

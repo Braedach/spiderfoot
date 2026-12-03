@@ -22,7 +22,6 @@ from copy import deepcopy
 from contextlib import suppress
 from collections import OrderedDict
 
-import dns.resolver
 
 
 from spiderfoot.sflib import SpiderFoot
@@ -942,8 +941,9 @@ class SpiderFootScanner():
 
     def _useDnsService(self, dnsserver: str) -> None:
         """The stack's sf-dns resolves for this worker (and every tool it runs): check it, and the server it asks."""
+        from spiderfoot.dns_service.resolver import check_upstream, make_upstream, public_addresses
         from spiderfoot.dns_service.server import check
-        from spiderfoot.sflib.dns_override import check_external_resolver, uninstall_external_resolver
+        from spiderfoot.sflib.dns_override import uninstall_external_resolver
         uninstall_external_resolver()  # the system resolver is sf-dns: no in-process override
         service = os.environ['SF_DNS_SERVICE']
         if check(service) != 0:
@@ -952,13 +952,14 @@ class SpiderFootScanner():
             self.__sf.status("No DNS server is set: sf-dns resolves every name with this network's own DNS server,"
                              " whose answers a gateway may rewrite.")
             return
-        problem = check_external_resolver(dnsserver)
+        problem = check_upstream(dnsserver)
         if problem:
             raise RuntimeError(
                 f"the DNS server {dnsserver} could not be reached over encrypted DNS (DNS over TLS on port 853, or DNS"
                 f" over HTTPS for an https:// address): {problem}. Allow outbound access to it, or clear the DNS server"
                 " in Settings to use this network's own resolver (whose answers a gateway may rewrite)")
-        self.__scopePolicy.set_public_resolver(lambda name: self._resolvePublicly(dnsserver, name))
+        upstream = make_upstream(dnsserver, timeout=8.0)
+        self.__scopePolicy.set_public_resolver(lambda name: public_addresses(upstream, name))
         if self.__scopePolicy.internal:
             self.__sf.status(f"Internal target: sf-dns asks {dnsserver} over encrypted DNS first; names the internet"
                              " does not know (and private reverse lookups) are answered by this network's own DNS.")
@@ -967,19 +968,10 @@ class SpiderFootScanner():
                              " names only this network knows are refused for this public target.")
 
     @staticmethod
-    def _resolvePublicly(dnsserver: str, name: str) -> list:
+    def _resolvePublicly(dnsserver: str, name: str) -> list | None:
         """Addresses the public DNS (the configured server, encrypted) gives for a name; [] when it has none."""
-        from spiderfoot.sflib.dns_override import make_resolver
-        resolver = make_resolver(dnsserver, timeout=8.0)
-        out = []
-        for rdtype in ("A", "AAAA"):
-            try:
-                out.extend(r.to_text() for r in resolver.resolve(name, rdtype, search=False))
-            except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
-                continue
-            except Exception:
-                return None  # could not ask: not proof that the name is unknown publicly
-        return out
+        from spiderfoot.dns_service.resolver import make_upstream, public_addresses
+        return public_addresses(make_upstream(dnsserver, timeout=8.0), name)
 
     def _resolveLocally(self, name: str) -> list:
         """Addresses the host's own DNS gives for a name: what the external tools will connect to."""

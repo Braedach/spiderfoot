@@ -1,11 +1,18 @@
-"""sf-dns network server: plain DNS on the stack network (UDP and TCP), answered by the Resolver policy."""
+"""sf-dns network server: plain DNS on the stack network (UDP and TCP), answered by the Resolver policy.
+
+The stack runs this file directly (``python3 /home/spiderfoot/spiderfoot/dns_service/server.py``, ``--check`` for the
+healthcheck), not ``python3 -m spiderfoot.dns_service``: importing the spiderfoot package loads every service and does
+not fit the container's 128 MB (found on the first test deployment).
+"""
 from __future__ import annotations
 
 import asyncio
 import logging
 import ipaddress
 import os
+import signal
 import socket
+import sys
 import struct
 import threading
 import time
@@ -15,7 +22,10 @@ import dns.flags
 import dns.message
 import dns.rcode
 
-from spiderfoot.dns_service.resolver import Resolver, make_upstream
+if __package__:
+    from .resolver import Resolver, make_upstream
+else:  # run as a script (the stack does this): only this folder is loaded, not the whole spiderfoot package
+    from resolver import Resolver, make_upstream  # type: ignore[no-redef]
 
 log = logging.getLogger("spiderfoot.dns_service")
 
@@ -133,6 +143,8 @@ def _refresher(resolver: Resolver, stop: threading.Event) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # as PID 1 a process gets no default SIGTERM handling: without this every stop waits for the kill timeout
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
     listen = os.environ.get("SF_DNS_LISTEN", "0.0.0.0:53")
     host, port = listen.rsplit(":", 1)
     resolver = Resolver()
@@ -151,3 +163,15 @@ def check(address: str = "127.0.0.1", port: int = 53) -> int:
         return 0 if resp.rcode() == dns.rcode.NOERROR else 1
     except Exception:
         return 1
+
+
+def run(argv: list[str]) -> int:
+    """Serve, or with ``--check`` answer the healthcheck (exit status 0 when sf-dns answers)."""
+    if "--check" in argv:
+        return check(port=int(os.environ.get("SF_DNS_LISTEN", "0.0.0.0:53").rsplit(":", 1)[1]))
+    main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))
