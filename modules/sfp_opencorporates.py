@@ -18,7 +18,10 @@ from __future__ import annotations
 import json
 import urllib
 
+import urllib.parse
+
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -72,6 +75,13 @@ class sfp_opencorporates(SpiderFootAsyncPlugin):
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account status endpoint."""
+        return http_check(self, "https://api.opencorporates.com/v0.4/account_status?api_token="
+                          + urllib.parse.quote(str(self.opts["api_key"]), safe=""), service="OpenCorporates",
+                          # OpenCorporates answers 403 when rate limiting and 401 for a wrong token
+                          refused_codes=("401",), limited_codes=("403", "429"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["COMPANY_NAME"]

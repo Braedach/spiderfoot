@@ -20,6 +20,7 @@ import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -66,6 +67,11 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
         self.debug("Setting up sfp_dnsdumpster")
         self.results = self.tempStorage()
 
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: DNSDumpster has no account endpoint, so this looks up example.com."""
+        return http_check(self, self._API + "example.com", headers={"X-API-Key": self.opts["api_key"]},
+                          service="DNSDumpster", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "INTERNET_NAME"]
@@ -93,7 +99,10 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
             self.errorState = True
             return []
         if code == "429":
-            self.error(f"DNSDumpster rate limit reached; {domain} was not checked.")
+            # a free key allows 50 requests a day: once it is used up, every further request is refused too
+            self.error(f"DNSDumpster rate limit reached (a free key allows 50 requests a day); {domain} was not "
+                       "checked and this module stops for the rest of the scan.")
+            self.errorState = True
             return []
         if code != "200":
             self.error(f"DNSDumpster did not answer for {domain} (HTTP {code or 'none'}); it was not checked.")
@@ -135,14 +144,16 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {event.eventType}, from {event.module}")
 
-        # skip if we've already processed this event (or its parent domain/subdomain)
+        # One request answers for a whole domain, and a free key allows 50 a day: ask only for the target's own
+        # names (the target and its aliases), once each. Any other name (a subdomain, a parent, a co-hosted or
+        # third-party host, every name an IP target finds) would spend a request on records this module then drops.
         target = self.getTarget()
         eventDataHash = self.sf.hashstring(query)
-        if eventDataHash in self.results or \
-                (target.matches(query, includeParents=True) and not
-                 target.matches(query, includeChildren=False)):
-            self.debug(
-                f"Skipping already-processed event, {event.eventType}, from {event.module}")
+        if eventDataHash in self.results:
+            self.debug(f"Skipping already-processed event, {event.eventType}, from {event.module}")
+            return
+        if not target.matches(query, includeParents=False, includeChildren=False):
+            self.debug(f"Skipping {query}: not one of the target's own names")
             return
         self.results[eventDataHash] = True
 

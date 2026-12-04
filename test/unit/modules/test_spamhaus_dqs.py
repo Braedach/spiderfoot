@@ -30,7 +30,8 @@ def _ev():
 def test_public_zone_without_key():
     m = _mod(); m.answer = ["127.255.255.254"]
     m.handleEvent(_ev())
-    assert m.lookups == ["9.113.0.203.zen.spamhaus.org"]
+    # rc.65: the scan first asks Spamhaus's own test entry, and stops there when Spamhaus refuses
+    assert m.lookups == ["2.0.0.127.zen.spamhaus.org"]
     assert m.errorState is True and len(m.errors) == 1
     assert "DQS key" in m.errors[0] and "Nothing was checked" in m.errors[0]
 
@@ -38,7 +39,7 @@ def test_public_zone_without_key():
 def test_dqs_zone_with_key_and_key_not_in_messages():
     m = _mod(dqs_key=KEY); m.answer = ["127.255.255.254"]
     m.handleEvent(_ev())
-    assert m.lookups == [f"9.113.0.203.{KEY}.zen.dq.spamhaus.net"]
+    assert m.lookups == [f"2.0.0.127.{KEY}.zen.dq.spamhaus.net"]
     assert len(m.errors) == 1 and KEY not in m.errors[0]
 
 

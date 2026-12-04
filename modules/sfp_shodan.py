@@ -21,6 +21,7 @@ import urllib.parse
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -79,6 +80,11 @@ class sfp_shodan(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account information endpoint (no query credits used)."""
+        return http_check(self, "https://api.shodan.io/api-info?key=" + urllib.parse.quote(str(self.opts["api_key"]), safe=""),
+                          service="Shodan")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "NETBLOCK_OWNER", "DOMAIN_NAME", "WEB_ANALYTICS_ID"]

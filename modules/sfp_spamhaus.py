@@ -19,6 +19,7 @@ from __future__ import annotations
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, LIMITED, OK, REFUSED, UNREACHABLE
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -92,6 +93,7 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+        self._zoneChecked = False
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -127,6 +129,25 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
         key = str(self.opts.get('dqs_key') or "").strip()
         return f"{key}.zen.dq.spamhaus.net" if key else "zen.spamhaus.org"
 
+    def testApiKey(self) -> KeyCheck:
+        """Ask for Spamhaus's permanent test entry (127.0.0.2), the way a scan asks: a working zone always lists it."""
+        keyed = bool(str(self.opts.get('dqs_key') or "").strip())
+        answers = [str(r) for r in (self.resolve_host("2.0.0.127." + self._zone()) or [])]
+        if any(a in self.checks for a in answers):
+            return KeyCheck(OK, "Spamhaus answered its test entry: the DQS key works." if keyed else
+                            "Spamhaus answered its test entry through the public zone (no DQS key is set).")
+        if '127.255.255.255' in answers:
+            return KeyCheck(LIMITED, "Spamhaus refused the lookup for excessive queries (127.255.255.255).")
+        if '127.255.255.254' in answers:
+            return KeyCheck(REFUSED, "Spamhaus refused the DQS key (127.255.255.254)." if keyed else
+                            "Spamhaus refused the lookup because it came through a public or shared resolver "
+                            "(127.255.255.254). Enter a free DQS key.")
+        if keyed:
+            return KeyCheck(REFUSED, "Spamhaus did not answer for its own test entry with this key: Spamhaus does not "
+                            "recognise it (a key that was just created can take a while to start working, and the "
+                            "key must be the DQS key from the portal), or Spamhaus could not be reached.")
+        return KeyCheck(UNREACHABLE, "Spamhaus did not answer for its own test entry: it could not be reached.")
+
     def queryAddr(self, qaddr: str) -> list | None:
         """Query Spamhaus Zen DNS for an IPv4 address.
 
@@ -153,6 +174,15 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
         """Handle an event received by this module."""
         if self.errorState:
             return
+
+        if not self._zoneChecked:
+            # without this an unrecognised key makes every lookup fail quietly, and every address looks clean
+            self._zoneChecked = True
+            check = self.testApiKey()
+            if check.status != OK:
+                self.error(f"{check.message} Nothing was checked against Spamhaus in this scan.")
+                self.errorState = True
+                return
 
         eventName = event.eventType
         eventData = event.data

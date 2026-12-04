@@ -308,6 +308,42 @@ async def list_module_options(module_name: str, api_key: str = optional_auth_dep
         raise HTTPException(status_code=500, detail="Failed to list module options") from e
 
 
+class KeyTestRequest(BaseModel):
+    """Values typed on the Modules page but not saved yet; empty = test the saved settings."""
+    options: dict = Field(default_factory=dict)
+
+
+@router.post("/data/modules/{module_name}/test-key")
+async def test_module_key(module_name: str, body: KeyTestRequest | None = None,
+                          api_key: str = optional_auth_dep) -> dict:
+    """Test whether the service behind a module accepts its API key: one cheap request, nothing else.
+
+    Returns ``{"status": "ok" | "refused" | "limited" | "unreachable" | "no_key" | "no_test" | "error",
+    "message": str}``. The key itself is never returned or logged.
+    """
+    from copy import deepcopy
+    from fastapi.concurrency import run_in_threadpool
+    from spiderfoot.key_check import run_key_check
+
+    config = deepcopy(get_app_config().get_config())
+    modules = config.get("__modules__") or {}
+    if module_name not in modules:
+        raise HTTPException(status_code=404, detail="Module not found")
+    # saved values straight from the database: the in-memory copy can be stale (a save on another API worker)
+    fresh = get_fresh_config_values()
+    opts = dict(modules[module_name].get("opts") or {})
+    for opt_key, val in list(opts.items()):
+        db_value = fresh.get(f"{module_name}:{opt_key}")
+        if db_value is not None:
+            opts[opt_key] = coerce_like(db_value, val)
+    for opt_key in list(config):
+        if opt_key != "__modules__" and fresh.get(opt_key) is not None:
+            config[opt_key] = coerce_like(fresh[opt_key], config[opt_key])
+    modules[module_name] = {**modules[module_name], "opts": opts}
+    overrides = {k: v for k, v in ((body.options if body else {}) or {}).items() if k in opts}
+    return await run_in_threadpool(run_key_check, module_name, config, overrides)
+
+
 @router.post("/data/modules/{module_name}/validate-config")
 async def validate_module_config(
     module_name: str,
