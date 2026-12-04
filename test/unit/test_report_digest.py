@@ -157,6 +157,19 @@ def test_netblock_scan_scope_is_the_block():
     assert shown(d, "TCP_PORT_OPEN") == ["198.51.100.7:22"] and d["context_counts"]["TCP_PORT_OPEN"] == 1
 
 
+def test_a_private_range_is_flagged_as_an_internal_scan_and_the_digest_says_so():
+    rows = [row("ROOT", "10.20.30.0/24"), row("TCP_PORT_OPEN", "10.20.30.1:8443", "sfp_nmap")]
+    d = digest(rows, "10.20.30.0/24", "NETBLOCK_OWNER")
+    assert d["internal"] is True
+    assert "SCAN TYPE: INTERNAL NETWORK SCAN" in render_digest(d)
+
+
+def test_a_public_range_and_a_domain_are_not_internal_scans():
+    d = digest([row("ROOT", "198.51.100.0/24")], "198.51.100.0/24", "NETBLOCK_OWNER")
+    assert d["internal"] is False and "INTERNAL NETWORK SCAN" not in render_digest(d)
+    assert digest(domain_scan(), "example.com", "INTERNET_NAME")["internal"] is False
+
+
 def test_asn_scan_reports_registry_facts_as_the_targets_own_and_treats_every_host_as_context():
     rows = [row("ROOT", "AS64496"), row("BGP_AS_OWNER", "64496", "sfp_ripe"),
             row("NETBLOCK_OWNER", "192.0.2.0/24", "sfp_ripe"), row("NETBLOCK_OWNER", "198.51.100.0/24", "sfp_ripe"),
