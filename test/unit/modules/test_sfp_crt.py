@@ -43,7 +43,7 @@ class TestModuleCrt(TestModuleBase):
     def test_parseApiResponse_nonfatal_http_response_code_should_not_set_errorState(self):
         sf = SpiderFoot(self.default_options)
 
-        http_codes = ["200", "404"]
+        http_codes = ["200", "404", "500", "502", "503", "504"]  # rc.64: a server error loses one query, not the module
         for code in http_codes:
             with self.subTest(code=code):
                 module = sfp_crt()
@@ -56,7 +56,7 @@ class TestModuleCrt(TestModuleBase):
     def test_parseApiResponse_fatal_http_response_error_code_should_set_errorState(self):
         sf = SpiderFoot(self.default_options)
 
-        http_codes = ["401", "403", "429", "500", "502", "503"]
+        http_codes = ["401", "403", "429"]
         for code in http_codes:
             with self.subTest(code=code):
                 module = sfp_crt()
@@ -138,3 +138,15 @@ class TestCrtRetries(TestModuleBase):
 
     def test_the_options_are_documented(self):
         assert set(sfp_crt.opts) == set(sfp_crt.optdescs)
+
+    def test_a_timeout_result_with_no_status_is_retried(self):
+        # fetch_url returns {"code": None, ...} on a timeout; rc.63 took that as an answer and never retried
+        ok = {"code": "200", "content": "[]"}
+        with _mock.patch("modules.sfp_crt.time.sleep"):
+            res = self._module([{"code": None, "content": None}, ok])._fetch_with_retry("u")
+        assert res is ok and len(self.calls) == 2
+
+    def test_a_query_lost_after_the_retries_does_not_stop_the_module(self):
+        m = self._module([])
+        assert m.parseApiResponse({"code": None, "content": None}) is None
+        assert not m.errorState

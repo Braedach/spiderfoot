@@ -106,7 +106,9 @@ class sfp_crt(SpiderFootAsyncPlugin):
         for attempt in range(attempts):
             res = self.fetch_url(url, timeout=30, useragent=self.opts['_useragent'])
             code = str((res or {}).get('code') or '')
-            if res and code not in ('429', '500', '502', '503', '504'):
+            # no status at all is a timeout or a refused connection (fetch_url returns code None): retry it too. Until
+            # rc.64 that counted as an answer, so the one crt.sh timeout of the rc.63 domain scan was never retried.
+            if code and code not in ('429', '500', '502', '503', '504'):
                 return res
             if attempt < attempts - 1:
                 wait = float(self.opts.get('retrywait', 3)) * (attempt + 1)
@@ -119,8 +121,10 @@ class sfp_crt(SpiderFootAsyncPlugin):
 
     def parseApiResponse(self, res: dict) -> dict | None:
         """Parse ApiResponse."""
-        if not res:
-            self.error("No response from crt.sh")
+        if not res or not res.get('code'):
+            # after the retries: this query is lost, the next domain is still asked (crt.sh is often just slow)
+            self.error("No response from crt.sh after retries (timeout or connection refused); later queries "
+                       "are still made")
             return None
 
         if res['code'] == '404':
@@ -133,15 +137,14 @@ class sfp_crt(SpiderFootAsyncPlugin):
             self.errorState = True
             return None
 
-        if res['code'] == '500' or res['code'] == '502' or res['code'] == '503':
-            self.error("crt.sh service is unavailable")
-            self.errorState = True
+        if res['code'] in ('500', '502', '503', '504'):
+            self.error(f"crt.sh answered HTTP {res['code']} after retries; later queries are still made")
             return None
 
         # Catch all other non-200 status codes, and presume something went wrong
         if res['code'] != '200':
-            self.error("Failed to retrieve content from crt.sh")
-            self.errorState = True
+            self.error(f"Failed to retrieve content from crt.sh (HTTP {res['code']})")
+            self.errorState = True  # refused (401, 403 ...): asking again will not help
             return None
 
         if not res['content']:

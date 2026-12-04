@@ -107,21 +107,23 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         'max_scan_duration': 600,     # total timeout
         'scan_netblocks': False,
         'max_netblock': 24,           # /24 minimum
+        'netblock_scan_duration': 3600,  # one run over a whole range (an internal scan's target)
     }
 
     optdescs = {
         'nmap_path': "Path to the nmap binary.",
-        'scan_type': "Scan type: 'default' (auto-detect), 'syn' (requires root), 'connect', 'udp', 'comprehensive'.",
+        'scan_type': "Scan type: 'default' (SYN when raw sockets are allowed, else connect), 'syn' (stealth), 'connect', 'udp', 'comprehensive'. SYN, UDP and OS detection need raw sockets: root, or NMAP_PRIVILEGED=1 with CAP_NET_RAW as in the active worker; without them nmap falls back to a connect scan.",
         'port_range': "Port range: '-F' (fast/top 100), '--top-ports 1000', or '1-65535'.",
         'service_detection': "Enable service/version detection (-sV).",
-        'os_detection': "Enable OS detection (-O, requires root).",
+        'os_detection': "Enable OS detection (-O, needs raw sockets like SYN).",
         'script_scan': "NSE scripts or categories to run (e.g. 'default', 'safe', 'ssh-hostkey'). Empty = none. Login guessing, exploit, fuzzing, denial-of-service, intrusive and vuln scripts are refused.",
         'service_checks': "Also run a fixed list of read-only service checks (SSH, FTP, SMB, mail, remote access, databases, LDAP, DNS, HTTP, SNMP). No logins are tried.",
         'timing': "Timing template: T0 (paranoid) to T5 (insane). Default T3.",
         'max_retries': "Max probe retries per port.",
         'host_timeout': "Timeout per host in seconds.",
         'max_scan_duration': "Total Nmap invocation timeout in seconds.",
-        'scan_netblocks': "Scan entire netblocks (careful!).",
+        'scan_netblocks': "Scan every netblock the scan finds (careful!). The private range an internal scan targets is always scanned.",
+        'netblock_scan_duration': "Total time in seconds for one run over a whole netblock.",
         'max_netblock': "Minimum CIDR prefix to scan (24 = /24, 16 = /16).",
     }
 
@@ -138,16 +140,15 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._nmap_checked = False
         self._nmap_available = False
-        self._is_root = os.geteuid() == 0 if hasattr(os, 'geteuid') else False
+        self._is_root = self._raw_sockets_allowed()
 
     def watchedEvents(self):
-        events = ["IP_ADDRESS", "INTERNET_NAME", "DOMAIN_NAME"]
-        if self.opts.get('scan_netblocks', False):
-            events.append("NETBLOCK_OWNER")
-        return events
+        # NETBLOCK_OWNER always: the private range an internal scan targets is scanned even with scan_netblocks off
+        return ["IP_ADDRESS", "INTERNET_NAME", "DOMAIN_NAME", "NETBLOCK_OWNER"]
 
     def producedEvents(self):
         return [
+            "IP_ADDRESS",          # the live hosts of a scanned netblock, so the other modules follow on them
             "TCP_PORT_OPEN",
             "TCP_PORT_OPEN_BANNER",
             "UDP_PORT_OPEN",
@@ -184,7 +185,38 @@ class sfp_nmap(SpiderFootAsyncPlugin):
 
         return self._nmap_available
 
-    def _build_nmap_cmd(self, target: str) -> list[str]:
+    # Host discovery for a netblock run (no -Pn: most of a range is empty). These probes work without raw sockets too
+    # (as TCP connects); the scan type, timing and scripts are the same as for a single address.
+    DISCOVERY_PORTS = "21,22,23,25,53,80,110,135,139,143,443,445,548,631,993,3389,5000,5900,8000,8080,8443,9100"
+
+    def _is_internal_range(self, netblock: str) -> bool:
+        """True when ``netblock`` is (inside) the private range this scan targets: an internal scan's own network."""
+        try:
+            from netaddr import IPNetwork
+            from spiderfoot.scan.scope_policy import is_internal_target
+            target = self.getTarget()
+            if target.targetType not in ("NETBLOCK_OWNER", "NETBLOCKV6_OWNER"):
+                return False
+            if not is_internal_target(target.targetType, target.targetValue):
+                return False
+            return IPNetwork(netblock) in IPNetwork(target.targetValue)
+        except Exception:
+            return False
+
+    @staticmethod
+    def _raw_sockets_allowed() -> bool:
+        """True when nmap may use raw sockets: SYN (stealth), UDP and OS detection.
+
+        Root, or NMAP_PRIVILEGED set: the active worker runs as uid 1000 with CAP_NET_RAW (nmap carries it as a file
+        capability) and NMAP_PRIVILEGED=1, which tells nmap to trust it. Before rc.64 only root counted, so in the worker
+        every SYN, UDP and OS-detection choice silently became a TCP connect scan (-sT) or was dropped; a SYN scan as
+        uid 1000 was verified in the production worker on 2026-12-04.
+        """
+        if hasattr(os, 'geteuid') and os.geteuid() == 0:
+            return True
+        return os.environ.get('NMAP_PRIVILEGED', '').strip().lower() not in ('', '0', 'false', 'no')
+
+    def _build_nmap_cmd(self, target: str, netblock: bool = False) -> list[str]:
         """Build nmap command-line arguments."""
         nmap_path = self.opts.get('nmap_path', 'nmap')
         cmd = [nmap_path]
@@ -239,8 +271,12 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         # XML output
         cmd.extend(['-oX', '-'])  # stdout XML
 
-        # No ping (we already know host is up)
-        cmd.append('-Pn')
+        if netblock:
+            # find the live hosts first; a netblock is mostly empty addresses
+            cmd.extend([f'-PS{self.DISCOVERY_PORTS}', '-PA80,443'])
+        else:
+            # No ping (we already know host is up)
+            cmd.append('-Pn')
 
         # Target
         cmd.append(target)
@@ -265,8 +301,9 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             addr_elem = host.find('address')
             host_addr = addr_elem.get('addr', '') if addr_elem is not None else ''
             # The address nmap actually scanned (given a name, it picks one address; the others are not scanned).
-            if host_addr and isinstance(self.results, dict):
-                self.results[f"addr:{host_addr}"] = True
+            if host_addr:
+                self._note_run(host_addr)
+                findings.append({'type': 'host', 'host': host_addr})
 
             # OS detection
             os_elem = host.find('.//osmatch')
@@ -310,6 +347,8 @@ class sfp_nmap(SpiderFootAsyncPlugin):
                     service_product, service_version, service_extra
                 ])).strip()
 
+                if host_addr:
+                    self._addr_state(host_addr)["ports"].add(f"{protocol}/{portid}")
                 findings.append({
                     'type': 'port',
                     'host': host_addr,
@@ -336,10 +375,10 @@ class sfp_nmap(SpiderFootAsyncPlugin):
 
         return findings
 
-    def _run_nmap(self, target: str) -> list[dict]:
-        """Run Nmap against a single target and return findings."""
-        cmd = self._build_nmap_cmd(target)
-        max_duration = self.opts.get('max_scan_duration', 600)
+    def _run_nmap(self, target: str, netblock: bool = False) -> list[dict]:
+        """Run Nmap against a target (an address, a name, or a whole netblock) and return findings."""
+        cmd = self._build_nmap_cmd(target, netblock=netblock)
+        max_duration = self.opts.get('netblock_scan_duration' if netblock else 'max_scan_duration', 600)
 
         try:
             self.info(f"Running Nmap scan against {target}")
@@ -370,6 +409,35 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         except Exception:
             return []
 
+    # An address is done after this many runs, or sooner once a run found at least MIN_PORTS_DONE open ports.
+    MAX_RUNS_PER_ADDRESS = 2
+    MIN_PORTS_DONE = 2
+
+    def _addr_state(self, addr: str) -> dict:
+        """Runs made against ``addr`` and the ports they found (kept in the scan's own results store)."""
+        store = self.results if isinstance(self.results, dict) else self.__dict__.setdefault("_nmap_addr", {})
+        key = f"addr:{addr}"
+        if not isinstance(store.get(key), dict):
+            store[key] = {"runs": 0, "ports": set(), "emitted": set()}
+        return store[key]
+
+    def _note_run(self, addr: str) -> None:
+        self._addr_state(addr)["runs"] += 1
+
+    def _address_done(self, addr: str) -> bool:
+        """True when ``addr`` needs no further run.
+
+        One run per address was not enough: the first run starts seconds into a scan, while masscan and naabu probe the
+        same host, and on rc.63 it found only 1 of 4 open ports on testfire (rc.62's later runs on the IP and www found
+        all 4). So an address that showed fewer than MIN_PORTS_DONE open ports gets one more run when a later event
+        points at it; MAX_RUNS_PER_ADDRESS caps it (rc.61 ran 22 times on one server).
+        """
+        key = f"addr:{addr}"
+        st = self.results.get(key) if isinstance(self.results, dict) else None
+        if not isinstance(st, dict) or st["runs"] == 0:
+            return False
+        return st["runs"] >= self.MAX_RUNS_PER_ADDRESS or len(st["ports"]) >= self.MIN_PORTS_DONE
+
     def handleEvent(self, event):
         """Handle incoming events by running Nmap scans."""
         eventName = event.eventType
@@ -395,27 +463,37 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         # unchanged: fewer duplicate runs means fewer probes, which suits the slow and stealthy settings too.
         if eventName in ("INTERNET_NAME", "DOMAIN_NAME"):
             addrs = self._addresses(eventData)
-            if addrs and all(f"addr:{a}" in self.results for a in addrs):
+            if addrs and all(self._address_done(a) for a in addrs):
                 self.debug(f"Skipping {eventData}: its addresses {', '.join(addrs)} were already scanned.")
                 return
-        elif eventName == "IP_ADDRESS" and f"addr:{eventData}" in self.results:
+        elif eventName == "IP_ADDRESS" and self._address_done(eventData):
             self.debug(f"Skipping {eventData}: already scanned through a name that resolves to it.")
             return
 
-        if eventName == 'NETBLOCK_OWNER':
-            if not self.opts.get('scan_netblocks', False):
+        netblock = eventName == 'NETBLOCK_OWNER'
+        if netblock:
+            if not (self.opts.get('scan_netblocks', False) or self._is_internal_range(eventData)):
                 return
             from netaddr import IPNetwork
             net_size = IPNetwork(eventData).prefixlen
             if net_size < self.opts.get('max_netblock', 24):
-                self.debug(f"Network /{net_size} too large, skipping")
+                self.info(f"Network {eventData} is larger than /{self.opts.get('max_netblock', 24)} (the max_netblock "
+                          "option): not scanned")
                 return
 
         if self.checkForStop():
             return
 
         # Run scan
-        findings = self._run_nmap(eventData)
+        findings = self._run_nmap(eventData, netblock=netblock)
+
+        if netblock:
+            # each live host: one finished run (the netblock run covered it), and an IP_ADDRESS for the other modules
+            hosts = sorted({f['host'] for f in findings if f.get('type') == 'host' and f.get('host')})
+            self.info(f"Nmap found {len(hosts)} live host(s) in {eventData}")
+            for host in hosts:
+                self._addr_state(host)["runs"] = self.MAX_RUNS_PER_ADDRESS
+                self.notifyListeners(SpiderFootEvent("IP_ADDRESS", host, self.__name__, event))
 
         # Emit raw data
         if findings:
@@ -442,6 +520,12 @@ class sfp_nmap(SpiderFootAsyncPlugin):
                 port_info = f"{host}:{port}/{protocol}"
                 if service:
                     port_info += f" ({service})"
+
+                if host and port:
+                    emitted = self._addr_state(host)["emitted"]
+                    if f"{protocol}/{port}" in emitted:
+                        continue  # already reported by an earlier run on this address
+                    emitted.add(f"{protocol}/{port}")
 
                 if protocol == 'tcp':
                     evt = SpiderFootEvent(

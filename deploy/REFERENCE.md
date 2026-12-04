@@ -165,6 +165,16 @@ killed for memory (`podman inspect` shows `OOMKilled`), raise the active worker 
 2026-12-03 after it was killed serving the scan list of a 33,000-event scan; Beszel's 1-minute samples do not show such spikes. The limits were first applied in the Dockhand copy
 of the compose on 2026-11-26; a deploy from an older repo stack file drops them.
 
+### DNS (sf-dns)
+
+`sf-dns` (rc.64) is the DNS server of the two scan workers: their `dns:` points at it, so every lookup of a scan and of
+the tools it runs goes through one policy (see `docs/dns.md`). It is built from the base image, runs as uid 1000 with a
+read-only root and no capabilities, and binds port 53 by lowering `net.ipv4.ip_unprivileged_port_start` inside its
+own container. It has a fixed address on its own network `spiderfoot-dns-net`: `SF_DNS_ADDRESS` (default
+`10.89.253.53`) in `SF_DNS_SUBNET` (default `10.89.253.0/24`); change both if that subnet is in use on your network.
+It reads the DNS server setting from the database every 60 seconds. `sf-api` does not use it.
+Check it from a worker: `python3 -c "import dns.resolver as r; x=r.Resolver(); x.nameservers=['10.89.253.53']; print(x.resolve('example.com','A')[0])"`.
+
 ### Tor
 
 `sf-tor` is a Tor client built from the base image. It publishes no port; only the stack's own containers can use it,

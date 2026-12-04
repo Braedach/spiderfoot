@@ -75,9 +75,8 @@ class SpiderFoot:
         # Backward-compat alias (modules may reference self._ssl_context)
         self._ssl_context = self._scan_ssl_context
 
-        if self.opts.get('_dnsserver', "") != "":
-            from spiderfoot.sflib.dns_override import install_external_resolver
-            install_external_resolver(self.opts['_dnsserver'])
+        # rc.64: the DNS server setting is applied per scan (scanner.py, or sf-dns in the stack), never here: this object
+        # is also made by the web API, whose own lookups (a local SearXNG, Ollama ...) must use this network's DNS.
 
     @property
     def dbh(self) -> SpiderFootDb | None:

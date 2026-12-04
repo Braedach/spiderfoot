@@ -1,0 +1,93 @@
+# DNS in scans (sf-dns)
+
+From rc.64 every lookup a scan makes goes through one DNS server in the stack, **sf-dns**. That covers SpiderFoot's own modules and the external tools (nmap, httpx, katana, nuclei, testssl, nikto, gobuster, ffuf and the rest) alike. The two scan workers have sf-dns as their only DNS server, so one policy applies to all of them.
+
+## Why
+
+Many home and small-office gateways intercept every plain DNS query on port 53 and answer it themselves. If the gateway's local domain is the same as a domain you scan, it answers for the whole zone: it returns its own LAN records and says "no such name" for the public ones. A scan of that domain then sees the LAN, not the internet. Before rc.64 this hit the external tools, which ignored SpiderFoot's encrypted-DNS setting. Encrypted DNS (DNS over TLS on port 853, or DNS over HTTPS) cannot be answered by the gateway in the real server's place.
+
+## The policy
+
+| Query | Answered by |
+|---|---|
+| Stack names (`sf-redis`, `sf-postgres` ...), any single-label name, `.local`, `.lan`, `.internal`, `.home.arpa`, `.localdomain`, `.dns.podman` | this network's DNS |
+| Reverse lookups of private addresses (RFC 1918, 100.64/10, loopback, link-local, IPv6 ULA and link-local) | this network's DNS |
+| Every other name | the **DNS server in Settings**, encrypted |
+| A name the public DNS does not know (no such name, or no IPv4 and no IPv6 address at all) | then this network's DNS, so a local SearXNG or an internal scan's devices still resolve |
+| The public DNS cannot be reached | an error (SERVFAIL). There is no silent fallback, because this network's answer for a public name may be a rewritten one |
+
+With the DNS server setting empty, sf-dns forwards everything to this network's DNS, which is the behaviour before rc.63.
+
+A name only this network knows is **refused by the scope guard for a public target**, whatever its address: private IPv4, IPv6 ULA, or a global IPv6 address on your LAN. You do not list your internal names or ranges anywhere. Whether a name is internal is decided by what the internet says about it. An internal target (a private address or range) keeps those names.
+
+The setting is read from the database every 60 seconds, so changing it in Settings needs no restart. Each scan also checks at start that sf-dns answers and that the DNS server can be reached. If either fails, the scan stops and says why.
+
+## The DNS server setting (Settings > Network)
+
+| Form | Meaning |
+|---|---|
+| `1.1.1.1` | DNS over TLS on port 853. The certificate chain is checked; the name is not |
+| `tls://9.9.9.9#dns.quad9.net` | DNS over TLS, with the certificate also checked against that name |
+| `tls://192.0.2.1:8853` | DNS over TLS on another port |
+| `https://cloudflare-dns.com/dns-query` | DNS over HTTPS on port 443. Use it where outbound 853 is blocked |
+| empty | everything goes to this network's DNS (rewritable by a gateway) |
+
+The server must be given by address for DNS over TLS. DNS over HTTPS takes a URL, and that host name is itself looked up by this network's DNS.
+
+sf-dns itself listens with plain DNS on the stack's own networks only. No port is published. Encryption is used on the way out, where a gateway sits.
+
+## Address
+
+The workers' `dns:` needs an IP address, so sf-dns has a fixed one on its own network `spiderfoot-dns-net`:
+
+- the subnet defaults to `10.89.253.0/24`, set by `SF_DNS_SUBNET`;
+- the address defaults to `10.89.253.53`, set by `SF_DNS_ADDRESS`.
+
+If that subnet is used on your network, set both variables in the stack's environment and change them together.
+
+The default sits inside `10.89.0.0/16`, the range Podman gives its own networks, so a host firewall that already lets
+containers reach DNS keeps working. A host firewall that admits only some container ranges must admit this one too:
+the first test on a Podman host used `172.31.253.0/24`, and the host's firewall dropped every query to sf-dns.
+
+On Podman the workers' `/etc/resolv.conf` lists Podman's own DNS forwarder (aardvark-dns), not sf-dns: the forwarder
+answers the stack's names and passes everything else to sf-dns, the address in `dns:`. On Docker the embedded resolver
+(127.0.0.11) does the same. Either way every lookup reaches sf-dns. Podman also copies the host's `/etc/hosts` into each
+container, so the host's own name resolves to 127.0.1.1 inside the workers.
+
+## System Health
+
+The dashboard's System Health lists **DNS (sf-dns)** as a core service. sf-api joins sf-dns's network only to ask it, at
+the same fixed address the workers use:
+
+| Shown | Meaning | What to do |
+|---|---|---|
+| healthy | sf-dns answers; the DNS server in Settings answers over encrypted DNS (or none is set) | nothing |
+| degraded | sf-dns answers, but cannot reach the DNS server in Settings: scans stop at their start check | allow outbound TCP 853 (443 for an https:// server), or change the server in Settings |
+| down | sf-dns does not answer at its fixed address: no scan can start | check the sf-dns container, and that `SF_DNS_ADDRESS` and `SF_DNS_SUBNET` match in the stack |
+
+Any core service that is down or degraded is shown first, in a "Needs attention" box with what to do.
+
+## Tools that do not use sf-dns, or that need care
+
+| Tool or module | Resolver | Notes |
+|---|---|---|
+| dnsx | the worker's resolv.conf (sf-dns, or Podman's forwarder that sends to sf-dns) | automatic |
+| naabu | sf-dns in the stack (`-r`), plus `-system-resolver` | Before rc.64 it used its bundled public resolvers on plain port 53, which a gateway can intercept |
+| massdns | sf-dns in the stack, with at most 100 lookups in flight | Before rc.64 it used `resolvers_file` (public resolvers, plain port 53). Outside the stack it still does |
+| DNS-filter modules (Quad9, AdGuard, CleanBrowsing, OpenDNS, Cloudflare) | the provider's own filtering server, over DNS over TLS | They ask what that provider blocks, so they must not use sf-dns |
+| Comodo, Yandex, OpenNIC, DNS for Family | the provider's server, plain DNS | Reported as "not checked" when the gateway intercepts plain DNS |
+| sfp_dnszonexfer | the target's own name servers | A zone transfer must ask them directly |
+| Spamhaus and other DNS blocklists | through sf-dns, to the DNS server in Settings | Spamhaus refuses queries that arrive through public resolvers such as 1.1.1.1 or 8.8.8.8 ("Rejected DNS Query"). Use a free Spamhaus DQS key (Modules page). Some lists (for example `rbl.megarbl.net`, `dnsbl.spfbl.net`) answer every address the same way: their results are not listings |
+| testssl | sf-dns | Reports "Internal error" for a name that does not resolve |
+| sf-api (Web Search, AI connections, the GUI) | this network's DNS, never sf-dns | Your own services (SearXNG, Ollama, Tika) resolve as before |
+
+Outside the stack (a scan run from the command line, or a stack file without sf-dns), the scanner still uses the in-process encrypted resolver of rc.63, which external tools do not see. There, only DNS over TLS is available: DNS over HTTPS is done by sf-dns itself (dnspython's own needs the `httpx2` package, which is not installed).
+
+## Tested
+
+On the Docker build host (2026-12-04), with the real base image and a gateway that intercepts plain DNS:
+
+- with the setting blank, public names under the gateway's own domain did not resolve, as before;
+- with `1.1.1.1`, `tls://9.9.9.9#dns.quad9.net` and a DNS over HTTPS address, they resolved publicly, while LAN-only names, stack names and private reverse lookups still resolved;
+- 1,000 lookups from 100 threads finished in 1.5 s (DoT) and 6.3 s (DoH) with no errors;
+- sf-dns used 23 to 52 MB of its 128 MB and stopped cleanly.

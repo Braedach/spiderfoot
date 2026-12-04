@@ -16,6 +16,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import os.path
+import shutil
 import tempfile
 from netaddr import IPNetwork
 from subprocess import PIPE, Popen, TimeoutExpired
@@ -50,7 +51,7 @@ class sfp_tool_onesixtyone(SpiderFootAsyncPlugin):
     }
 
     optdescs = {
-        'onesixtyone_path': "The path to your onesixtyone binary. Must be set.",
+        'onesixtyone_path': "The path to your onesixtyone binary. Leave empty to use the one installed in the image.",
         'communities': "Comma-separated list of SNMP communities to try.",
         'netblockscan': "Scan all IPs within identified owned netblocks?",
         'netblockscanmax': "Maximum netblock/subnet size to scan IPs within (CIDR value, 24 = /24, 16 = /16, etc.)"
@@ -104,18 +105,13 @@ class sfp_tool_onesixtyone(SpiderFootAsyncPlugin):
             self.debug("Skipping event from myself.")
             return
 
-        if not self.opts['onesixtyone_path']:
-            self.error(
-                "You enabled sfp_tool_onesixtyone but did not set a path to the tool!")
-            self.errorState = True
-            return
-
-        exe = self.opts['onesixtyone_path']
-        if self.opts['onesixtyone_path'].endswith('/'):
+        # the image installs it in /usr/bin: an empty path setting finds it (it used to stop the module, as with trufflehog)
+        exe = self.opts['onesixtyone_path'] or shutil.which("onesixtyone") or "/usr/bin/onesixtyone"
+        if exe.endswith('/'):
             exe = f"{exe}onesixtyone"
 
         if not os.path.isfile(exe):
-            self.error(f"File does not exist: {exe}")
+            self.error(f"onesixtyone not found: {exe}. Set its path in the module's options.")
             self.errorState = True
             return
 
