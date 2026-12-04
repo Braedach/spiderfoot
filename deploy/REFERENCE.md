@@ -45,7 +45,7 @@ and has proven itself to be very competant, and is capable of push-back on devel
 |---|---|---|
 | 1. Develop | workstation | branch off `main`, commit, run the unit tests, push the branch, open a PR |
 | 2. Merge | GitHub | merge the PR (merge commit) once the tests pass and the change has been reviewed; delete the branch |
-| 3. Test build | workstation, then build host | on `main`, create an **annotated** tag `v6.1.0-bd.1-rc.N` (`git tag -a`) and push it, then run `publish.sh` on the build host in a **login shell**. Exact commands in "Cutting a build" below |
+| 3. Test build | workstation, then build host | on `main`, create an **annotated** tag `v6.2.0-bd.1-rc.N` (`git tag -a`) and push it, then run `publish.sh` on the build host in a **login shell**. Exact commands in "Cutting a build" below |
 | 4. Soak | test host | paste the stack file from the same tag into the deploy tool if its version changed, set `SPIDERFOOT_TAG`, **redeploy** the stack, then soak and test ("Deploying a build" below). The test host is the development host, or the production host while it is the only deployment in use |
 | 5. Fix forward | workstation | anything the soak shows goes back to step 1 and ships as the next candidate. Write the release notes for each candidate, with a **Breaking change** section when it needs one |
 | 6. Release | build host | tag the commit of the candidate that passed as `v6.1.0-bd.1`, push it, `./deploy/publish.sh v6.1.0-bd.1` |
@@ -64,8 +64,8 @@ Every command, in order. Replace `N` with the next free rc number (`git tag -l '
 
 ```bash
 git checkout main && git pull --ff-only          # builds are always cut from main
-git tag -a v6.1.0-bd.1-rc.N -m "rc.N: one line on what changed" HEAD
-git push origin v6.1.0-bd.1-rc.N
+git tag -a v6.2.0-bd.1-rc.N -m "rc.N: one line on what changed" HEAD
+git push origin v6.2.0-bd.1-rc.N
 git ls-remote --tags origin | grep 'rc\.N'           # must list the tag, and a "^{}" line for the commit
 ```
 
@@ -76,7 +76,7 @@ published: a fix gets the next rc number.
 **2. On the build host: start the build in the background.**
 
 ```bash
-cd /opt/spiderfoot/src && nohup ./deploy/publish.sh v6.1.0-bd.1-rc.N > /opt/spiderfoot/spiderfoot-build-rcN.log 2>&1 < /dev/null &
+cd /opt/spiderfoot/src && nohup ./deploy/publish.sh v6.2.0-bd.1-rc.N > /opt/spiderfoot/spiderfoot-build-rcN.log 2>&1 < /dev/null &
 ```
 
 - If you start it over SSH or `docker exec`, use a **login** shell (`bash -lc`): a plain `bash -c` may not have
@@ -114,7 +114,7 @@ not update them. For each deploy:
 
 1. Paste the stack file from the tag you are deploying into the deploy tool (Dockhand), if its version header changed.
 2. Do any host-side step the release notes list (for example `chown -R 1000:1000 /srv/spiderfoot/embeddings-cache`).
-3. Set `SPIDERFOOT_TAG=v6.1.0-bd.1-rc.N` in the stack's environment, and nothing else.
+3. Set `SPIDERFOOT_TAG=v6.2.0-bd.1-rc.N` in the stack's environment, and nothing else.
 4. **Redeploy** the stack (in Dockhand: Redeploy; with compose: `up -d`, or `down` then `up -d`). Do **not** just Stop
    and Start: that restarts the existing stopped containers, which keep their old image and environment, so the new tag
    and stack file are ignored (rc.31 once came up on rc.29 this way). Redeploy recreates any container whose image,
@@ -185,9 +185,9 @@ required and has no default.
 ## Build + publish
 
 ```bash
-./deploy/publish.sh v6.1.0-bd.1-rc.1      # test build
-./deploy/publish.sh v6.1.0-bd.1           # release
-./deploy/publish.sh v6.1.0-bd.1 --check   # status only
+./deploy/publish.sh v6.2.0-bd.1-rc.N      # test build
+./deploy/publish.sh v6.2.0-bd.1           # release
+./deploy/publish.sh v6.2.0-bd.1 --check   # status only
 ```
 
 Builds the 5 images (`base`, `api`, `scanner`, `active-scanner`, `frontend`),
@@ -293,7 +293,7 @@ for sslyze (`requirements-tools-overrides.txt`).
 
 ### Active scanner
 
-`docker/Dockerfile.active-scanner` replaces upstream's. Everything is pinned
+`deploy/docker/Dockerfile.active-scanner` replaces upstream's. Everything is pinned
 and checksum-verified; Python tools live in their own hash-locked venv.
 
 - **Go tools** are built by `docker/go-build.sh` with their vulnerable

@@ -11,7 +11,7 @@ deploy/
   stack-podman.yml              Podman stack (production, run with podman-compose)
   stack-*.env.example           environment templates, names only, no secrets
   bootstrap-spiderfoot-env.sh   generates the real env file and its secrets, once per deployment
-  docker/                       fork-owned Dockerfiles (base, active-scanner, frontend)
+  docker/                       every Dockerfile (base, api, scanner, active-scanner, frontend) and the entrypoint
   requirements*.lock            hash-locked Python dependencies
 ```
 
@@ -51,11 +51,11 @@ and the stack file runs it unchanged. Allow 30 GB of disk, 6 GB of RAM and 20 to
 compiles Go and C tools).
 
 ```bash
-TAG=v6.1.0-bd.1-rc.63
+TAG=v6.2.0-bd.1-rc.N
 R=ghcr.io/braedach/spiderfoot
 docker build -f deploy/docker/Dockerfile.base -t $R-base:$TAG .
-docker build -f docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
-docker build -f docker/Dockerfile.scanner         --build-arg BASE_IMAGE=$R-base:$TAG -t $R-scanner:$TAG .
+docker build -f deploy/docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
+docker build -f deploy/docker/Dockerfile.scanner         --build-arg BASE_IMAGE=$R-base:$TAG -t $R-scanner:$TAG .
 docker build -f deploy/docker/Dockerfile.active-scanner --build-arg BASE_IMAGE=$R-base:$TAG -t $R-active-scanner:$TAG .
 docker build -f deploy/docker/Dockerfile.frontend -t $R-frontend:$TAG frontend/
 ```
@@ -78,10 +78,10 @@ stack files.
 
 ```bash
 git checkout main && git pull --ff-only
-git tag -a v6.1.0-bd.1-rc.63 -m "rc.63: what changed" && git push origin v6.1.0-bd.1-rc.63
-nohup ./deploy/publish.sh v6.1.0-bd.1-rc.63 > build-rc63.log 2>&1 < /dev/null &
-tail -f build-rc63.log                              # healthy run ends: Scan gate passed, Pushed 5 images, Release URL
-./deploy/publish.sh v6.1.0-bd.1-rc.63 --check       # status only
+git tag -a v6.2.0-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.2.0-bd.1-rc.N
+nohup ./deploy/publish.sh v6.2.0-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
+tail -f build-rcN.log                              # healthy run ends: Scan gate passed, Pushed 5 images, Release URL
+./deploy/publish.sh v6.2.0-bd.1-rc.N --check       # status only
 ```
 
 Run it in a login shell on a dedicated build host. If the gate fails, nothing is pushed: fix the cause in a pull
@@ -94,7 +94,7 @@ to public once. Keep the inherited GitHub Actions publish workflows disabled.
 2. Tag `main` as a release candidate and build it (section 3).
 3. Deploy the candidate, test it with live scans and watch the database connection count stay flat.
 4. Fixes found go into the next candidate. **A public release takes no new fixes**: it is tagged on the commit of a
-   candidate that passed, as `v6.1.0-bd.1`, which also moves `:latest`.
+   candidate that passed, as `v6.2.0-bd.1`, which also moves `:latest`.
 
 ## Housekeeping
 

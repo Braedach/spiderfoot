@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.0 release candidates)
+
+- Version **6.2.0**: `VERSION`, `frontend/package.json` and the code's fallback. Release candidates are tagged `v6.2.0-bd.1-rc.N`; `deploy/publish.sh` (1.3.0) refuses a tag whose version differs from `VERSION`, and a test keeps the three in step.
+- Every Dockerfile is in `deploy/docker/`: `Dockerfile.api`, `Dockerfile.scanner` and `docker-entrypoint.sh` moved from upstream's `docker/`. publish.sh, the CI workflows, `deploy/README.md` and `deploy/REFERENCE.md` follow.
+- `test/unit/test_docker_security.py` checked upstream's Dockerfiles and `frontend/Dockerfile`, which are not the ones built. It now checks `deploy/docker/` and the frontend's real `nginx.conf` (security headers, server_tokens), and checks for what the fork does (pip removed from the runtime image, hash-locked dependencies) instead of upstream's pinned pip.
+
 ## Unreleased (next release candidate): workspace reports over time
 
 - **The workspace AI report reads one scan per target.** With the same targets scanned again (an email address, a phone

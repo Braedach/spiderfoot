@@ -4,8 +4,8 @@
 # FastAPI REST API server.  Extends the shared base image.
 #
 # Build (requires base image first):
-#   docker build -f docker/Dockerfile.base -t spiderfoot-base:latest .
-#   docker build -f docker/Dockerfile.api  -t spiderfoot-api:latest .
+#   docker build -f deploy/docker/Dockerfile.base -t spiderfoot-base:latest .
+#   docker build -f deploy/docker/Dockerfile.api  -t spiderfoot-api:latest .
 # =============================================================================
 ARG BASE_IMAGE=spiderfoot-base:latest
 FROM ${BASE_IMAGE}

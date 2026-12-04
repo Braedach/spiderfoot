@@ -7,6 +7,9 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Upgrading to the first 6.2.0 release candidate (from rc.66 or earlier)
 
+The version is now **6.2.0**, and release candidates are tagged `v6.2.0-bd.1-rc.N` (the counter carries on). Set
+`SPIDERFOOT_TAG` to the new tag.
+
 **Take the stack file from the new tag and redeploy** (`sf-agents` now runs as user `1000:1000`; without the new file it
 keeps running as root and logs permission warnings for the model cache). No database change. Then:
 
@@ -14,6 +17,8 @@ keeps running as root and logs permission warnings for the model cache). No data
   (`sfp_wechat`, `sfp_douyin`, `sfp_xiaohongshu`) and fifteen that did nothing, Reddit among them. Of those, BNB, TRON and Mastodon
   are rebuilt from scratch and need no key. A saved key for a removed module stays in the database unused.
 - **Etherscan and Arbitrum use Etherscan API V2.** One Etherscan key covers both; an old Arbiscan key no longer works.
+- **Building the images yourself:** every Dockerfile is in `deploy/docker/` now. `Dockerfile.api`, `Dockerfile.scanner` and `docker-entrypoint.sh` moved there from `docker/`; use the commands in [`deploy/README.md`](deploy/README.md).
+- `deploy/publish.sh` refuses a tag whose version differs from `VERSION` at that commit.
 - **Two-factor sign-in** is available on the new Account page ([Accounts and sign-in](docs/guide/accounts.md)).
 - **Optional:** `SF_HOMEPAGE_URL` sets the address a Homepage dashboard links to (the `homepage.href` label); it was
   a fixed address before.

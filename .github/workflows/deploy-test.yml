@@ -8,7 +8,7 @@ on:
     paths:
       - "deploy/docker/**"
       - "deploy/requirements.lock"
-      - "docker/Dockerfile.api"
+      - "deploy/docker/Dockerfile.api"
       - "docker/**"
       - "frontend/**"
       - "cli/**"
@@ -45,7 +45,7 @@ jobs:
       - name: Build API image
         run: |
           docker build \
-            -f docker/Dockerfile.api \
+            -f deploy/docker/Dockerfile.api \
             --build-arg BASE_IMAGE=spiderfoot-base:latest \
             -t spiderfoot:test \
             .

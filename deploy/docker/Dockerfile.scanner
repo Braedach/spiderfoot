@@ -5,8 +5,8 @@
 # Does NOT include active recon tools — those are in the active-scanner image.
 #
 # Build (requires base image first):
-#   docker build -f docker/Dockerfile.base    -t spiderfoot-base:latest .
-#   docker build -f docker/Dockerfile.scanner -t spiderfoot-scanner:latest .
+#   docker build -f deploy/docker/Dockerfile.base    -t spiderfoot-base:latest .
+#   docker build -f deploy/docker/Dockerfile.scanner -t spiderfoot-scanner:latest .
 # =============================================================================
 ARG BASE_IMAGE=spiderfoot-base:latest
 FROM ${BASE_IMAGE}
