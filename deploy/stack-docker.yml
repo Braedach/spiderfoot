@@ -8,14 +8,13 @@
 #   Purpose:
 #     Self-hosted OSINT platform: this fork of poppopjmp/spiderfoot v6.1.0 (the microservices SpiderFoot).
 #     A standalone, manual investigation dashboard.
-#     This is the Docker DEVELOPMENT / SANDBOX deployment (ceros). The Podman production deployment (baden) is
+#     This is the Docker DEVELOPMENT / SANDBOX deployment. The Podman production deployment is
 #     deploy/stack-podman.yml; the two files describe the same stack and are kept in step, so that what is tested
 #     here is what runs in production. This file only ever PULLS the published images - it never builds anything.
 #     See deploy/README.md for the build, test and release flow.
 #
 #     A release candidate (an -rc tag cut from main, e.g. v6.1.0-bd.1-rc.1) is normally tested here first, and only
-#     a tag that has soaked is released and deployed to baden. While the project has not left release candidates,
-#     candidates have been soaked directly on baden (LAN-only), a deliberate and recorded exception.
+#     a tag that has soaked is released and deployed to production.
 #
 #   Services (10, plus sf-juiceshop; all on the internal network spiderfoot-net, only the UI publishes a port):
 #     sf-postgres               PostgreSQL 15: scans, results, settings
@@ -27,7 +26,7 @@
 #                               image). Behind the "scan" profile: COMPOSE_PROFILES=scan must be set, or no scan can run.
 #     sf-frontend-ui            web UI on host port 5001 (spiderfoot-frontend image)
 #     sf-agents                 AI report and analysis agents (spiderfoot-base image); also joins llm-net to reach Ollama
-#     sf-dns                    DNS server of the scan workers (spiderfoot-base image; docs/dns.md), also on spiderfoot-dns-net
+#     sf-dns                    DNS server of the scan workers (spiderfoot-base image; docs/design/dns.md), also on spiderfoot-dns-net
 #     sf-tor                    Tor client for the dark-web modules (spiderfoot-base image), no published port
 #     sf-juiceshop              DEV ONLY, behind the "testing" profile: OWASP Juice Shop, a deliberately vulnerable
 #                               scan target on host port 5002. Never in stack-podman.yml.
@@ -50,7 +49,7 @@
 #     only on sf-celery-worker-active.
 #
 #   Images and tags:
-#     Images are built and pushed by deploy/publish.sh on the build host (davros), never by GitHub Actions, and are
+#     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
 #     tagged v<upstream base>-bd.<N> for a release or v<upstream base>-bd.<N>-rc.<M> for a release candidate,
 #     e.g. v6.1.0-bd.1-rc.36. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
 #     REQUIRED and has no default. No non-rc release exists yet. Which candidates were validated live, and which
@@ -60,7 +59,7 @@
 #   Usage:
 #     UI at http://localhost:5001. A reverse proxy in front of it needs its own configuration and DNS names.
 #
-#     FULL DEPLOYMENT SEQUENCE, from nothing, on ceros:
+#     FULL DEPLOYMENT SEQUENCE, from nothing:
 #       1. Generate the runtime secrets (one time only, ever), on the host that runs the stack:
 #             - ./deploy/bootstrap-spiderfoot-env.sh
 #             - This writes /srv/spiderfoot/stack-spiderfoot-env.env (chmod 600) and prints the secrets ONCE.
@@ -103,11 +102,10 @@
 #     - sf-juiceshop publishes host port 5002. On a host that is not itself sandboxed, bind it to 127.0.0.1 with a
 #       local compose override rather than editing this file.
 #     - Active recon tools make outbound requests to third parties during scans. Only scan targets you are authorised
-#       to investigate, and read Design-Reference s24.3 item 8 before pointing an active tool at anything not already
-#       isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
+#       to investigate, and keep active tools pointed at targets isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
-#   2.10.0 (2026-12-04) - Mirrors stack-podman.yml 2.20.0. New service sf-dns (rc.64, docs/dns.md): the DNS server of both scan workers, so every lookup a scan and its
+#   2.10.0 (2026-12-04) - Mirrors stack-podman.yml 2.20.0. New service sf-dns (rc.64, docs/design/dns.md): the DNS server of both scan workers, so every lookup a scan and its
 #     tools make asks the DNS server in Settings encrypted (DNS over TLS, or DNS over HTTPS), with this network's DNS for stack names,
 #     private reverse lookups and names the internet does not know. New network spiderfoot-dns-net (SF_DNS_SUBNET, default
 #     10.89.253.0/24; sf-dns at SF_DNS_ADDRESS, default 10.89.253.53); the workers join it and get dns: and SF_DNS_SERVICE.
@@ -127,7 +125,7 @@
 #   2.6.5 (2026-11-14) - Mirrors stack-podman.yml 2.16.4: sf-tor accepts its own loopback address (stops the healthcheck log noise).
 #   2.6.4 (2026-11-14) - Mirrors stack-podman.yml 2.16.3: sf-tor healthcheck written without spaces. Also includes the 2.6.3 Summary rewrite.
 #   2.6.3 (2026-11-14) - Comments only: the Summary now mirrors stack-podman.yml 2.16.2 section for section (services, AI, Tor, modules,
-#     images and tags, the deployment sequence); only the Docker commands and sf-juiceshop differ. The development host is ceros.
+#     images and tags, the deployment sequence); only the Docker commands and sf-juiceshop differ.
 #   Older entries: see the git history of this file.
 # =============================================================================
 name: spiderfoot
@@ -267,7 +265,7 @@ services:
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
-      # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
+      # scans resolve through sf-dns (docs/design/dns.md); the scan checks it answers before it starts
       - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT. The
       # scanner-side publish code (commit 1bead36e) was reverted on
@@ -333,7 +331,7 @@ services:
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
-      # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
+      # scans resolve through sf-dns (docs/design/dns.md); the scan checks it answers before it starts
       - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT, same as
       # sf-celery-worker above (reverted 2026-09-11, kept for later).
@@ -439,15 +437,11 @@ services:
     memswap_limit: 1536m     # same as mem_limit: this container cannot use swap
     hostname: sf-agents
     restart: always
-    # Runs as root (0:0), unlike the other services - the embeddings-cache
-    # bind mount below needs a writable owner and podman's ":U" auto-chown
-    # bind option isn't actually being honored through this stack's compose
-    # engine (confirmed: podman inspect showed a plain rbind, no chown
-    # applied). Running as root sidesteps the UID-mismatch entirely without
-    # a manual host-side chown on every fresh deploy. Contained by cap_drop:
-    # ALL below - root here has no elevated Linux capabilities (no
-    # CAP_DAC_OVERRIDE, CAP_SYS_ADMIN, etc.), so it's UID 0 in name only.
-    user: "0:0"
+    # Runs as the image's own user (1000:1000), like sf-api and the workers, which share the embeddings-cache
+    # bind mount below and keep it owned by 1000:1000. This used to run as root with cap_drop: ALL, but root without
+    # CAP_DAC_OVERRIDE cannot read the model cache's 0600 files that the other services write, so every start logged
+    # "Ignoring corrupted tree cache file ... Permission denied".
+    user: "1000:1000"
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
     command: ["python", "-m", "spiderfoot.agents.service"]
     # No GPU device here, deliberately. The fork-owned base image is CPU-only
@@ -553,7 +547,7 @@ services:
     networks:
       - spiderfoot-net
 
-  # The DNS server the two scan workers use (rc.64; docs/dns.md). Every lookup a scan makes - SpiderFoot's modules and
+  # The DNS server the two scan workers use (rc.64; docs/design/dns.md). Every lookup a scan makes - SpiderFoot's modules and
   # the external tools alike - goes through it, so one policy applies to all: the stack's own names and private reverse
   # lookups are answered by this network's DNS; every other name is asked first of the DNS server in Settings over
   # DNS over TLS (or DNS over HTTPS for an https:// address), and only a name the public DNS does not know falls back to

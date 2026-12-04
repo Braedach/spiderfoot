@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 
 
 class sfp_ipapicom(SpiderFootAsyncPlugin):
@@ -71,6 +72,13 @@ class sfp_ipapicom(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses one request of the monthly quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"http://api.ipapi.com/api/8.8.8.8?access_key={quote(opt(self, 'api_key'), safe='')}",
+                          service="ipapi.com", spends_quota=True, judge=apilayer_judge("ipapi.com"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

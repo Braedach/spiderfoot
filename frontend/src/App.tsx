@@ -20,6 +20,7 @@ const DocumentationPage = lazy(() => import('./pages/Documentation'));
 const UsersPage = lazy(() => import('./pages/Users'));
 const SSOSettingsPage = lazy(() => import('./pages/SSOSettings'));
 const ApiKeysPage = lazy(() => import('./pages/ApiKeys'));
+const AccountPage = lazy(() => import('./pages/Account'));
 const SchedulesPage = lazy(() => import('./pages/Schedules'));
 const AgentsPage = lazy(() => import('./pages/Agents'));
 
@@ -128,6 +129,9 @@ export default function App() {
 
         {/* AI Agents — agent status and metrics */}
         <Route path="agents" element={<Suspense fallback={<LazyFallback />}><AgentsPage /></Suspense>} />
+
+        {/* Account: the signed-in user's own sign-in security (two-factor authentication) */}
+        <Route path="account" element={<Suspense fallback={<LazyFallback />}><AccountPage /></Suspense>} />
 
         {/* User Management (admin only) */}
         <Route path="users" element={<RequirePermission permission="user:read"><Suspense fallback={<LazyFallback />}><UsersPage /></Suspense></RequirePermission>} />

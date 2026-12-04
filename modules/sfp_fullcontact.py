@@ -19,6 +19,7 @@ from datetime import datetime
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_fullcontact(SpiderFootAsyncPlugin):
@@ -77,6 +78,12 @@ class sfp_fullcontact(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one company lookup of example.com (uses quota)."""
+        return http_check(self, "https://api.fullcontact.com/v3/company.enrich", method="POST", data='{"domain": "example.com"}',
+                          headers={"Authorization": f"Bearer {opt(self, 'api_key')}", "Content-Type": "application/json"},
+                          service="FullContact", spends_quota=True, ok_codes=("200", "202", "404"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "EMAILADDR"]

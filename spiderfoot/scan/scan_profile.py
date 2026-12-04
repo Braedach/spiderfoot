@@ -69,7 +69,8 @@ NUCLEI_COVERAGE = {"max_targets": 0, "total_budget": 0}
 # setting must not drop them (this is what keeps a detection-only profile detection only)
 NUCLEI_SAFETY = {"template_exclude_tags": "dos,fuzz,intrusive"}
 NUCLEI_PINS = {**NUCLEI_COVERAGE, **NUCLEI_SAFETY}
-_NOT_CREDENTIALS = {"remote_password", "remote_ssh_key", "remote_ssh_key_data"}
+_NOT_CREDENTIALS = {"remote_password", "remote_ssh_key", "remote_ssh_key_data",
+                    "passwordpages"}  # sfp_archiveorg: a switch (look for password pages), not a password
 
 
 def modules_with_credentials(modules: dict[str, dict] | None) -> set[str]:
@@ -547,7 +548,7 @@ class ProfileManager:
             ],
             optional_modules=[
                 "sfp_numverify", "sfp_abstractapi", "sfp_neutrinoapi", "sfp_twilio", "sfp_textmagic",   # carrier / line type
-                "sfp_criminalip", "sfp_ipqualityscore", "sfp_seon",                                     # reputation / fraud
+                "sfp_ipqualityscore", "sfp_seon",                                                       # reputation / fraud
                 "sfp_intelx", "sfp_haveibeenpwned", "sfp_leakcheck",                                    # leaks
                 "sfp_sociallinks", "sfp_tiktok_osint", "sfp_c99",                                       # accounts
             ],
@@ -861,7 +862,7 @@ class ProfileManager:
             tags=["network", "active", "authorised-only"],
         ))
 
-        # ── Search by IP address and by ASN (added 2026-11-16, docs/scope-guard-design.md) ─────────────────────────
+        # ── Search by IP address and by ASN (added 2026-11-16, docs/design/scope-guard.md) ─────────────────────────
         # The scope guard keeps the active modules on the address itself and on names that resolve to it. These two
         # profiles also stop the scan from expanding to neighbours, which is what an IP scan under "Full Footprint"
         # did: it followed 947 netblock owners and harvested the contact details of 82 unrelated people.
@@ -899,7 +900,7 @@ class ProfileManager:
                 # abuse.ch and ThreatFox need a (free) abuse.ch Auth-Key since 2026: keyed, so they join once it is saved
                 "sfp_abusech", "sfp_threatfox",
                 "sfp_shodan", "sfp_censys", "sfp_greynoise", "sfp_abuseipdb", "sfp_virustotal", "sfp_alienvault",
-                "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_criminalip", "sfp_netlas", "sfp_zoomeye",
+                "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_netlas", "sfp_zoomeye",
                 "sfp_fofa", "sfp_ipqualityscore", "sfp_pulsedive", "sfp_securitytrails", "sfp_spur", "sfp_xforce",
                 "sfp_hybrid_analysis", "sfp_leakix",
             ],
@@ -923,7 +924,7 @@ class ProfileManager:
                 "scanning an ASN's address space "
                 "needs the explicit \"active contact authorised for this ASN\" setting, a per-scan decision, and "
                 "even then stays within a hard address cap. No ASN has been tested live; see "
-                "docs/scope-guard-design.md."
+                "docs/design/scope-guard.md."
             ),
             category=ProfileCategory.RECONNAISSANCE,
             include_modules=[

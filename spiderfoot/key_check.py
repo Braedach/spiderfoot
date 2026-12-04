@@ -8,6 +8,7 @@ runs the test with a time limit, and never returns or logs the key itself.
 from __future__ import annotations
 
 import concurrent.futures
+import json
 import logging
 from copy import deepcopy
 from dataclasses import dataclass
@@ -33,14 +34,28 @@ class KeyCheck:
 
 def http_check(module, url: str, headers: dict | None = None, method: str = "GET", data=None,
                service: str = "The service", spends_quota: bool = False,
-               refused_codes: tuple = ("401", "403"), limited_codes: tuple = ("429",)) -> KeyCheck:
+               refused_codes: tuple = ("401", "403"), limited_codes: tuple = ("429",),
+               ok_codes: tuple = ("200",), judge=None) -> KeyCheck:
     """One request; the answer's HTTP status decides. 200 accepted, 401/403 refused, 429 limited (a service that
-    uses other codes passes its own)."""
+    uses other codes passes its own).
+
+    ``judge(body: dict | str) -> KeyCheck | None`` reads an accepted answer for services that report a bad key inside
+    a 200 answer (an error field in the JSON); return None to accept it.
+    """
     res = module.fetch_url(url, method=method, headers=headers, data=data, timeout=20, use_cache=False,
                            useragent=module.opts.get("_useragent", "SpiderFoot")) or {}
     code = str(res.get("code") or "")
     note = " This test used one request of the key's quota." if spends_quota else ""
-    if code == "200":
+    if code in ok_codes:
+        if judge is not None:
+            body = res.get("content") or ""
+            try:
+                body = json.loads(body) if body else {}
+            except (TypeError, ValueError):
+                pass
+            verdict = judge(body)
+            if verdict is not None:
+                return verdict
         return KeyCheck(OK, f"{service} accepted the key.{note}")
     if code in refused_codes:
         return KeyCheck(REFUSED, f"{service} refused the key (HTTP {code}). Check that it was copied whole and is "
@@ -51,6 +66,101 @@ def http_check(module, url: str, headers: dict | None = None, method: str = "GET
         return KeyCheck(UNREACHABLE, f"{service} did not answer (HTTP {code or 'none'}): the key was not tested. "
                                      "Try again later.")
     return KeyCheck(ERROR, f"{service} gave an unexpected answer (HTTP {code}).")
+
+
+def refused(service: str, detail: str = "") -> KeyCheck:
+    """The service answered but refused the key (for ``judge``)."""
+    extra = f" ({detail})" if detail else ""
+    return KeyCheck(REFUSED, f"{service} refused the key{extra}. Check that it was copied whole and is still active "
+                             "in your account.")
+
+
+def limited(service: str, detail: str = "") -> KeyCheck:
+    """The key is accepted but its quota is used up (for ``judge``)."""
+    extra = f" ({detail})" if detail else ""
+    return KeyCheck(LIMITED, f"{service} accepted the key, but its request limit is used up for now{extra}.")
+
+
+def opt(module, name: str) -> str:
+    """One of the module's options as a stripped string ("" when unset)."""
+    return str(module.opts.get(name) or "").strip()
+
+
+def no_key(detail: str) -> KeyCheck:
+    """Part of what the test needs is missing (a second field such as an account e-mail)."""
+    return KeyCheck(NO_KEY, detail)
+
+
+_ORDER = (REFUSED, LIMITED, ERROR, UNREACHABLE, NO_KEY, NO_TEST, OK)
+
+
+def combine(checks: list) -> KeyCheck:
+    """One result for a module with several keys: each key that is entered is tested; the worst result wins and
+    every message is kept."""
+    checks = [c for c in checks if c is not None]
+    if not checks:
+        return KeyCheck(NO_KEY, "No API key is entered for this module.")
+    worst = min(checks, key=lambda c: _ORDER.index(c.status) if c.status in _ORDER else 0)
+    return KeyCheck(worst.status, " ".join(c.message for c in checks))
+
+
+def _text(value) -> str:
+    if isinstance(value, dict):
+        return str(value.get("info") or value.get("message") or value.get("type") or value.get("code") or value)
+    return str(value)
+
+
+def classify(service: str, text: str) -> KeyCheck:
+    """Sort an error message from a service into refused / limited / error by its wording."""
+    low = text.lower()
+    if any(w in low for w in ("limit", "quota", "credit", "too many", "exceeded", "throttl", "balance")):
+        return limited(service, text[:160])
+    if any(w in low for w in ("key", "token", "auth", "unauthori", "forbidden", "credential", "invalid user",
+                              "access denied", "not allowed", "permission")):
+        return refused(service, text[:160])
+    return KeyCheck(ERROR, f"{service} answered with an error: {text[:200]}")
+
+
+def error_field_judge(service: str, field: str = "error", ok_values: tuple = ()):
+    """A ``judge`` for services that put an error in a 200 answer: ``{field: ...}`` that is present and true."""
+    def judge(body):
+        if isinstance(body, dict):
+            value = body.get(field)
+            if value and value not in ok_values and str(value).lower() not in ("false", "0", "none"):
+                return classify(service, _text(value) if not isinstance(value, bool) else
+                                _text(body.get("message") or body.get("errmsg") or body))
+        elif isinstance(body, str) and body.strip()[:200].lower().startswith(("error", "invalid", "!")):
+            return classify(service, body.strip()[:200])
+        return None
+    return judge
+
+
+def apilayer_judge(service: str):
+    """APILayer services (ipstack, ipapi, numverify, aviationstack): ``{"success": false, "error": {...}}``."""
+    def judge(body):
+        if not isinstance(body, dict) or not body.get("error"):
+            return None
+        err = body["error"]
+        kind = str(err.get("type") or err.get("code") or "") if isinstance(err, dict) else str(err)
+        text = _text(err)
+        if kind in ("invalid_access_key", "missing_access_key", "inactive_user", "101", "102"):
+            return refused(service, text)
+        if "limit" in kind or kind in ("104", "106"):
+            return limited(service, text)
+        return KeyCheck(ERROR, f"{service} answered with an error: {text[:200]}")
+    return judge
+
+
+def etherscan_judge(service: str):
+    """Etherscan-family explorers: ``{"status": "0", "message": "NOTOK", "result": "Invalid API Key"}``."""
+    def judge(body):
+        if not isinstance(body, dict) or str(body.get("status")) != "0":
+            return None
+        text = str(body.get("result") or body.get("message") or "")
+        if "no transactions" in text.lower() or "no transactions" in str(body.get("message", "")).lower():
+            return None
+        return classify(service, text)
+    return judge
 
 
 def _scrub(text: str, secrets: list[str]) -> str:

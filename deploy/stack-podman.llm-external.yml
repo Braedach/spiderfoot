@@ -16,7 +16,7 @@
 # above llm-net in stack-podman.yml for the exact bug. A literal boolean,
 # which this file has, does not hit it.
 #
-# Dockhand-managed deployments (baden): Dockhand stores one compose file per
+# Dockhand-managed deployments: Dockhand stores one compose file per
 # stack, not a base + override pair, so there the override is merged by hand
 # into the single deployed copy instead of passed as a second -f.
 

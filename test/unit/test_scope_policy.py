@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-"""Tests for the scope policy (docs/scope-guard-design.md): per search case, the dispatch gate, the egress check and
+"""Tests for the scope policy (docs/design/scope-guard.md): per search case, the dispatch gate, the egress check and
 the consistency of the module classes. Synthetic data only: documentation addresses (RFC 5737) and example names."""
 
 import uuid

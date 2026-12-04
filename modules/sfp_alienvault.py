@@ -23,6 +23,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_alienvault(SpiderFootAsyncPlugin):
@@ -113,6 +114,11 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
         self.cohostcount = 0
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no quota used)."""
+        return http_check(self, "https://otx.alienvault.com/api/v1/user/me",
+                          headers={"X-OTX-API-KEY": opt(self, "api_key")}, service="AlienVault OTX")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

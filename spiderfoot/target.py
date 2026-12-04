@@ -155,8 +155,8 @@ class SpiderFootTarget():
         scanning a shared edge IP means probing someone else's traffic
         on it too, not just the target's.
 
-        Found live 2026-11-13: a braedach.com domain scan treated a
-        shared Fastly IP as fully in-scope purely because www.braedach.com
+        Found live 2026-11-13: a example.net domain scan treated a
+        shared Fastly IP as fully in-scope purely because www.example.net
         resolves there, and active tools then scanned micahflee.com's
         traffic on that same shared edge.
 
@@ -390,6 +390,15 @@ class SpiderFootTarget():
                     return False
 
             return False
+
+        # A network (CIDR) inside a netblock target, the target's own range included. Before this, an internal scan's
+        # own range did not match its target, so the scope gate dropped it for every invasive module and nmap never
+        # scanned it (rc.61 to rc.66: an internal scan stopped at 2 events).
+        if "/" in value and self.targetType in ["NETBLOCK_OWNER", "NETBLOCKV6_OWNER"]:
+            try:
+                return netaddr.IPNetwork(value) in netaddr.IPNetwork(self.targetValue)
+            except (netaddr.AddrFormatError, ValueError, TypeError):
+                return False
 
         # For everything else, check if the value is within or equal to target names
         for name in self.getNames():

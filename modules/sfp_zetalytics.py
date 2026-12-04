@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_zetalytics(SpiderFootAsyncPlugin):
@@ -60,6 +61,13 @@ class sfp_zetalytics(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one hostname lookup of example.com (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"{self.BASE_URL}/hostname/?" + urlencode({"q": "example.com", "token": opt(self, "api_key")}),
+                          service="Zetalytics", spends_quota=True, judge=error_field_judge("Zetalytics"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

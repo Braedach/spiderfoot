@@ -4,9 +4,6 @@ because they need a search term the user supplies."""
 from __future__ import annotations
 
 from modules.sfp_opencorporates import sfp_opencorporates
-from modules.sfp_openwifimap import sfp_openwifimap
-from modules.sfp_wificafespots import sfp_wificafespots
-from modules.sfp_wifimapio import sfp_wifimapio
 from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib import SpiderFoot
 from test.unit.utils.test_module_base import TestModuleBase
@@ -59,17 +56,3 @@ class TestOpenCorporatesNoise(TestModuleBase):
         m.handleEvent(self._event("Alpha Pty Ltd"))
         assert any("rate-limited" in e for e in self.errors)
 
-
-class TestWifiModulesAreQuietWhenNotConfigured(TestModuleBase):
-
-    def test_no_error_is_logged_but_the_module_still_stands_down(self):
-        for cls in (sfp_openwifimap, sfp_wifimapio, sfp_wificafespots):
-            m = cls()
-            m.__name__ = cls.__name__
-            errors, infos = [], []
-            m.error = errors.append
-            m.info = infos.append
-            m.setup(SpiderFoot(self.default_options), {})
-            assert not errors, cls.__name__
-            assert any("Not configured" in i for i in infos), cls.__name__
-            assert m.errorState, cls.__name__

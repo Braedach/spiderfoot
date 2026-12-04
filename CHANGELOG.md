@@ -9,6 +9,80 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Every Dockerfile is in `deploy/docker/`: `Dockerfile.api`, `Dockerfile.scanner` and `docker-entrypoint.sh` moved from upstream's `docker/`. publish.sh, the CI workflows, `deploy/README.md` and `deploy/REFERENCE.md` follow.
 - `test/unit/test_docker_security.py` checked upstream's Dockerfiles and `frontend/Dockerfile`, which are not the ones built. It now checks `deploy/docker/` and the frontend's real `nginx.conf` (security headers, server_tokens), and checks for what the fork does (pip removed from the runtime image, hash-locked dependencies) instead of upstream's pinned pip.
 
+## Unreleased (next release candidate): workspace reports over time
+
+- **The workspace AI report reads one scan per target.** With the same targets scanned again (an email address, a phone
+  number and a name every month), it reported every run side by side and judged every scan's scope against the
+  workspace's name. It now reports on the newest finished scan of each target, each against its own target; lists the
+  identifiers and findings that more than one target's scan found, once, with the targets that found them; and compares
+  each target with its previous finished scan: new, no longer found, unchanged, and a note when the two scans ran
+  different modules. Older scans are used only for that comparison.
+- The workspace report runs as a background job with its steps shown, like a scan's AI report (it used one long request).
+- **Workspace basics fixed.** The workspace table is created with the database schema. Linking a scan that does not exist
+  answered "already linked" (so did every other failure); it now answers 404. A name scan could not be added (its stored
+  target has no quote marks, so it had no type). A scan is listed in a workspace once.
+- `SF_TEST_POSTGRES=1 scripts/run-tests.sh ...` runs the tests that need PostgreSQL against a throwaway database.
+- A test still expected 280 modules after the removals; the floor is now 260, like the other module-count test.
+
+## Unreleased (next release candidate): BNB, TRON and Mastodon rebuilt
+
+Three of the modules removed as stubs come back as working modules, on keyless public APIs:
+
+- **`sfp_bnb`: BNB Smart Chain.** Each 0x address found in the scan (by `sfp_ethereum`) is checked on BNB Smart Chain through BNB Chain's public node: balance, transactions sent, wallet or contract. Unused addresses are skipped unless `report_unused` is on. (Etherscan's API covers BNB Chain only on paid plans, so it is not used.)
+- **`sfp_tron`: TRON.** Finds TRON addresses in scraped pages, checking each one's Base58Check checksum so look-alike words are not reported, and looks each up on TronGrid: balance, when it was created, TRC-20 tokens held.
+- **`sfp_mastodon`: Mastodon.** Each username found in the scan is looked up on a list of servers (`servers`, seven large ones by default). An account is reported only on its own server, not where another server keeps a cached copy. As with any username check, a match may be someone else with the same name.
+
+Reddit stays removed: Reddit now refuses requests that are not signed in, and `sfp_accounts` already checks for Reddit accounts.
+
+## Unreleased (next release candidate): retired services removed or moved
+
+- **Etherscan and Arbitrum moved to Etherscan API V2.** Etherscan retired its old API (and the separate Arbiscan API) in 2025; both modules, and the Etherscan part of Advanced Blockchain Analytics, were asking an address that now only answers "deprecated". They use `api.etherscan.io/v2` with the chain's ID (1 for Ethereum, 42161 for Arbitrum One). One Etherscan key works for both: an Arbiscan key no longer does, so the Arbitrum module's key must be an Etherscan key.
+- **Bing removed.** Microsoft retired the Bing Search APIs in August 2025. `sfp_bingsearch` and `sfp_bingsharedip` are removed, and Social Profiles searches with Google only (Bing was its default, so it found nothing unless switched to Google); its `method`, `count` and `bing_api_key` options are gone. The Bing search helpers in the core library are removed.
+- **`sfp_criminalip` removed.** It was built from another service's template and called addresses Criminal IP does not have, so it never found anything. Shodan, Censys, GreyNoise, ONYPHE and others in the same profiles cover the same ground.
+- 265 modules remain. A saved key for a removed module stays in the database unused.
+
+## Unreleased (next release candidate): every API key can be tested
+
+- **Test key works for every module that takes a key** (101 more modules; it was 7). Where the service has an account or status endpoint, the test uses it and costs nothing; otherwise it makes one lookup of a fixed, harmless value (8.8.8.8, example.com) and says it used one request of the quota. Modules with several keys (AbstractAPI, bug bounty platforms, blockchain explorers, Social Profiles) test each key that is entered and show every result.
+- Services that report a bad key inside a normal answer (APILayer's ipstack/ipapi/numverify/AviationStack, Etherscan-type explorers, abuse.ch, Google Maps, WhatCMS, Whoxy and others) are read properly, so a refused key or a used-up quota is no longer shown as "accepted".
+- Two modules cannot be tested and say why: Telegram (its ID and hash are only checked when an account signs in) and TikTok (the module does not use its keys).
+- `sfp_archiveorg` no longer counts as a module that needs a key: its "password pages" switch was mistaken for a password.
+
+## Unreleased (next release candidate): modules that did nothing or invented results are removed
+
+- **Removed three modules that invented results.** `sfp_wechat`, `sfp_douyin` and `sfp_xiaohongshu` never contacted their service: given a list of accounts, they reported made-up messages and videos ("Test message 1 from ...") as findings. A scan with those options set showed fiction as intelligence.
+- **Removed fifteen modules that did nothing.** `sfp_bnb`, `sfp_tron`, `sfp_instagram`, `sfp_mastodon`, `sfp_matrix`, `sfp_mattermost`, `sfp_reddit`, `sfp_rocketchat`, `sfp_whatsapp`, `sfp_unwiredlabs`, `sfp_openwifimap`, `sfp_rubika`, `sfp_soroush`, `sfp_wificafespots` and `sfp_wifimapio` made no request and produced nothing, yet most asked for an API key and were counted on the Modules page as "needs a key".
+- **`sfp_ethereum` works again.** The original module found Ethereum addresses in web pages; a later rewrite turned it into a stub that asked for an API key and found nothing, so `sfp_etherscan` never had an address to look up. The extractor is restored (no key needed): each address is reported once per scan, transaction hashes and the zero address are ignored.
+- 268 modules remain. A saved key for a removed module stays in the database unused; nothing else changes.
+
+## Unreleased (next release candidate): quieter worker and AI logs, warnings in the scan log
+
+- **"Cannot publish: event bus not running" is gone.** A Celery worker registers an in-process event bus but never connects it (nothing in the worker listens), and the scan's start and finish events were sent there anyway, logging a warning twice per scan. They are now sent only to a connected bus.
+- **No more "Unverified HTTPS request" warnings.** Modules fetch target sites with certificate checks off on purpose (a site with a bad certificate must still be read; the certificate problem is reported separately), and urllib3 warned on every such request: about 3,500 lines in one web app scan.
+- **Warnings reach the scan's log.** Modules now have `self.warning()`, kept in the scan's log as WARNING (the Log tab already shows it). Errors from the shared network helpers (`fetch_url`, the DNS lookups, storing an event, a module's `finish()`) now carry the scan ID, so they appear in the scan's log rather than only in the worker's.
+- **sf-agents runs as the image user (1000:1000)** like sf-api and the workers. As root with all capabilities dropped it could not read the model cache files the other services write, and logged "Ignoring corrupted tree cache file ... Permission denied" on start. Takes effect when the stack is redeployed.
+- **The local embedding model gets an explicit thread count** (`SF_EMBEDDING_THREADS`, else the CPUs the container may use, at most 4). Left unset, onnxruntime pinned threads to CPUs the container does not have and logged "pthread_setaffinity_np failed".
+
+## Unreleased (next release candidate): two-factor authentication
+
+- **Two-factor sign-in (TOTP).** On the new **Account** page a user turns on a second step at sign-in: scan the QR code with any authenticator app (Aegis, Google or Microsoft Authenticator, 1Password, Bitwarden ...), confirm with a code, and save the ten one-time recovery codes shown once. Sign-in then asks for the six-digit code after the password; a recovery code works in its place, once.
+- The secret is stored encrypted (derived from `SF_JWT_SECRET_KEY`, as the AI provider keys are); recovery codes only as hashes. A code is never accepted twice, one 30-second step of phone clock drift is allowed, and wrong codes count towards the account lockout (5, then 30 minutes), so restarting the sign-in gives no extra guesses. The second step expires after 5 minutes.
+- Turning it off, or making new recovery codes, needs the password and a current code. An administrator can reset it on the **Users** page for someone who lost both phone and codes.
+- Local accounts only: LDAP and single sign-on use the provider's own second factor; access tokens for the REST API are not affected.
+- New dependency `segno` 1.6.6 (pure Python, no dependencies) draws the QR code.
+
+## Unreleased (next release candidate): roles enforced, secrets never returned
+
+- **Roles are enforced.** `SF_RBAC_ENFORCE` defaulted to true in the auth settings but to false where permissions are checked, so a stack that never set it (the shipped stack files did not) checked no permission at all: any signed-in user, a viewer included, could create users, change every setting and read every key. Roles are now enforced unless `SF_RBAC_ENFORCE=false`.
+- **The configuration routes need a role.** Reading the configuration needs `config:read` (analyst and above); changing it, the Settings export, the platform API keys and stored credentials need `config:write` (administrators). Testing a module key and switching modules on or off need `config:write`.
+- **No API response contains a saved secret.** `GET /api/config`, the Settings export, `/api/config/diff`, `/api/config/sources`, `/api/config/environment`, `/api/module-config/{name}` and `/api/data/modules` returned module API keys, the database password and the AI provider key in plain text. Each secret is now shown as `********`; a save, import or key test that sends `********` back keeps the saved value. The Modules page and Settings show a saved key as "Saved (hidden)".
+- A test calls every GET route of the API (about 480) with a canary planted in every kind of secret and fails if any response contains it.
+
+## Unreleased (rc.67)
+
+- sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.
+- Internal scans: the scan's own range (for example `10.20.30.0/24`) never reached nmap, so an internal scan stopped at 2 events (rc.61 to rc.66). The scope gate in front of invasive modules asks `SpiderFootTarget.matches()`, which knew an address inside a netblock target but not the target's own range. A range inside a netblock target now matches; a wider or different range still does not. nmap then scans the range and reports each live host as an IP address for the other modules.
+
 ## Unreleased (rc.66)
 
 - DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.
@@ -21,7 +95,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)
 
-- **New service sf-dns** ([docs/dns.md](docs/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
+- **New service sf-dns** ([docs/design/dns.md](docs/design/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
 - System Health: sf-dns is a core service (sf-api checks it at the workers' fixed address, so it joins `spiderfoot-dns-net`). A core service that is down or degraded now opens a "Needs attention" box at the top of the panel with what to do; problems are listed first and core services are marked.
 - The DNS server setting accepts `tls://ADDRESS#NAME` and `https://` (DNS over HTTPS) as well as an address.
 - Scope guard: for a public target, a name only this network knows (the public DNS has no address for it) is refused, whatever its address, IPv6 included.
@@ -83,7 +157,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Workspace "Launch Scan" claimed to start scans and started none.** The page sent an empty module list, and the server answered "Multi-target scan started for N targets" without starting anything. The server now answers that launching scans from a workspace is not available yet, the button is off, and the Workspaces page says the feature is under review. Creating workspaces, adding targets and adding finished scans are unchanged.
 
 ### Documentation
-- `docs/workspaces.md`: what a workspace is, four examples of use, what does not work yet, and the plan to rebuild it (launching scans the New Scan way, a workspace report, the inside-and-outside comparison, scans over time).
+- `docs/design/workspaces.md`: what a workspace is, four examples of use, what does not work yet, and the plan to rebuild it (launching scans the New Scan way, a workspace report, the inside-and-outside comparison, scans over time).
 
 ## Unreleased (rc.61: profile audit)
 
@@ -239,7 +313,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - **New module `sfp_cve_by_version`: known CVEs for the software versions a scan finds or is told about.** A banner such as `nginx/1.18.0` or a technology string such as `jQuery 3.4.1` is looked up in the NVD, open-source packages can be looked up in OSV, and a project's own published GitHub security advisories can be read (`github:owner/repo`; many projects publish there before NVD or OSV list anything). Advisory version ranges are matched in code, so a fixed version is never reported. The database does the version matching; a language model is not used for it. Findings are CVE events with the score, a "known to be exploited" mark from CISA's list when NVD carries one, the fixed-in version when OSV gives it, and a note that a listed version does not prove the flaw is exploitable here (fixes are often backported, and some need a setting). Highest score first, 25 per version by default.
-- **Declared software.** Some applications hide their version from outsiders (grimmory answers 401 on every version endpoint without a login). The `declared_software` option takes one line per application, `host | product | version | vendor | purl`, so the scan can still check it. It is in the Web Application Test profile. An optional free NVD API key raises the NVD rate limit from 5 to 50 requests per 30 seconds.
+- **Declared software.** Some applications hide their version from outsiders (one test app answers 401 on every version endpoint without a login). The `declared_software` option takes one line per application, `host | product | version | vendor | purl`, so the scan can still check it. It is in the Web Application Test profile. An optional free NVD API key raises the NVD rate limit from 5 to 50 requests per 30 seconds.
 
 ### Fixed
 - **nikto tested only the first 20 web servers a scan found.** The limit (`max_targets` 20) was a count, so on a scan with 80+ servers the servers found last were silently skipped, and which 20 got tested depended on the order events arrived, so two scans of the same domain tested different servers (a rescan lost 24 nikto findings and gained 32 others for that reason). Saved global settings on the test host also held `max_targets=20`, so changing the default would not have helped. The limit is now off (0 = every server), nikto's time is bounded by a per-scan budget (`total_budget`, 7200 s) instead of a count, the Full Footprint, Tools Only, Web Application Test and IP Address profiles pin these values so a saved setting cannot override them, and any server not tested is named in the scan log (once when the first is skipped, and a full list when the scan ends).
@@ -252,7 +326,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **sqlmap reports unconfirmed leads.** On demo.testfire.net sqlmap's quick heuristic flagged the login form's `uid` and `passw` fields as "might be SQL injectable (possible DBMS: Apache Derby)", but its safe detection tests (risk 1) could not confirm an injection, so nothing was reported and the lead was lost. Such parameters are now reported as a general finding, "Possible SQL injection (unconfirmed)", with the parameter, the page and the likely database, so the pentester knows where to look by hand. A confirmed injection is still a critical finding and a parameter is never reported both ways. Risk stays at 1; nothing is extracted.
 
 ### Fixed
-- **arjun reported a parameter that does not exist.** On grimmory (a single-page app that answers every path with its front page) arjun reported the same parameter, `GLOBALS`, on 23 different paths. `GLOBALS` (a PHP superglobal name in arjun's wordlist) is never reported, and a parameter set that arjun reports for 3 or more paths of one host is treated as a catch-all answer and dropped after the first two.
+- **arjun reported a parameter that does not exist.** On a single-page app test target (one that answers every path with its front page) arjun reported the same parameter, `GLOBALS`, on 23 different paths. `GLOBALS` (a PHP superglobal name in arjun's wordlist) is never reported, and a parameter set that arjun reports for 3 or more paths of one host is treated as a catch-all answer and dropped after the first two.
 
 ## Unreleased (rc.48: fixes found by testing rc.47)
 
@@ -263,8 +337,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased (rc.47: all fixes since rc.45; rc.46 was tagged but failed its scan gate and was never published)
 
 ### Added
-- **katana: headless pass for single-page apps.** After a normal crawl of a host front page, if the result is scripts but almost no pages, katana runs once more in headless-browser mode with XHR capture (`-headless -no-sandbox -xhr`, depth 2) and reports the API calls the app makes. Found by running it by hand on grimmory: the normal crawl saw only the JavaScript bundles; the headless pass found `/api/v1/public-settings` and `/api/v1/setup/status`. New options `spa_headless` (on), `spa_max_runs` (10), `spa_timeout` (240 s).
-- **katana: every host gets a crawl.** The cap of 25 starting URLs was spent on blog pages of one host, so grimmory.baden was never crawled in the rc.45 scan. A host not crawled yet now always gets one crawl, with its own limit (`max_host_seeds`, 60).
+- **katana: headless pass for single-page apps.** After a normal crawl of a host front page, if the result is scripts but almost no pages, katana runs once more in headless-browser mode with XHR capture (`-headless -no-sandbox -xhr`, depth 2) and reports the API calls the app makes. Found by running it by hand on a single-page app: the normal crawl saw only the JavaScript bundles; the headless pass found `/api/v1/public-settings` and `/api/v1/setup/status`. New options `spa_headless` (on), `spa_max_runs` (10), `spa_timeout` (240 s).
+- **katana: every host gets a crawl.** The cap of 25 starting URLs was spent on blog pages of one host, so one test host was never crawled in the rc.45 scan. A host not crawled yet now always gets one crawl, with its own limit (`max_host_seeds`, 60).
 - **sqlmap now tests forms, including POST.** For every `URL_FORM` page the module also runs sqlmap's `--forms` mode, which finds the page's forms, their method and their fields itself, so login, search and feedback forms are tested as well as links with query parameters. Findings name the form's own URL and the parameter place (POST or GET). Still detection only: risk 1, no stacked queries, nothing extracted. New option `test_forms` (default on). A `--forms` run counts as one target against `max_targets`.
 
 ### Fixed
@@ -484,7 +558,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 
 ## [6.1.0] — 2026-06-02
 
-A hardening and test-maturity release. A multi-pass audit (see `AUDIT.md`) raised
+A hardening and test-maturity release. A multi-pass audit (the audit notes are in the git history) raised
 the safety net and used it to surface and fix latent defects across the API,
 core engine, and persistence layers. No breaking changes — see
 [`UPGRADING.md`](UPGRADING.md) for the in-place adoption guide and the
@@ -553,7 +627,7 @@ expect.
 - **CI**: Codecov coverage upload on every test run.
 
 ### Fixed
-- Codebase audit & alignment pass (see `AUDIT.md`): corrected broken internal imports (`spiderfoot.correlations` → `spiderfoot.correlation`, `sflib` scanner import), removed a tautological SQL clause, made non-security `hashlib.md5` calls FIPS-safe, switched async handlers to `asyncio.get_running_loop()`, fixed a case-inverted GTM analytics filter, added a missing HTTP timeout in `sfp_zoomeye`, closed a leaked file handle in `sfp_tool_cmseek`, and removed an unused `pickle` import.
+- Codebase audit & alignment pass (the audit notes are in the git history): corrected broken internal imports (`spiderfoot.correlations` → `spiderfoot.correlation`, `sflib` scanner import), removed a tautological SQL clause, made non-security `hashlib.md5` calls FIPS-safe, switched async handlers to `asyncio.get_running_loop()`, fixed a case-inverted GTM analytics filter, added a missing HTTP timeout in `sfp_zoomeye`, closed a leaked file handle in `sfp_tool_cmseek`, and removed an unused `pickle` import.
 - Documentation alignment: removed stale `sfwebui.py` / port `:5001` references, corrected repository URLs and version strings, and fixed the malformed README header image.
 
 ## [6.0.0] — 2026-02-21

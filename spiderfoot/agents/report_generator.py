@@ -408,46 +408,109 @@ def _subject_links_text(dbh, scan_ids: List[str], target: str) -> str:
         return ""
 
 
+def _scan_digest(dbh, sid: str, target: str, budget: int, label: str = "") -> tuple:
+    """(text, appendix, summary) of one scan's digest, judged against ``target`` (that scan's own target)."""
+    from spiderfoot import SpiderFootHelpers
+    from spiderfoot.agents.report_digest import build_digest, render_appendix, render_digest
+
+    rows = dbh.scanResultEvent(sid) or []
+    logs = [r for r in (dbh.scanLogs(sid, limit=20000) or []) if len(r) > 2 and str(r[2]).upper() in ("ERROR", "WARNING")]
+    ttype = SpiderFootHelpers.targetTypeFromString(target) or SpiderFootHelpers.targetTypeFromString(
+        f'"{str(target).strip(chr(34))}"') or ""
+    try:                                    # what the owner told the scan about the subject (optional)
+        cfg = dbh.scanConfigGet(sid) or {}
+        context = {k: str(cfg.get(f"_subject_{k}") or "").strip() for k in ("country", "region")}
+    except Exception:
+        context = {}
+    d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context)
+    return (label + render_digest(d, max_chars=budget), render_appendix(d),
+            {k: d[k] for k in ("target", "target_type", "total_events", "accounting")})
+
+
+def _scan_record(dbh, sid: str) -> dict | None:
+    """The scan's own target, status and times, or None when they cannot be read."""
+    try:
+        row = dbh.scanInstanceGet(sid)
+    except Exception as e:
+        logger.debug("Scan record %s unavailable: %s", sid, e)
+        return None
+    if row and isinstance(row, list) and row and isinstance(row[0], (list, tuple)):
+        row = row[0]
+    if not row:
+        return None
+    row = tuple(row)
+    # (guid, name, seed_target, created, started, ended, status, result_count); times in seconds
+    return {"scan_id": sid, "target": str(row[2] or ""), "started": row[4] or 0, "ended": row[5] or 0,
+            "status": str(row[6] or "")}
+
+
+def _workspace_digest(dbh, scan_ids: List[str], name: str, budget: int) -> dict:
+    """The digest of a report over several scans: one scan per target (the newest finished), what the targets share,
+    and what changed since each target's previous scan. See spiderfoot/agents/workspace_digest.py."""
+    from spiderfoot import SpiderFootHelpers
+    from spiderfoot.agents import workspace_digest as wd
+
+    records = [r for r in (_scan_record(dbh, sid) for sid in dict.fromkeys(scan_ids)) if r]
+    selection = wd.select_scans(records)
+    per_target, diffs = [], {}
+    for t in selection["targets"]:
+        sid = t["current"]["scan_id"]
+        rows = dbh.scanResultEvent(sid) or []
+        ttype = SpiderFootHelpers.targetTypeFromString(t["target"]) or SpiderFootHelpers.targetTypeFromString(
+            f'"{t["target"].strip(chr(34))}"') or ""
+        per_target.append({"scan_id": sid, "target": t["target"], "target_type": ttype, "rows": rows})
+        if t["previous"]:
+            psid = t["previous"]["scan_id"]
+            diffs[sid] = wd.diff_scans(rows, dbh.scanResultEvent(psid) or [],
+                                       dbh.scanConfigGet(sid) or {}, dbh.scanConfigGet(psid) or {})
+    header = wd.render_workspace(name, selection, diffs, wd.link_targets(per_target), wd.shared_findings(per_target))
+    texts, appendices, digests = [header], [], []
+    share = max(20000, (budget - len(header)) // max(1, len(per_target)))
+    for t in selection["targets"]:
+        sid = t["current"]["scan_id"]
+        label = f"══ TARGET {t['target']} (scan {sid}) ══\n"
+        text, appendix, summary = _scan_digest(dbh, sid, t["target"], share, label)
+        texts.append(text)
+        appendices.append(f"── {t['target']} (scan {sid}) ──\n" + appendix)
+        digests.append(summary)
+    return {"text": "\n\n".join(texts), "appendix": "\n\n".join(appendices), "digests": digests,
+            "scan_ids": [t["current"]["scan_id"] for t in selection["targets"]]}
+
+
 def _load_digest(scan_ids: List[str], target: str) -> dict:
     """Build the scan digest (and the appendix) from every event in the database. Never raises: on any failure the
     report is still written from the vector context alone, as before.
 
-    Returns ``{"text": str, "appendix": str, "digests": list}``.
+    With several scans (a workspace report) only the newest finished scan of each target is reported on, each judged
+    against its own target; ``target`` is then the workspace's name. ``scan_ids`` in the result are the scans the
+    digest covers.
+
+    Returns ``{"text": str, "appendix": str, "digests": list, "scan_ids": list}``.
     """
-    empty: dict = {"text": "", "appendix": "", "digests": []}
+    empty: dict = {"text": "", "appendix": "", "digests": [], "scan_ids": list(scan_ids)}
     try:
-        from spiderfoot import SpiderFootHelpers
         from spiderfoot.db import SpiderFootDb
-        from spiderfoot.agents.report_digest import DEFAULT_BUDGET_CHARS, build_digest, render_appendix, render_digest
+        from spiderfoot.agents.report_digest import DEFAULT_BUDGET_CHARS
 
         dsn = os.environ.get("SF_POSTGRES_DSN")
         if not dsn or not scan_ids:
             return empty
         budget = int(os.environ.get("SF_REPORT_DIGEST_MAX_CHARS", str(DEFAULT_BUDGET_CHARS)))
         dbh = SpiderFootDb({"__database": dsn, "__dbtype": "postgresql"})
-        texts, appendices, digests = [], [], []
         try:
-            for sid in scan_ids:
-                rows = dbh.scanResultEvent(sid) or []
-                logs = [r for r in (dbh.scanLogs(sid, limit=20000) or []) if len(r) > 2 and str(r[2]).upper() in ("ERROR", "WARNING")]
-                ttype = SpiderFootHelpers.targetTypeFromString(target) or ""
-                context = {}
-                try:                                # what the owner told the scan about the subject (optional)
-                    cfg = dbh.scanConfigGet(sid) or {}
-                    context = {k: str(cfg.get(f"_subject_{k}") or "").strip() for k in ("country", "region")}
-                except Exception:
-                    context = {}
-                d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context)
-                label = f"[scan {sid}]\n" if len(scan_ids) > 1 else ""
-                texts.append(label + render_digest(d, max_chars=budget // max(1, len(scan_ids))))
-                appendices.append(render_appendix(d))
-                digests.append({k: d[k] for k in ("target", "target_type", "total_events", "accounting")})
-            linked = _subject_links_text(dbh, scan_ids, target)
+            if len(set(scan_ids)) > 1:
+                return _workspace_digest(dbh, scan_ids, target, budget)
+            sid = scan_ids[0]
+            record = _scan_record(dbh, sid)
+            own = record["target"] if record and record["target"] else target   # a workspace's name is not a target
+            text, appendix, summary = _scan_digest(dbh, sid, own, budget)
+            texts = [text]
+            linked = _subject_links_text(dbh, scan_ids, own)
             if linked:
                 texts.append(linked)
         finally:
             dbh.close()
-        return {"text": "\n\n".join(texts), "appendix": "\n\n".join(appendices), "digests": digests}
+        return {"text": "\n\n".join(texts), "appendix": appendix, "digests": [summary], "scan_ids": [sid]}
     except Exception as e:
         logger.warning("Scan digest unavailable, using the vector context alone: %s", e)
         return empty
@@ -821,6 +884,8 @@ class ReportGeneratorAgent(BaseAgent):
         digest = _load_digest(scan_ids, target)
         _phase(event, "context")
         digest_section = digest["text"]
+        if digest_section and digest.get("scan_ids"):
+            scan_ids = digest["scan_ids"]         # a workspace report covers the newest scan of each target only
 
         # ── Retrieve rich context from Qdrant (indexing the scan first only when there is no digest to rely on) ──
         qdrant_ctx = _get_qdrant_context(scan_ids, target, backfill=_backfill_wanted(bool(digest_section)))

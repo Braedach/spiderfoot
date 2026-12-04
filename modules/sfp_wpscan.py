@@ -21,6 +21,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_wpscan(SpiderFootAsyncPlugin):
@@ -72,6 +73,11 @@ class sfp_wpscan(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the status endpoint (no daily requests used)."""
+        return http_check(self, "https://wpscan.com/api/v3/status", headers={"Authorization": f"Token token={opt(self, 'api_key')}"},
+                          service="WPScan")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

@@ -1,0 +1,82 @@
+# Results and the AI report
+
+## The scan page
+
+A scan's page has these tabs:
+
+| Tab | What it shows |
+|---|---|
+| **Summary** | counts by type of finding, and what is still running |
+| **Browse** | every finding, by type, with the module that found it and where it came from |
+| **Correlations** | findings that the correlation rules link together, highest risk first |
+| **Graph**, **GeoMap** | how findings connect, and where addresses are |
+| **AI Report** | the AI-written report (below) |
+| **IaC** | Terraform, Ansible or Docker Compose drafts that rebuild what was found, with a check of each draft (for test labs; not tested in this project) |
+| **Scan Settings** | the target, modules and options the scan ran with (keys masked) |
+| **Log** | what each module did, including what it **could not check**: a refused key, a used-up quota, a service that did not answer |
+
+Read the Log tab before trusting an empty result: "not checked" and "nothing found" are different things, and the log
+says which.
+
+**Export** saves a scan's findings as CSV, Excel, JSON, GEXF (for graph tools such as Gephi) or a STIX 2.1 bundle.
+
+Settings for all of this are in [`deploy/REFERENCE.md`](../../deploy/REFERENCE.md#ai-report-and-search-indexing).
+
+## The AI report
+
+Press **Generate AI Report** on a scan's AI Report tab. The report is written from the scan's own events and correlations in
+the database, so it works on any finished scan without rescanning.
+
+- It runs as a background job. The page shows the steps (reading the events, preparing the context, writing, formatting),
+  the time spent, and a clear message if it fails. You can leave the page; a refresh picks the job up again.
+- It reads a **digest** of the whole scan: exact counts for every event type and module, the target's own findings, related
+  context, correlations (highest risk first), what went wrong during the scan and what was not tested. When a type has more
+  than 200 findings, 200 are listed (confirmed first, spread across hosts) and the report says how many there were.
+- The digest is limited to 900,000 characters (`SF_REPORT_DIGEST_MAX_CHARS`); the account-confidence list may take at most a
+  fifth of it. What does not fit is counted in the report.
+- Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.
+- The report covers what the scan stored. A module that could not check something says so in the scan log, and the digest
+  includes "what was not tested", so the report should not claim that a source was consulted when it was not.
+
+## Reports over several scans
+
+A workspace's **AI Report** covers all its scans: the newest finished scan of each target, what the targets have in
+common, and what changed since each target's previous scan. See [Workspaces](../design/workspaces.md#the-workspace-report).
+
+## Choosing the AI provider
+
+The provider, its key and its model are set on the **AI Connections** page, never in the environment. Only one provider is
+active at a time and there is no automatic fallback to another.
+
+| Provider | Where the digest goes | Tested here |
+|---|---|---|
+| Anthropic | Anthropic's API (a third party) | **yes**, the provider used so far |
+| OpenAI, DeepSeek | the provider's API (a third party) | not yet |
+| Ollama | your own machine or network: nothing leaves | **not yet** (on the list) |
+| Mock | nowhere: canned text, for tests only | test only |
+
+Keys are stored encrypted with the deployment's `SF_JWT_SECRET_KEY`; if that secret changes, saved keys can no longer be
+read and must be entered again.
+
+**Usage limits.** A large scan produces a large digest, and a report can use a lot of a provider's quota or hit a usage cap.
+Ways to reduce it, in order: choose a smaller model for the provider; lower `SF_REPORT_DIGEST_MAX_CHARS`; or run Ollama
+locally, where there is no quota (the model's context size then limits how much of a big scan it can read). Comparing the
+providers on the same scan (time, tokens, quality) is planned.
+
+## Searching a scan
+
+Finished scans are indexed for search in the background by the AI service (`sf-agents`): one at a time, at low priority,
+for scans that finished in the last 14 days. Searching a scan that is not indexed yet (`POST /api/rag/search` with a
+`scan_id`) starts its indexing first and answers `202` with the progress; `GET /api/rag/index/{scan_id}` shows it too.
+
+- **The report does not depend on the index.** It is written from the digest. The index is only for search.
+- Embeddings are made locally (`fastembed`, a small model downloaded once into the shared cache folder; no key needed).
+  Nothing leaves the stack for indexing. Indexing and searching must use the same embedding model, so changing it means
+  re-indexing earlier scans.
+
+## Scan progress
+
+The scan page shows which modules are working now (with their own progress line where they have one, for example "55 of
+118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result. **The bar is
+not time remaining**: it is the share of modules that have produced a result, so it sits near its top while slow tools
+finish. There is no estimate of the time left; for an event-driven scan there is no honest one.

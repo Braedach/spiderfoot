@@ -9,9 +9,7 @@
 #     Builds this fork's 5 container images from an explicit release tag
 #     (never a floating branch) on a dedicated build host - never the host
 #     SpiderFoot ends up running on. Pushes them to GHCR and creates a
-#     matching GitHub Release on the fork. Modelled on ARTEX's
-#     deploy/publish.sh and Design-Reference s24.3; replaces the old
-#     untracked /root/build-spiderfoot.sh on davros.
+#     matching GitHub Release.
 #
 #     Images (flat names, linked to this repo by their OCI source label):
 #       ghcr.io/braedach/spiderfoot-base
@@ -43,9 +41,8 @@
 #       to one repository - it can read and write every repo the account can
 #       reach, private ones included. Use a token created only for this, kept
 #       only on the build host, and rotate it. See deploy/REFERENCE.md "Token
-#       scope". Read directly from /etc/davros/ghcr-token, the build host's one
-#       token file (root-only, chmod 600, OUTSIDE the repo; Design-Reference
-#       17.1, decision 59). Prompted for when that file is missing. When GitHub
+#       scope". Read from $GHCR_TOKEN_FILE (default
+#       /etc/spiderfoot/ghcr-token; root-only, chmod 600, OUTSIDE the repo). Prompted for when that file is missing. When GitHub
 #       rejects it, a replacement is prompted for and the file is overwritten
 #       only once the new token is accepted: it is NEVER deleted first, because
 #       every project on this host relies on it. Never pass it as an argument
@@ -66,8 +63,8 @@
 #     - active-scanner compiles Go and C tools from source: needs roughly
 #       30GB free disk and 6GB RAM, and a cache-cold build can run past 20
 #       minutes. Build cache is pruned before and after to stop it filling
-#       the disk (found the hard way on davros, 2026-08-06).
-#     - The 3 patches the old davros script applied at build time (nginx
+#       the disk (found the hard way, 2026-08-06).
+#     - The 3 patches an older build script applied at build time (nginx
 #       DNS resolver, nginx /api/agents/ timeout, frontend client timeout)
 #       are committed in the fork's source now. Nothing is patched here.
 #     - The 5 builds run here so labels, tags and :latest can be controlled.
@@ -116,9 +113,8 @@ case "$(realpath -m "$STATE_ROOT")/" in
     exit 1 ;;
 esac
 LOG_FILE="${STATE_ROOT}/publish.log"
-# The one Davros build token, shared by every project built on this host and referred to directly (no per-project
-# copy, no symlink). Root-only, outside every repo and Docker build context.
-GHCR_TOKEN_FILE="/etc/davros/ghcr-token"
+# The build token. Root-only, outside every repo and Docker build context. Override with GHCR_TOKEN_FILE.
+GHCR_TOKEN_FILE="${GHCR_TOKEN_FILE:-/etc/spiderfoot/ghcr-token}"
 STATE_FILE="${STATE_ROOT}/.publish-state"
 
 GHCR_REGISTRY="ghcr.io"
@@ -349,8 +345,7 @@ cd "$REPO_ROOT"
 for svc in "${SERVICES[@]}"; do build_service "$svc"; done
 
 # ---- verify what was built, at the lowest reliable layer --------------------
-# A new digest is not proof the right source went in (Design-Reference s24.3
-# item 7). Check the image's own revision label equals the commit being shipped.
+# A new digest is not proof the right source went in. Check the image's own revision label equals the commit being shipped.
 for svc in "${SERVICES[@]}"; do
   built_rev=$(docker image inspect "spiderfoot-${svc}:${TAG}" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
   if [[ "$built_rev" != "$SHA_FULL" ]]; then

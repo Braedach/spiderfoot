@@ -1,0 +1,36 @@
+# Documentation
+
+## Using it
+
+| | |
+|---|---|
+| [Install](guide/install.md) | a first install, step by step, then upgrading and backing up |
+| [Searches and profiles](guide/searches-and-profiles.md) | what each kind of search and profile runs |
+| [API keys](guide/api-keys.md) | adding and testing keys, which are worth having, how they are stored |
+| [Settings](guide/settings.md) | the Settings page, option by option |
+| [Accounts and sign-in](guide/accounts.md) | users and roles, two-factor sign-in, single sign-on, access tokens |
+| [Results and the AI report](guide/results.md) | the scan page, exports, the AI report and its providers, search |
+| [System health and troubleshooting](guide/troubleshooting.md) | is it healthy, common problems, which log to read |
+
+## How it works
+
+| | |
+|---|---|
+| [How a scan runs](design/scan-flow.md) | events, queues, the scope guard and the scan workers |
+| [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
+| [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
+| [Internal and external testing](design/internal-network-plan.md) | scanning your own network from inside and outside |
+| [Workspaces](design/workspaces.md) | grouping scans into one piece of work (under review) |
+
+## Running, building and contributing
+
+| | |
+|---|---|
+| [deploy/README.md](../deploy/README.md) | running the stack, building and publishing images |
+| [deploy/REFERENCE.md](../deploy/REFERENCE.md) | the deployment reference: memory, DNS, Tor, AI, supply chain |
+| [UPGRADING.md](../UPGRADING.md) | what to do when moving between builds |
+| [Building and releasing](development/building.md) | tags and the release flow |
+| [Testing](development/testing.md) | the test suites and their known gaps |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) · [SECURITY.md](../SECURITY.md) | contributing, and reporting a security problem |
+| [CHANGELOG.md](../CHANGELOG.md) | what each build changed |
+| [correlations/README.md](../correlations/README.md) | writing correlation rules |

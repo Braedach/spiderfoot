@@ -1,40 +1,40 @@
 # deploy/
 
-How this fork is built, released and run. Everything here is separate from upstream's files, so pulling upstream never
-conflicts. The long history and policy detail is in [`REFERENCE.md`](REFERENCE.md).
+How SpiderFoot is built, released and run. The detail (memory, DNS, Tor, AI, supply-chain policy) is in
+[`REFERENCE.md`](REFERENCE.md).
 
 ```
 deploy/
   publish.sh                    build the 5 images, scan them, push to GHCR, create the GitHub release (build host only)
   scan-gate.sh                  the Trivy + Grype gate publish.sh runs on every image
   stack-docker.yml              Docker Compose stack (development and general use)
-  stack-podman.yml              Podman stack (production here, run with podman-compose)
+  stack-podman.yml              Podman stack (production, run with podman-compose)
   stack-*.env.example           environment templates, names only, no secrets
   bootstrap-spiderfoot-env.sh   generates the real env file and its secrets, once per deployment
-  docker/                       fork-owned Dockerfiles (base, active-scanner, frontend)
+  docker/                       every Dockerfile (base, api, scanner, active-scanner, frontend) and the entrypoint
   requirements*.lock            hash-locked Python dependencies
 ```
 
-Both stacks run the same nine services: `sf-postgres`, `sf-redis`, `sf-qdrant`, `sf-api`, `sf-celery-worker`,
-`sf-celery-worker-active` (needs `COMPOSE_PROFILES=scan`), `sf-frontend-ui` (port 5001), `sf-agents` and `sf-tor`.
+Both stacks run the same ten services: `sf-postgres`, `sf-redis`, `sf-qdrant`, `sf-api`, `sf-celery-worker`,
+`sf-celery-worker-active` (needs `COMPOSE_PROFILES=scan`), `sf-dns`, `sf-frontend-ui` (port 5001), `sf-agents` and `sf-tor`.
 They only pull images; they never build.
 
 ## 1. Run it (pull published images)
 
-Needs Docker with the compose plugin, or Podman with `podman-compose`. A host with 16 GB of RAM (the services' memory limits add up to about 11 GB), at least 4 CPU cores and 30 GB of free disk. See the step-by-step guide in [`docs/FORK-NOTES.md`](../docs/FORK-NOTES.md#deploying-this-fork).
+Needs Docker with the compose plugin, or Podman with `podman-compose`. A host with 16 GB of RAM (the services' memory limits add up to about 11 GB), at least 4 CPU cores and 30 GB of free disk. The step-by-step guide is [Install](../docs/guide/install.md).
 
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git && cd spiderfoot
-git checkout v6.1.0-bd.1-rc.63                      # the stack file must come from the tag you deploy
+git checkout <tag>                                  # the stack file must come from the tag you deploy
 
 sudo mkdir -p /srv/spiderfoot/{postgres,redis,qdrant,embeddings-cache}
 sudo chown -R 1000:1000 /srv/spiderfoot/embeddings-cache
 ./deploy/bootstrap-spiderfoot-env.sh                # prints the secrets once: save them in a password manager
-sudo nano /srv/spiderfoot/stack-spiderfoot-env.env  # set SPIDERFOOT_TAG=v6.1.0-bd.1-rc.63 (required, no default)
+sudo nano /srv/spiderfoot/stack-spiderfoot-env.env  # set SPIDERFOOT_TAG=<tag> (required, no default)
 
 export COMPOSE_PROFILES=scan
 docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/stack-docker.yml up -d
-docker ps --format '{{.Names}} {{.Status}}'         # wait for nine containers marked healthy
+docker ps --format '{{.Names}} {{.Status}}'         # wait for ten containers marked healthy
 ```
 
 Open http://localhost:5001 and log in as `admin` with the password the script printed. Put a reverse proxy in front for
@@ -51,7 +51,7 @@ and the stack file runs it unchanged. Allow 30 GB of disk, 6 GB of RAM and 20 to
 compiles Go and C tools).
 
 ```bash
-TAG=v6.1.0-bd.1-rc.63
+TAG=v6.2.0-bd.1-rc.N
 R=ghcr.io/braedach/spiderfoot
 docker build -f deploy/docker/Dockerfile.base -t $R-base:$TAG .
 docker build -f deploy/docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
@@ -71,17 +71,17 @@ stack files.
 
 - **Needs:** `git`, `docker`, the `gh` CLI, a **classic** GitHub token with `write:packages` and `repo` (GHCR pushes
   do not work with fine-grained tokens), and 12 GB free under Docker's root.
-- **Token:** read from `/etc/davros/ghcr-token` (root-only, `chmod 600`) or prompted for. Never pass it as an
+- **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/spiderfoot/ghcr-token`; root-only, `chmod 600`) or prompted for. Never pass it as an
   argument or commit it. A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<base>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc` never
   moves `:latest`.
 
 ```bash
 git checkout main && git pull --ff-only
-git tag -a v6.1.0-bd.1-rc.63 -m "rc.63: what changed" && git push origin v6.1.0-bd.1-rc.63
-nohup ./deploy/publish.sh v6.1.0-bd.1-rc.63 > build-rc63.log 2>&1 < /dev/null &
-tail -f build-rc63.log                              # healthy run ends: Scan gate passed, Pushed 5 images, Release URL
-./deploy/publish.sh v6.1.0-bd.1-rc.63 --check       # status only
+git tag -a v6.2.0-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.2.0-bd.1-rc.N
+nohup ./deploy/publish.sh v6.2.0-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
+tail -f build-rcN.log                              # healthy run ends: Scan gate passed, Pushed 5 images, Release URL
+./deploy/publish.sh v6.2.0-bd.1-rc.N --check       # status only
 ```
 
 Run it in a login shell on a dedicated build host. If the gate fails, nothing is pushed: fix the cause in a pull
@@ -94,13 +94,12 @@ to public once. Keep the inherited GitHub Actions publish workflows disabled.
 2. Tag `main` as a release candidate and build it (section 3).
 3. Deploy the candidate, test it with live scans and watch the database connection count stay flat.
 4. Fixes found go into the next candidate. **A public release takes no new fixes**: it is tagged on the commit of a
-   candidate that passed, as `v6.1.0-bd.1`, which also moves `:latest`.
+   candidate that passed, as `v6.2.0-bd.1`, which also moves `:latest`.
 
 ## Housekeeping
 
 - **Secrets:** `bootstrap-spiderfoot-env.sh` never overwrites an existing file. Use different secrets for each
   deployment. Rotating one has consequences, listed in the env example file.
-- **Backups:** state is plain files under `/srv/spiderfoot/<service>`. Stop the stack and copy them.
+- **Backups:** `pg_dump` the database ([Install, backing up](../docs/guide/install.md#11-back-up)); the other state
+  under `/srv/spiderfoot/` can be rebuilt. Treat a dump as a secret: it holds the module keys.
 - **Test target:** `stack-docker.yml` has an opt-in OWASP Juice Shop (`COMPOSE_PROFILES=scan,testing`, port 5002).
-- **Upstream sync:** `git fetch --no-tags https://github.com/poppopjmp/spiderfoot.git master`, merge on a branch. Never
-  fetch or push upstream's tags.

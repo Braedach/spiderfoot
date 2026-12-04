@@ -20,6 +20,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key, refused
 
 
 class sfp_snov(SpiderFootAsyncPlugin):
@@ -76,6 +77,22 @@ class sfp_snov(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
     # What events is this module interested in for input
     # For a list of all events, check sfdb.py.
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the token request the module makes first (no credits used)."""
+        from urllib.parse import quote, urlencode
+
+        if not opt(self, "api_key_client_id") or not opt(self, "api_key_client_secret"):
+            return no_key("Snov.io needs both the client ID and the client secret.")
+        def judge(body):
+            if isinstance(body, dict) and not body.get("access_token"):
+                return refused("Snov.io", str(body.get("message") or body.get("error") or "no access token was given"))
+            return None
+        return http_check(self, "https://api.snov.io/v1/oauth/access_token", method="POST", data=urlencode({
+                          "grant_type": "client_credentials", "client_id": opt(self, "api_key_client_id"),
+                          "client_secret": opt(self, "api_key_client_secret")}),
+                          headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"},
+                          service="Snov.io", refused_codes=("400", "401", "403"), judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "INTERNET_NAME"]

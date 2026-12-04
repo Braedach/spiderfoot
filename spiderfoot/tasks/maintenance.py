@@ -110,7 +110,7 @@ def cleanup_stale_ai_reports() -> dict[str, Any]:
 
     Only takes effect where a celery-beat process is actually running
     this schedule (docker/compose/scheduler.yml's `scheduler` profile).
-    Confirmed absent from baden's current live podman stack as of this
+    Confirmed absent from the production podman stack as of this
     change, so this alone does not stop growth there — see the commit
     message / PR #393 for the rest of that context.
     """

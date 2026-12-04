@@ -35,6 +35,7 @@ from collections import defaultdict
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, combine, opt, etherscan_judge
 
 
 class BlockchainAnalyzer:
@@ -189,8 +190,9 @@ class BlockchainAnalyzer:
         
         if 'etherscan' in self.api_keys:
             try:
-                url = "https://api.etherscan.io/api"
+                url = "https://api.etherscan.io/v2/api"
                 params = {
+                    'chainid': 1,
                     'module': 'account',
                     'action': 'txlist',
                     'address': address,
@@ -368,6 +370,23 @@ class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
         }
         
         self.analyzer = BlockchainAnalyzer(api_keys)
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: a status request for each explorer key that is entered."""
+        from urllib.parse import quote, urlencode
+
+        checks = []
+        if opt(self, "blockcypher_api_key"):
+            checks.append(http_check(self, f"https://api.blockcypher.com/v1/btc/main?token={quote(opt(self, 'blockcypher_api_key'), safe='')}",
+                                     service="BlockCypher"))
+        if opt(self, "etherscan_api_key"):
+            checks.append(http_check(self, "https://api.etherscan.io/v2/api?chainid=1&module=stats&action=ethprice&apikey="
+                                     + quote(opt(self, "etherscan_api_key"), safe=""), service="Etherscan",
+                                     judge=etherscan_judge("Etherscan")))
+        if opt(self, "blockchair_api_key"):
+            checks.append(http_check(self, f"https://api.blockchair.com/premium/stats?key={quote(opt(self, 'blockchair_api_key'), safe='')}",
+                                     service="Blockchair", refused_codes=("401", "403", "430"), limited_codes=("402", "429")))
+        return combine(checks)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

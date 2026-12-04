@@ -19,6 +19,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_bitcoinwhoswho(SpiderFootAsyncPlugin):
@@ -69,6 +70,14 @@ class sfp_bitcoinwhoswho(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one scam-report lookup of a well-known address (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://bitcoinwhoswho.com/api/scam/{quote(opt(self, 'api_key'), safe='')}"
+                          "?address=1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", service="Bitcoin Who's Who", spends_quota=True,
+                          judge=error_field_judge("Bitcoin Who's Who"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

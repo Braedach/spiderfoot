@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_whoisfreaks(SpiderFootAsyncPlugin):
@@ -73,6 +74,14 @@ class sfp_whoisfreaks(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one live WHOIS lookup of example.com (uses one credit)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, "https://api.whoisfreaks.com/v1.0/whois?" + urlencode({"whois": "live", "domainName": "example.com",
+                          "apiKey": opt(self, "api_key")}), service="WhoisFreaks", spends_quota=True,
+                          limited_codes=("402", "413", "429"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

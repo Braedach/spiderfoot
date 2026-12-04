@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_cisco_umbrella(SpiderFootAsyncPlugin):
@@ -66,6 +67,12 @@ class sfp_cisco_umbrella(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one categorization lookup of example.com (uses quota)."""
+        return http_check(self, "https://investigate.api.umbrella.com/domains/categorization/example.com",
+                          headers={"Authorization": f"Bearer {opt(self, 'api_key')}"}, service="Cisco Umbrella Investigate",
+                          spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME"]

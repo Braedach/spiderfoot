@@ -27,11 +27,11 @@ class ConfigManager:
         # is shared across ALL ~290 modules, round-robin, with no per-module
         # reservation beyond each module's own 10-in-flight submission cap
         # (spiderfoot/plugins/plugin.py's maxThreads). Found live 2026-11-13
-        # (rc.25 scope re-test, braedach.com): a heavy co-hosted-site
+        # (rc.25 scope re-test, example.net): a heavy co-hosted-site
         # discovery burst (hundreds of hostnames queued for sfp_dnsresolve)
         # stalled scan progress for 28+ minutes with dozens of other modules
         # also mid-scan and contending for the same 12 real worker threads -
-        # baden had full headroom throughout (load ~1/12 cores, confirmed
+        # the host had full headroom throughout (load ~1/12 cores, confirmed
         # live), so this was pool contention, not a resource limit. Raised
         # together with sfp_dnsresolve's own maxThreads override (see that
         # module) since it's the single highest-fan-in module (nearly every
@@ -40,10 +40,10 @@ class ConfigManager:
         #
         # History: was 3. A domain scan with heavy co-hosted-site discovery
         # (~100 third parties) ran 14+ hours producing only ~25k events at
-        # that default - not CPU/memory/WAN-bound (confirmed: baden had
+        # that default - not CPU/memory/WAN-bound (confirmed: the host had
         # headroom throughout), just badly serialised: this is almost
         # entirely I/O-bound work (DNS/HTTP waits). Validated live
-        # 2026-11-13 against braedach.com at 12: ~10x throughput (~40k
+        # 2026-11-13 against example.net at 12: ~10x throughput (~40k
         # events/hour, sustained), zero rate-limit/429/connection-refused
         # signals from any third party. See deploy/REFERENCE.md for the full
         # note.

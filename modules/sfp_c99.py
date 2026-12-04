@@ -19,6 +19,7 @@ import requests
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_c99(SpiderFootAsyncPlugin):
@@ -73,6 +74,17 @@ class sfp_c99(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
         self.cohostcount = 0
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one host-name lookup of a fixed address (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            if isinstance(body, dict) and body.get("success") is False:
+                return classify("C99", str(body.get("error") or "request failed"))
+            return None
+        return http_check(self, f"https://api.c99.nl/gethostname?key={quote(opt(self, 'api_key'), safe='')}&host=8.8.8.8&json",
+                          service="C99", spends_quota=True, judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

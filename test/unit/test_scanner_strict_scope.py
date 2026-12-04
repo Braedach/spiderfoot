@@ -184,7 +184,7 @@ class TestStrictScopeGate(TestScannerBase):
         # for the reactive mechanism to key off at all. Only the static
         # CDN-range check (independent of any other module having run)
         # can catch this.
-        scanner = self._build_scanner("braedach.com", "INTERNET_NAME")
+        scanner = self._build_scanner("example.net", "INTERNET_NAME")
         scanner._SpiderFootScanner__target.setAlias("104.21.71.238", "IP_ADDRESS")
         scanner._SpiderFootScanner__cdnRanges = dict(cdn_ranges.FALLBACK_RANGES)
         invasive = _FakeModule("sfp_nmap", flags=["invasive"])
@@ -195,7 +195,7 @@ class TestStrictScopeGate(TestScannerBase):
         self.assertFalse(scanner._SpiderFootScanner__target.isSharedIP("104.21.71.238"))
 
     def test_invasive_module_rejects_shared_cdn_ip_with_port_suffix(self):
-        scanner = self._build_scanner("braedach.com", "INTERNET_NAME")
+        scanner = self._build_scanner("example.net", "INTERNET_NAME")
         scanner._SpiderFootScanner__target.setAlias("151.101.3.7", "IP_ADDRESS")
         scanner._SpiderFootScanner__cdnRanges = dict(cdn_ranges.FALLBACK_RANGES)
         invasive = _FakeModule("sfp_httpx", flags=["invasive"])
@@ -258,3 +258,31 @@ class TestStrictScopeGate(TestScannerBase):
             "URL_FORM", "https://unrelated-third-party.com/login", "sfp_spider", None)
 
         self.assertFalse(scanner.shouldDispatchToModule(invasive, event))
+
+
+class TestInternalScanRangeReachesNmap(TestScannerBase):
+    """rc.61 to rc.66: an internal scan's own NETBLOCK_OWNER never reached sfp_nmap (the gate dropped it)."""
+
+    def _scanner(self):
+        opts = self.default_options.copy()
+        scanner = SpiderFootScanner("internal range test", str(uuid.uuid4()), "10.20.30.0/24", "NETBLOCK_OWNER",
+                                    ["sfp_example"], opts, start=False)
+        scanner._SpiderFootScanner__config["_strict_scope"] = True
+        return scanner
+
+    def test_nmap_gets_the_scans_own_range(self):
+        nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+        event = SpiderFootEvent("NETBLOCK_OWNER", "10.20.30.0/24", "SpiderFoot UI", None)
+        self.assertTrue(self._scanner().shouldDispatchToModule(nmap, event))
+
+    def test_nmap_gets_a_live_host_inside_it(self):
+        nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+        event = SpiderFootEvent("IP_ADDRESS", "10.20.30.7", "sfp_nmap", None)
+        self.assertTrue(self._scanner().shouldDispatchToModule(nmap, event))
+
+    def test_nmap_does_not_get_a_wider_or_other_range(self):
+        nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+        scanner = self._scanner()
+        for net in ("10.20.0.0/16", "10.20.31.0/24"):
+            event = SpiderFootEvent("NETBLOCK_OWNER", net, "sfp_ripe", None)
+            self.assertFalse(scanner.shouldDispatchToModule(nmap, event), net)

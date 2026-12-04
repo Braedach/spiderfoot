@@ -36,6 +36,7 @@ from typing import Any
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_ipinfo_modern(SpiderFootAsyncPlugin):
@@ -87,6 +88,11 @@ class sfp_ipinfo_modern(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        return http_check(self, "https://ipinfo.io/8.8.8.8/json", headers={"Authorization": f"Bearer {opt(self, 'api_key')}"},
+                          service="ipinfo.io", spends_quota=True)
 
     def watchedEvents(self) -> list[str]:
         """Return the list of events this module watches."""

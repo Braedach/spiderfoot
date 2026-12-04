@@ -20,6 +20,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_citadel(SpiderFootAsyncPlugin):
@@ -78,6 +79,14 @@ class sfp_citadel(SpiderFootAsyncPlugin):
         self.errorState = False
         self.__dataSource__ = "Leak-Lookup.com"
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the Leak-Lookup statistics endpoint (no search used)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, "https://leak-lookup.com/api/stats", method="POST", data=urlencode({"key": opt(self, "api_key")}),
+                          headers={"Content-Type": "application/x-www-form-urlencoded"}, service="Leak-Lookup",
+                          judge=error_field_judge("Leak-Lookup"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['EMAILADDR']

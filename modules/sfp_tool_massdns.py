@@ -110,7 +110,7 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
             input_path = inf.name
         output_path = input_path + ".out"
 
-        # In the stack, ask sf-dns (rc.64, docs/dns.md) instead of the public resolvers list: those are asked over plain
+        # In the stack, ask sf-dns (rc.64, docs/design/dns.md) instead of the public resolvers list: those are asked over plain
         # port 53, which a gateway can intercept and answer with its own (LAN) records. sf-dns is one server, so the
         # number of lookups in flight is capped.
         concurrent = int(self.opts["concurrent"])

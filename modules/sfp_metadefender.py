@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_metadefender(SpiderFootAsyncPlugin):
@@ -75,6 +76,11 @@ class sfp_metadefender(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the API key information endpoint (no lookups used)."""
+        return http_check(self, "https://api.metadefender.com/v4/apikey/", headers={"apikey": opt(self, "api_key")},
+                          service="MetaDefender")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['IP_ADDRESS', 'INTERNET_NAME']

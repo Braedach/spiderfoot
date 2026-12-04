@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_leakix(SpiderFootAsyncPlugin):
@@ -76,6 +77,11 @@ class sfp_leakix(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one host lookup of a fixed address."""
+        return http_check(self, "https://leakix.net/host/8.8.8.8", headers={"Accept": "application/json", "api-key": opt(self, "api_key")},
+                          service="LeakIX", ok_codes=("200", "404"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "DOMAIN_NAME"]
