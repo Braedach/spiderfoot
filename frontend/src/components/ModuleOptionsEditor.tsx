@@ -1,8 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Save, Loader2, AlertTriangle } from 'lucide-react';
-import { configApi, type Module } from '../lib/api';
-import { isCredentialOption } from '../lib/settingsMeta';
+import { Eye, EyeOff, Save, Loader2, AlertTriangle, PlugZap } from 'lucide-react';
+import { configApi, dataApi, type KeyTestResult, type Module } from '../lib/api';
+import { isCredentialOption, moduleHasCredential } from '../lib/settingsMeta';
+
+const KEY_TEST_STYLE: Record<KeyTestResult['status'], string> = {
+  ok: 'text-green-400',
+  refused: 'text-red-400',
+  limited: 'text-yellow-400',
+  unreachable: 'text-yellow-400',
+  no_key: 'text-dark-400',
+  no_test: 'text-dark-400',
+  error: 'text-red-400',
+};
 
 const isTrue = (v: string) => v === 'true' || v === 'True';
 const isBoolStr = (v: string) => ['true', 'false', 'True', 'False'].includes(v);
@@ -28,6 +38,16 @@ export default function ModuleOptionsEditor({
     },
     onError: () => onResult('error', `Failed to save ${module.name}`),
   });
+
+  // Tests what is in the form now, typed-but-unsaved values included; the key is never sent back.
+  const [keyTest, setKeyTest] = useState<KeyTestResult | null>(null);
+  const testMut = useMutation({
+    mutationFn: () => dataApi.testModuleKey(module.name, edited),
+    onMutate: () => setKeyTest(null),
+    onSuccess: (r) => setKeyTest(r),
+    onError: () => setKeyTest({ status: 'error', message: 'The test could not be run.' }),
+  });
+  const hasKey = moduleHasCredential(module.opts as Record<string, unknown> | undefined);
 
   // Credentials first: it is what people come here for.
   const entries = Object.entries(module.opts ?? {}).sort(
@@ -128,7 +148,23 @@ export default function ModuleOptionsEditor({
             Discard
           </button>
         )}
+        {hasKey && (
+          <button
+            type="button"
+            className="btn-secondary text-sm"
+            disabled={testMut.isPending}
+            onClick={() => testMut.mutate()}
+          >
+            {testMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}
+            Test key
+          </button>
+        )}
       </div>
+      {keyTest && (
+        <p role="status" data-testid="key-test-result" className={`mt-2 text-sm ${KEY_TEST_STYLE[keyTest.status] ?? 'text-dark-300'}`}>
+          {keyTest.message}
+        </p>
+      )}
     </div>
   );
 }

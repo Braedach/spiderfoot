@@ -2,11 +2,15 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ModuleOptionsEditor from '../../components/ModuleOptionsEditor';
-import { configApi, type Module } from '../../lib/api';
+import { configApi, dataApi, type Module } from '../../lib/api';
 
 vi.mock('../../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../../lib/api')>('../../lib/api');
-  return { ...actual, configApi: { ...actual.configApi, updateModuleOptions: vi.fn().mockResolvedValue({}) } };
+  return {
+    ...actual,
+    configApi: { ...actual.configApi, updateModuleOptions: vi.fn().mockResolvedValue({}) },
+    dataApi: { ...actual.dataApi, testModuleKey: vi.fn().mockResolvedValue({ status: 'refused', message: 'The service refused the key (HTTP 401).' }) },
+  };
 });
 
 const mod = {
@@ -54,5 +58,24 @@ describe('ModuleOptionsEditor', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'verify' }));
     fireEvent.click(screen.getByText('Save changes').closest('button') as HTMLButtonElement);
     await waitFor(() => expect(configApi.updateModuleOptions).toHaveBeenCalledWith('sfp_example', { verify: 'false' }));
+  });
+
+  it('tests the key as typed and shows the answer', async () => {
+    renderEditor();
+    fireEvent.change(screen.getByLabelText('api_key'), { target: { value: 'typed-key' } });
+    fireEvent.click(screen.getByText('Test key').closest('button') as HTMLButtonElement);
+    await waitFor(() => expect(dataApi.testModuleKey).toHaveBeenCalledWith('sfp_example', { api_key: 'typed-key' }));
+    const result = await screen.findByTestId('key-test-result');
+    expect(result.textContent).toBe('The service refused the key (HTTP 401).');
+    expect(result.className).toContain('text-red-400');
+  });
+
+  it('has no Test key button for a module without a key', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ModuleOptionsEditor module={{ name: 'sfp_plain', opts: { max_results: 5 }, optdescs: {} } as unknown as Module} onResult={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText('Test key')).toBeNull();
   });
 });
