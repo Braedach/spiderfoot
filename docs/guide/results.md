@@ -38,6 +38,11 @@ the database, so it works on any finished scan without rescanning.
 - The report covers what the scan stored. A module that could not check something says so in the scan log, and the digest
   includes "what was not tested", so the report should not claim that a source was consulted when it was not.
 
+## Reports over several scans
+
+A workspace's **AI Report** covers all its scans: the newest finished scan of each target, what the targets have in
+common, and what changed since each target's previous scan. See [Workspaces](../design/workspaces.md#the-workspace-report).
+
 ## Choosing the AI provider
 
 The provider, its key and its model are set on the **AI Connections** page, never in the environment. Only one provider is

@@ -5,7 +5,8 @@
 #   scripts/run-tests.sh test/unit/x.py  one file or folder (any pytest arguments)
 #   SF_TEST_POSTGRES=1 scripts/run-tests.sh test/unit/x.py
 #                                        the same, with a throwaway PostgreSQL (removed afterwards), so tests that need
-#                                        one (they skip without SF_POSTGRES_DSN) run too
+#                                        one (they skip without SF_POSTGRES_DSN) run too. Use it for those files only:
+#                                        a few older tests assume no database is reachable and fail with one.
 #
 # Every test has a time limit (TEST_TIMEOUT seconds, default 120); a test that hangs is reported as a failure with its
 # stack and the run continues. Results: test-results/junit.xml and test-results/summary.txt.

@@ -113,3 +113,23 @@ def test_clone_copies_targets_not_scans(config, db):
     assert [t["value"] for t in loaded.get_targets()] == ["example.org"] and loaded.get_scan_ids() == []
     copy.delete_workspace()
     ws.delete_workspace()
+
+
+def test_workspace_report_digest_end_to_end(config, db, monkeypatch):
+    """The report generator's digest over a workspace: newest scan per target, own-target scope, changes."""
+    import spiderfoot.agents.report_generator as rg
+    monkeypatch.setenv("SF_POSTGRES_DSN", config["__database"])
+    old = make_scan(db, "jane@example.com", events=(("USERNAME", "janeexample"), ("PHONE_NUMBER", "+61491570156")))
+    new = make_scan(db, "jane@example.com", events=(("USERNAME", "janeexample"),
+                                                    ("EMAILADDR_COMPROMISED", "jane@example.com [Breach 2026]")))
+    db.scanInstanceSet(new, ended="1700000900000")          # newer than the first
+    name = make_scan(db, "Jane Example", events=(("USERNAME", "janeexample"), ("EMAILADDR", "jane@example.com")))
+    d = rg._load_digest([old, new, name], "Pat, own exposure")
+    assert set(d["scan_ids"]) == {new, name} and len(d["digests"]) == 2
+    assert {x["target"] for x in d["digests"]} == {"jane@example.com", "Jane Example"}   # each scan's own target
+    t = d["text"]
+    assert "WORKSPACE: Pat, own exposure (2 targets)" in t
+    assert "username: janeexample  [found from: Jane Example, jane@example.com]" in t or \
+           "username: janeexample  [found from: jane@example.com, Jane Example]" in t
+    assert "1 new, 1 no longer found" in t and "no longer found: PHONE_NUMBER: +61491570156" in t
+    assert f"══ TARGET jane@example.com (scan {new}) ══" in t and old not in t.split("WHAT CHANGED")[1].split("══ TARGET")[1]

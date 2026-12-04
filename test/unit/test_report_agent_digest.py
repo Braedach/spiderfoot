@@ -80,7 +80,7 @@ def test_without_a_digest_the_report_is_produced_as_before(monkeypatch):
 
 def test_a_failing_digest_loader_never_stops_a_report(monkeypatch):
     monkeypatch.delenv("SF_POSTGRES_DSN", raising=False)
-    assert rg._load_digest(["S1"], "example.com") == {"text": "", "appendix": "", "digests": []}
+    assert rg._load_digest(["S1"], "example.com") == {"text": "", "appendix": "", "digests": [], "scan_ids": ["S1"]}
     monkeypatch.setenv("SF_POSTGRES_DSN", "postgresql://nobody:x@127.0.0.1:1/none")      # unreachable
     assert rg._load_digest(["S1"], "example.com")["text"] == ""
 
