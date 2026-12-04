@@ -13,6 +13,7 @@ Handles:
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import secrets
@@ -65,6 +66,7 @@ from spiderfoot.auth.models import (
     SSOProvider,
     User,
 )
+from spiderfoot.auth import totp
 from spiderfoot.auth.rbac import Role, UserContext, has_permission, parse_role
 
 log = logging.getLogger("spiderfoot.auth")
@@ -236,6 +238,19 @@ class AuthService:
                 "CREATE INDEX IF NOT EXISTS idx_users_sso ON tbl_users (sso_provider_id, sso_subject)",
                 "CREATE INDEX IF NOT EXISTS idx_api_keys_user ON tbl_api_keys (user_id)",
                 "CREATE INDEX IF NOT EXISTS idx_api_keys_prefix ON tbl_api_keys (key_prefix)",
+                # Two-factor authentication (TOTP). Added to existing databases in place.
+                "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+                "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_secret TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_last_step BIGINT NOT NULL DEFAULT 0",
+                "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_recovery TEXT NOT NULL DEFAULT '[]'",
+                """CREATE TABLE IF NOT EXISTS tbl_mfa_challenges (
+                    token_hash VARCHAR(64) NOT NULL PRIMARY KEY,
+                    user_id VARCHAR(64) NOT NULL REFERENCES tbl_users(id) ON DELETE CASCADE,
+                    expires_at DOUBLE PRECISION NOT NULL,
+                    attempts INT NOT NULL DEFAULT 0,
+                    ip_address VARCHAR(45) NOT NULL DEFAULT '',
+                    user_agent TEXT NOT NULL DEFAULT ''
+                )""",
             ]
 
     def _seed_default_admin(self, cur, conn) -> None:
@@ -711,11 +726,17 @@ class AuthService:
             Dict with access_token, refresh_token, token_type, expires_in, user.
         """
         user = self.authenticate_local(username, password)
+        if self.mfa_status(user.id)["enabled"]:
+            # The password is right; a second factor is still needed. No token is issued yet.
+            return self._start_mfa_challenge(user, ip_address, user_agent)
+        return self._issue_login(user, ip_address, user_agent)
+
+    def _issue_login(self, user: User, ip_address: str, user_agent: str) -> dict[str, Any]:
         access_token = self.create_access_token(user)
         refresh_token = self.create_refresh_token(user)
 
         # Create session record
-        session = self._create_session(
+        self._create_session(
             user, access_token, ip_address, user_agent, "local"
         )
 
@@ -726,6 +747,194 @@ class AuthService:
             "expires_in": self.config.jwt_expiry_hours * 3600,
             "user": user.to_dict(),
         }
+
+    # ------------------------------------------------------------------
+    # Two-factor authentication (TOTP)
+    # ------------------------------------------------------------------
+
+    MFA_CHALLENGE_SECONDS = 300
+    MFA_MAX_ATTEMPTS = 5
+
+    def _mfa_row(self, user_id: str) -> dict[str, Any] | None:
+        cur = self._get_conn().cursor()
+        cur.execute(
+            f"SELECT mfa_enabled, mfa_secret, mfa_last_step, mfa_recovery FROM tbl_users WHERE id = {self._ph()}",
+            (user_id,),
+        )
+        row = cur.fetchone()
+        self._get_conn().commit()
+        if not row:
+            return None
+        try:
+            recovery = json.loads(row[3] or "[]")
+        except (TypeError, ValueError):
+            recovery = []
+        return {"enabled": bool(row[0]), "secret": row[1] or "", "last_step": int(row[2] or 0), "recovery": recovery}
+
+    def mfa_status(self, user_id: str) -> dict[str, Any]:
+        """{"enabled": bool, "recovery_codes_left": int} (never the secret)."""
+        row = self._mfa_row(user_id) or {"enabled": False, "recovery": []}
+        return {"enabled": row["enabled"], "recovery_codes_left": len(row["recovery"]) if row["enabled"] else 0}
+
+    def _check_second_factor(self, user_id: str, code: str) -> bool:
+        """Accept a current authenticator code or an unused recovery code, and record what was spent."""
+        row = self._mfa_row(user_id)
+        if not row or not row["enabled"]:
+            return False
+        conn = self._get_conn()
+        cur = conn.cursor()
+        secret = totp.decrypt_secret(row["secret"])
+        if secret and not totp.looks_like_recovery_code(code):
+            step = totp.verify(secret, code, row["last_step"])
+            if step:
+                cur.execute(f"UPDATE tbl_users SET mfa_last_step = {self._ph()} WHERE id = {self._ph()}",
+                            (step, user_id))
+                conn.commit()
+                return True
+            return False
+        hashed = totp.hash_recovery_code(code)
+        if hashed in row["recovery"]:
+            remaining = [h for h in row["recovery"] if h != hashed]
+            cur.execute(f"UPDATE tbl_users SET mfa_recovery = {self._ph()} WHERE id = {self._ph()}",
+                        (json.dumps(remaining), user_id))
+            conn.commit()
+            log.warning("User %s signed in with a recovery code (%d left)", user_id, len(remaining))
+            return True
+        return False
+
+    def _start_mfa_challenge(self, user: User, ip_address: str, user_agent: str) -> dict[str, Any]:
+        token = secrets.token_urlsafe(32)
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(f"DELETE FROM tbl_mfa_challenges WHERE expires_at < {self._ph()}", (time.time(),))
+        cur.execute(
+            f"INSERT INTO tbl_mfa_challenges (token_hash, user_id, expires_at, attempts, ip_address, user_agent) "
+            f"VALUES ({self._phs(6)})",
+            (hashlib.sha256(token.encode()).hexdigest(), user.id, time.time() + self.MFA_CHALLENGE_SECONDS, 0,
+             ip_address[:45], user_agent),
+        )
+        conn.commit()
+        return {"mfa_required": True, "mfa_token": token, "expires_in": self.MFA_CHALLENGE_SECONDS}
+
+    def complete_mfa_login(self, mfa_token: str, code: str, ip_address: str = "",
+                           user_agent: str = "") -> dict[str, Any]:
+        """Second step of a login: the token from the first step and a code. Five wrong codes end the challenge."""
+        token_hash = hashlib.sha256(str(mfa_token).encode()).hexdigest()
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT user_id, attempts FROM tbl_mfa_challenges WHERE token_hash = {self._ph()} "
+            f"AND expires_at > {self._ph()}",
+            (token_hash, time.time()),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        if not row:
+            raise ValueError("The sign-in has expired. Enter your password again.")
+        user_id, attempts = row[0], int(row[1] or 0)
+        user = self.get_user_by_id(user_id)
+        if user and user.is_locked():
+            raise ValueError("Account is locked. Try again later.")
+        if not user or not user.is_active() or not self._check_second_factor(user_id, code):
+            attempts += 1
+            if user:
+                # Wrong codes count towards the account lockout, so restarting the sign-in does not buy more guesses.
+                self._record_failed_login(user)
+            if attempts >= self.MFA_MAX_ATTEMPTS:
+                cur.execute(f"DELETE FROM tbl_mfa_challenges WHERE token_hash = {self._ph()}", (token_hash,))
+                conn.commit()
+                log.warning("Two-factor sign-in for user %s ended after %d wrong codes", user_id, attempts)
+                raise ValueError("Too many wrong codes. Enter your password again.")
+            cur.execute(f"UPDATE tbl_mfa_challenges SET attempts = {self._ph()} WHERE token_hash = {self._ph()}",
+                        (attempts, token_hash))
+            conn.commit()
+            log.warning("Wrong two-factor code for user %s", user_id)
+            raise ValueError("That code is not right.")
+        cur.execute(f"DELETE FROM tbl_mfa_challenges WHERE token_hash = {self._ph()}", (token_hash,))
+        conn.commit()
+        return self._issue_login(user, ip_address, user_agent)
+
+    def mfa_begin_setup(self, user_id: str) -> dict[str, Any]:
+        """Start turning two-factor on: a new secret (kept, encrypted, until a code confirms it) and its QR code."""
+        user = self.get_user_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+        if user.auth_method != "local":
+            raise ValueError("Two-factor authentication here applies to local accounts only")
+        row = self._mfa_row(user_id)
+        if row and row["enabled"]:
+            raise ValueError("Two-factor authentication is already on")
+        secret = totp.new_secret()
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(f"UPDATE tbl_users SET mfa_secret = {self._ph()} WHERE id = {self._ph()}",
+                    (totp.encrypt_secret(secret), user_id))
+        conn.commit()
+        uri = totp.otpauth_uri(secret, user.username)
+        return {"secret": secret, "otpauth_uri": uri, "qr_svg": totp.qr_svg_data_uri(uri)}
+
+    def mfa_enable(self, user_id: str, code: str) -> list[str]:
+        """Confirm the setup with a code from the app. Returns the recovery codes (shown once)."""
+        row = self._mfa_row(user_id)
+        if not row or row["enabled"] or not row["secret"]:
+            raise ValueError("Start the setup first")
+        secret = totp.decrypt_secret(row["secret"])
+        step = totp.verify(secret, code, 0) if secret else None
+        if not step:
+            raise ValueError("That code is not right. Check that your phone's clock is set automatically and try again.")
+        codes = totp.new_recovery_codes()
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"UPDATE tbl_users SET mfa_enabled = TRUE, mfa_last_step = {self._ph()}, mfa_recovery = {self._ph()} "
+            f"WHERE id = {self._ph()}",
+            (step, json.dumps([totp.hash_recovery_code(c) for c in codes]), user_id),
+        )
+        conn.commit()
+        log.info("Two-factor authentication turned on for user %s", user_id)
+        return codes
+
+    def _confirm_password_and_code(self, user_id: str, password: str, code: str) -> None:
+        user = self.get_user_by_id(user_id)
+        row = self._mfa_row(user_id)
+        if not user or not row or not row["enabled"]:
+            raise ValueError("Two-factor authentication is not on")
+        if not self.verify_password(password, user.password_hash) or not self._check_second_factor(user_id, code):
+            log.warning("Two-factor change refused for user %s: wrong password or code", user_id)
+            raise PermissionError("The password or the code is not right")
+
+    def mfa_disable(self, user_id: str, password: str, code: str) -> None:
+        self._confirm_password_and_code(user_id, password, code)
+        self._clear_mfa(user_id)
+        log.warning("Two-factor authentication turned off by user %s", user_id)
+
+    def mfa_new_recovery_codes(self, user_id: str, password: str, code: str) -> list[str]:
+        self._confirm_password_and_code(user_id, password, code)
+        codes = totp.new_recovery_codes()
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(f"UPDATE tbl_users SET mfa_recovery = {self._ph()} WHERE id = {self._ph()}",
+                    (json.dumps([totp.hash_recovery_code(c) for c in codes]), user_id))
+        conn.commit()
+        return codes
+
+    def mfa_admin_reset(self, user_id: str) -> None:
+        """An administrator turns two-factor off for someone who lost their phone and recovery codes."""
+        if not self.get_user_by_id(user_id):
+            raise ValueError("User not found")
+        self._clear_mfa(user_id)
+        log.warning("Two-factor authentication reset by an administrator for user %s", user_id)
+
+    def _clear_mfa(self, user_id: str) -> None:
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"UPDATE tbl_users SET mfa_enabled = FALSE, mfa_secret = '', mfa_last_step = 0, mfa_recovery = '[]' "
+            f"WHERE id = {self._ph()}",
+            (user_id,),
+        )
+        cur.execute(f"DELETE FROM tbl_mfa_challenges WHERE user_id = {self._ph()}", (user_id,))
+        conn.commit()
 
     def refresh_access_token(self, refresh_token: str) -> dict[str, Any]:
         """Issue a new access token from a refresh token.
