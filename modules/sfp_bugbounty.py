@@ -21,6 +21,7 @@ from ipaddress import ip_network
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, combine, opt, no_key
 
 
 class sfp_bugbounty(SpiderFootAsyncPlugin):
@@ -81,6 +82,29 @@ class sfp_bugbounty(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: a program list request for each platform token that is entered."""
+        from base64 import b64encode
+
+        checks = []
+        if opt(self, "hackerone_api_token"):
+            if not opt(self, "hackerone_api_user"):
+                checks.append(no_key("HackerOne needs the API username as well as the token."))
+            else:
+                auth = b64encode(f"{opt(self, 'hackerone_api_user')}:{opt(self, 'hackerone_api_token')}".encode()).decode()
+                checks.append(http_check(self, "https://api.hackerone.com/v1/hackers/programs?page%5Bsize%5D=1",
+                                         headers={"Authorization": f"Basic {auth}", "Accept": "application/json"},
+                                         service="HackerOne"))
+        if opt(self, "bugcrowd_api_token"):
+            checks.append(http_check(self, "https://api.bugcrowd.com/programs?page%5Blimit%5D=1",
+                                     headers={"Authorization": f"Token {opt(self, 'bugcrowd_api_token')}",
+                                              "Accept": "application/vnd.bugcrowd+json"}, service="Bugcrowd"))
+        if opt(self, "intigriti_api_token"):
+            checks.append(http_check(self, "https://api.intigriti.com/core/researcher/programs",
+                                     headers={"Authorization": f"Bearer {opt(self, 'intigriti_api_token')}",
+                                              "Accept": "application/json"}, service="Intigriti"))
+        return combine(checks)
 
     def watchedEvents(self):
         return ["ROOT"]

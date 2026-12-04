@@ -23,6 +23,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_pulsedive(SpiderFootAsyncPlugin):
@@ -93,6 +94,18 @@ class sfp_pulsedive(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one indicator lookup (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            err = body.get("error") if isinstance(body, dict) else None
+            if err and any(w in str(err).lower() for w in ("key", "limit", "quota", "auth")):
+                return classify("Pulsedive", str(err))
+            return None
+        return http_check(self, "https://pulsedive.com/api/info.php?" + urlencode({"indicator": "pulsedive.com",
+                          "key": opt(self, "api_key")}), service="Pulsedive", spends_quota=True, judge=judge, ok_codes=("200", "404"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

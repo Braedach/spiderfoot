@@ -5,7 +5,7 @@ Extracted from the SpiderFoot god object (core.py + network.py) to provide
 a clean, injectable HTTP client for modules and services.
 
 Handles fetching, proxy configuration, session management, and
-search-engine iteration (Google/Bing APIs).
+search-engine iteration (Google API).
 """
 
 from __future__ import annotations
@@ -54,7 +54,6 @@ class HttpServiceConfig:
         fetch_max_retries: Max retry attempts for failed fetches
         google_api_key: Google Custom Search API key
         google_cse_id: Google Custom Search Engine ID
-        bing_api_key: Bing Web Search API key
     """
     proxy_type: str = ""
     proxy_host: str = ""
@@ -72,7 +71,6 @@ class HttpServiceConfig:
     fetch_max_retries: int = 1
     google_api_key: str = ""
     google_cse_id: str = ""
-    bing_api_key: str = ""
 
     @classmethod
     def from_sf_config(cls, opts: dict[str, Any]) -> "HttpServiceConfig":
@@ -95,7 +93,6 @@ class HttpServiceConfig:
             size_limit=int(opts.get("_fetchsizelimit") or 10_000_000),
             google_api_key=opts.get("_googlecseapi", "") or "",
             google_cse_id=opts.get("_googlecseid", "") or "",
-            bing_api_key=opts.get("_bingkey", "") or "",
         )
 
 
@@ -367,63 +364,6 @@ class HttpService:
                 result["webSearchUrl"] = data["url"]
 
             if "queries" not in data or "nextPage" not in data.get("queries", {}):
-                break
-
-        return result
-
-    def bing_iterate(
-        self,
-        search_string: str,
-        opts: dict | None = None,
-    ) -> dict[str, Any]:
-        """Search Bing Web Search API.
-
-        Args:
-            search_string: Search query
-            opts: Override options (bing_api_key, pages)
-
-        Returns:
-            Dict with 'urls' list and 'webSearchUrl' string
-        """
-        result = {"urls": [], "webSearchUrl": ""}
-
-        api_key = (opts or {}).get("bing_api_key", self.config.bing_api_key)
-        pages = int((opts or {}).get("pages", 1))
-
-        if not api_key:
-            self.log.warning("Bing API key not configured")
-            return result
-
-        for page in range(pages):
-            offset = page * 10
-            params = urllib.parse.urlencode({
-                "q": search_string,
-                "count": 10,
-                "offset": offset,
-            })
-            bing_url = f"https://api.bing.microsoft.com/v7.0/search?{params}"
-
-            resp = self.fetch_url(
-                bing_url,
-                headers={"Ocp-Apim-Subscription-Key": api_key},
-            )
-            if not resp["content"]:
-                break
-
-            try:
-                data = json.loads(resp["content"])
-            except (json.JSONDecodeError, TypeError):
-                break
-
-            if "webPages" in data and "value" in data["webPages"]:
-                for item in data["webPages"]["value"]:
-                    if "url" in item:
-                        result["urls"].append(item["url"])
-
-                if page == 0:
-                    result["webSearchUrl"] = data["webPages"].get("webSearchUrl", "")
-
-            if "webPages" not in data:
                 break
 
         return result

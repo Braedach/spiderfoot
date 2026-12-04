@@ -23,6 +23,9 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const {
     login,
+    loginMfa,
+    mfaToken,
+    cancelMfa,
     ldapLogin,
     isAuthenticated,
     ssoProviders,
@@ -38,6 +41,7 @@ export default function LoginPage() {
   const [loginMethod, setLoginMethod] = useState<'local' | 'ldap'>('local');
   const [selectedLdapProvider, setSelectedLdapProvider] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
 
   // Check for SSO callback tokens in URL
   useEffect(() => {
@@ -71,10 +75,23 @@ export default function LoginPage() {
     setSubmitting(true);
     clearError();
     try {
-      await login(username, password);
-      navigate('/', { replace: true });
+      if ((await login(username, password)) === 'ok') navigate('/', { replace: true });
     } catch {
       // Error is set in store
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    clearError();
+    try {
+      await loginMfa(mfaCode.trim());
+      navigate('/', { replace: true });
+    } catch {
+      setMfaCode('');
     } finally {
       setSubmitting(false);
     }
@@ -167,8 +184,55 @@ export default function LoginPage() {
             </div>
           )}
 
+          {/* Second step of a two-factor sign-in */}
+          {mfaToken && (
+            <form onSubmit={handleMfa} className="space-y-4">
+              <div>
+                <label htmlFor="mfa-code" className="block text-sm font-medium text-dark-300 mb-1.5">
+                  Code from your authenticator app
+                </label>
+                <input
+                  id="mfa-code"
+                  type="text"
+                  inputMode="text"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-dark-800 border border-dark-600 rounded-lg text-foreground placeholder-dark-500 focus:outline-none focus:border-spider-500 focus:ring-1 focus:ring-spider-500 transition-colors font-mono tracking-widest"
+                  placeholder="123456"
+                  autoFocus
+                  autoComplete="one-time-code"
+                  required
+                  minLength={6}
+                  maxLength={20}
+                />
+                <p className="text-xs text-dark-500 mt-1.5">
+                  Lost your phone? Enter one of your recovery codes instead.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={submitting || mfaCode.trim().length < 6}
+                className="w-full py-2.5 bg-spider-600 hover:bg-spider-500 disabled:bg-dark-700 disabled:text-dark-500 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
+              >
+                {submitting ? (
+                  <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                ) : (
+                  <KeyRound className="h-4 w-4" />
+                )}
+                Verify
+              </button>
+              <button
+                type="button"
+                onClick={() => { cancelMfa(); setMfaCode(''); setPassword(''); }}
+                className="w-full text-sm text-dark-400 hover:text-dark-200"
+              >
+                Back to sign in
+              </button>
+            </form>
+          )}
+
           {/* Local login form */}
-          {loginMethod === 'local' && (
+          {!mfaToken && loginMethod === 'local' && (
             <form onSubmit={handleLocalLogin} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-dark-300 mb-1.5">

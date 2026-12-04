@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_textmagic(SpiderFootAsyncPlugin):
@@ -67,6 +68,13 @@ class sfp_textmagic(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no lookups used)."""
+        if not opt(self, "api_key_username"):
+            return no_key("TextMagic needs the username as well as the key.")
+        return http_check(self, "https://rest.textmagic.com/api/v2/user", headers={"X-TM-Username": opt(self, "api_key_username"),
+                          "X-TM-Key": opt(self, "api_key")}, service="TextMagic")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

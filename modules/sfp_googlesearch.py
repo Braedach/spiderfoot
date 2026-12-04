@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_googlesearch(SpiderFootAsyncPlugin):
@@ -74,6 +75,17 @@ class sfp_googlesearch(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search (uses one query of the daily allowance)."""
+        from urllib.parse import quote, urlencode
+
+        cse = opt(self, "cse_id")
+        if not cse:
+            return no_key("Google Custom Search needs the search engine ID (cx) as well as the key.")
+        return http_check(self, "https://www.googleapis.com/customsearch/v1?" + urlencode({"key": opt(self, "api_key"),
+                          "cx": cse, "q": "example", "num": 1}), service="Google Custom Search", spends_quota=True,
+                          refused_codes=("400", "401", "403"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["INTERNET_NAME"]

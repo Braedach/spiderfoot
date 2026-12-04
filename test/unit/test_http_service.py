@@ -30,7 +30,6 @@ class TestHttpServiceConfig(unittest.TestCase):
             "_fetchtimeout": "60",
             "_googlecseapi": "gkey",
             "_googlecseid": "gid",
-            "_bingkey": "bkey",
         }
         config = HttpServiceConfig.from_sf_config(sf_opts)
         self.assertEqual(config.proxy_type, "SOCKS5")
@@ -38,7 +37,6 @@ class TestHttpServiceConfig(unittest.TestCase):
         self.assertEqual(config.proxy_port, 9050)
         self.assertEqual(config.timeout, 60)
         self.assertEqual(config.google_api_key, "gkey")
-        self.assertEqual(config.bing_api_key, "bkey")
     
     def test_from_sf_config_defaults(self):
         config = HttpServiceConfig.from_sf_config({})
@@ -177,10 +175,6 @@ class TestHttpService(unittest.TestCase):
     
     def test_google_iterate_no_key(self):
         result = self.http.google_iterate("test query")
-        self.assertEqual(result["urls"], [])
-    
-    def test_bing_iterate_no_key(self):
-        result = self.http.bing_iterate("test query")
         self.assertEqual(result["urls"], [])
     
     @patch("spiderfoot.services.http_service.requests")

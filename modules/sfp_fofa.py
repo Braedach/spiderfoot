@@ -21,6 +21,7 @@ import base64
 from typing import Any
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key, error_field_judge
 
 
 class sfp_fofa(SpiderFootAsyncPlugin):
@@ -75,6 +76,15 @@ class sfp_fofa(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no query credits used)."""
+        from urllib.parse import quote, urlencode
+
+        if not opt(self, "api_email"):
+            return no_key("FOFA needs the account e-mail as well as the key.")
+        return http_check(self, "https://fofa.info/api/v1/info/my?" + urlencode({"email": opt(self, "api_email"),
+                          "key": opt(self, "api_key")}), service="FOFA", judge=error_field_judge("FOFA"))
+
     def watchedEvents(self) -> list:
         """Return a list of event types this module watches."""
         return ["DOMAIN_NAME", "IP_ADDRESS", "IPV6_ADDRESS"]

@@ -172,7 +172,6 @@ class DistributedScanManager:
         ],
         "social": [
             "sfp_linkedin", "sfp_github",
-            "sfp_instagram",
         ],
         "passive": [
             "sfp_dnspassive", "sfp_certspotter",

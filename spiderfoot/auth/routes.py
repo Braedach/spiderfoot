@@ -92,6 +92,20 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=255)
 
 
+class MfaLoginRequest(BaseModel):
+    mfa_token: str = Field(..., min_length=10, max_length=200)
+    code: str = Field(..., min_length=6, max_length=20)
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=20)
+
+
+class MfaConfirmRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=255)
+    code: str = Field(..., min_length=6, max_length=20)
+
+
 class LDAPLoginRequest(BaseModel):
     provider_id: str = Field(..., min_length=1)
     username: str = Field(..., min_length=1, max_length=255)
@@ -251,6 +265,87 @@ async def login(body: LoginRequest, request: Request):
     except ValueError as e:
         log.warning("Login failed for %s: %s", body.username, e)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+
+@router.post("/login/mfa")
+async def login_mfa(body: MfaLoginRequest, request: Request):
+    """Second step of a login for an account with two-factor authentication: the token from /login and a code
+    from the authenticator app (or an unused recovery code)."""
+    svc = _get_auth_svc()
+    client = _get_client_info(request)
+    try:
+        return svc.complete_mfa_login(body.mfa_token, body.code,
+                                      ip_address=client["ip_address"], user_agent=client["user_agent"])
+    except ValueError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+def _signed_in_user_id(request: Request) -> str:
+    user: UserContext | None = getattr(request.state, "user", None)
+    if not user or not user.user_id or user.user_id == "default":
+        raise HTTPException(status_code=401, detail="Sign in first")
+    return user.user_id
+
+
+@router.get("/mfa")
+async def mfa_status(request: Request):
+    """Whether two-factor authentication is on for the signed-in user, and how many recovery codes are left."""
+    return _get_auth_svc().mfa_status(_signed_in_user_id(request))
+
+
+@router.post("/mfa/setup")
+async def mfa_setup(request: Request):
+    """Start turning two-factor on: returns the secret, its otpauth address and a QR code to scan."""
+    try:
+        return _get_auth_svc().mfa_begin_setup(_signed_in_user_id(request))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/mfa/enable")
+async def mfa_enable(body: MfaCodeRequest, request: Request):
+    """Confirm the setup with a code from the app. Returns ten one-time recovery codes, shown only now."""
+    try:
+        return {"recovery_codes": _get_auth_svc().mfa_enable(_signed_in_user_id(request), body.code)}
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.post("/mfa/disable")
+async def mfa_disable(body: MfaConfirmRequest, request: Request):
+    """Turn two-factor off: needs the password and a current code (or a recovery code)."""
+    try:
+        _get_auth_svc().mfa_disable(_signed_in_user_id(request), body.password, body.code)
+        return {"enabled": False}
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/mfa/recovery-codes")
+async def mfa_recovery_codes(body: MfaConfirmRequest, request: Request):
+    """Replace the recovery codes (the old ones stop working): needs the password and a current code."""
+    try:
+        return {"recovery_codes": _get_auth_svc().mfa_new_recovery_codes(
+            _signed_in_user_id(request), body.password, body.code)}
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/users/{user_id}/mfa/reset")
+async def admin_reset_mfa(
+    user_id: str,
+    user: UserContext = Depends(require_permission("user:update")),
+):
+    """Turn two-factor off for another user who lost their phone and recovery codes (administrators)."""
+    try:
+        _get_auth_svc().mfa_admin_reset(user_id)
+        return {"enabled": False}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @router.post("/ldap/login")

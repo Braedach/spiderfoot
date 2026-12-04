@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_sociallinks(SpiderFootAsyncPlugin):
@@ -66,6 +67,12 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one Telegram alias lookup (uses quota)."""
+        return http_check(self, "https://osint.rest/api/telegram/user_by_alias?query=telegram",
+                          headers={"Accept": "application/json", "Authorization": opt(self, "api_key")}, service="Social Links",
+                          spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

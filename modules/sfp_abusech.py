@@ -20,6 +20,7 @@ from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_abusech(SpiderFootAsyncPlugin):
@@ -93,6 +94,12 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         self._failed_feeds = set()      # a feed that failed once is not asked again this scan, and the others carry on
         self._urlhaus_no_key_noted = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: a URLhaus host lookup with the Auth-Key."""
+        return http_check(self, "https://urlhaus-api.abuse.ch/v1/host/", method="POST", data="host=example.com",
+                          headers={"Auth-Key": opt(self, "api_key"), "Content-Type": "application/x-www-form-urlencoded"},
+                          service="abuse.ch", judge=error_field_judge("abuse.ch", "query_status", ("ok", "no_results")))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

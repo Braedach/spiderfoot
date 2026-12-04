@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_projectdiscovery(SpiderFootAsyncPlugin):
@@ -69,6 +70,11 @@ class sfp_projectdiscovery(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one subdomain lookup of example.com."""
+        return http_check(self, "https://dns.projectdiscovery.io/dns/example.com/subdomains",
+                          headers={"Accept": "application/json", "Authorization": opt(self, "api_key")}, service="ProjectDiscovery Chaos")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME"]

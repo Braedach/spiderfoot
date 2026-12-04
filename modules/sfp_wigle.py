@@ -20,6 +20,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_wigle(SpiderFootAsyncPlugin):
@@ -84,6 +85,11 @@ class sfp_wigle(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the profile endpoint (no searches used)."""
+        return http_check(self, "https://api.wigle.net/api/v2/profile/user", headers={"Accept": "application/json",
+                          "Authorization": "Basic " + opt(self, "api_key_encoded")}, service="WiGLE")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["PHYSICAL_COORDINATES"]

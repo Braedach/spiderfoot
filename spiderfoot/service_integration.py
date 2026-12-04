@@ -181,11 +181,9 @@ def complete_scan_services(scan_id: str, status: str = "FINISHED",
         log.debug("Metrics module not available — scan completion metrics skipped")
 
     try:
-        from spiderfoot.service_registry import get_registry, SERVICE_EVENT_BUS
-        registry = get_registry()
-        if registry.has(SERVICE_EVENT_BUS):
+        bus = _connected_event_bus()
+        if bus is not None:
             from spiderfoot.eventbus.base import EventEnvelope
-            bus = registry.get(SERVICE_EVENT_BUS)
             bus.publish_sync(EventEnvelope(
                 topic=f"scan.{status.lower()}",
                 scan_id=scan_id,
@@ -366,14 +364,26 @@ def _wire_scan_metrics(scan_id: str) -> None:
         log.debug("Metrics module not available — scan metrics disabled")
 
 
+
+def _connected_event_bus():
+    """The event bus, when one is registered and connected; otherwise None.
+
+    A Celery worker registers an in-process bus but never connects it (nothing in the worker subscribes), so publishing
+    there only logged "Cannot publish: event bus not running" twice per scan.
+    """
+    from spiderfoot.service_registry import get_registry, SERVICE_EVENT_BUS
+    registry = get_registry()
+    if not registry.has(SERVICE_EVENT_BUS):
+        return None
+    bus = registry.get(SERVICE_EVENT_BUS)
+    return bus if getattr(bus, "is_connected", False) else None
+
 def _wire_scan_eventbus(scan_id: str) -> None:
     """Publish scan start event to the event bus."""
     try:
-        from spiderfoot.service_registry import get_registry, SERVICE_EVENT_BUS
-        registry = get_registry()
-        if registry.has(SERVICE_EVENT_BUS):
+        bus = _connected_event_bus()
+        if bus is not None:
             from spiderfoot.eventbus.base import EventEnvelope
-            bus = registry.get(SERVICE_EVENT_BUS)
             bus.publish_sync(EventEnvelope(
                 topic="scan.started",
                 scan_id=scan_id,

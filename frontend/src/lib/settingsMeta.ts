@@ -17,6 +17,9 @@
 
 // Matches: *api_key*, *apikey*, *_token (end), bare "token", *_secret*,
 // *secret (end), *password*, *pwd (end), *_key (end).
+/** What the API returns in place of a saved secret: the value itself never leaves the server. Sent back, it means "unchanged". */
+export const SECRET_MASK = '********';
+
 const CREDENTIAL_RE = /(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)/i;
 
 // Not data-source credentials: these two belong to the tool modules'
