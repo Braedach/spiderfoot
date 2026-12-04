@@ -354,7 +354,8 @@ def test_dnsdumpster_reads_hosts_from_the_api_with_the_key_in_a_header():
     assert url == "https://api.dnsdumpster.com/domain/example.com" and kw["headers"] == {"X-API-Key": "placeholder"}
 
 
-@pytest.mark.parametrize("code,stops", [("401", True), ("429", False), ("500", False)])
+# rc.65: a 429 means the free key's 50 a day are used up, so the module stops for the rest of the scan
+@pytest.mark.parametrize("code,stops", [("401", True), ("429", True), ("500", False)])
 def test_dnsdumpster_says_what_was_not_checked(code, stops):
     m = dumpster(code)
     assert m.query("example.com") == []
