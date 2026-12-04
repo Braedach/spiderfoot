@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Save, Loader2, AlertTriangle, PlugZap } from 'lucide-react';
 import { configApi, dataApi, type KeyTestResult, type Module } from '../lib/api';
-import { isCredentialOption, moduleHasCredential } from '../lib/settingsMeta';
+import { SECRET_MASK, isCredentialOption, moduleHasCredential } from '../lib/settingsMeta';
 
 const KEY_TEST_STYLE: Record<KeyTestResult['status'], string> = {
   ok: 'text-green-400',
@@ -70,7 +70,8 @@ export default function ModuleOptionsEditor({
         {entries.map(([k, v]) => {
           const raw = String(v ?? '');
           const cur = edited[k] ?? raw;
-          const sensitive = isCredentialOption(k);
+          const savedSecret = raw === SECRET_MASK && edited[k] === undefined;
+          const sensitive = isCredentialOption(k) || raw === SECRET_MASK;
           const bool = !sensitive && (v === true || v === false || isBoolStr(cur));
           const num = !bool && !sensitive && /^\d+(\.\d+)?$/.test(raw);
           const long = !bool && !num && !sensitive && raw.includes(',') && raw.length > 40;
@@ -124,9 +125,9 @@ export default function ModuleOptionsEditor({
                   aria-label={k}
                   autoComplete="off"
                   className="input-field text-sm font-mono"
-                  value={cur}
+                  value={savedSecret ? '' : cur}
                   onChange={(e) => set(k, e.target.value)}
-                  placeholder={sensitive ? 'Enter API key...' : ''}
+                  placeholder={savedSecret ? 'Saved (hidden). Type a new value to replace it.' : sensitive ? 'Enter API key...' : ''}
                 />
               )}
             </div>

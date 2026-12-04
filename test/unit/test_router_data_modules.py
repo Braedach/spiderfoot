@@ -18,6 +18,7 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test.unit.utils.as_user import as_user
 
 import spiderfoot.api.routers.data as data
 from spiderfoot.api.dependencies import get_api_key
@@ -44,6 +45,7 @@ def client():
             patch.object(data, "SpiderFoot", lambda cfg: fake_sf):
         app = FastAPI()
         app.dependency_overrides[get_api_key] = lambda: "test-key"
+        as_user(app)
         app.include_router(data.router)
         yield TestClient(app)
     data._disabled_modules.clear()
@@ -162,7 +164,9 @@ class TestModuleOptsFreshness:
             r = client.get("/data/modules", params={"page_size": 10})
         assert r.status_code == 200
         whois = next(m for m in r.json()["items"] if m["name"] == "sfp_whois")
-        assert whois["opts"]["key"] == "a-real-api-key"
+        # The fresh value counts (the module shows as having a key), but the key itself is never returned.
+        assert whois["opts"]["key"] == "********"
+        assert "a-real-api-key" not in r.text
 
     def test_missing_db_row_keeps_in_memory_value(self, client):
         # No fresh row for this option — untouched, not blanked out.
@@ -225,6 +229,7 @@ def reachability_client():
     with patch.object(data, "get_app_config", lambda: fake_cfg):
         app = FastAPI()
         app.dependency_overrides[get_api_key] = lambda: "test-key"
+        as_user(app)
         app.include_router(data.router)
         yield TestClient(app)
 
