@@ -57,7 +57,7 @@ log = logging.getLogger("spiderfoot.scan_profile")
 
 # An option that holds a third-party secret. Same rule as the Modules page (frontend/src/lib/settingsMeta.ts), so a
 # module the page shows as "configured" is one a profile counts as configured.
-_CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.I)
+_CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|api_hash$|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.I)
 # pinned in every profile that runs nikto: an older saved copy of the global settings holds max_targets=20, which made nikto
 # test only the first 20 servers a scan found (a different 20 each time), so a saved value must not override these
 NIKTO_COVERAGE = {"max_targets": 0, "total_budget": 0, "request_timeout": 10, "timeout": 300}

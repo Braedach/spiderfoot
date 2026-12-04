@@ -42,15 +42,17 @@ def nmap_xml(addr, ports=(443,)):
 class NmapRun:
     """Fake nmap: maps the target (last argument) to the address nmap would pick."""
 
-    def __init__(self, picks):
+    def __init__(self, picks, ports=(443, 80)):
         self.picks, self.targets = picks, []
+        self.ports = list(ports) if isinstance(ports, list) else [ports]  # one entry per run, the last repeats
 
     def __call__(self, cmd, **kw):
         target = cmd[-1]
         self.targets.append(target)
         if target not in self.picks:
             return MagicMock(returncode=1, stdout="", stderr="Failed to resolve")
-        return MagicMock(returncode=0, stdout=nmap_xml(self.picks[target]), stderr="")
+        ports = self.ports[min(len(self.targets) - 1, len(self.ports) - 1)]
+        return MagicMock(returncode=0, stdout=nmap_xml(self.picks[target], ports), stderr="")
 
 
 def nmap_module(resolve, **opts):
@@ -100,7 +102,7 @@ def test_nmap_internal_addresses_are_each_scanned_and_reported():
             m.handleEvent(ev("IP_ADDRESS", f"10.20.30.{i}"))
     assert run.targets == ["10.20.30.1", "10.20.30.2", "10.20.30.3"]
     ports = [c.args[0].data for c in m.notifyListeners.call_args_list if c.args[0].eventType == "TCP_PORT_OPEN"]
-    assert ports == [f"10.20.30.{i}:443/tcp (https)" for i in (1, 2, 3)]
+    assert sorted(ports) == sorted(f"10.20.30.{i}:{p}/tcp (https)" for i in (1, 2, 3) for p in (443, 80))
 
 
 @pytest.mark.parametrize("scan_type,timing,flag", [("syn", "T1", "-sS"), ("connect", "T0", "-sT"), ("udp", "T2", "-sU")])
@@ -364,3 +366,31 @@ def test_dnsdumpster_without_a_key_asks_nothing():
     m.handleEvent(ev("DOMAIN_NAME", "example.com"))
     assert not m.fetch_url.called and m.errorState
     assert "did not set an API key" in m.error.call_args.args[0]
+
+
+
+# ---------------------------------------------------------------- rc.64: a starved first nmap run gets one more
+
+def test_nmap_runs_an_address_again_when_the_first_run_found_too_little():
+    # rc.63 testfire: the run at scan start found port 53 only; the later IP event must run again and find the rest
+    m = nmap_module({"demo.example.com": ["203.0.113.7"]})
+    run = NmapRun({"demo.example.com": "203.0.113.7", "203.0.113.7": "203.0.113.7", "www.demo.example.com": "203.0.113.7"},
+                  ports=[(53,), (53, 80, 443, 8080)])
+    m.sf.resolveHost.side_effect = lambda n: ["203.0.113.7"]
+    with patch("modules.sfp_nmap.subprocess.run", side_effect=run), patch.object(m, "_check_nmap", return_value=True):
+        m.handleEvent(ev("INTERNET_NAME", "demo.example.com"))
+        m.handleEvent(ev("IP_ADDRESS", "203.0.113.7"))
+        m.handleEvent(ev("INTERNET_NAME", "www.demo.example.com"))  # two runs made: no third
+    assert run.targets == ["demo.example.com", "203.0.113.7"]
+    ports = [c.args[0].data for c in m.notifyListeners.call_args_list if c.args[0].eventType == "TCP_PORT_OPEN"]
+    assert sorted(ports) == sorted(f"203.0.113.7:{p}/tcp (https)" for p in (53, 80, 443, 8080))  # 53 reported once
+
+
+def test_nmap_a_run_that_found_enough_ports_is_not_repeated():
+    m = nmap_module({})
+    run = NmapRun({"203.0.113.8": "203.0.113.8", "a.example.com": "203.0.113.8"}, ports=(22, 443))
+    m.sf.resolveHost.side_effect = lambda n: ["203.0.113.8"]
+    with patch("modules.sfp_nmap.subprocess.run", side_effect=run), patch.object(m, "_check_nmap", return_value=True):
+        m.handleEvent(ev("IP_ADDRESS", "203.0.113.8"))
+        m.handleEvent(ev("INTERNET_NAME", "a.example.com"))
+    assert run.targets == ["203.0.113.8"]

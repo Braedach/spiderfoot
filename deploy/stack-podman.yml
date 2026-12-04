@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.19.0
+# Version: 2.20.0
 # Created: 2026-08-06
-# Updated: 2026-12-03
+# Updated: 2026-12-04
 #
 # Summary:
 #   Purpose:
@@ -12,7 +12,7 @@
 #     deploy/stack-docker.yml; the two files describe the same stack and are kept in step. This file only ever
 #     PULLS the published images - it never builds anything. See deploy/README.md for the build, test and release flow.
 #
-#   Services (9; all on the internal network spiderfoot-net, only the UI publishes a port):
+#   Services (10; all on the internal network spiderfoot-net, only the UI publishes a port):
 #     sf-postgres               PostgreSQL 15: scans, results, settings
 #     sf-redis                  Redis 7: Celery broker, scan heartbeats and progress
 #     sf-qdrant                 Qdrant: vector index of scan findings (rebuildable from Postgres)
@@ -22,6 +22,7 @@
 #                               image). Behind the "scan" profile: COMPOSE_PROFILES=scan must be set, or no scan can run.
 #     sf-frontend-ui            web UI on host port 5001 (spiderfoot-frontend image)
 #     sf-agents                 AI report and analysis agents (spiderfoot-base image); also joins llm-net to reach Ollama
+#     sf-dns                    DNS server of the scan workers (spiderfoot-base image; docs/dns.md), also on spiderfoot-dns-net
 #     sf-tor                    Tor client for the dark-web modules (spiderfoot-base image), no published port
 #
 #   AI:
@@ -68,7 +69,7 @@
 #          - Supply the values from /srv/spiderfoot/stack-spiderfoot-env.env as the stack's environment, and set
 #            SPIDERFOOT_TAG to an exact published tag. The stack refuses to start without it.
 #          - Deploy
-#       4. Confirm all 9 containers report healthy (8 if COMPOSE_PROFILES does not include "scan"), then log in at the
+#       4. Confirm all 10 containers report healthy (9 if COMPOSE_PROFILES does not include "scan"), then log in at the
 #          UI above with the admin password from step 1. The dashboard's System health should show Tor as "working"
 #          within about a minute.
 #       5. To upgrade: paste the stack file from the new tag if its version changed, change SPIDERFOOT_TAG to the new
@@ -99,6 +100,13 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.20.0 (2026-12-04) - New service sf-dns (rc.64, docs/dns.md): the DNS server of both scan workers, so every lookup a scan and its
+#     tools make asks the DNS server in Settings encrypted (DNS over TLS, or DNS over HTTPS), with this network's DNS for stack names,
+#     private reverse lookups and names the internet does not know. New network spiderfoot-dns-net (SF_DNS_SUBNET, default
+#     10.89.253.0/24; sf-dns at SF_DNS_ADDRESS, default 10.89.253.53); the workers join it and get dns: and SF_DNS_SERVICE.
+#     sf-api joins spiderfoot-dns-net and gets SF_DNS_HEALTH_ADDRESS, only for System Health's sf-dns check. The fixed address is essential:
+#     see the comment on the sf-dns service.
+#     Needs images v6.1.0-bd.1-rc.64 or later. Breaking: redeploy from this file.
 #   2.19.0 (2026-12-03) - Postgres mem_limit and memswap_limit 256m -> 512m. On 2026-12-03 sf-postgres was killed for memory (signal 9)
 #     while serving the scan list after a 33,000-event scan. Postgres alone needs 128 MB of shared_buffers, about 5-10 MB a connection, and
 #     up to work_mem x hash_mem_multiplier x 3 parallel workers per sort or hash; Beszel's 1-minute samples miss such spikes (peak shown: 75 MB).
@@ -202,6 +210,9 @@ services:
       - SF_QDRANT_GRPC_PORT=6334
       - SF_QDRANT_PREFIX=sf_
       - SF_AGENTS_URL=http://sf-agents:8100
+      # System Health asks sf-dns at the workers' fixed address (sf-api's own lookups do not use sf-dns). Not named
+      # SF_DNS_ADDRESS: podman-compose 1.3.0 leaves "X=${X:-default}" unexpanded, so sf-api got the literal text.
+      - SF_DNS_HEALTH_ADDRESS=${SF_DNS_ADDRESS:-10.89.253.53}
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
@@ -225,6 +236,7 @@ services:
       spiderfoot-net:
         aliases:
           - api
+      spiderfoot-dns-net: {}   # only for System Health's sf-dns check
       llm-net:
 
   sf-celery-worker:
@@ -255,6 +267,8 @@ services:
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
+      # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
+      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT. The
       # scanner-side publish code (commit 1bead36e) was reverted on
       # 2026-09-11 after a scan looked stalled post-deploy; turned out to
@@ -271,12 +285,17 @@ services:
     depends_on:
       - sf-postgres
       - sf-redis
+      - sf-dns
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    # every lookup in this container (modules and external tools) goes to sf-dns
+    dns:
+      - ${SF_DNS_ADDRESS:-10.89.253.53}
     networks:
       - spiderfoot-net
+      - spiderfoot-dns-net
 
   sf-celery-worker-active:
     image: ghcr.io/braedach/spiderfoot-active-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
@@ -314,6 +333,8 @@ services:
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
+      # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
+      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT, same as
       # sf-celery-worker above (reverted 2026-09-11, kept for later).
       - SF_EVENTBUS_BACKEND=redis
@@ -324,6 +345,7 @@ services:
     depends_on:
       - sf-postgres
       - sf-redis
+      - sf-dns
     # Raw-socket scanning (nmap -sS, naabu SYN, masscan) needs CAP_NET_RAW and nothing else. The
     # image gives those binaries cap_net_raw as a FILE capability, and the kernel ignores file
     # capabilities for a non-root process while no-new-privileges is set - so this one worker
@@ -338,8 +360,12 @@ services:
       - ALL
     cap_add:
       - NET_RAW
+    # every lookup in this container (modules and external tools) goes to sf-dns
+    dns:
+      - ${SF_DNS_ADDRESS:-10.89.253.53}
     networks:
       - spiderfoot-net
+      - spiderfoot-dns-net
 
   sf-frontend-ui:
     image: ghcr.io/braedach/spiderfoot-frontend:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
@@ -505,6 +531,63 @@ services:
       - spiderfoot-net
       - llm-net
 
+  # The DNS server the two scan workers use (rc.64; docs/dns.md). Every lookup a scan makes - SpiderFoot's modules and
+  # the external tools alike - goes through it, so one policy applies to all: the stack's own names and private reverse
+  # lookups are answered by this network's DNS; every other name is asked first of the DNS server in Settings over
+  # DNS over TLS (or DNS over HTTPS for an https:// address), and only a name the public DNS does not know falls back to
+  # this network's DNS (so a local SearXNG or an internal scan's devices still resolve). With no DNS server in Settings
+  # it simply forwards to this network's DNS. It reads the setting from the database every 60 seconds.
+  # It listens on plain DNS (port 53) on the stack's networks only. No port is published.
+  #
+  # THE FIXED ADDRESS IS ESSENTIAL. The workers' "dns:" takes an IP address, never a name, so sf-dns must always be at
+  # SF_DNS_ADDRESS (default 10.89.253.53) inside SF_DNS_SUBNET (default 10.89.253.0/24). If sf-dns is not at that
+  # address, nothing resolves in the workers and no scan can start (each scan checks sf-dns first and stops with an
+  # error). So:
+  #   - change SF_DNS_SUBNET and SF_DNS_ADDRESS only together, and only if the default subnet is in use on your network;
+  #   - keep the subnet inside a range your host firewall lets containers send DNS from (10.89.0.0/16 is Podman's own
+  #     range; a 172.31.x test subnet was silently dropped by the production host's firewall);
+  #   - the dashboard's System Health shows "sf dns" as a core service: red means scans cannot run.
+  sf-dns:
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
+    container_name: sf-dns
+    mem_limit: 128m
+    memswap_limit: 128m     # same as mem_limit: this container cannot use swap
+    hostname: sf-dns
+    restart: always
+    user: "1000:1000"
+    # the file is run directly: "-m spiderfoot.dns_service" would load the whole spiderfoot package (over 128 MB)
+    entrypoint: ["python3", "/home/spiderfoot/spiderfoot/dns_service/server.py"]
+    # port 53 without root or a capability: the lowest unprivileged port is lowered inside this container only
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=53
+    labels:
+      - com.docker.compose.project=spiderfoot
+      - com.docker.compose.service=sf-dns
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      - TZ=${TZ}
+      - SF_POSTGRES_DSN=${SF_DATABASE_URL}
+      - SF_DNS_LISTEN=0.0.0.0:53
+    depends_on:
+      - sf-postgres
+    healthcheck:
+      # answers its own health name; does not depend on the internet being reachable
+      test: ["CMD", "python3", "/home/spiderfoot/spiderfoot/dns_service/server.py", "--check"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      spiderfoot-net: {}
+      spiderfoot-dns-net:
+        ipv4_address: ${SF_DNS_ADDRESS:-10.89.253.53}
+
   # Tor client for the dark-web modules. Used ONLY to reach .onion addresses (Settings > Tor); ordinary
   # requests never pass through it. It is on by default: it builds Tor circuits from this host as soon as
   # it starts, whether or not a dark-web scan runs, so an IDS/IPS may flag Tor traffic. Remove this service
@@ -561,6 +644,14 @@ networks:
   spiderfoot-net:
     name: spiderfoot-net
     driver: bridge
+  # sf-dns's own network (see the sf-dns service): a fixed subnet so the workers' "dns:" can name sf-dns by address.
+  # Not "internal": Podman's DNS forwarder (aardvark-dns) runs on the host and must be able to reach sf-dns on it.
+  spiderfoot-dns-net:
+    name: spiderfoot-dns-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${SF_DNS_SUBNET:-10.89.253.0/24}
   # The second network sf-api (model list) and sf-agents (chat) join, ONLY so they can reach Ollama as http://ollama:11434.
   # Default: an empty network this stack creates (spiderfoot-llm-net); attach your Ollama container to it, or ignore it if
   # you do not use Ollama. To join an EXISTING external network instead (as baden does, see deploy/REFERENCE.md "Ollama and

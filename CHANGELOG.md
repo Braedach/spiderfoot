@@ -3,6 +3,24 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)
+
+- **New service sf-dns** ([docs/dns.md](docs/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
+- System Health: sf-dns is a core service (sf-api checks it at the workers' fixed address, so it joins `spiderfoot-dns-net`). A core service that is down or degraded now opens a "Needs attention" box at the top of the panel with what to do; problems are listed first and core services are marked.
+- The DNS server setting accepts `tls://ADDRESS#NAME` and `https://` (DNS over HTTPS) as well as an address.
+- Scope guard: for a public target, a name only this network knows (the public DNS has no address for it) is refused, whatever its address, IPv6 included.
+- naabu and massdns ask sf-dns in the stack instead of their bundled public resolvers on plain port 53.
+- `sf-api` no longer applies the DNS server setting to itself: Web Search (a local SearXNG) broke on rc.63 when it was set. Your own service hosts (SearXNG, Ollama, Tika ...) always resolve with this network's DNS.
+- nmap: an address whose first run found fewer than 2 open ports is run once more (rc.63's duplicate filter kept only the first run, which masscan and naabu starve at scan start). Stealth, timing and scan type are unchanged.
+- sslcert and the other TLS sockets resolve through the scan's resolver (they connected by name and bypassed it).
+- nmap: SYN (stealth) scans, UDP scans and OS detection now run in the active worker. It runs as uid 1000 with raw-socket permission and `NMAP_PRIVILEGED=1`, but the module only counted root, so every such choice silently became a TCP connect scan (`-sT`) or was dropped. The default scan type is now a SYN scan there.
+- sf-dns network default `10.89.253.0/24` (sf-dns at `10.89.253.53`): inside Podman's own range, so a host firewall that lets containers reach DNS keeps working. Tested on a Podman host (podman 5.4, podman-compose 1.3) and a Docker host.
+- Internal scans: nmap scans the private range the scan targets (host discovery, then the usual scan type, timing and scripts) and reports each live host, so the other modules follow on them. Before, an internal range scan produced 2 events. Other netblocks still need `scan_netblocks`.
+- crt.sh: a request that times out is retried (it counted as an answer), and one lost query no longer switches the module off for the rest of the scan.
+- nbtscan and onesixtyone find the binary installed in the image when their path setting is empty (they stopped with an error).
+- Telegram is labelled as needing credentials (API ID, API hash and channels), so scans leave it out until they are saved.
+- Modules that require an API key are not enabled by default unless an API key is entered (README).
+
 ## Unreleased (rc.63: scope, DNS and fixes from the rc.62 scans)
 
 ### Security

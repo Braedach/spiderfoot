@@ -171,6 +171,8 @@ class ScopePolicy:
         self._cdn_lookup = cdn_lookup
         self._resolver = resolver
         self._local_resolver = local_resolver
+        self._public_resolver: Callable[[str], Iterable[str] | None] | None = None
+        self._public: dict[str, frozenset[str] | None] = {}
         self.internal = is_internal_target(target.targetType, target.targetValue)
         self._lock = threading.Lock()
         self._resolved: dict[str, frozenset[str]] = {}
@@ -221,6 +223,37 @@ class ScopePolicy:
             if _private(a):
                 return a
         return None
+
+    def set_public_resolver(self, fn: Callable[[str], Iterable[str] | None] | None) -> None:
+        """name -> addresses from the public DNS (the encrypted server), [] when it has none, None when it could not
+        be asked. Turns on the "known only on this network" rule for public targets."""
+        with self._lock:
+            self._public_resolver = fn
+            self._public.clear()
+
+    def _only_on_this_network(self, name: str) -> bool:
+        """For a public target: the public DNS has no address for this name, yet this network's DNS has one.
+
+        Whatever the address (private IPv4, ULA or a global IPv6 on the LAN), such a name leads into the owner's
+        network, not to the target.
+        """
+        fn = self._public_resolver
+        if fn is None or _is_ip(name):
+            return False
+        with self._lock:
+            known = name in self._public
+            public = self._public.get(name)
+        if not known:
+            try:
+                answer = fn(name)
+                public = None if answer is None else frozenset(str(a).lower() for a in answer)
+            except Exception:
+                public = None
+            with self._lock:
+                self._public[name] = public
+        if public is None or public:
+            return False
+        return bool(self._lookup(self._local, self._local_resolver, name))
 
     def _ip_in_authorised_scope(self, ip: str) -> bool:
         """The literal authorised address or block for IP and netblock targets."""
@@ -279,10 +312,14 @@ class ScopePolicy:
                 return Decision(False, "name does not resolve to the authorised address")
             if not self.internal and self._private_answer(host):
                 return Decision(False, "name resolves to a private address on this network (split-horizon DNS)")
+            if not self.internal and self._only_on_this_network(host):
+                return Decision(False, "name is known only on this network (the public DNS has no address for it)")
             return Decision(True, "resolves to the authorised address now")
         if self.target.matches(host, includeParents=True, includeChildren=True):
             if self._private_answer(host):
                 return Decision(False, "name resolves to a private address on this network (split-horizon DNS)")
+            if not self.internal and self._only_on_this_network(host):
+                return Decision(False, "name is known only on this network (the public DNS has no address for it)")
             return Decision(True, "the target's own name or subdomain")
         return Decision(False, "name is not the target's")
 
