@@ -28,6 +28,8 @@ export default function ModulesPage() {
   });
 
   const modules: Module[] = modulesData?.items ?? [];
+  // sfp__stor_* save a scan's results; they are listed for their options but collect nothing.
+  const storageCount = modules.filter((m) => m.name.startsWith('sfp__stor')).length;
 
   // Derived from the modules themselves, not GET /api/data/module-categories —
   // that endpoint reliably returns an empty list live (confirmed 2026-10-25)
@@ -80,7 +82,7 @@ export default function ModulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Modules" subtitle={`${modules.length} data collection modules. Open one to edit its options and API key`}>
+      <PageHeader title="Modules" subtitle={`${modules.length - storageCount} data collection modules and ${storageCount} storage modules. Open one to edit its options and API key`}>
         <ApiKeyTransfer onResult={(type, message) => setToast({ type, message })} />
       </PageHeader>
 
@@ -88,7 +90,7 @@ export default function ModulesPage() {
         <p>Each module collects one kind of information (DNS, certificates, breach data, web content, port scans and so on). A scan runs the modules you pick, and each one reacts to what the others find.</p>
         <p>
           <strong className="text-dark-100">Options</strong> tune how a module behaves.{' '}
-          <strong className="text-dark-100">API keys</strong> unlock modules that query a third-party service; a module marked &quot;needs a key&quot; skips that service until one is saved here. Keys are stored encrypted.
+          <strong className="text-dark-100">API keys</strong> unlock modules that query a third-party service; a module marked &quot;needs a key&quot; skips that service until one is saved here. A saved key is never shown again, but it is stored in the database as plain text: treat database backups as secrets.
         </p>
       </InfoNote>
 

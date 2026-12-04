@@ -123,7 +123,12 @@ export default function ModuleOptionsEditor({
                 <input
                   type={sensitive && !shown.has(k) ? 'password' : 'text'}
                   aria-label={k}
-                  autoComplete="off"
+                  // "new-password": Chrome ignores "off" on a password box and filled the sign-in here (and the
+                  // username into the search box, which then found no modules). It never fills a new-password box.
+                  autoComplete="new-password"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
                   className="input-field text-sm font-mono"
                   value={savedSecret ? '' : cur}
                   onChange={(e) => set(k, e.target.value)}

@@ -79,7 +79,7 @@ function ProviderCard({
           <div>
             <label className="text-xs text-dark-300 font-medium">API key</label>
             <input
-              type="password" autoComplete="off" className="input-field text-sm font-mono mt-1"
+              type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore className="input-field text-sm font-mono mt-1"
               value={draft.api_key} onChange={(e) => setDraft({ ...draft, api_key: e.target.value })}
               placeholder={provider.key_set ? 'Stored. Enter a new key to replace it' : 'Paste the API key'}
             />

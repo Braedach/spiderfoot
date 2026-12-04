@@ -21,7 +21,6 @@ from spiderfoot.api.routers.health import (
     _check_postgresql,
     _check_redis,
     _check_report_storage,
-    _check_vector,
     _get_metrics_text,
     mark_startup_complete,
     run_all_checks,
@@ -124,45 +123,6 @@ class TestRedisCheck:
         assert result["status"] in ("unknown", "down")
 
 
-class TestVectorCheck:
-    def test_vector_reachable(self):
-        mock_health = MagicMock()
-        mock_health.reachable = True
-        mock_health.version = "0.30.0"
-        mock_health.uptime_seconds = 3600
-        mock_vb = MagicMock()
-        mock_vb.check_health.return_value = mock_health
-
-        with patch.dict(os.environ, {"VECTOR_API_URL": "http://vector:8687"}), patch(
-            "spiderfoot.observability.vector_bootstrap.VectorBootstrap",
-            return_value=mock_vb,
-        ):
-            result = _check_vector()
-        assert result["status"] == "up"
-        assert result["version"] == "0.30.0"
-
-    def test_vector_unreachable(self):
-        mock_health = MagicMock()
-        mock_health.reachable = False
-        mock_health.error = "Connection refused"
-        mock_vb = MagicMock()
-        mock_vb.check_health.return_value = mock_health
-
-        with patch.dict(os.environ, {"VECTOR_API_URL": "http://vector:8687"}), patch(
-            "spiderfoot.observability.vector_bootstrap.VectorBootstrap",
-            return_value=mock_vb,
-        ):
-            result = _check_vector()
-        assert result["status"] == "down"
-        assert "refused" in result.get("message", "")
-
-    def test_vector_import_error(self):
-        with patch.dict(os.environ, {"VECTOR_API_URL": "http://vector:8687"}), \
-                patch.dict("sys.modules", {"spiderfoot.observability.vector_bootstrap": None}):
-            result = _check_vector()
-        assert result["status"] in ("down", "unknown")
-
-
 class TestCeleryCheck:
     def test_celery_up(self):
         mock_redis_instance = MagicMock()
@@ -235,8 +195,6 @@ class TestRunAllChecks:
             "postgresql": lambda: {"status": "up"},
             "redis": lambda: {"status": "up"},
             "celery": lambda: {"status": "up"},
-            "vector": lambda: {"status": "up"},
-            "minio": lambda: {"status": "up"},
             "app_config": lambda: {"status": "up"},
             "report_storage": lambda: {"status": "up"},
             "scan_hooks": lambda: {"status": "up"},
@@ -460,3 +418,9 @@ class TestHealthEndpoints:
         assert "components" in data
         assert "svc" in data["components"]
         assert "latency_ms" in data["components"]["svc"]
+
+
+def test_minio_and_vector_are_not_checked():
+    """Neither is part of this stack; System Health listed them as "Not configured" on every installation."""
+    assert "minio" not in _SUBSYSTEM_CHECKS
+    assert "vector" not in _SUBSYSTEM_CHECKS
