@@ -1,0 +1,133 @@
+# Install
+
+A first install, step by step. The commands use Docker; Podman works the same with `podman-compose` and
+`deploy/stack-podman.yml` (its header lists the few extra steps). Building your own images instead of pulling the
+published ones: [Building and releasing](../development/building.md).
+
+## What you need
+
+- A Linux machine or virtual machine with **16 GB of RAM** (the services' memory limits add up to about 11 GB), at
+  least **4 CPU cores** and **30 GB of free disk**.
+- Docker with the compose plugin (or Podman with `podman-compose`), and `git`.
+- A user that can run `sudo`.
+- Outbound access to the internet, including TCP port 853 (encrypted DNS) to the DNS server you will choose.
+
+## 1. Get the files for the release you want
+
+```bash
+git clone https://github.com/Braedach/spiderfoot.git
+cd spiderfoot
+git checkout <tag>          # the release you are installing, from the Releases page
+```
+
+The stack file must come from the same release as the images: a new release can add or change services.
+
+## 2. Create the data folders
+
+The database, cache and search index live here, so they survive upgrades.
+
+```bash
+sudo mkdir -p /srv/spiderfoot/{postgres,redis,qdrant,embeddings-cache}
+sudo chown -R 1000:1000 /srv/spiderfoot/embeddings-cache
+```
+
+## 3. Create the settings file and its passwords
+
+```bash
+./deploy/bootstrap-spiderfoot-env.sh
+```
+
+It writes `/srv/spiderfoot/stack-spiderfoot-env.env` (readable by root only) and prints the generated secrets
+**once**: the database password, `SF_JWT_SECRET_KEY` and the admin password. Save them in a password manager now.
+Never change `SF_JWT_SECRET_KEY` afterwards: the AI provider keys you save later are encrypted with it.
+Running the script again is safe; it never overwrites an existing file.
+
+## 4. Tell it which release to run
+
+```bash
+sudo nano /srv/spiderfoot/stack-spiderfoot-env.env
+```
+
+Set `SPIDERFOOT_TAG=<tag>` (the same release as step 1). There is no default, on purpose: the stack never runs
+`latest` by accident.
+
+## 5. Start it
+
+```bash
+export COMPOSE_PROFILES=scan
+docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/stack-docker.yml up -d
+docker ps --format '{{.Names}} {{.Status}}'
+```
+
+The first start downloads the images and takes a few minutes. You should see **ten** containers marked `healthy`:
+
+| Container | What it does |
+|---|---|
+| `sf-frontend-ui` | the web interface, on port 5001 (the only published port) |
+| `sf-api` | the REST API behind the interface |
+| `sf-celery-worker-active` | runs the scans and the external tools (2 scans at a time). Needs `COMPOSE_PROFILES=scan`, or no scan can run |
+| `sf-celery-worker` | reports, exports and other background work |
+| `sf-dns` | the scan workers' DNS server ([how DNS works](../design/dns.md)) |
+| `sf-agents` | the AI report and search indexing |
+| `sf-postgres` | the database: scans, results, settings, keys |
+| `sf-redis` | the task queue, scan heartbeats and progress |
+| `sf-qdrant` | the search index of scan findings (rebuildable from the database) |
+| `sf-tor` | Tor, used only for `.onion` addresses by the dark-web modules |
+
+`sf-dns` has a fixed address (`10.89.253.53` in `10.89.253.0/24` by default). If that range is already used on your
+network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` together in the settings file before starting.
+
+## 6. Sign in
+
+Open `http://<server>:5001`, sign in as `admin` with the password from step 3, and change it on the **Users** page.
+For access from other machines, put a reverse proxy with HTTPS in front of it. Do not expose port 5001 to the internet.
+
+## 7. Set the DNS server
+
+**Settings > System > Network & Proxy > DNS Server**: for example `1.1.1.1` (Cloudflare) or `9.9.9.9` (Quad9). Every
+lookup a scan and its tools make then goes there, encrypted, so a router or firewall that rewrites DNS cannot change
+what a scan sees. Left empty, scans use your network's own DNS. [Why this matters](../design/dns.md).
+
+The dashboard's **System Health** should then show every core service healthy, including DNS (sf-dns).
+
+## 8. Add API keys (recommended)
+
+Most modules work without keys; keys add a lot. On the **Modules** page open a module, paste its key, and press
+**Test key** to check the service accepts it. Which keys are worth having: [API keys](api-keys.md). The AI report
+needs an AI provider: choose it on **AI Connections**.
+
+## 9. Run a first scan
+
+**New Scan**, tab **By Search Type**: type a target you own or are authorised to test (your own domain or address),
+and press **Launch Scan**. The scan page shows progress; its **Log** tab shows anything a module could not check.
+What each search does: [Searches and profiles](searches-and-profiles.md).
+
+## 10. Upgrade to a newer release
+
+Read the release notes first: they say when an upgrade is breaking, and [`UPGRADING.md`](../../UPGRADING.md) says what
+to do. Then:
+
+```bash
+cd spiderfoot && git fetch --tags && git checkout <new tag>
+sudo nano /srv/spiderfoot/stack-spiderfoot-env.env          # SPIDERFOOT_TAG=<new tag>
+docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/stack-docker.yml pull
+docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/stack-docker.yml up -d
+```
+
+Use `pull` then `up -d`: stopping and starting reuses the old containers. If the interface shows a blank page
+afterwards, reload it (the browser kept the previous version).
+
+## 11. Back up
+
+The database holds scans, results, settings and keys:
+
+```bash
+docker exec sf-postgres pg_dump -U spiderfoot -d spiderfoot | gzip > spiderfoot-$(date +%F).sql.gz
+```
+
+Treat the dump as a secret: **module API keys are stored in the database in plain text** (only the AI provider keys
+are encrypted, with `SF_JWT_SECRET_KEY`). Keep the settings file from step 3 with it, somewhere safe: it holds the
+passwords, and the AI provider keys in the dump can only be decrypted with its `SF_JWT_SECRET_KEY`. Restoring: create the stack, stop `sf-api` and the workers, and load
+the dump into `sf-postgres` with `psql`.
+
+Problems: [System Health and troubleshooting](troubleshooting.md).

@@ -12,5 +12,5 @@ file points at in the workers, so one policy applies to all of them:
    "known only on this network" names for a public target, whatever their address (IPv4, private or global IPv6).
 
 With no DNS server in Settings, everything goes to this network's own DNS (the behaviour before rc.64).
-See docs/dns.md.
+See docs/design/dns.md.
 """

@@ -26,7 +26,7 @@ is a download from the API, not a file on the server.
 Workspace "Client A, Q1 review": targets `clienta.example`, `shop.clienta.example`, `198.51.100.0/28`. Run a domain scan and an
 IP scan from New Scan, add both to the workspace, then produce one report covering the whole client instead of one per scan.
 
-**2. Your own network, inside and outside** (the plan in `docs/internal-network-plan.md`)
+**2. Your own network, inside and outside** (the plan in `docs/design/internal-network-plan.md`)
 Workspace "Home network": an internal range such as `192.168.0.0/16`, the public address and the public domain. One internal
 scan, one external scan, one comparison: what the internet can reach that you did not intend.
 
@@ -57,11 +57,11 @@ summary and the comparison show what changed: new hosts, new ports, new breaches
    workers). Each scan is added to the workspace as it starts. One limit per workspace launch (number of scans at once).
 3. **Workspace report** (medium): one AI report and one per-host and per-target summary over all the workspace's scans,
    using the multi-scan support the report generator already has; the coverage section lists which scans it covers.
-4. **Inside and outside in a workspace** (large, follows `docs/internal-network-plan.md`): a workspace can hold an internal
+4. **Inside and outside in a workspace** (large, follows `docs/design/internal-network-plan.md`): a workspace can hold an internal
    range and the external addresses and domains of the same network; the comparison report (reachable from the internet,
    intended or not; inside only; published but internal; changed since last time) is a workspace view.
 5. **Over time**: a scheduled scan can name a workspace; each run is added to it, and the workspace shows the change between
    the last two runs of each target.
 
 Each step is its own PR with tests, released through a candidate, and added to the verification matrix in
-`docs/TESTING-PLAN.md` (a workspace with a domain and an IP target, launched, reported).
+`docs/development/testing.md` (a workspace with a domain and an IP target, launched, reported).

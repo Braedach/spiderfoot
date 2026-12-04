@@ -50,7 +50,7 @@ CDN_RANGE_SOURCES: dict[str, dict[str, str]] = {
         # Fastly publishes both families as one JSON document.
         "json": "https://api.fastly.com/public-ip-list",
     },
-    # Added 2026-11-16 (scope guard redesign, docs/scope-guard-design.md): published lists of shared edge networks.
+    # Added 2026-11-16 (scope guard redesign, docs/design/scope-guard.md): published lists of shared edge networks.
     # Google Cloud and AWS Global Accelerator are deliberately NOT here: their lists are mostly customers' own VMs
     # and dedicated anycast addresses, so treating them as "shared" would wrongly stop scans of legitimate targets.
     "CloudFront": {"json": "https://ip-ranges.amazonaws.com/ip-ranges.json"},

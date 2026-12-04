@@ -1,0 +1,57 @@
+# API keys
+
+Most modules work without a key; keys add a lot of intelligence. Keys are entered in the web interface, never in the
+environment file.
+
+## Adding a key
+
+1. Open the **Modules** page and the module you want. The tiles at the top show how many modules need a key and how
+   many have one.
+2. Paste the key and save.
+3. Press **Test key**. It asks the service whether it accepts the key, without running a scan, and says one of: the key
+   works, the key was refused, no key is entered, the service did not answer, or the module has no key test yet (a scan
+   then shows whether the key works). Modules with a key test so far: DNSDumpster, Hunter.io, OpenCorporates,
+   SecurityTrails, Shodan, Spamhaus and VirusTotal.
+
+**A module that needs a key is left out of every scan until its key is saved.** Once it is saved, the profiles that use
+keyed modules pick it up without any change. A key that stops working (refused, quota used up, plan expired) is reported
+in the scan's **Log** tab; the module does not quietly return nothing.
+
+Some services need a while before a new key works (Spamhaus DQS can take up to a day). If **Test key** refuses a key
+you have just created, try again later before assuming it is wrong.
+
+## Keys worth adding
+
+Free plans change; check a plan's current limits before relying on it. Free first, then one or two paid options per
+search type:
+
+| Search type | Free keys, best first | Worth paying for |
+|---|---|---|
+| **Email address** | Have I Been Pwned (its own small fee), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
+| **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | Twilio Lookup (pay per lookup) |
+| **Domain** | SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains |
+| **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive | Shodan membership or Censys paid |
+| **Person name** | Google Custom Search (social profiles), IntelligenceX | Social Links (broad account discovery; commercial and costly) |
+| **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo | none needed |
+
+Also free and useful for any search: abuse.ch (one Auth-Key covers the abuse.ch and ThreatFox modules), Netlas and
+Spamhaus DQS. Spamhaus refuses lookups that arrive through a public DNS server, so with a DNS server set in Settings
+(recommended, see [Install](install.md#7-set-the-dns-server)) it needs a DQS key.
+
+Best value overall: SecurityTrails for domains, IntelligenceX and DeHashed for people. Shodan, VirusTotal, Censys and
+IntelligenceX each help more than one search type.
+
+## Moving keys to another install
+
+On the Modules page, **Export keys** writes every saved module key into one file, encrypted with a passphrase you choose
+(scrypt and AES-256-GCM). **Import keys** on the other install reads it back: it first shows what it would change, and
+replaces keys that are already set only if you ask it to. Both need an administrator account. A wrong passphrase or a
+damaged file is refused before anything is changed.
+
+## How keys are stored
+
+- **Module API keys are stored in the database in plain text.** Anyone who can read the database, or a backup of it,
+  can read them. Treat database dumps as secrets ([Install, backing up](install.md#11-back-up)).
+- **AI provider keys** (AI Connections page) are encrypted in the database with `SF_JWT_SECRET_KEY` from the settings
+  file. Changing that secret makes them unreadable: enter them again.
+- Keys are never written into scan records, and the scan settings view masks any that older builds stored there.

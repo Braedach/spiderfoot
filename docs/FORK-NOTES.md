@@ -14,7 +14,7 @@ kept in [`LICENSE`](../LICENSE).
   `v6.5.0-bd.1`, once testing is finished. The current candidate and what was verified on it are in its
   [release notes](https://github.com/Braedach/spiderfoot/releases).
 - **What changed, build by build:** [CHANGELOG.md](../CHANGELOG.md). This page does not repeat it.
-- **How it is tested:** [docs/TESTING-PLAN.md](TESTING-PLAN.md), including its list of known gaps.
+- **How it is tested:** [docs/development/testing.md](TESTING-PLAN.md), including its list of known gaps.
 - **Priorities:** stay in scope (never act on what the user is not authorised to touch), report honestly ("not checked" is
   never shown as "nothing found"), and do not lose intelligence.
 
@@ -87,7 +87,7 @@ flowchart LR
 ```
 
 - Every lookup a scan makes, by SpiderFoot's modules and the external tools (nmap, httpx, katana ...) alike, goes to
-  sf-dns, the stack's DNS server (rc.64, [docs/dns.md](dns.md)). It asks the DNS server in Settings over DNS over TLS
+  sf-dns, the stack's DNS server (rc.64, [docs/design/dns.md](dns.md)). It asks the DNS server in Settings over DNS over TLS
   (or DNS over HTTPS for an `https://` address), so a gateway that redirects every plain DNS query to itself (UniFi does)
   cannot answer for it; the rc.62 domain scan's active modules reached the owner's LAN that way, and in rc.63 the tools
   still resolved through the gateway. Stack names and private reverse lookups, and names the internet does not know,
@@ -96,7 +96,7 @@ flowchart LR
   knows (the public DNS has no address for it), whatever its address: private IPv4, ULA or a global IPv6 on your LAN.
   A private address or range is an internal scan and keeps those names.
 - The server sits inside your network, so its probes of your own public address reach your router from the inside, not as
-  the internet sees it (see `docs/internal-network-plan.md`).
+  the internet sees it (see `docs/design/internal-network-plan.md`).
 - Network filtering (IDS/IPS, ad blockers, DNS filters) can hide results without an error; New Scan warns about it.
 
 ### What a scan runs

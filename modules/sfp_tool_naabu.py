@@ -172,7 +172,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
             # hostname reporting "no valid ipv4 or ipv6 targets were found".
             "-system-resolver",
         ]
-        # In the stack, sf-dns is the resolver (rc.64, docs/dns.md): naabu's bundled public resolvers are asked over
+        # In the stack, sf-dns is the resolver (rc.64, docs/design/dns.md): naabu's bundled public resolvers are asked over
         # plain port 53, which a gateway can intercept and answer with its own (LAN) records.
         sf_dns = os.environ.get("SF_DNS_SERVICE", "").strip()
         if sf_dns:
