@@ -282,6 +282,7 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
     rows = [r for r in all_rows if r[_TYPE] != "ROOT"]
     in_scope = make_scope_check(target, target_type, all_rows)     # the root event is a parent: keep it for lookups
     person_scan = target_type in PERSON_TARGETS
+    internal = _is_internal(target, target_type)
     modules_seen = set(modules_run or []) or {str(r[_MODULE]) for r in rows}
 
     by_type = Counter(str(r[_TYPE]) for r in rows)
@@ -413,6 +414,7 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "account_scores": account_scores,
         "account_score_summary": summarise_scores(account_scores),
         "target": target, "target_type": target_type,
+        "internal": internal,
         "total_events": len(rows),
         "by_type": by_type.most_common(25),
         "by_module": by_module.most_common(15),
@@ -473,6 +475,20 @@ def _take(lines: list[str], budget: int) -> tuple[list[str], int, int]:
     return out, budget - used, 0
 
 
+def _is_internal(target: str, target_type: str) -> bool:
+    """True when the scan is of the owner's own network (a private address or range): the scan engine's own test."""
+    try:
+        from spiderfoot.scan.scope_policy import is_internal_target
+        return bool(is_internal_target(target_type, str(target)))
+    except Exception:
+        return False
+
+
+INTERNAL_SCAN_NOTE = (
+    "SCAN TYPE: INTERNAL NETWORK SCAN. The target is a private address or range, scanned from inside that network. "
+    "Follow evidence rule G: write an internal network assessment, not an Internet exposure report.")
+
+
 def render_digest(d: dict, max_chars: int | None = None) -> str:
     """The digest as text for the report prompt.
 
@@ -485,6 +501,7 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
             "SCAN DIGEST (authoritative: built from every event of the scan)",
             "══════════════════════════════════════════════════", "",
             f"Target: {d['target']} ({d['target_type']})",
+            *([INTERNAL_SCAN_NOTE] if d.get("internal") else []),
             "Subject context given by the owner: " + (", ".join(f"{k}={v}" for k, v in d.get("context", {}).items() if v)
                                                       or "none (no country or place was given, so no account was judged by where it is)"),
             f"Total events in the scan: {d['total_events']}", "",

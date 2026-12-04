@@ -271,3 +271,21 @@ def test_database_correlations_replace_the_ones_the_page_sent_and_the_page_list_
     agent2 = FakeAgent()
     run(agent2, correlations=[{"rule_name": "FROM-PAGE", "description": "y"}])
     assert "FROM-PAGE" in agent2.calls[0][1]["content"]
+
+
+def test_the_internet_exposure_correlation_is_left_out_of_an_internal_scans_report():
+    corr = [{"rule_id": "internal_service_exposed", "scan_id": "A"}, {"rule_id": "stale_host", "scan_id": "A"}]
+    kept = rg._drop_internal_noise(corr, [{"scan_id": "A", "internal": True}])
+    assert [c["rule_id"] for c in kept] == ["stale_host"]
+
+
+def test_the_internet_exposure_correlation_stays_for_a_public_scan_and_for_the_public_scans_of_a_workspace():
+    corr = [{"rule_id": "internal_service_exposed", "scan_id": "A"}, {"rule_id": "internal_service_exposed", "scan_id": "B"}]
+    assert rg._drop_internal_noise(corr, [{"scan_id": "A", "internal": False}]) == corr
+    kept = rg._drop_internal_noise(corr, [{"scan_id": "A", "internal": True}, {"scan_id": "B", "internal": False}])
+    assert [c["scan_id"] for c in kept] == ["B"]
+
+
+def test_the_rules_cover_internal_scans_and_the_footer_no_longer_claims_every_scan_is_passive():
+    assert "INTERNAL NETWORK SCANS" in rg.SYSTEM_PROMPT
+    assert "passive OSINT reconnaissance and do not involve active" not in rg.SYSTEM_PROMPT
