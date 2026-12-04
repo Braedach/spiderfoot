@@ -51,8 +51,8 @@ output filter.
 **Database** and **Cache & Queue** show how the services reach PostgreSQL and Redis. The stack sets them from the
 settings file; change them there, not here.
 
-**Object Storage** (MinIO) and **Elasticsearch** belong to services this stack does not run. They have no effect and
-will be removed.
+Options for MinIO, Elasticsearch and Vector.dev are not shown: those services are not part of this stack and the
+options had no effect.
 
 ## AI & Search
 
@@ -63,6 +63,6 @@ sensible; most installs never change them.
 |---|---|
 | **Embeddings (RAG)** | turns each finding into numbers so related findings can be found by meaning. The default, `fastembed`, runs on your own CPU, so finding text never leaves the stack. The `openai` and `huggingface` providers send every finding's text to that company. Changing the model means older scans must be indexed again |
 | **Reranker (RAG)** | scores the closest matches again and keeps the best few for the AI. The default, `llm`, uses the AI Connections provider, so finding text goes to that provider (the same one that writes your reports) |
-| **Vector Search** | the Qdrant search index (`sf-qdrant`) and the vector correlation thresholds. The Vector.dev options in this group belong to a service this stack does not run; they have no effect and will be removed |
+| **Vector Search** | the Qdrant search index (`sf-qdrant`) and the vector correlation thresholds. |
 
 The AI provider itself is chosen on **AI Connections**, not here. More: [Results and the AI report](results.md).

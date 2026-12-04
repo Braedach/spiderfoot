@@ -14,3 +14,15 @@ describe('credential options get a masked key box on the Modules page', () => {
     expect(moduleHasCredential({ checkaffiliates: true })).toBe(false);
   });
 });
+
+describe('options for services the stack does not run', () => {
+  it('are in a group the Settings page does not show', async () => {
+    const { GLOBAL_GROUPS, metaForGlobalKey } = await import('../../lib/settingsMeta');
+    for (const key of ['_minio_enabled', '_minio_secret_key', '_es_host', '_vector_enabled', '_vector_endpoint']) {
+      const group = metaForGlobalKey(key).group;
+      expect(group).toBe('unused');
+      expect(GLOBAL_GROUPS[group].hideFromSettingsSidebar).toBe(true);
+    }
+    expect(metaForGlobalKey('_qdrant_host').group).toBe('vector');
+  });
+});
