@@ -558,11 +558,11 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
                 # some other, legitimate path (e.g. the target's own
                 # subdomain forward-resolving to the same CDN edge).
                 # Found live 2026-11-13: sfp_dnsraw correctly classified
-                # braedach-com-always-learning.ghost.io and
+                # example-blog.ghost.io and
                 # ghost.map.fastly.net as AFFILIATE_INTERNET_NAME, cascaded
                 # correctly to AFFILIATE_IPADDR here for 151.101.3.7 - but
                 # with no markIPShared() call, invasive modules kept
-                # scanning that same IP via www.braedach.com's unrelated,
+                # scanning that same IP via www.example.net's unrelated,
                 # independently-legitimate alias registration of it.
                 self.getTarget().markIPShared(host)
             else:

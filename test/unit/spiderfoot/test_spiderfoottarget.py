@@ -234,7 +234,7 @@ class TestSpiderFootTarget(TestModuleBase):
         self.assertFalse(target.isDirectlyAuthorisedScope("151.101.3.7"))
 
     def test_is_known_cdn_ip_detects_published_range(self):
-        # Real braedach.com incident IP (Fastly/Ghost.io edge).
+        # Real example.net incident IP (Fastly/Ghost.io edge).
         target = SpiderFootTarget("example.com", "INTERNET_NAME")
         self.assertEqual(target.isKnownCdnIP("151.101.3.7"), "Fastly")
         # Real incident IP (Cloudflare anycast edge).
@@ -261,7 +261,7 @@ class TestSpiderFootTarget(TestModuleBase):
         # directly to a CDN anycast edge, with no affiliate hop and no
         # markIPShared() call ever involved. isKnownCdnIP() must catch
         # this independently of the reactive mechanism.
-        target = SpiderFootTarget("braedach.com", "INTERNET_NAME")
+        target = SpiderFootTarget("example.net", "INTERNET_NAME")
         target.setAlias("104.21.71.238", "IP_ADDRESS")
         self.assertFalse(target.isSharedIP("104.21.71.238"))
         self.assertEqual(target.isKnownCdnIP("104.21.71.238"), "Cloudflare")

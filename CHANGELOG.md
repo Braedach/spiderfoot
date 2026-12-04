@@ -74,7 +74,7 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 
 ## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)
 
-- **New service sf-dns** ([docs/dns.md](docs/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
+- **New service sf-dns** ([docs/design/dns.md](docs/design/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
 - System Health: sf-dns is a core service (sf-api checks it at the workers' fixed address, so it joins `spiderfoot-dns-net`). A core service that is down or degraded now opens a "Needs attention" box at the top of the panel with what to do; problems are listed first and core services are marked.
 - The DNS server setting accepts `tls://ADDRESS#NAME` and `https://` (DNS over HTTPS) as well as an address.
 - Scope guard: for a public target, a name only this network knows (the public DNS has no address for it) is refused, whatever its address, IPv6 included.
@@ -136,7 +136,7 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - **Workspace "Launch Scan" claimed to start scans and started none.** The page sent an empty module list, and the server answered "Multi-target scan started for N targets" without starting anything. The server now answers that launching scans from a workspace is not available yet, the button is off, and the Workspaces page says the feature is under review. Creating workspaces, adding targets and adding finished scans are unchanged.
 
 ### Documentation
-- `docs/workspaces.md`: what a workspace is, four examples of use, what does not work yet, and the plan to rebuild it (launching scans the New Scan way, a workspace report, the inside-and-outside comparison, scans over time).
+- `docs/design/workspaces.md`: what a workspace is, four examples of use, what does not work yet, and the plan to rebuild it (launching scans the New Scan way, a workspace report, the inside-and-outside comparison, scans over time).
 
 ## Unreleased (rc.61: profile audit)
 
@@ -292,7 +292,7 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 
 ### Added
 - **New module `sfp_cve_by_version`: known CVEs for the software versions a scan finds or is told about.** A banner such as `nginx/1.18.0` or a technology string such as `jQuery 3.4.1` is looked up in the NVD, open-source packages can be looked up in OSV, and a project's own published GitHub security advisories can be read (`github:owner/repo`; many projects publish there before NVD or OSV list anything). Advisory version ranges are matched in code, so a fixed version is never reported. The database does the version matching; a language model is not used for it. Findings are CVE events with the score, a "known to be exploited" mark from CISA's list when NVD carries one, the fixed-in version when OSV gives it, and a note that a listed version does not prove the flaw is exploitable here (fixes are often backported, and some need a setting). Highest score first, 25 per version by default.
-- **Declared software.** Some applications hide their version from outsiders (grimmory answers 401 on every version endpoint without a login). The `declared_software` option takes one line per application, `host | product | version | vendor | purl`, so the scan can still check it. It is in the Web Application Test profile. An optional free NVD API key raises the NVD rate limit from 5 to 50 requests per 30 seconds.
+- **Declared software.** Some applications hide their version from outsiders (one test app answers 401 on every version endpoint without a login). The `declared_software` option takes one line per application, `host | product | version | vendor | purl`, so the scan can still check it. It is in the Web Application Test profile. An optional free NVD API key raises the NVD rate limit from 5 to 50 requests per 30 seconds.
 
 ### Fixed
 - **nikto tested only the first 20 web servers a scan found.** The limit (`max_targets` 20) was a count, so on a scan with 80+ servers the servers found last were silently skipped, and which 20 got tested depended on the order events arrived, so two scans of the same domain tested different servers (a rescan lost 24 nikto findings and gained 32 others for that reason). Saved global settings on the test host also held `max_targets=20`, so changing the default would not have helped. The limit is now off (0 = every server), nikto's time is bounded by a per-scan budget (`total_budget`, 7200 s) instead of a count, the Full Footprint, Tools Only, Web Application Test and IP Address profiles pin these values so a saved setting cannot override them, and any server not tested is named in the scan log (once when the first is skipped, and a full list when the scan ends).
@@ -305,7 +305,7 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - **sqlmap reports unconfirmed leads.** On demo.testfire.net sqlmap's quick heuristic flagged the login form's `uid` and `passw` fields as "might be SQL injectable (possible DBMS: Apache Derby)", but its safe detection tests (risk 1) could not confirm an injection, so nothing was reported and the lead was lost. Such parameters are now reported as a general finding, "Possible SQL injection (unconfirmed)", with the parameter, the page and the likely database, so the pentester knows where to look by hand. A confirmed injection is still a critical finding and a parameter is never reported both ways. Risk stays at 1; nothing is extracted.
 
 ### Fixed
-- **arjun reported a parameter that does not exist.** On grimmory (a single-page app that answers every path with its front page) arjun reported the same parameter, `GLOBALS`, on 23 different paths. `GLOBALS` (a PHP superglobal name in arjun's wordlist) is never reported, and a parameter set that arjun reports for 3 or more paths of one host is treated as a catch-all answer and dropped after the first two.
+- **arjun reported a parameter that does not exist.** On a single-page app test target (one that answers every path with its front page) arjun reported the same parameter, `GLOBALS`, on 23 different paths. `GLOBALS` (a PHP superglobal name in arjun's wordlist) is never reported, and a parameter set that arjun reports for 3 or more paths of one host is treated as a catch-all answer and dropped after the first two.
 
 ## Unreleased (rc.48: fixes found by testing rc.47)
 
@@ -316,8 +316,8 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 ## Unreleased (rc.47: all fixes since rc.45; rc.46 was tagged but failed its scan gate and was never published)
 
 ### Added
-- **katana: headless pass for single-page apps.** After a normal crawl of a host front page, if the result is scripts but almost no pages, katana runs once more in headless-browser mode with XHR capture (`-headless -no-sandbox -xhr`, depth 2) and reports the API calls the app makes. Found by running it by hand on grimmory: the normal crawl saw only the JavaScript bundles; the headless pass found `/api/v1/public-settings` and `/api/v1/setup/status`. New options `spa_headless` (on), `spa_max_runs` (10), `spa_timeout` (240 s).
-- **katana: every host gets a crawl.** The cap of 25 starting URLs was spent on blog pages of one host, so grimmory.baden was never crawled in the rc.45 scan. A host not crawled yet now always gets one crawl, with its own limit (`max_host_seeds`, 60).
+- **katana: headless pass for single-page apps.** After a normal crawl of a host front page, if the result is scripts but almost no pages, katana runs once more in headless-browser mode with XHR capture (`-headless -no-sandbox -xhr`, depth 2) and reports the API calls the app makes. Found by running it by hand on a single-page app: the normal crawl saw only the JavaScript bundles; the headless pass found `/api/v1/public-settings` and `/api/v1/setup/status`. New options `spa_headless` (on), `spa_max_runs` (10), `spa_timeout` (240 s).
+- **katana: every host gets a crawl.** The cap of 25 starting URLs was spent on blog pages of one host, so one test host was never crawled in the rc.45 scan. A host not crawled yet now always gets one crawl, with its own limit (`max_host_seeds`, 60).
 - **sqlmap now tests forms, including POST.** For every `URL_FORM` page the module also runs sqlmap's `--forms` mode, which finds the page's forms, their method and their fields itself, so login, search and feedback forms are tested as well as links with query parameters. Findings name the form's own URL and the parameter place (POST or GET). Still detection only: risk 1, no stacked queries, nothing extracted. New option `test_forms` (default on). A `--forms` run counts as one target against `max_targets`.
 
 ### Fixed
@@ -537,7 +537,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 
 ## [6.1.0] — 2026-06-02
 
-A hardening and test-maturity release. A multi-pass audit (see `AUDIT.md`) raised
+A hardening and test-maturity release. A multi-pass audit (the audit notes are in the git history) raised
 the safety net and used it to surface and fix latent defects across the API,
 core engine, and persistence layers. No breaking changes — see
 [`UPGRADING.md`](UPGRADING.md) for the in-place adoption guide and the
@@ -606,7 +606,7 @@ expect.
 - **CI**: Codecov coverage upload on every test run.
 
 ### Fixed
-- Codebase audit & alignment pass (see `AUDIT.md`): corrected broken internal imports (`spiderfoot.correlations` → `spiderfoot.correlation`, `sflib` scanner import), removed a tautological SQL clause, made non-security `hashlib.md5` calls FIPS-safe, switched async handlers to `asyncio.get_running_loop()`, fixed a case-inverted GTM analytics filter, added a missing HTTP timeout in `sfp_zoomeye`, closed a leaked file handle in `sfp_tool_cmseek`, and removed an unused `pickle` import.
+- Codebase audit & alignment pass (the audit notes are in the git history): corrected broken internal imports (`spiderfoot.correlations` → `spiderfoot.correlation`, `sflib` scanner import), removed a tautological SQL clause, made non-security `hashlib.md5` calls FIPS-safe, switched async handlers to `asyncio.get_running_loop()`, fixed a case-inverted GTM analytics filter, added a missing HTTP timeout in `sfp_zoomeye`, closed a leaked file handle in `sfp_tool_cmseek`, and removed an unused `pickle` import.
 - Documentation alignment: removed stale `sfwebui.py` / port `:5001` references, corrected repository URLs and version strings, and fixed the malformed README header image.
 
 ## [6.0.0] — 2026-02-21

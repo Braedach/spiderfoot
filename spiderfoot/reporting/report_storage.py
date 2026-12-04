@@ -260,7 +260,7 @@ CREATE TABLE IF NOT EXISTS reports (
 -- workspace_id added 2026-09-12 (PR #393) so a workspace-level report can
 -- be looked up/deleted by workspace rather than guessed at via the first
 -- constituent scan_id. CREATE TABLE IF NOT EXISTS above is a no-op on any
--- deployment where `reports` already exists (confirmed the case on baden
+-- deployment where `reports` already exists (confirmed the case in production
 -- at the time of this change) - this ALTER is what actually lands the
 -- column there instead of only on a fresh table.
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS workspace_id TEXT;

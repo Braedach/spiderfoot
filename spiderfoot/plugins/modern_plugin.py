@@ -202,7 +202,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
     # ------------------------------------------------------------------
 
     def _scope_egress_blocked(self, url: str) -> dict | None:
-        """Scope guard on outbound web requests (docs/scope-guard-design.md).
+        """Scope guard on outbound web requests (docs/design/scope-guard.md).
 
         Returns a failed-fetch result when the request must not be made, else None. In log mode it only records.
         Never raises: a problem in the guard must not stop a scan.

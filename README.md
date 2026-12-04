@@ -1,79 +1,72 @@
-# braedach/spiderfoot
+# SpiderFoot (braedach)
 
-A hardened fork of [poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoot) (the microservices SpiderFoot, v6.1.0),
-kept public for licence reasons and run internally. For general SpiderFoot use, documentation and issues, go to
-upstream.
+A self-hosted OSINT and reconnaissance platform: give it a domain, an IP address or range, an email address, a phone
+number, a person's name or an ASN, and it gathers what can be found about it from about 268 modules and 28 external
+tools, then shows the results, a graph and an optional AI-written report.
 
-SpiderFoot was created by Steve Micallef ([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot));
-poppopjmp turned it into the microservices version this fork started from. The original MIT copyright notice is
-kept in [`LICENSE`](LICENSE).
+This is an independent continuation of SpiderFoot. SpiderFoot was created by Steve Micallef
+([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot)); poppopjmp turned it into the microservices version
+this project started from (6.1.0). The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
 
-**Current release candidate: `v6.1.0-bd.1-rc.63`.** Release candidates are built, deployed and tested with live scans
-before any public release; a public build takes no new fixes. See the [changelog](CHANGELOG.md) for what each build
-changed and [`UPGRADING.md`](UPGRADING.md) before moving between builds.
+**Status:** release candidates only, tested with live scans before any public release. The first public release will
+be **6.2.0**. See the [changelog](CHANGELOG.md) for what each build changed, and [`UPGRADING.md`](UPGRADING.md) before
+moving between builds.
 
-## What this fork does differently
+## What it does well
 
-- **Stays in scope.** Active modules (probes, port scanners, crawlers) are checked against the target's scope before
-  they run and again on every web request. Shared CDN edges are recognised by published ranges and by ASN, so a scan
-  does not wander onto other people's servers.
-- **Finishes scans.** Scans run in worker processes with heartbeats, and a scan whose process dies is marked failed
-  instead of staying `RUNNING`. Modules that could hang a scan are bounded.
-- **Better intelligence, fewer false positives.** Every module's `setup()` is tested, tools that never worked were
-  fixed, and result floods are collapsed.
-- **Active testing, authorised targets only.** The Web Application Test and Network Service Test profiles add
-  detection-only checks (cross-site scripting, SQL injection, nuclei templates, service checks) and need an "I am
-  authorised" statement. Nothing is exploited or extracted.
-- **Reproducible, scanned builds.** Pinned base images, hash-locked Python, a Trivy and Grype gate that blocks a push on
-  any fixable critical or high finding. Production only pulls published images.
+- **Stays in scope.** Active modules (port scanners, crawlers, web tests) are checked against the target before they
+  run and on every request. Shared CDN edges are recognised, so a scan does not wander onto other people's servers.
+- **One DNS policy for every lookup.** A stack DNS server (sf-dns) sends every lookup a scan and its tools make to the
+  DNS server you choose, encrypted. Your own network's DNS answers only the names that exist only there.
+- **Finishes scans.** Scans run in worker processes with heartbeats; a scan whose worker dies is marked failed, not
+  left running. Slow modules are bounded, and the scan page shows what is still working.
+- **Honest results.** A module that cannot do its job (a refused key, a used-up quota, an unreachable service) says so
+  in the scan log instead of returning nothing quietly. The **Test key** button checks a key before you scan.
+- **Active testing for authorised targets only.** The Web Application Test, Network Service Test and Vulnerability
+  Assessment profiles need an "I am authorised to test this" statement. They detect; they do not exploit.
+- **Secure by default.** Two-factor sign-in, roles enforced on the server, and saved keys and passwords never
+  shown again, in the interface or the API.
+- **Reproducible, scanned builds.** Pinned base images, hash-locked Python, and a Trivy and Grype gate that blocks a
+  release on any fixable critical or high finding.
 
-The long version, with the scan-flow diagrams, is in [`docs/FORK-NOTES.md`](docs/FORK-NOTES.md).
+## Quick start
 
-## Run it
-
-You need Docker or Podman with Compose. The stack runs nine containers and publishes one port, the web UI on 5001.
+You need a Linux host with Docker (or Podman) and Compose, 16 GB of RAM, 4 CPU cores and 30 GB of free disk.
 
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git && cd spiderfoot
-git checkout v6.1.0-bd.1-rc.63
+git checkout <tag>                                   # the newest release candidate on the Releases page
 
 sudo mkdir -p /srv/spiderfoot/{postgres,redis,qdrant,embeddings-cache}
 sudo chown -R 1000:1000 /srv/spiderfoot/embeddings-cache
-./deploy/bootstrap-spiderfoot-env.sh        # writes /srv/spiderfoot/stack-spiderfoot-env.env, prints secrets once
-# edit that file: SPIDERFOOT_TAG=v6.1.0-bd.1-rc.63
+./deploy/bootstrap-spiderfoot-env.sh                 # writes the env file, prints the secrets once
+sudo nano /srv/spiderfoot/stack-spiderfoot-env.env   # set SPIDERFOOT_TAG=<tag>
 
-COMPOSE_PROFILES=scan docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env \
-  -f deploy/stack-docker.yml up -d
+export COMPOSE_PROFILES=scan
+docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/stack-docker.yml up -d
 ```
 
-Open http://localhost:5001 and log in with the admin password the script printed. Set an AI provider on the
-*AI Connections* page if you want AI reports. Details, Podman, upgrades and building your own images:
-[`deploy/README.md`](deploy/README.md).
+Open http://localhost:5001 and log in as `admin` with the password the script printed. Then set the DNS server
+(Settings > Network) and add API keys on the Modules page. The full walk-through is in the
+[installation guide](docs/guide/install.md).
 
-Guides: [AI report, search indexing and scan progress](docs/ai-report.md).
+## Documentation
 
-## API keys worth adding
+| | |
+|---|---|
+| **Using it** | [Install](docs/guide/install.md) · [Searches and profiles](docs/guide/searches-and-profiles.md) · [API keys](docs/guide/api-keys.md) · [Settings](docs/guide/settings.md) · [Accounts and sign-in](docs/guide/accounts.md) · [Results and the AI report](docs/guide/results.md) · [System Health and troubleshooting](docs/guide/troubleshooting.md) |
+| **How it works** | [How a scan runs](docs/design/scan-flow.md) · [DNS](docs/design/dns.md) · [Scope guard](docs/design/scope-guard.md) · [Internal and external testing](docs/design/internal-network-plan.md) · [Workspaces](docs/design/workspaces.md) |
+| **Running and building** | [Deployment reference](deploy/README.md) · [Upgrading](UPGRADING.md) · [Building and releasing](docs/development/building.md) · [Testing](docs/development/testing.md) · [Contributing](CONTRIBUTING.md) |
 
-Everything works without keys, but keys add intelligence. Enter them on the **Modules** page (never in the environment).
-**Modules that require an API key are not enabled by default unless an API key is entered**: a scan leaves them out until their
-key is saved. Free plans change, so check a plan's current limits before relying on it. Free first, then one
-or two paid options per search type:
+Everything is indexed in [`docs/README.md`](docs/README.md).
 
-| Search type | Free keys, best first | Worth paying for |
-|---|---|---|
-| **Email address** | Have I Been Pwned (its own small fee), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
-| **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | OSINT Industries (planned module) or Twilio Lookup (pay per lookup) |
-| **Domain** | SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains |
-| **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive | Shodan membership or Censys paid |
-| **Person name** | Google Custom Search (social profiles), IntelligenceX | Social Links (broad account discovery; commercial and costly) |
-| **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo | none needed |
+## Responsible use
 
-Best value overall: SecurityTrails for domains, IntelligenceX and DeHashed for people. Shodan, VirusTotal, Censys and
-IntelligenceX each help more than one search type. Commercial-only options such as SEON and Spur are not recommended until a need is clear.
-
-Only scan targets you are authorised to test.
+Only scan targets you own or are authorised to investigate. Active profiles touch the target directly, and an
+IDS/IPS may react to the scans and to Tor. Report security problems in this project as described in
+[`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
-MIT, as upstream (copyright Steve Micallef, see [`LICENSE`](LICENSE)), except `modules/sfp_tool_sqlmap.py`, which is
-GPL-2.0-or-later because it runs sqlmap.
+MIT (copyright Steve Micallef, see [`LICENSE`](LICENSE)), except `modules/sfp_tool_sqlmap.py`, which is
+GPL-2.0-or-later because it runs sqlmap. Contributors to the original project are credited in [`THANKYOU`](THANKYOU).

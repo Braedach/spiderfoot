@@ -8,7 +8,7 @@
 #   Purpose:
 #     Self-hosted OSINT platform: this fork of poppopjmp/spiderfoot v6.1.0 (the microservices SpiderFoot).
 #     A standalone, manual investigation dashboard.
-#     This is the Podman PRODUCTION deployment (baden). The Docker development/sandbox deployment (ceros) is
+#     This is the Podman PRODUCTION deployment. The Docker development/sandbox deployment is
 #     deploy/stack-docker.yml; the two files describe the same stack and are kept in step. This file only ever
 #     PULLS the published images - it never builds anything. See deploy/README.md for the build, test and release flow.
 #
@@ -22,7 +22,7 @@
 #                               image). Behind the "scan" profile: COMPOSE_PROFILES=scan must be set, or no scan can run.
 #     sf-frontend-ui            web UI on host port 5001 (spiderfoot-frontend image)
 #     sf-agents                 AI report and analysis agents (spiderfoot-base image); also joins llm-net to reach Ollama
-#     sf-dns                    DNS server of the scan workers (spiderfoot-base image; docs/dns.md), also on spiderfoot-dns-net
+#     sf-dns                    DNS server of the scan workers (spiderfoot-base image; docs/design/dns.md), also on spiderfoot-dns-net
 #     sf-tor                    Tor client for the dark-web modules (spiderfoot-base image), no published port
 #
 #   AI:
@@ -43,7 +43,7 @@
 #     only on sf-celery-worker-active.
 #
 #   Images and tags:
-#     Images are built and pushed by deploy/publish.sh on the build host (davros), never by GitHub Actions, and are
+#     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
 #     tagged v<upstream base>-bd.<N> for a release or v<upstream base>-bd.<N>-rc.<M> for a release candidate,
 #     e.g. v6.1.0-bd.1-rc.36. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
 #     REQUIRED and has no default. No non-rc release exists yet. Which candidates were validated live, and which
@@ -53,7 +53,7 @@
 #   Usage:
 #     UI at http://localhost:5001. A reverse proxy in front of it needs its own configuration and DNS names.
 #
-#     FULL DEPLOYMENT SEQUENCE, from nothing, on baden:
+#     FULL DEPLOYMENT SEQUENCE, from nothing:
 #       1. Generate the runtime secrets (one time only, ever), on the host that runs the stack:
 #             - ./deploy/bootstrap-spiderfoot-env.sh
 #             - This writes /srv/spiderfoot/stack-spiderfoot-env.env (chmod 600) and prints the secrets ONCE.
@@ -64,7 +64,7 @@
 #             - mkdir -p /srv/spiderfoot/{postgres,redis,qdrant,embeddings-cache} && chown -R 1000:1000 /srv/spiderfoot/embeddings-cache
 #          The compose engine does not apply Podman's ":U" ownership flag, so ownership is set on the host: the
 #          postgres data dir is owned by uid 70 (the postgres:alpine user). sf-tor needs no directory.
-#       3. In Dockhand (which runs this file with podman-compose), create the stack on the baden environment:
+#       3. In Dockhand (which runs this file with podman-compose), create the stack on the target environment:
 #          - Paste or sync this file
 #          - Supply the values from /srv/spiderfoot/stack-spiderfoot-env.env as the stack's environment, and set
 #            SPIDERFOOT_TAG to an exact published tag. The stack refuses to start without it.
@@ -100,7 +100,7 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
-#   2.20.0 (2026-12-04) - New service sf-dns (rc.64, docs/dns.md): the DNS server of both scan workers, so every lookup a scan and its
+#   2.20.0 (2026-12-04) - New service sf-dns (rc.64, docs/design/dns.md): the DNS server of both scan workers, so every lookup a scan and its
 #     tools make asks the DNS server in Settings encrypted (DNS over TLS, or DNS over HTTPS), with this network's DNS for stack names,
 #     private reverse lookups and names the internet does not know. New network spiderfoot-dns-net (SF_DNS_SUBNET, default
 #     10.89.253.0/24; sf-dns at SF_DNS_ADDRESS, default 10.89.253.53); the workers join it and get dns: and SF_DNS_SERVICE.
@@ -125,8 +125,7 @@
 #   2.16.3 (2026-11-14) - sf-tor healthcheck fixed: podman-compose re-splits the command on spaces, so the 2.16.0 check failed with a
 #     Python syntax error and sf-tor was reported unhealthy although Tor was running. Also includes the 2.16.2 Summary rewrite.
 #   2.16.2 (2026-11-14) - Comments only: the Summary is rewritten to describe the stack as it is now (services, AI, Tor, modules, images
-#     and tags, the deployment sequence). Removed the out-of-date GPU, torch, old tag scheme and early-fork notes; their history stays below.
-#     The development host is ceros (renamed from claude on 2026-11-02). No change to any service.
+#     and tags, the deployment sequence). Removed the out-of-date GPU, torch, old tag scheme and early-fork notes; their history stays below. No change to any service.
 #   Older entries: see the git history of this file.
 # =============================================================================
 name: spiderfoot
@@ -267,7 +266,7 @@ services:
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
-      # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
+      # scans resolve through sf-dns (docs/design/dns.md); the scan checks it answers before it starts
       - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT. The
       # scanner-side publish code (commit 1bead36e) was reverted on
@@ -333,7 +332,7 @@ services:
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
-      # scans resolve through sf-dns (docs/dns.md); the scan checks it answers before it starts
+      # scans resolve through sf-dns (docs/design/dns.md); the scan checks it answers before it starts
       - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT, same as
       # sf-celery-worker above (reverted 2026-09-11, kept for later).
@@ -382,7 +381,7 @@ services:
       - com.docker.compose.service=sf-frontend-ui
       - homepage.group=Open-Source Intelligence
       - homepage.name=SpiderFoot Service
-      - homepage.href=https://spiderfoot.baden.braedach.com
+      - homepage.href=${SF_HOMEPAGE_URL:-http://localhost:5001}
       - homepage.description=Spiderfoot Intelligence Tool
       - homepage.icon=spiderfoot.png
     tmpfs:
@@ -527,7 +526,7 @@ services:
       - spiderfoot-net
       - llm-net
 
-  # The DNS server the two scan workers use (rc.64; docs/dns.md). Every lookup a scan makes - SpiderFoot's modules and
+  # The DNS server the two scan workers use (rc.64; docs/design/dns.md). Every lookup a scan makes - SpiderFoot's modules and
   # the external tools alike - goes through it, so one policy applies to all: the stack's own names and private reverse
   # lookups are answered by this network's DNS; every other name is asked first of the DNS server in Settings over
   # DNS over TLS (or DNS over HTTPS for an https:// address), and only a name the public DNS does not know falls back to
@@ -650,12 +649,12 @@ networks:
         - subnet: ${SF_DNS_SUBNET:-10.89.253.0/24}
   # The second network sf-api (model list) and sf-agents (chat) join, ONLY so they can reach Ollama as http://ollama:11434.
   # Default: an empty network this stack creates (spiderfoot-llm-net); attach your Ollama container to it, or ignore it if
-  # you do not use Ollama. To join an EXISTING external network instead (as baden does, see deploy/REFERENCE.md "Ollama and
+  # you do not use Ollama. To join an EXISTING external network instead (see deploy/REFERENCE.md "Ollama and
   # the LLM network"), do not template `external:` here - podman-compose 1.3.0 crashes
   # (`AttributeError: 'str' object has no attribute 'get'`, podman_compose.py line 981: the check at that line is
   # `isinstance(is_ext, str)`, the opposite of the correct `isinstance(is_ext, dict)` check used a few lines earlier at
   # line 869 - a templated `${VAR}` always resolves to a string, so this fires for ANY value, true or false, on every
-  # container attached to more than one network, i.e. exactly sf-api and sf-agents) - confirmed live on baden 2026-11-05.
+  # container attached to more than one network, i.e. exactly sf-api and sf-agents) - confirmed live 2026-11-05.
   # Use deploy/stack-podman.llm-external.yml instead (see its header).
   llm-net:
     name: ${SF_LLM_NETWORK:-spiderfoot-llm-net}

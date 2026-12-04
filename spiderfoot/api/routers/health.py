@@ -415,7 +415,7 @@ def _check_tor() -> dict[str, Any]:
 
 
 def _check_sf_dns() -> dict[str, Any]:
-    """sf-dns, the scan workers' DNS server (docs/dns.md), asked at the fixed address the workers use.
+    """sf-dns, the scan workers' DNS server (docs/design/dns.md), asked at the fixed address the workers use.
 
     Down: it does not answer there, so no scan can start. Degraded: it answers, but cannot reach the DNS server set in
     Settings over encrypted DNS, so a scan stops at its start check.

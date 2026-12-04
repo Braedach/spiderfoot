@@ -1,64 +1,41 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-Security fixes are applied to the latest released minor version. Older versions
-may not receive backported fixes.
+Until the first public release (6.2.0), only the newest release candidate gets fixes. After it, fixes go to the newest
+release.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 6.0.x   | :white_check_mark: |
-| < 6.0   | :x:                |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Do not report security problems in public issues, discussions or pull requests. Report them privately through GitHub:
+<https://github.com/Braedach/spiderfoot/security/advisories/new>.
 
-**Please do not report security vulnerabilities through public GitHub issues,
-discussions, or pull requests.**
+Include what you can of:
 
-Instead, report them privately using one of the following channels:
+- the kind of problem (for example authentication bypass, injection, SSRF, secret disclosure, code execution);
+- the component (module, API route, service) and the build (shown in the interface) or commit;
+- the steps to reproduce it, and its impact.
 
-- **GitHub Security Advisories** (preferred): open a private advisory at
-  <https://github.com/poppopjmp/spiderfoot/security/advisories/new>.
-- **Email**: send details to the maintainer at <van1sh@van1shland.io>.
-
-Please include as much of the following as you can:
-
-- The type of issue (e.g. SSRF, injection, auth bypass, RCE, info disclosure).
-- The affected component (module, API router, service) and version/commit.
-- Step-by-step reproduction instructions and any proof-of-concept.
-- The impact and how an attacker might exploit it.
-
-## Response Targets
-
-| Stage                        | Target            |
-| ---------------------------- | ----------------- |
-| Acknowledgement of report    | within 3 business days |
-| Initial assessment / triage  | within 7 business days |
-| Fix or mitigation timeline   | communicated after triage |
-
-We will keep you informed of progress and credit you in the release notes
-(unless you prefer to remain anonymous).
-
-## Disclosure Policy
-
-We follow coordinated disclosure. Please give us a reasonable opportunity to
-release a fix before any public disclosure. We aim to disclose fixed
-vulnerabilities in the [CHANGELOG](CHANGELOG.md) under a `### Security` heading.
+You will get an answer within a week. Fixes are released in the next release candidate and described in the
+[CHANGELOG](CHANGELOG.md); you are credited unless you prefer not to be.
 
 ## Scope
 
-SpiderFoot is an OSINT/attack-surface tool that, by design, performs network
-requests against user-specified targets. Reports about SpiderFoot *scanning a
-target you configured it to scan* are out of scope. In-scope issues include,
-for example:
+SpiderFoot sends requests to the targets you give it: that is what it is for. In scope are problems in SpiderFoot
+itself, for example:
 
-- Authentication/authorization bypass in the API or web UI.
-- Injection (SQL, command, template) in the application itself.
-- SSRF that lets a user reach internal infrastructure they could not otherwise.
-- Secret/credential leakage by the application.
-- Remote code execution in the application or its container images.
+- getting past sign-in, two-factor or a role check;
+- SQL, command or template injection;
+- making the server reach hosts the user could not otherwise reach (other than through a scan they are allowed to run),
+  or an active module leaving the target's scope;
+- the application disclosing secrets: API keys, passwords, tokens, the `SF_JWT_SECRET_KEY`;
+- code execution in the application or its images.
 
-## Security Hardening
+Problems in a third-party service that a module queries belong to that service.
 
-For operational hardening guidance (TLS, secrets, rate limiting, container
-runtime), see [`documentation/security.md`](documentation/security.md).
+## Running it safely
+
+- Keep port 5001 off the internet; put a reverse proxy with HTTPS in front of it for remote use.
+- Turn on two-factor sign-in for every account ([Accounts and sign-in](docs/guide/accounts.md)).
+- Treat the settings file and every database backup as secrets: the database holds the module API keys.
+- Only scan targets you own or are authorised to investigate.

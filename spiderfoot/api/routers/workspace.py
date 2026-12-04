@@ -245,7 +245,7 @@ async def start_multi_scan(
         if not targets:
             raise HTTPException(status_code=400, detail="No targets available for scanning")
         # This endpoint answered "Multi-target scan started" without starting anything (found 2026-12-02). Until it starts
-        # scans the way New Scan does (profile, authorisation, scope guard, scan workers: docs/workspaces.md), it says so.
+        # scans the way New Scan does (profile, authorisation, scope guard, scan workers: docs/design/workspaces.md), it says so.
         raise HTTPException(
             status_code=501,
             detail="Launching scans from a workspace is not available yet. Start each scan from New Scan and add it to "
