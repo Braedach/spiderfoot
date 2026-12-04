@@ -1,7 +1,7 @@
 # SpiderFoot (braedach)
 
 A self-hosted OSINT and reconnaissance platform: give it a domain, an IP address or range, an email address, a phone
-number, a person's name or an ASN, and it gathers what can be found about it from about 295 modules and 28 external
+number, a person's name or an ASN, and it gathers what can be found about it from about 268 modules and 28 external
 tools, then shows the results, a graph and an optional AI-written report.
 
 This is an independent continuation of SpiderFoot. SpiderFoot was created by Steve Micallef
@@ -24,6 +24,8 @@ moving between builds.
   in the scan log instead of returning nothing quietly. The **Test key** button checks a key before you scan.
 - **Active testing for authorised targets only.** The Web Application Test, Network Service Test and Vulnerability
   Assessment profiles need an "I am authorised to test this" statement. They detect; they do not exploit.
+- **Secure by default.** Two-factor sign-in, roles enforced on the server, and saved keys and passwords never
+  shown again, in the interface or the API.
 - **Reproducible, scanned builds.** Pinned base images, hash-locked Python, and a Trivy and Grype gate that blocks a
   release on any fixable critical or high finding.
 
@@ -52,7 +54,7 @@ Open http://localhost:5001 and log in as `admin` with the password the script pr
 
 | | |
 |---|---|
-| **Using it** | [Install](docs/guide/install.md) · [Searches and profiles](docs/guide/searches-and-profiles.md) · [API keys](docs/guide/api-keys.md) · [Settings](docs/guide/settings.md) · [Results and the AI report](docs/guide/results.md) · [System Health and troubleshooting](docs/guide/troubleshooting.md) |
+| **Using it** | [Install](docs/guide/install.md) · [Searches and profiles](docs/guide/searches-and-profiles.md) · [API keys](docs/guide/api-keys.md) · [Settings](docs/guide/settings.md) · [Accounts and sign-in](docs/guide/accounts.md) · [Results and the AI report](docs/guide/results.md) · [System Health and troubleshooting](docs/guide/troubleshooting.md) |
 | **How it works** | [How a scan runs](docs/design/scan-flow.md) · [DNS](docs/design/dns.md) · [Scope guard](docs/design/scope-guard.md) · [Internal and external testing](docs/design/internal-network-plan.md) · [Workspaces](docs/design/workspaces.md) |
 | **Running and building** | [Deployment reference](deploy/README.md) · [Upgrading](UPGRADING.md) · [Building and releasing](docs/development/building.md) · [Testing](docs/development/testing.md) · [Contributing](CONTRIBUTING.md) |
 

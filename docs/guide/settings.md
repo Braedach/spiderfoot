@@ -6,7 +6,8 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 |---|---|
 | module options and module API keys | **Modules** page ([API keys](api-keys.md)) |
 | the AI provider, model and key for reports | **AI Connections** |
-| users and passwords | **Users** |
+| users, passwords and roles | **Users** ([Accounts and sign-in](accounts.md)) |
+| your own two-factor sign-in | **Account** ([Accounts and sign-in](accounts.md#two-factor-sign-in)) |
 | single sign-on | **SSO Settings** |
 | your own tokens for the REST API | **Access Tokens** |
 | scans that repeat on a schedule | **Schedules** |
@@ -14,9 +15,10 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 Settings has three tabs. Changes are saved with **Save Changes**; **Export** and **Import** copy the whole configuration
 as a JSON file, and **Reset** returns every option to its default.
 
-**The Export file is not encrypted and holds secrets**: every module API key and the passwords in the configuration.
-Treat it like a database backup. To move only module keys, use the encrypted **Export keys** on the Modules page
-([API keys](api-keys.md#moving-keys-to-another-install)).
+**The Export file holds no secrets.** Module API keys and passwords are written as `********`, and an Import that
+contains `********` keeps the value already saved. So Export and Import copy options between installs, not keys: to
+move module keys, use the encrypted **Export keys** on the Modules page ([API keys](api-keys.md#moving-keys-to-another-install)).
+Export, Import and Reset need an administrator account.
 
 ## System
 

@@ -8,14 +8,13 @@
 #   Purpose:
 #     Self-hosted OSINT platform: this fork of poppopjmp/spiderfoot v6.1.0 (the microservices SpiderFoot).
 #     A standalone, manual investigation dashboard.
-#     This is the Docker DEVELOPMENT / SANDBOX deployment (ceros). The Podman production deployment (baden) is
+#     This is the Docker DEVELOPMENT / SANDBOX deployment. The Podman production deployment is
 #     deploy/stack-podman.yml; the two files describe the same stack and are kept in step, so that what is tested
 #     here is what runs in production. This file only ever PULLS the published images - it never builds anything.
 #     See deploy/README.md for the build, test and release flow.
 #
 #     A release candidate (an -rc tag cut from main, e.g. v6.1.0-bd.1-rc.1) is normally tested here first, and only
-#     a tag that has soaked is released and deployed to baden. While the project has not left release candidates,
-#     candidates have been soaked directly on baden (LAN-only), a deliberate and recorded exception.
+#     a tag that has soaked is released and deployed to production.
 #
 #   Services (10, plus sf-juiceshop; all on the internal network spiderfoot-net, only the UI publishes a port):
 #     sf-postgres               PostgreSQL 15: scans, results, settings
@@ -50,7 +49,7 @@
 #     only on sf-celery-worker-active.
 #
 #   Images and tags:
-#     Images are built and pushed by deploy/publish.sh on the build host (davros), never by GitHub Actions, and are
+#     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
 #     tagged v<upstream base>-bd.<N> for a release or v<upstream base>-bd.<N>-rc.<M> for a release candidate,
 #     e.g. v6.1.0-bd.1-rc.36. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
 #     REQUIRED and has no default. No non-rc release exists yet. Which candidates were validated live, and which
@@ -60,7 +59,7 @@
 #   Usage:
 #     UI at http://localhost:5001. A reverse proxy in front of it needs its own configuration and DNS names.
 #
-#     FULL DEPLOYMENT SEQUENCE, from nothing, on ceros:
+#     FULL DEPLOYMENT SEQUENCE, from nothing:
 #       1. Generate the runtime secrets (one time only, ever), on the host that runs the stack:
 #             - ./deploy/bootstrap-spiderfoot-env.sh
 #             - This writes /srv/spiderfoot/stack-spiderfoot-env.env (chmod 600) and prints the secrets ONCE.
@@ -103,8 +102,7 @@
 #     - sf-juiceshop publishes host port 5002. On a host that is not itself sandboxed, bind it to 127.0.0.1 with a
 #       local compose override rather than editing this file.
 #     - Active recon tools make outbound requests to third parties during scans. Only scan targets you are authorised
-#       to investigate, and read Design-Reference s24.3 item 8 before pointing an active tool at anything not already
-#       isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
+#       to investigate, and keep active tools pointed at targets isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
 #   2.10.0 (2026-12-04) - Mirrors stack-podman.yml 2.20.0. New service sf-dns (rc.64, docs/design/dns.md): the DNS server of both scan workers, so every lookup a scan and its
@@ -127,7 +125,7 @@
 #   2.6.5 (2026-11-14) - Mirrors stack-podman.yml 2.16.4: sf-tor accepts its own loopback address (stops the healthcheck log noise).
 #   2.6.4 (2026-11-14) - Mirrors stack-podman.yml 2.16.3: sf-tor healthcheck written without spaces. Also includes the 2.6.3 Summary rewrite.
 #   2.6.3 (2026-11-14) - Comments only: the Summary now mirrors stack-podman.yml 2.16.2 section for section (services, AI, Tor, modules,
-#     images and tags, the deployment sequence); only the Docker commands and sf-juiceshop differ. The development host is ceros.
+#     images and tags, the deployment sequence); only the Docker commands and sf-juiceshop differ.
 #   Older entries: see the git history of this file.
 # =============================================================================
 name: spiderfoot
