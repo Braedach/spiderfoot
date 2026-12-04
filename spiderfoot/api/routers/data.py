@@ -14,6 +14,11 @@ from spiderfoot.helpers import SpiderFootHelpers
 from spiderfoot.plugins.module_resolver import ModuleResolver, ModuleDescriptor
 import logging
 
+from spiderfoot.auth.rbac import require_permission
+from spiderfoot.db.secret_options import drop_masked, mask_module
+
+# Testing keys and switching modules on or off is an administrator's job (config:write).
+_admin_dep = Depends(require_permission("config:write"))
 router = APIRouter(dependencies=[Depends(get_api_key)])
 log = logging.getLogger(__name__)
 optional_auth_dep = Depends(optional_auth)
@@ -94,6 +99,7 @@ async def list_modules(
         else:
             module_list = list(modules) if modules else []
         _refresh_module_opts(module_list)
+        module_list = [mask_module(m) for m in module_list]
         return paginate(module_list, params)
     except Exception as e:
         log.exception("Failed to list modules")
@@ -313,7 +319,7 @@ class KeyTestRequest(BaseModel):
     options: dict = Field(default_factory=dict)
 
 
-@router.post("/data/modules/{module_name}/test-key")
+@router.post("/data/modules/{module_name}/test-key", dependencies=[_admin_dep])
 async def test_module_key(module_name: str, body: KeyTestRequest | None = None,
                           api_key: str = optional_auth_dep) -> dict:
     """Test whether the service behind a module accepts its API key: one cheap request, nothing else.
@@ -340,11 +346,11 @@ async def test_module_key(module_name: str, body: KeyTestRequest | None = None,
         if opt_key != "__modules__" and fresh.get(opt_key) is not None:
             config[opt_key] = coerce_like(fresh[opt_key], config[opt_key])
     modules[module_name] = {**modules[module_name], "opts": opts}
-    overrides = {k: v for k, v in ((body.options if body else {}) or {}).items() if k in opts}
+    overrides = {k: v for k, v in drop_masked((body.options if body else {}) or {}).items() if k in opts}
     return await run_in_threadpool(run_key_check, module_name, config, overrides)
 
 
-@router.post("/data/modules/{module_name}/validate-config")
+@router.post("/data/modules/{module_name}/validate-config", dependencies=[_admin_dep])
 async def validate_module_config(
     module_name: str,
     proposed_config: dict = {},
@@ -725,7 +731,7 @@ async def get_module_status(api_key: str = optional_auth_dep) -> dict:
         raise HTTPException(status_code=500, detail="Failed to get module status") from e
 
 
-@router.post("/data/modules/{module_name}/disable")
+@router.post("/data/modules/{module_name}/disable", dependencies=[_admin_dep])
 async def disable_module(module_name: str, api_key: str = optional_auth_dep) -> dict:
     """Disable a module at runtime.
 
@@ -756,7 +762,7 @@ async def disable_module(module_name: str, api_key: str = optional_auth_dep) -> 
         raise HTTPException(status_code=500, detail="Failed to disable module") from e
 
 
-@router.post("/data/modules/{module_name}/enable")
+@router.post("/data/modules/{module_name}/enable", dependencies=[_admin_dep])
 async def enable_module(module_name: str, api_key: str = optional_auth_dep) -> dict:
     """Re-enable a previously disabled module."""
     try:
@@ -788,7 +794,7 @@ class BulkDisableRequest(BaseModel):
     module_names: list[str] = Field(default_factory=list)
 
 
-@router.post("/data/modules/bulk-disable")
+@router.post("/data/modules/bulk-disable", dependencies=[_admin_dep])
 async def bulk_disable_modules(
     request: BulkDisableRequest,
     api_key: str = optional_auth_dep,
@@ -848,7 +854,7 @@ async def get_module_details(module_name: str, api_key: str = optional_auth_dep)
         modules = sf.getModules()
         if module_name not in modules:
             raise HTTPException(status_code=404, detail="Module not found")
-        return {"module": modules[module_name]}
+        return {"module": mask_module(modules[module_name])}
     except HTTPException:
         raise
     except Exception as e:
