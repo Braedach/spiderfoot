@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.65)
+
+- DNSDumpster: a free key allows 50 requests a day. The module now asks only for the target's own names (the target and its aliases), once each, so a scan normally spends one request. Before, it also asked for every name outside the target (on IP and netblock scans, every name found) and then dropped the answers. When the daily limit is reached it stops for the rest of the scan instead of asking again for each new name.
+
 ## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)
 
 - **New service sf-dns** ([docs/dns.md](docs/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
