@@ -57,51 +57,20 @@ class SpiderFootWorkspace:
             self.workflows = []
             self._create_workspace()
 
+    _COLUMNS = ("workspace_id, name, description, created_time, modified_time, targets, scans, metadata, "
+                "correlations, workflows")
+
     def _ensure_workspace_table(self) -> None:
-        """Ensure workspace table exists in database."""
-        try:
-            with self.db.dbhLock:
-                # Create workspace table if it doesn't exist
-                self.db.dbh.execute("""
-                    CREATE TABLE IF NOT EXISTS tbl_workspaces (
-                        workspace_id TEXT PRIMARY KEY,
-                        name TEXT NOT NULL,
-                        description TEXT,
-                        created_time REAL,
-                        modified_time REAL,
-                        targets TEXT,
-                        scans TEXT,
-                        metadata TEXT,
-                        correlations TEXT,
-                        workflows TEXT
-                    )
-                """)
+        """The table is part of the database schema (spiderfoot/db/__init__.py), created when the database is opened.
 
-                # Check if we need to add missing columns for existing tables
-                self._add_missing_columns(self.db)
-
-                self.db.conn.commit()
-
-        except Exception as e:
-            self.log.error("Failed to ensure workspace table: %s", e)
-            raise
-
-    @staticmethod
-    def _add_missing_columns(db) -> None:
-        """Add missing columns to workspace table (PostgreSQL)."""
-        db_type = getattr(db, 'db_type', 'postgresql')
-        # PostgreSQL: query information_schema
-        db.dbh.execute("""
-            SELECT column_name FROM information_schema.columns
-            WHERE table_name = 'tbl_workspaces'
-        """)
-        raw_cols = db.dbh.fetchall()
-        columns = [col[0] for col in raw_cols]
-
-        if 'correlations' not in columns:
-            db.dbh.execute("ALTER TABLE tbl_workspaces ADD COLUMN correlations TEXT")
-        if 'workflows' not in columns:
-            db.dbh.execute("ALTER TABLE tbl_workspaces ADD COLUMN workflows TEXT")
+        Kept as a check so a missing table fails here with a clear message rather than later in a query.
+        """
+        with self.db.dbhLock:
+            self.db.dbh.execute("SELECT to_regclass('tbl_workspaces')")
+            row = self.db.dbh.fetchone()
+            self.db.conn.commit()                               # end the read: an open transaction holds table locks
+        if not row or row[0] is None:
+            raise RuntimeError("tbl_workspaces is missing: the database schema was not created")
 
     @property
     def scan_db(self):
@@ -173,10 +142,6 @@ class SpiderFootWorkspace:
 
             with self.db.dbhLock:
                 try:
-                    # Table should already exist via _ensure_workspace_table
-                    self._add_missing_columns(self.db)
-
-                    # Insert workspace
                     placeholders = ', '.join([ph] * 10)
                     query = f"""
                         INSERT INTO tbl_workspaces
@@ -200,11 +165,12 @@ class SpiderFootWorkspace:
         """Load workspace from database."""
         try:
             ph = get_placeholder(getattr(self.db, 'db_type', 'postgresql'))
-            query = f"SELECT * FROM tbl_workspaces WHERE workspace_id = {ph}"
+            query = f"SELECT {self._COLUMNS} FROM tbl_workspaces WHERE workspace_id = {ph}"
 
             with self.db.dbhLock:
                 self.db.dbh.execute(query, [self.workspace_id])
                 result = self.db.dbh.fetchone()
+                self.db.conn.commit()                           # end the read transaction
 
             if not result:
                 raise ValueError(f"Workspace {self.workspace_id} not found")
@@ -217,8 +183,8 @@ class SpiderFootWorkspace:
             self.targets = json.loads(workspace_data[5] or "[]")
             self.scans = json.loads(workspace_data[6] or "[]")
             self.metadata = json.loads(workspace_data[7] or "{}")
-            self.correlations = json.loads(workspace_data[8] or "[]") if len(workspace_data) > 8 else []
-            self.workflows = json.loads(workspace_data[9] or "[]") if len(workspace_data) > 9 else []
+            self.correlations = json.loads(workspace_data[8] or "[]")
+            self.workflows = json.loads(workspace_data[9] or "[]")
 
             self.log.info("Loaded workspace %s: %s", self.workspace_id, self.name)
 
@@ -298,10 +264,13 @@ class SpiderFootWorkspace:
             target_id: Associated target ID (optional)
             metadata: Additional scan metadata
         """
+        if any(s.get('scan_id') == scan_id for s in self.scans):
+            return                                              # already here: a scan is listed once
+
         # Verify scan exists — normalize across DB and ApiClient
         row = self._get_scan_row(scan_id)
         if not row:
-            raise ValueError(f"Scan {scan_id} not found")
+            raise LookupError(f"Scan {scan_id} not found")
 
         # Row format: (name, seed_target, created, started, ended, status)
         scan_data = {
@@ -328,13 +297,15 @@ class SpiderFootWorkspace:
             metadata: Additional metadata for the imported scan
 
         Returns:
-            True if import was successful
+            True if the scan was added, False if it was already in the workspace.
+
+        Raises:
+            LookupError: the scan does not exist.
         """
+        row = self._get_scan_row(scan_id)
+        if not row:
+            raise LookupError(f"Scan {scan_id} not found")
         try:
-            # Verify scan exists — normalize across DB and ApiClient
-            row = self._get_scan_row(scan_id)
-            if not row:
-                raise ValueError(f"Scan {scan_id} not found")
 
             # Check if scan is already in workspace
             existing_scan = next((s for s in self.scans if s['scan_id'] == scan_id), None)
@@ -357,9 +328,11 @@ class SpiderFootWorkspace:
             if not target_value:
                 raise ValueError(f"Scan {scan_id} has empty target value")
 
-            # Try to determine target type
-            from spiderfoot import SpiderFootHelpers
+            # Try to determine target type. A name or username target is stored without the quote marks that mark
+            # its type when it is typed, so a value with no type of its own is tried again in quotes.
             target_type = SpiderFootHelpers.targetTypeFromString(target_value)
+            if not target_type:
+                target_type = SpiderFootHelpers.targetTypeFromString(f'"{target_value.strip(chr(34))}"')
 
             # Add target to workspace if not exists
             target_id = None
@@ -384,7 +357,7 @@ class SpiderFootWorkspace:
 
         except Exception as e:
             self.log.error("Failed to import scan %s: %s", scan_id, e)
-            return False
+            raise
 
     def bulk_import_scans(self, scan_ids: list[str], metadata: dict = None) -> dict[str, bool]:
         """Import multiple scans into the workspace.
@@ -486,28 +459,7 @@ class SpiderFootWorkspace:
         """
         db = SpiderFootDb(config)
 
-        try:            # Ensure table exists
-            with db.dbhLock:
-                db.dbh.execute("""
-                    CREATE TABLE IF NOT EXISTS tbl_workspaces (
-                        workspace_id TEXT PRIMARY KEY,
-                        name TEXT NOT NULL,
-                        description TEXT,
-                        created_time REAL,
-                        modified_time REAL,
-                        targets TEXT,
-                        scans TEXT,
-                        metadata TEXT,
-                        correlations TEXT,
-                        workflows TEXT
-                    )
-                """)
-
-                # Check if we need to add missing columns for existing tables
-                cls._add_missing_columns(db)
-
-                db.conn.commit()
-
+        try:
             query = """
                 SELECT workspace_id, name, description, created_time,
                        modified_time, targets, scans
@@ -539,6 +491,8 @@ class SpiderFootWorkspace:
         except Exception as e:
             logging.getLogger("spiderfoot.workspace").error(f"Failed to list workspaces: {e}")
             return []
+        finally:
+            db.close()
 
     def export_data(self, format: str = 'json') -> dict:
         """Export workspace data.

@@ -115,6 +115,30 @@ def get_schema_queries(db_type: str) -> list[str]:
                 correlation_id      VARCHAR NOT NULL REFERENCES tbl_scan_correlation_results(id), \
                 event_hash          VARCHAR NOT NULL \
             )",
+            # Workspaces: created with the schema (it used to be created on first use by spiderfoot/workspace.py).
+            # The ALTERs bring tables made by older builds up to date.
+            "CREATE TABLE IF NOT EXISTS tbl_workspaces ( \
+                workspace_id  TEXT PRIMARY KEY, \
+                name          TEXT NOT NULL, \
+                description   TEXT, \
+                created_time  REAL, \
+                modified_time REAL, \
+                targets       TEXT, \
+                scans         TEXT, \
+                metadata      TEXT, \
+                correlations  TEXT, \
+                workflows     TEXT \
+            )",
+            # Only when the column is missing: ALTER TABLE takes an exclusive lock even with IF NOT EXISTS, and this
+            # list runs every time the database is opened, so an unconditional ALTER waits behind any open reader.
+            "DO $$ BEGIN "
+            "IF NOT EXISTS (SELECT 1 FROM information_schema.columns "
+            "  WHERE table_name = 'tbl_workspaces' AND column_name = 'correlations') THEN "
+            "  ALTER TABLE tbl_workspaces ADD COLUMN correlations TEXT; END IF; "
+            "IF NOT EXISTS (SELECT 1 FROM information_schema.columns "
+            "  WHERE table_name = 'tbl_workspaces' AND column_name = 'workflows') THEN "
+            "  ALTER TABLE tbl_workspaces ADD COLUMN workflows TEXT; END IF; "
+            "END $$",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_id ON tbl_scan_results (scan_instance_id)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_type ON tbl_scan_results (scan_instance_id, type)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_hash ON tbl_scan_results (scan_instance_id, hash)",
