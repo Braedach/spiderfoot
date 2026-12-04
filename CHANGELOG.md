@@ -3,7 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased (rc.65)
+## Unreleased (rc.66)
+
+- DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.
+
+## Unreleased (rc.65, never published)
 
 - **Test key** on the Modules page: asks the service behind a module whether it accepts the key (the value typed, saved or not), with one cheap request and no scan. The answer is shown under the button: accepted, refused, limit used up, or not reachable. The key is never sent back. Tests for Spamhaus (its permanent test entry), DNSDumpster (looks up example.com, which uses one of the 50 daily requests), OpenCorporates, Shodan, SecurityTrails, Hunter.io and VirusTotal (account or status endpoints). Other modules say they have no test yet.
 - Spamhaus: a DQS key that Spamhaus does not recognise made every lookup fail quietly, so every address looked clean. The module now checks the test entry at the start of a scan and stops with an error if it does not answer.
