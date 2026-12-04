@@ -19,7 +19,10 @@ import time
 
 from netaddr import IPNetwork
 
+import urllib.parse
+
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -91,6 +94,11 @@ class sfp_virustotal(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the user endpoint, which takes the key as the user id."""
+        return http_check(self, "https://www.virustotal.com/api/v3/users/" + urllib.parse.quote(str(self.opts["api_key"]), safe=""),
+                          headers={"x-apikey": self.opts["api_key"]}, service="VirusTotal")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

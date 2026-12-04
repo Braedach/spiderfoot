@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased (rc.65)
 
+- **Test key** on the Modules page: asks the service behind a module whether it accepts the key (the value typed, saved or not), with one cheap request and no scan. The answer is shown under the button: accepted, refused, limit used up, or not reachable. The key is never sent back. Tests for Spamhaus (its permanent test entry), DNSDumpster (looks up example.com, which uses one of the 50 daily requests), OpenCorporates, Shodan, SecurityTrails, Hunter.io and VirusTotal (account or status endpoints). Other modules say they have no test yet.
+- Spamhaus: a DQS key that Spamhaus does not recognise made every lookup fail quietly, so every address looked clean. The module now checks the test entry at the start of a scan and stops with an error if it does not answer.
 - DNSDumpster: a free key allows 50 requests a day. The module now asks only for the target's own names (the target and its aliases), once each, so a scan normally spends one request. Before, it also asked for every name outside the target (on IP and netblock scans, every name found) and then dropped the answers. When the daily limit is reached it stops for the rest of the scan instead of asking again for each new name.
 
 ## Unreleased (rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans)

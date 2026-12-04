@@ -427,12 +427,21 @@ export interface Module {
   enabled?: boolean;
 }
 
+export interface KeyTestResult {
+  status: 'ok' | 'refused' | 'limited' | 'unreachable' | 'no_key' | 'no_test' | 'error';
+  message: string;
+}
+
 export const dataApi = {
   modules: (params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
     api.get<PaginatedResponse<Module>>('/api/data/modules', { params, signal }).then((r) => r.data),
 
   module: (name: string, signal?: AbortSignal) =>
     api.get<{ module: Module }>(`/api/data/modules/${name}`, { signal }).then((r) => r.data),
+
+  /** Ask the service behind a module whether it accepts the key (saved values, or `options` typed but not saved). */
+  testModuleKey: (name: string, options: Record<string, string> = {}) =>
+    api.post<KeyTestResult>(`/api/data/modules/${name}/test-key`, { options }).then((r) => r.data),
 
   moduleOptions: (name: string, signal?: AbortSignal) =>
     api.get(`/api/data/modules/${name}/options`, { signal }).then((r) => r.data),
