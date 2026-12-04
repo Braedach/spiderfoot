@@ -178,7 +178,14 @@ and after). No step changes what a scan does until step 4.
 | 5 | **Rules 2 and 3**: New Scan and the profiles select by field; the AI planner catalogue (14) is built from `meta`; name lists shrink to what no field says. | yes: module selection |
 | 6 | Remove `useCases`; settle 18, 19 and 20 (section 6). | no |
 
-Steps 2 and 3 are safe to do together for rc.2; step 4 can follow in the same release once step 3's lists match.
+**Timing: after 6.2.0.** This was found late in the 6.2.0 release candidates, and those builds are proving out well.
+None of this goes into them: 6.2.0 ships with today's classification, and this work starts as the next development
+line once 6.2.0 is released. Steps 2 and 3 change no scan behaviour and can go first; step 4 follows once step 3's
+worked-out lists match today's.
+
+Until then, two stopgaps are possible if the internal-scan leak matters before this lands: leave the worst offenders
+(`sfp_shodan`, `sfp_rapiddns`, `sfp_internetdb`, `sfp_whois`) out of internal-scan profiles by name, or say in the
+documentation that an internal scan sends private addresses to outside services.
 
 ## 6. Decisions for the owner
 
@@ -189,7 +196,7 @@ Steps 2 and 3 are safe to do together for rc.2; step 4 can follow in the same re
    no source. Drop them, or keep them as declared fields on every module.
 3. **`dataSource` pricing model:** unused. Show it (for example "free", "needs a paid plan") on the Modules and
    Documentation pages, or leave it.
-4. **Timing:** steps 2-4 in rc.2, 5-6 after; or another order.
+4. **Timing:** proposed after 6.2.0 is released (section 5). Whether either stopgap goes into 6.2.0.
 
 ## 7. Declaring a new module
 
