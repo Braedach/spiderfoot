@@ -20,6 +20,7 @@ import urllib
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_criminalip(SpiderFootAsyncPlugin):
@@ -64,6 +65,16 @@ class sfp_criminalip(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no query credits used)."""
+        def judge(body):
+            status = body.get("status") if isinstance(body, dict) else None
+            if isinstance(status, int) and status >= 400:
+                return classify("Criminal IP", str(body.get("message") or body.get("status")))
+            return None
+        return http_check(self, "https://api.criminalip.io/v1/user/me", method="POST", headers={"x-api-key": opt(self, "api_key")},
+                          service="Criminal IP", judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "PHONE_NUMBER", "IP_ADDRESS", "IPV6_ADDRESS"]

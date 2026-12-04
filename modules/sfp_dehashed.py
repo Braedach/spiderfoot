@@ -18,6 +18,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_dehashed(SpiderFootAsyncPlugin):
@@ -82,6 +83,15 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._requests = 0
         self._limit_noted = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search limited to a single result (uses one search credit)."""
+        import json
+        return http_check(self, "https://api.dehashed.com/v2/search", method="POST",
+                          data=json.dumps({"query": "domain:example.com", "page": 1, "size": 1}),
+                          headers={"Accept": "application/json", "Content-Type": "application/json",
+                                   "Dehashed-Api-Key": opt(self, "api_key")}, service="DeHashed", spends_quota=True,
+                          limited_codes=("402", "429"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

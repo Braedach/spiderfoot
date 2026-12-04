@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_ipqualityscore(SpiderFootAsyncPlugin):
@@ -70,6 +71,17 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses one lookup of the quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            if isinstance(body, dict) and body.get("success") is False:
+                return classify("IPQualityScore", str(body.get("message") or "request failed"))
+            return None
+        return http_check(self, f"https://ipqualityscore.com/api/json/ip/{quote(opt(self, 'api_key'), safe='')}/8.8.8.8",
+                          service="IPQualityScore", spends_quota=True, judge=judge)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

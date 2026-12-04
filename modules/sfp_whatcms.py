@@ -20,6 +20,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, refused, limited
 
 
 class sfp_whatcms(SpiderFootAsyncPlugin):
@@ -80,6 +81,21 @@ class sfp_whatcms(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one detection of example.com (uses one request of the quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            result = body.get("result") if isinstance(body, dict) else None
+            code = str((result or {}).get("code", "200"))
+            if code in ("101", "102", "103"):
+                return refused("WhatCMS", str(result.get("msg") or code))
+            if code in ("120", "121", "123"):
+                return limited("WhatCMS", str(result.get("msg") or code))
+            return None
+        return http_check(self, "https://whatcms.org/APIEndpoint/Detect?" + urlencode({"key": opt(self, "api_key"),
+                          "url": "example.com"}), service="WhatCMS", spends_quota=True, judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['DOMAIN_NAME']

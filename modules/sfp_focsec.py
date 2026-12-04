@@ -19,6 +19,7 @@ import urllib
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_focsec(SpiderFootAsyncPlugin):
@@ -63,6 +64,13 @@ class sfp_focsec(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.focsec.com/v1/ip/8.8.8.8?api_key={quote(opt(self, 'api_key'), safe='')}",
+                          service="Focsec", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

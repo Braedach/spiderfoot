@@ -19,6 +19,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, opt, refused, UNREACHABLE, OK, ERROR
 
 
 class sfp_honeypot(SpiderFootAsyncPlugin):
@@ -103,6 +104,20 @@ class sfp_honeypot(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: a DNS lookup of Project Honey Pot's test address with the access key."""
+        import socket
+        key = opt(self, "api_key")
+        try:
+            answer = socket.gethostbyname(f"{key}.1.1.1.127.dnsbl.httpbl.org")
+        except socket.gaierror:
+            return refused("Project Honey Pot", "the test address gave no answer, which is what an unknown key gets")
+        except OSError:
+            return KeyCheck(UNREACHABLE, "Project Honey Pot's DNS did not answer: the key was not tested.")
+        if answer.startswith("127."):
+            return KeyCheck(OK, "Project Honey Pot accepted the key.")
+        return KeyCheck(ERROR, "Project Honey Pot gave an unexpected answer.")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

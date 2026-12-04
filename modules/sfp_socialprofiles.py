@@ -19,6 +19,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, combine, opt, no_key
 
 sites = {
     # Search string to use, domain name the profile will sit on within
@@ -118,6 +119,23 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
         self.keywords = None
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search with each search key that is entered (uses one query each)."""
+        from urllib.parse import quote, urlencode
+
+        checks = []
+        if opt(self, "google_api_key"):
+            cse = opt(self, "google_cse_id")
+            checks.append(no_key("Google Custom Search needs the search engine ID as well as the key.") if not cse else
+                          http_check(self, "https://www.googleapis.com/customsearch/v1?" + urlencode({
+                              "key": opt(self, "google_api_key"), "cx": cse, "q": "example", "num": 1}),
+                              service="Google Custom Search", spends_quota=True, refused_codes=("400", "401", "403")))
+        if opt(self, "bing_api_key"):
+            checks.append(http_check(self, "https://api.bing.microsoft.com/v7.0/search?q=example.com&count=1",
+                                     headers={"Ocp-Apim-Subscription-Key": opt(self, "bing_api_key")},
+                                     service="Bing Web Search", spends_quota=True))
+        return combine(checks)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["HUMAN_NAME"]

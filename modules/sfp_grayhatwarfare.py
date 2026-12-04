@@ -19,6 +19,7 @@ import urllib
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
@@ -76,6 +77,13 @@ class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one bucket list request of a single entry."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://buckets.grayhatwarfare.com/api/v1/buckets/0/1?access_token={quote(opt(self, 'api_key'), safe='')}",
+                          service="Grayhat Warfare", judge=error_field_judge("Grayhat Warfare"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

@@ -69,7 +69,8 @@ NUCLEI_COVERAGE = {"max_targets": 0, "total_budget": 0}
 # setting must not drop them (this is what keeps a detection-only profile detection only)
 NUCLEI_SAFETY = {"template_exclude_tags": "dos,fuzz,intrusive"}
 NUCLEI_PINS = {**NUCLEI_COVERAGE, **NUCLEI_SAFETY}
-_NOT_CREDENTIALS = {"remote_password", "remote_ssh_key", "remote_ssh_key_data"}
+_NOT_CREDENTIALS = {"remote_password", "remote_ssh_key", "remote_ssh_key_data",
+                    "passwordpages"}  # sfp_archiveorg: a switch (look for password pages), not a password
 
 
 def modules_with_credentials(modules: dict[str, dict] | None) -> set[str]:

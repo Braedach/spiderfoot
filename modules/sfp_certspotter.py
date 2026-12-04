@@ -21,6 +21,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_certspotter(SpiderFootAsyncPlugin):
@@ -76,6 +77,14 @@ class sfp_certspotter(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one issuance lookup of example.com (uses quota)."""
+        from base64 import b64encode
+
+        auth = b64encode(f"{opt(self, 'api_key')}:".encode()).decode()
+        return http_check(self, "https://api.certspotter.com/v1/issuances?domain=example.com",
+                          headers={"Authorization": f"Basic {auth}"}, service="Cert Spotter", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['DOMAIN_NAME']

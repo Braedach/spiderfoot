@@ -30,6 +30,7 @@ from typing import Any
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, NO_TEST
 
 
 class sfp_tiktok_osint(SpiderFootAsyncPlugin):
@@ -93,6 +94,11 @@ class sfp_tiktok_osint(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: nothing to test."""
+        return KeyCheck(NO_TEST, "TikTok's API is not open to this module: it reads public profile pages and does not use these "
+                                 "keys, so there is nothing to test.")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

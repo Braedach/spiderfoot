@@ -22,6 +22,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_flickr(SpiderFootAsyncPlugin):
@@ -84,6 +85,17 @@ class sfp_flickr(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the echo method (no search)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            if isinstance(body, dict) and body.get("stat") == "fail":
+                return classify("Flickr", str(body.get("message") or "request failed"))
+            return None
+        return http_check(self, "https://api.flickr.com/services/rest?" + urlencode({"method": "flickr.test.echo",
+                          "api_key": opt(self, "api_key"), "format": "json", "nojsoncallback": 1}), service="Flickr", judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME"]

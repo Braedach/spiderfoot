@@ -20,6 +20,7 @@ import urllib
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, combine, opt
 
 
 class sfp_abstractapi(SpiderFootAsyncPlugin):
@@ -70,6 +71,20 @@ class sfp_abstractapi(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed value for each AbstractAPI key that is entered (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        checks = []
+        for name, host, query in (("ipgeolocation_api_key", "ipgeolocation", "ip_address=8.8.8.8"),
+                                  ("phonevalidation_api_key", "phonevalidation", "phone=14155552671"),
+                                  ("companyenrichment_api_key", "companyenrichment", "domain=example.com")):
+            key = opt(self, name)
+            if key:
+                checks.append(http_check(self, f"https://{host}.abstractapi.com/v1/?api_key={quote(key, safe='')}&{query}",
+                                         service=f"AbstractAPI ({host})", spends_quota=True))
+        return combine(checks)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "PHONE_NUMBER", "IP_ADDRESS", "IPV6_ADDRESS"]
