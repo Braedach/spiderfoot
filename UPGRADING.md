@@ -5,6 +5,14 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Upgrading to the release candidate after rc.68: roles are enforced
+
+No stack-file or database change. **Roles are now enforced**, as the user management page always implied:
+
+- **Administrators** keep everything. **Analysts** can read the settings but not change them. **Operators and viewers** cannot open Settings or change module options and keys.
+- **Saved secrets are never shown again**, administrators included: keys and passwords appear as `********` (the Modules page and Settings say "Saved (hidden)"). To change one, type the new value. A Settings export now holds `********` in place of each secret; importing it keeps the secrets already saved. Move module keys between installs with the encrypted **Export keys** on the Modules page.
+- If you depended on the old behaviour, `SF_RBAC_ENFORCE=false` in the environment file turns role checks off again. Do not do this on an install other people can sign in to.
+
 ## Upgrading to rc.64 (from rc.63): stack-file change, new service sf-dns
 
 **rc.64 adds a service and a network to the stack file** (`deploy/stack-podman.yml` 2.20.0, `deploy/stack-docker.yml` 2.10.0). Take the stack file from the tag and redeploy: there are 10 containers (9 without the "scan" profile). No database change.
