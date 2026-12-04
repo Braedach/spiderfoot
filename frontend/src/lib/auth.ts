@@ -57,7 +57,13 @@ interface AuthState {
   userLoaded: boolean;
 
   // Actions
-  login: (username: string, password: string) => Promise<void>;
+  /** Resolves to 'mfa' when the account has two-factor authentication: call loginMfa with a code next. */
+  login: (username: string, password: string) => Promise<'ok' | 'mfa'>;
+  /** Second step of a two-factor sign-in (a code from the authenticator app, or a recovery code). */
+  loginMfa: (code: string) => Promise<void>;
+  /** Token of a sign-in waiting for its second step (kept in memory only). */
+  mfaToken: string | null;
+  cancelMfa: () => void;
   ldapLogin: (providerId: string, username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshAccessToken: () => Promise<boolean>;
@@ -164,6 +170,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const res = await api.post('/api/auth/login', { username, password });
+      if (res.data?.mfa_required) {
+        set({ isLoading: false, mfaToken: res.data.mfa_token, error: null });
+        return 'mfa';
+      }
       const { access_token, refresh_token, user } = res.data;
       saveTokens(access_token, refresh_token);
       set({
@@ -176,12 +186,44 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         userLoaded: true,
         error: null,
       });
+      return 'ok';
     } catch (err: unknown) {
       const msg = getErrorMessage(err, 'Login failed');
       set({ isLoading: false, error: msg });
       throw new Error(msg);
     }
   },
+
+  loginMfa: async (code: string) => {
+    const token = get().mfaToken;
+    if (!token) throw new Error('Enter your password again.');
+    set({ isLoading: true, error: null });
+    try {
+      const res = await api.post('/api/auth/login/mfa', { mfa_token: token, code });
+      const { access_token, refresh_token, user } = res.data;
+      saveTokens(access_token, refresh_token);
+      set({
+        user,
+        accessToken: access_token,
+        refreshToken: refresh_token,
+        isAuthenticated: true,
+        isLoading: false,
+        authStatusLoaded: true,
+        userLoaded: true,
+        mfaToken: null,
+        error: null,
+      });
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'That code is not right.');
+      // An expired or used-up sign-in needs the password again.
+      const restart = /again|expired|Too many|locked/i.test(msg);
+      set({ isLoading: false, error: msg, ...(restart ? { mfaToken: null } : {}) });
+      throw new Error(msg);
+    }
+  },
+
+  mfaToken: null,
+  cancelMfa: () => set({ mfaToken: null, error: null }),
 
   ldapLogin: async (providerId: string, username: string, password: string) => {
     set({ isLoading: true, error: null });

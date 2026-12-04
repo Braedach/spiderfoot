@@ -11,6 +11,9 @@ fastembed>=0.7.0,<1.0.0
 # routine recompile.
 anthropic>=1.0.0,<2.0.0
 
+# QR code for turning on two-factor authentication (pure Python, no dependencies).
+segno>=1.6.0,<2.0.0
+
 # pip itself, locked with hashes like everything else. The python:3.12-slim image
 # bundles pip 25.0.1, which has five published advisories (fixed by 26.2.1). The
 # venv inherits whatever pip it was created with, so lock it here (needs

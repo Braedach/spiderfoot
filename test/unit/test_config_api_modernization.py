@@ -50,7 +50,9 @@ def _make_test_client(config_instance):
     from spiderfoot.api.routers import config as config_router
     from spiderfoot.api import dependencies as deps
 
-    app = FastAPI()
+    from test.unit.utils.as_user import as_user
+
+    app = as_user(FastAPI())
     app.include_router(config_router.router, prefix="/api")
 
     original = deps.app_config
