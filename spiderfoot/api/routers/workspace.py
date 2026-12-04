@@ -315,6 +315,8 @@ async def link_scan_to_workspace(workspace_id: SafeId, scan_id: SafeId, api_key:
         if not success:
             return {"message": "Scan already linked to workspace"}
         return {"message": "Scan linked to workspace successfully"}
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail="Scan not found") from e
     except ValueError as e:
         log.warning("Workspace not found: %s", e)
         raise HTTPException(status_code=404, detail="Workspace not found") from e

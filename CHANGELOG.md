@@ -3,6 +3,21 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (next release candidate): workspace reports over time
+
+- **The workspace AI report reads one scan per target.** With the same targets scanned again (an email address, a phone
+  number and a name every month), it reported every run side by side and judged every scan's scope against the
+  workspace's name. It now reports on the newest finished scan of each target, each against its own target; lists the
+  identifiers and findings that more than one target's scan found, once, with the targets that found them; and compares
+  each target with its previous finished scan: new, no longer found, unchanged, and a note when the two scans ran
+  different modules. Older scans are used only for that comparison.
+- The workspace report runs as a background job with its steps shown, like a scan's AI report (it used one long request).
+- **Workspace basics fixed.** The workspace table is created with the database schema. Linking a scan that does not exist
+  answered "already linked" (so did every other failure); it now answers 404. A name scan could not be added (its stored
+  target has no quote marks, so it had no type). A scan is listed in a workspace once.
+- `SF_TEST_POSTGRES=1 scripts/run-tests.sh ...` runs the tests that need PostgreSQL against a throwaway database.
+- A test still expected 280 modules after the removals; the floor is now 260, like the other module-count test.
+
 ## Unreleased (next release candidate): BNB, TRON and Mastodon rebuilt
 
 Three of the modules removed as stubs come back as working modules, on keyless public APIs:

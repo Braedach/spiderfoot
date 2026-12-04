@@ -4,7 +4,8 @@ import { agentsApi, reportsApi, type Workspace } from '../../lib/api';
 import MarkdownRenderer from '../MarkdownRenderer';
 import { safeSetItem, safeRemoveItem } from '../../lib/safeStorage';
 import { ConfirmDialog } from '../ui';
-import { Brain, Edit3, Save, Loader2, AlertTriangle, Sparkles, FileText, Trash2 } from 'lucide-react';
+import { Brain, Edit3, Save, Loader2, AlertTriangle, Sparkles, FileText, Trash2, Check, Circle } from 'lucide-react';
+import { useReportJob } from '../../hooks/useReportJob';
 
 interface WorkspaceReportCardProps {
   workspaceId: string;
@@ -59,31 +60,37 @@ export default function WorkspaceReportCard({ workspaceId, workspace, summary, s
       .catch(() => { /* no local copy, no reachable server copy — stay empty */ });
   }, [storedReports, storageKey]);
 
-  const generateMut = useMutation({
-    mutationFn: async () => {
-      return agentsApi.report({
-        scan_ids: scanIds ?? [],
-        target: workspace?.name ?? 'Workspace',
-        scan_name: workspace?.name ?? 'Workspace Report',
-        workspace_id: workspaceId,
-        stats: {
-          workspace_id: workspaceId,
-          workspace_name: workspace?.name,
-          ...((summary as Record<string, unknown>) ?? {}),
-        },
-      });
-    },
-    onSuccess: (data) => {
-      const reportData = data?.data ?? data;
-      const md = reportData?.report ?? reportData?.content ?? reportData?.markdown ?? JSON.stringify(data, null, 2);
-      setReportContent(md);
-      safeSetItem(storageKey, md);
-      queryClient.invalidateQueries({ queryKey: ['stored-reports-workspace', workspaceId] });
-    },
-    onError: (err: Error) => {
-      console.error('Failed to generate workspace report:', err);
-    },
+  // Written by a background job on the server, as on a scan's AI Report tab: a workspace report reads several scans and can
+  // take several minutes, longer than one request may stay open.
+  const showReport = useCallback((data: Record<string, unknown>) => {
+    const reportData = ((data as { data?: Record<string, unknown> })?.data ?? data) as Record<string, unknown>;
+    const md = String(reportData?.report ?? reportData?.content ?? reportData?.markdown ?? JSON.stringify(data, null, 2));
+    setReportContent(md);
+    safeSetItem(storageKey, md);
+    queryClient.invalidateQueries({ queryKey: ['stored-reports-workspace', workspaceId] });
+  }, [storageKey, queryClient, workspaceId]);
+
+  const { job, error: jobError, isGenerating, begin: beginJob, fail: failJob } = useReportJob({
+    storageKey: `sf_ws_report_job_${workspaceId}`,
+    onDone: showReport,
   });
+
+  const generateMut = useMutation({
+    mutationFn: () => agentsApi.reportStart({
+      scan_ids: scanIds ?? [],
+      target: workspace?.name ?? 'Workspace',
+      scan_name: workspace?.name ?? 'Workspace Report',
+      workspace_id: workspaceId,
+      stats: {
+        workspace_id: workspaceId,
+        workspace_name: workspace?.name,
+        ...((summary as Record<string, unknown>) ?? {}),
+      },
+    }),
+    onSuccess: (started) => beginJob(started),
+    onError: (err: Error) => failJob(`The report could not be started: ${err?.message ?? 'unknown error'}.`),
+  });
+  const busy = generateMut.isPending || isGenerating;
 
   const deleteMut = useMutation({
     mutationFn: async () => {
@@ -182,8 +189,8 @@ export default function WorkspaceReportCard({ workspaceId, workspace, summary, s
               <button className="btn-primary text-xs" onClick={saveEdit}><Save className="h-3 w-3" /> Save</button>
             </>
           )}
-          <button className="btn-primary text-xs" onClick={() => generateMut.mutate()} disabled={generateMut.isPending}>
-            {generateMut.isPending ? <><Loader2 className="h-3 w-3 animate-spin" /> Generating CTI Report...</> : <><Sparkles className="h-3 w-3" /> AI Report</>}
+          <button className="btn-primary text-xs" onClick={() => generateMut.mutate()} disabled={busy || !(scanIds ?? []).length}>
+            {busy ? <><Loader2 className="h-3 w-3 animate-spin" /> Writing the report...</> : <><Sparkles className="h-3 w-3" /> AI Report</>}
           </button>
           {!reportContent && (
             <button className="btn-secondary text-xs" onClick={generateClientReport}>
@@ -193,10 +200,34 @@ export default function WorkspaceReportCard({ workspaceId, workspace, summary, s
         </div>
       </div>
 
-      {generateMut.isError && (
+      <p className="text-xs text-dark-400 mb-3">
+        The report reads the newest finished scan of each target, lists what the targets have in common, and compares
+        each target with its previous scan to say what changed. Older scans are used only for that comparison.
+      </p>
+
+      {jobError && (
         <div className="flex items-center gap-2 mb-3 p-2 bg-yellow-900/10 border border-yellow-700/30 rounded-lg text-xs text-yellow-300">
           <AlertTriangle className="h-3.5 w-3.5" />
-          <span>AI report generation failed: {(generateMut.error as Error)?.message ?? 'Unknown error'}. <button className="underline" onClick={generateClientReport}>Use quick report</button></span>
+          <span>{jobError} <button className="underline" onClick={generateClientReport}>Use quick report</button></span>
+        </div>
+      )}
+
+      {isGenerating && job && (
+        <div role="status" aria-live="polite" className="mb-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm space-y-2">
+          <div className="font-medium">
+            Writing the workspace report: {Math.floor(job.elapsed_s / 60)}m {Math.floor(job.elapsed_s % 60)}s so far
+          </div>
+          <ul className="space-y-1">
+            {job.steps.map((step) => (
+              <li key={step.key} className={step.state === 'waiting' ? 'opacity-50 flex items-center gap-2' : 'flex items-center gap-2'}>
+                {step.state === 'done' ? <Check className="h-4 w-4 text-green-400" />
+                  : step.state === 'running' ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : <Circle className="h-4 w-4" />}
+                <span>{step.label}{step.state === 'running' ? ` (${Math.floor(job.phase_elapsed_s)}s)` : ''}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="text-xs opacity-70">You can leave this page: the report keeps being written.</div>
         </div>
       )}
 
