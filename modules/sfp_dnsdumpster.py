@@ -20,6 +20,7 @@ import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -65,6 +66,11 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
         self.errorState = False
         self.debug("Setting up sfp_dnsdumpster")
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: DNSDumpster has no account endpoint, so this looks up example.com."""
+        return http_check(self, self._API + "example.com", headers={"X-API-Key": self.opts["api_key"]},
+                          service="DNSDumpster", spends_quota=True)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

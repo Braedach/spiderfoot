@@ -18,6 +18,7 @@ import json
 import time
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -86,6 +87,11 @@ class sfp_securitytrails(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the ping endpoint, made for testing a key."""
+        return http_check(self, "https://api.securitytrails.com/v1/ping", headers={"APIKEY": self.opts["api_key"]},
+                          service="SecurityTrails")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME",

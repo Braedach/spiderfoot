@@ -17,6 +17,7 @@ import json
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 
@@ -77,6 +78,11 @@ class sfp_hunter(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (free, uses no search credits)."""
+        return http_check(self, "https://api.hunter.io/v2/account?api_key=" + urllib.parse.quote(str(self.opts["api_key"]), safe=""),
+                          service="Hunter.io")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "INTERNET_NAME"]

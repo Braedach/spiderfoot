@@ -106,6 +106,7 @@ flowchart LR
 | By Module | exactly the modules ticked |
 
 Modules that require an API key are not enabled by default unless an API key is entered (Modules page).
+On the Modules page, **Test key** asks the service whether it accepts the key, without running a scan: Spamhaus, DNSDumpster, OpenCorporates, Shodan, SecurityTrails, Hunter.io and VirusTotal so far. Other modules say they have no test yet.
 
 ## Deploying this fork
 
