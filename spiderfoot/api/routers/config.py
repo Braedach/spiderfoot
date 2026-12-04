@@ -14,9 +14,15 @@ from ..dependencies import get_app_config, get_config_repository, optional_auth,
 import logging
 from typing import Any
 
-router = APIRouter(dependencies=[Depends(get_api_key)])
+from spiderfoot.auth.rbac import require_permission, require_read_write
+from spiderfoot.db.secret_options import SECRET_MASK, drop_masked, is_secret_option, mask_config, mask_secrets, restore_masked
+
+# Reading the configuration needs config:read (analyst and above), changing it config:write (administrators). Every
+# secret in a response is masked (SECRET_MASK); a write that sends the mask back keeps the saved value.
+router = APIRouter(dependencies=[Depends(get_api_key), Depends(require_read_write("config:read", "config:write"))])
 log = logging.getLogger(__name__)
 optional_auth_dep = Depends(optional_auth)
+admin_dep = Depends(require_permission("config:write"))
 
 # ------------------------------------------------------------------
 # Pydantic request / response models
@@ -114,7 +120,7 @@ async def get_config_endpoint(api_key: str = optional_auth_dep) -> ConfigSummary
                 safe_config[k] = coerce_like(fresh[k], safe_config[k])
         return ConfigSummaryResponse(
             summary=cfg.config_summary(),
-            config=safe_config,
+            config=mask_secrets(safe_config),
             version=cfg.app_config.version,
         )
     except Exception as e:
@@ -129,7 +135,7 @@ async def update_config(body: ConfigUpdateRequest, api_key: str = optional_auth_
     """
     try:
         cfg = get_app_config()
-        options = body.options
+        options = drop_masked(body.options)
 
         # Validate the merged state before applying
         is_valid, errors = cfg.validate_config(options)
@@ -169,7 +175,7 @@ async def update_config_endpoint(
     """
     try:
         config = get_app_config()
-        config.update_config(new_config)
+        config.update_config(drop_masked(new_config))
         return {"status": "success"}
     except Exception as e:
         log.error("Failed to update config: %s", e)
@@ -238,7 +244,7 @@ async def update_module_options(
         config = get_app_config()
         try:
             # Updates only the nested 'opts' sub-dict, never the module metadata keys
-            if not config.set_module_options(module_name, options.options):
+            if not config.set_module_options(module_name, drop_masked(options.options)):
                 raise HTTPException(status_code=404, detail="Module not found")
             return {"success": True, "message": f"Module {module_name} options updated"}
         except KeyError as ke:
@@ -298,6 +304,10 @@ async def get_module_config(
         module_config = config.get_module_config(module_name)
         if module_config is None:
             raise HTTPException(status_code=404, detail="Module not found")
+        if isinstance(module_config, dict):
+            module_config = mask_secrets(module_config)
+            if isinstance(module_config.get("opts"), dict):
+                module_config["opts"] = mask_secrets(module_config["opts"])
         return {"module": module_name, "config": module_config}
     except HTTPException:
         raise
@@ -326,7 +336,9 @@ async def update_module_config(
     """
     try:
         config = get_app_config()
-        config.update_module_config(module_name, new_config)
+        if isinstance(new_config.get("opts"), dict):
+            new_config = {**new_config, "opts": drop_masked(new_config["opts"])}
+        config.update_module_config(module_name, drop_masked(new_config))
         return {"status": "success"}
     except Exception as e:
         log.error("Failed to update module config: %s", e)
@@ -429,7 +441,7 @@ async def update_workspace_defaults(options: WorkspaceDefaultsUpdateRequest = Bo
 
 
 @router.get("/config/api-keys")
-async def list_api_keys(api_key: str = optional_auth_dep) -> dict[str, Any]:
+async def list_api_keys(api_key: str = optional_auth_dep, _admin: Any = admin_dep) -> dict[str, Any]:
     """
     List all API keys (admin only).
     """
@@ -561,7 +573,7 @@ API_KEY_SCOPES = {
 
 
 @router.get("/config/api-keys/scopes")
-async def list_api_key_scopes(api_key: str = optional_auth_dep) -> dict[str, Any]:
+async def list_api_key_scopes(api_key: str = optional_auth_dep, _admin: Any = admin_dep) -> dict[str, Any]:
     """List all available API key scopes and their descriptions."""
     return {
         "scopes": {
@@ -630,7 +642,7 @@ async def set_api_key_scopes(
 
 
 @router.get("/config/api-keys/{key_id}/scopes")
-async def get_api_key_scopes(key_id: str, api_key: str = optional_auth_dep) -> dict[str, Any]:
+async def get_api_key_scopes(key_id: str, api_key: str = optional_auth_dep, _admin: Any = admin_dep) -> dict[str, Any]:
     """Get the current scopes for an API key."""
     try:
         config = get_app_config()
@@ -658,7 +670,7 @@ async def get_api_key_scopes(key_id: str, api_key: str = optional_auth_dep) -> d
         raise HTTPException(status_code=500, detail="Failed to get key scopes") from e
 
 @router.get("/config/credentials")
-async def list_credentials(api_key: str = optional_auth_dep) -> dict[str, Any]:
+async def list_credentials(api_key: str = optional_auth_dep, _admin: Any = admin_dep) -> dict[str, Any]:
     """
     List all stored credentials.
     """
@@ -699,13 +711,13 @@ async def delete_credential(cred_id: str, api_key: str = optional_auth_dep) -> d
         raise HTTPException(status_code=500, detail="Failed to delete credential") from e
 
 @router.get("/config/export")
-async def export_config(api_key: str = optional_auth_dep) -> dict[str, Any]:
+async def export_config(api_key: str = optional_auth_dep, _admin: Any = admin_dep) -> dict[str, Any]:
     """
     Export the current configuration as JSON.
     """
     try:
         config = get_app_config()
-        return config.get_config()
+        return mask_config(config.get_config())
     except Exception as e:
         log.error("Failed to export config: %s", e)
         raise HTTPException(status_code=500, detail="Failed to export config") from e
@@ -775,7 +787,7 @@ async def import_config(body: ConfigImportRequest, api_key: str = optional_auth_
     """
     try:
         config = get_app_config()
-        config.replace_config(body.config)
+        config.replace_config(restore_masked(body.config, config.get_config()))
         config.save_config()
         return {"success": True, "message": "Config imported"}
     except Exception as e:
@@ -836,9 +848,10 @@ async def get_config_sources(
         for key, src in sorted(all_sources.items()):
             if filter_source and not src.startswith(filter_source):
                 continue
+            value = raw_config.get(key)
             entries.append(ConfigSourceEntry(
                 key=key,
-                value=raw_config.get(key),
+                value=SECRET_MASK if is_secret_option(key) and value not in ("", None) else value,
                 source=src,
             ))
 
@@ -874,9 +887,15 @@ async def get_config_environment(api_key: str = optional_auth_dep) -> dict[str, 
     try:
         from spiderfoot.services.config_service import ConfigService
 
+        from spiderfoot.services.config_service import ENV_MAP
+
         cs = ConfigService.get_instance()
+        overrides = {
+            var: (SECRET_MASK if (is_secret_option(var) or is_secret_option(str(ENV_MAP.get(var, "")))) and value else value)
+            for var, value in cs.get_env_overrides().items()
+        }
         return ConfigEnvironmentResponse(
-            active_overrides=cs.get_env_overrides(),
+            active_overrides=overrides,
             unknown_sf_vars=cs.discover_env_vars(),
             deployment_mode="microservice" if cs.is_microservice else "standalone",
             service_role=cs.service_role,
@@ -1164,7 +1183,10 @@ async def get_config_diff(
         except Exception as e:
             log.debug("Failed to load default config for diff: %s", e)
 
-        # Build diff
+        # Build diff (a secret is compared, never shown)
+        def _shown(key, value):
+            return SECRET_MASK if is_secret_option(key) and value not in ("", None) else str(value)[:200]
+
         modified = {}
         added = {}
         for key, value in current.items():
@@ -1174,13 +1196,13 @@ async def get_config_diff(
                 try:
                     if value != defaults[key]:
                         modified[key] = {
-                            "current": str(value)[:200],
-                            "default": str(defaults[key])[:200],
+                            "current": _shown(key, value),
+                            "default": _shown(key, defaults[key]),
                         }
                 except (TypeError, ValueError):
                     pass
             else:
-                added[key] = str(value)[:200]
+                added[key] = _shown(key, value)
 
         return {
             "total_settings": len([k for k in current if not (k.startswith("__") and k.endswith("__"))]),
