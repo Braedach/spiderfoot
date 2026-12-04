@@ -8,7 +8,7 @@
 # -------------------------------------------------------------------------------
 """Cross-scan links for scans that share a subject label.
 
-The owner gives scans a *subject label* (any short text, for example ``leon``). The report for one of those scans then
+The owner gives scans a *subject label* (any short text, for example ``pat``). The report for one of those scans then
 also sees the others: an identifier found in two scans (an email address in both the name scan and the phone scan, the
 same profile URL from two directions) is a stronger lead than the same item found once, and a scan's own target found
 inside another scan's results (the phone number's scan finds the email address that is the target of another scan) ties

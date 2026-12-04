@@ -10,7 +10,7 @@
 
 A search for a name tries usernames built from it on thousands of sites; a hit there says only that SOMEONE holds that
 username. In a real scan for a common name, 252 accounts came back, none of which the owner recognised (one belonged to
-a different "Leonmarcus Scott", another to a Polish film site). The report must not present such matches as the
+a different "Janemary Example", another to a Polish film site). The report must not present such matches as the
 target's accounts, and must not hide them either.
 
 Labels (the first rule that applies wins):

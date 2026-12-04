@@ -117,7 +117,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         if 'uri_check' not in site:
             return
 
-        # A name with a dot cannot be a one-label subdomain: "leon.marcus.scott.example.com" is a different, nested
+        # A name with a dot cannot be a one-label subdomain: "jane.mary.example.example.com" is a different, nested
         # name, and such sites answer for any subdomain (a wildcard), so the check would "find" an account that cannot
         # exist. Not a loss of data: there is no such account.
         if "." in name and "://{account}." in site['uri_check']:

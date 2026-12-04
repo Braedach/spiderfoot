@@ -81,11 +81,11 @@ def test_the_same_name_and_a_matching_place_together_are_likely():
 
 
 def test_a_similar_but_different_name_is_not_a_match():
-    """The real case: a profile named 'Leonmarcus Scott' for the target 'Leon Marcus Scott' (username ending .9)."""
-    url = "https://social.example/leon.marcus.scott"
+    """The real case: a profile named 'Janemary Example' for the target 'Jane Mary Example' (username ending .9)."""
+    url = "https://social.example/jane.mary.example"
     rows = [row("ACCOUNT_EXTERNAL_OWNED", account("ExampleSocial", url), "sfp_tool_maigret"),
-            row("RAW_RIR_DATA", record(url, fullname="Leonmarcus Scott", username="leonmarcus.scott.9"), "sfp_tool_maigret")]
-    a = label_of(score_accounts(rows, target="Leon Marcus Scott", target_type="HUMAN_NAME"), "ExampleSocial")
+            row("RAW_RIR_DATA", record(url, fullname="Janemary Example", username="janemary.example.9"), "sfp_tool_maigret")]
+    a = label_of(score_accounts(rows, target="Jane Mary Example", target_type="HUMAN_NAME"), "ExampleSocial")
     assert a["label"] == "Unlikely" and any("similar but not the same" in r for r in a["reasons"])
 
 

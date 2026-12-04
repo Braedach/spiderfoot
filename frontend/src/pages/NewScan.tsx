@@ -619,7 +619,7 @@ export default function NewScanPage() {
                   <input
                     className="input-field"
                     aria-label="Subject label"
-                    placeholder="Subject label, e.g. leon"
+                    placeholder="Subject label, e.g. pat"
                     maxLength={80}
                     value={subjectLabel}
                     onChange={(e) => setSubjectLabel(e.target.value)}

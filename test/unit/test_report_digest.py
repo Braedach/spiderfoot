@@ -385,7 +385,7 @@ def test_a_record_found_on_another_host_is_context_and_a_name_scans_dozens_of_re
 
 
 def person_scan_with_accounts():
-    url = "https://social.example/leon.scott"
+    url = "https://social.example/jane.example"
     return [row("ROOT", "Jane Example"),
             row("ACCOUNT_EXTERNAL_OWNED", f"ExampleSocial (Category: social)\n<SFURL>{url}</SFURL>", "sfp_tool_maigret"),
             row("RAW_RIR_DATA", f'{{"tool": "maigret", "url": "{url}", "details": {{"fullname": "Jane Example"}}}}', "sfp_tool_maigret"),

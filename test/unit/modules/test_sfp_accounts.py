@@ -102,7 +102,7 @@ class TestModuleAccounts(TestModuleBase):
 
 # ---------------------------------------------------------------------------------------------------------------
 # Name-scan false positives (2026-11-16): a site's search page was reported as an account ("Scribd ... /search?query=
-# leon.marcus.scott&verbatim=true"), and a dotted name produced impossible nested subdomains.
+# jane.mary.example&verbatim=true"), and a dotted name produced impossible nested subdomains.
 
 from spiderfoot.sflib import SpiderFoot as _SF
 from modules.sfp_accounts import sfp_accounts as _Accounts
@@ -135,7 +135,7 @@ class TestAccountsFalsePositives(TestModuleBase):
 
     def test_a_dotted_name_is_not_checked_as_a_subdomain(self):
         m = self._module()
-        m.checkSite("leon.marcus.scott", _SUBDOMAIN_SITE)
+        m.checkSite("jane.mary.example", _SUBDOMAIN_SITE)
         assert not self.fetched and not m.siteResults                       # no request, no result
 
     def test_a_plain_name_is_still_checked_as_a_subdomain(self):
@@ -146,12 +146,12 @@ class TestAccountsFalsePositives(TestModuleBase):
 
     def test_a_dotted_name_is_still_checked_on_ordinary_profile_urls(self):
         m = self._module()
-        m.checkSite("leon.scott", _PROFILE_SITE)
-        assert self.fetched == ["https://social.example/u/leon.scott"]
+        m.checkSite("jane.example", _PROFILE_SITE)
+        assert self.fetched == ["https://social.example/u/jane.example"]
 
     def test_a_search_page_check_still_reports_but_says_how_weak_the_evidence_is(self):
         m = self._module()
-        m.checkSite("leon.marcus.scott", _SEARCH_SITE)
+        m.checkSite("jane.mary.example", _SEARCH_SITE)
         (text, found), = m.siteResults.items()
         assert found is True
         assert "ExampleDocs (Category: hobby)" in text and "<SFURL>" in text
