@@ -28,6 +28,8 @@ export default function ModulesPage() {
   });
 
   const modules: Module[] = modulesData?.items ?? [];
+  // sfp__stor_* save a scan's results; they are listed for their options but collect nothing.
+  const storageCount = modules.filter((m) => m.name.startsWith('sfp__stor')).length;
 
   // Derived from the modules themselves, not GET /api/data/module-categories —
   // that endpoint reliably returns an empty list live (confirmed 2026-10-25)
@@ -80,7 +82,7 @@ export default function ModulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Modules" subtitle={`${modules.length} data collection modules. Open one to edit its options and API key`}>
+      <PageHeader title="Modules" subtitle={`${modules.length - storageCount} data collection modules and ${storageCount} storage modules. Open one to edit its options and API key`}>
         <ApiKeyTransfer onResult={(type, message) => setToast({ type, message })} />
       </PageHeader>
 

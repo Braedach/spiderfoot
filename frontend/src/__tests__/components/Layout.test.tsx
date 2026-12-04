@@ -107,26 +107,13 @@ describe('Layout', () => {
     expect(screen.getByText('outlet-content')).toBeInTheDocument();
   });
 
-  /* ─── Services dropdown ──────────────────────────────────── */
+  /* ─── No Services menu ─────────────────────────────────── */
 
-  it('shows services list when Services button is clicked', () => {
+  it('has no Services menu of services this stack does not run', () => {
     renderLayout();
-    const servicesBtn = screen.getByText('Services');
-    fireEvent.click(servicesBtn);
-
-    expect(screen.getByText('AI Agents')).toBeInTheDocument();
-    expect(screen.getByText('Grafana')).toBeInTheDocument();
-    expect(screen.getByText('Jaeger')).toBeInTheDocument();
-  });
-
-  it('hides services list on second click (toggle)', () => {
-    renderLayout();
-    const servicesBtn = screen.getByText('Services');
-    fireEvent.click(servicesBtn);
-    expect(screen.getByText('Grafana')).toBeInTheDocument();
-
-    fireEvent.click(servicesBtn);
+    expect(screen.queryByText('Services')).not.toBeInTheDocument();
     expect(screen.queryByText('Grafana')).not.toBeInTheDocument();
+    expect(screen.queryByText('MinIO')).not.toBeInTheDocument();
   });
 
   /* ─── Admin-only nav items ──────────────────────────────── */

@@ -2,9 +2,8 @@
 Health Check API Router for SpiderFoot.
 
 Exposes Kubernetes-compatible health probes and a comprehensive
-service status dashboard through FastAPI endpoints.  Wires together
-subsystem-specific checks (PostgreSQL, Redis, Celery, Vector.dev,
-MinIO, app config) and Prometheus-compatible metrics.
+service status dashboard through FastAPI endpoints: subsystem checks (PostgreSQL, Redis, Celery, Qdrant, Tor, sf-dns, app
+config) and Prometheus-compatible metrics.
 
 Endpoints:
   GET /health           - Overall health (liveness + readiness)
@@ -39,39 +38,6 @@ except ImportError:
 # -----------------------------------------------------------------------
 # Health check providers — lazy imports to avoid hard dependencies
 # -----------------------------------------------------------------------
-
-
-def _check_vector() -> dict[str, Any]:
-    """Vector.dev log pipeline health (not the Qdrant vector database: see _check_qdrant)."""
-    # The Vector log shipper is not part of this fork's stack. Probing a default host name for it made the
-    # dashboard show "vector: down" on a healthy installation, so it is checked only when its URL is set.
-    api_url = os.environ.get("VECTOR_API_URL", "").strip()
-    if not api_url:
-        return {"status": "unknown", "message": "Not configured (the Vector log pipeline is not deployed)"}
-    try:
-        from spiderfoot.observability.vector_bootstrap import VectorBootstrap, VectorBootstrapConfig
-        # (SF_VECTOR_HTTP_PORT=8686 is the event-ingestion HTTP source port, not the management API)
-        cfg = VectorBootstrapConfig(
-            vector_api_url=api_url,
-            vector_graphql_url=f"{api_url}/graphql",
-        )
-        vb = VectorBootstrap(config=cfg)
-        health = vb.check_health()
-        if health.reachable:
-            return {
-                "status": "up",
-                "version": health.version,
-                "uptime_seconds": health.uptime_seconds,
-            }
-        return {
-            "status": "down",
-            "message": health.error or "Unreachable",
-        }
-    except ImportError:
-        return {"status": "unknown", "message": "VectorBootstrap not available"}
-    except Exception as e:
-        log.warning("Health check failed: %s", e)
-        return {"status": "down", "message": "Service check failed"}
 
 
 def _check_report_storage() -> dict[str, Any]:
@@ -169,7 +135,7 @@ def _get_metrics_text() -> str:
 
 
 # -----------------------------------------------------------------------
-# MinIO object storage check
+# Qdrant check
 # -----------------------------------------------------------------------
 
 def _check_qdrant() -> dict[str, Any]:
@@ -188,24 +154,6 @@ def _check_qdrant() -> dict[str, Any]:
     except Exception as e:
         log.warning("Qdrant health check failed: %s", type(e).__name__)
         return {"status": "down", "message": "Qdrant is not reachable"}
-
-
-def _check_minio() -> dict[str, Any]:
-    """Check MinIO/S3 connectivity and bucket status."""
-    import os
-    if not os.environ.get("SF_MINIO_ENDPOINT", "").strip():
-        # Not deployed: do not probe the default localhost:9000, whose connection retries
-        # added about six seconds to every dashboard refresh.
-        return {"status": "unknown", "message": "Not configured"}
-    try:
-        from spiderfoot.storage.minio_manager import get_storage_manager
-        mgr = get_storage_manager()
-        return mgr.health_check()
-    except ImportError:
-        return {"status": "unknown", "message": "MinIO storage module not available"}
-    except Exception as e:
-        log.warning("Health check failed: %s", e)
-        return {"status": "down", "message": "Service check failed"}
 
 
 def _check_redis() -> dict[str, Any]:
@@ -458,8 +406,6 @@ _SUBSYSTEM_CHECKS = {
     "redis": _check_redis,
     "celery": _check_celery,
     "qdrant": _check_qdrant,
-    "vector": _check_vector,
-    "minio": _check_minio,
     "tor": _check_tor,
     "sf_dns": _check_sf_dns,
     "app_config": _check_app_config,
@@ -475,15 +421,13 @@ _startup_complete = False
 # Core subsystems whose failure should affect overall status.
 # Optional/auxiliary subsystems report individual status but
 # do not drag the overall health to "down".
-# minio/vector are only core if their endpoints are actually configured.
+# sf-dns and Qdrant are core only when the stack configures them.
 def _get_core_subsystems() -> set[str]:
     """Return the set of core subsystems based on current configuration."""
     import os
     core = {"postgresql", "redis", "celery"}
     if os.environ.get("SF_DNS_HEALTH_ADDRESS", "").strip():
         core.add("sf_dns")  # without it no scan can start
-    if os.environ.get("SF_MINIO_ENDPOINT", "").strip():
-        core.add("minio")
     if os.environ.get("SF_QDRANT_HOST", "").strip() or os.environ.get("SF_VECTOR_URL", "").strip():
         core.add("qdrant")
     return core

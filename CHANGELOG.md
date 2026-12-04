@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.1): interface leftovers
+
+- **The sidebar's Services menu is gone.** It linked to Grafana, Jaeger, Prometheus, Traefik, MinIO, Flower and Vector,
+  none of which this stack runs, so every link but AI Agents went nowhere. AI Agents is in the main menu.
+- **System Health no longer lists MinIO or Vector.** Neither is part of the stack; both showed "Not configured" on every
+  installation. Their checks are removed.
+- The Modules page counts data collection modules without the three storage modules (it said 266; it is 263).
+
 ## Unreleased (6.2.0 release candidates)
 
 - Version **6.2.0**: `VERSION`, `frontend/package.json` and the code's fallback. Release candidates are tagged `v6.2.0-bd.1-rc.N`; `deploy/publish.sh` (1.3.0) refuses a tag whose version differs from `VERSION`, and a test keeps the three in step.
