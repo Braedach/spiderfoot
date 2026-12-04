@@ -878,7 +878,7 @@ class SpiderFootScanner():
            to a shared anycast edge - matches() is correctly True for
            that address (it really is the target's), but the address is
            not the target's exclusively. Found live 2026-11-13: owned
-           braedach.com subdomains resolving straight to Cloudflare's
+           example.net subdomains resolving straight to Cloudflare's
            anycast edge, with no affiliate hop at all for the reactive
            check below to ever catch.
         2. *Marked shared* (see SpiderFootTarget.markIPShared()) - known,

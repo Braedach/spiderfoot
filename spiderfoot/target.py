@@ -155,8 +155,8 @@ class SpiderFootTarget():
         scanning a shared edge IP means probing someone else's traffic
         on it too, not just the target's.
 
-        Found live 2026-11-13: a braedach.com domain scan treated a
-        shared Fastly IP as fully in-scope purely because www.braedach.com
+        Found live 2026-11-13: a example.net domain scan treated a
+        shared Fastly IP as fully in-scope purely because www.example.net
         resolves there, and active tools then scanned micahflee.com's
         traffic on that same shared edge.
 

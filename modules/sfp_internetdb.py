@@ -195,7 +195,7 @@ class sfp_internetdb(SpiderFootAsyncPlugin):
             # latter is trusted downstream (sfp_dnsresolve) as "ours" and its
             # resolved IP gets registered as a target alias, which then lets
             # invasive modules act on it. Confirmed live 2026-11-13: this
-            # exact path let a scan of braedach.com register a co-hosted
+            # exact path let a scan of example.net register a co-hosted
             # Cloudflare IP as in-scope purely because an unrelated site
             # (www.talhabd.com) happened to share it.
             for hostname in rec.get('hostnames', []):
