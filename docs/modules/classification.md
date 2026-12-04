@@ -5,7 +5,7 @@ about modules: which to run, which may touch the target, how to weigh their resu
 separate classifications that overlap and drift apart. This page lists every one of them (section 1), what is wrong
 (section 2), the **module type** that replaces them (section 3) and the plan (section 5).
 
-What a blasted mess this is.  
+This is rather chaotic and not helpful
 
 Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 5 are the agreed plan; section 6
 records the owner's decisions.** Step 2 has started: the type is defined in `spiderfoot/module_type.py`. None of this
