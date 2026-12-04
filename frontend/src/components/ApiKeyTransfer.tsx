@@ -98,12 +98,12 @@ export default function ApiKeyTransfer({ onResult }: { onResult: (type: 'success
               it cannot be recovered, and without it the file cannot be read.
             </InfoNote>
             <label className="block text-sm">Passphrase (at least {MIN_PASSPHRASE} characters)
-              <input type="password" aria-label="Passphrase" className="input-field mt-1 w-full" value={pass}
-                autoComplete="new-password" onChange={(e) => setPass(e.target.value)} />
+              <input type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore aria-label="Passphrase" className="input-field mt-1 w-full" value={pass}
+                onChange={(e) => setPass(e.target.value)} />
             </label>
             <label className="block text-sm">Repeat passphrase
-              <input type="password" aria-label="Repeat passphrase" className="input-field mt-1 w-full" value={pass2}
-                autoComplete="new-password" onChange={(e) => setPass2(e.target.value)} />
+              <input type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore aria-label="Repeat passphrase" className="input-field mt-1 w-full" value={pass2}
+                onChange={(e) => setPass2(e.target.value)} />
             </label>
             {pass2 && pass !== pass2 && <p className="text-xs text-red-400">The passphrases do not match.</p>}
             {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
@@ -131,8 +131,8 @@ export default function ApiKeyTransfer({ onResult }: { onResult: (type: 'success
               <span className="ml-3 text-sm text-dark-400">{fileName || 'No file chosen'}</span>
             </div>
             <label className="block text-sm">Passphrase
-              <input type="password" aria-label="Passphrase" className="input-field mt-1 w-full" value={pass}
-                autoComplete="off" onChange={(e) => { setPass(e.target.value); setPreview(null); }} />
+              <input type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore aria-label="Passphrase" className="input-field mt-1 w-full" value={pass}
+                onChange={(e) => { setPass(e.target.value); setPreview(null); }} />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={overwrite} onChange={(e) => { setOverwrite(e.target.checked); setPreview(null); }} />
