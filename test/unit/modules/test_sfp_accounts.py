@@ -140,8 +140,8 @@ class TestAccountsFalsePositives(TestModuleBase):
 
     def test_a_plain_name_is_still_checked_as_a_subdomain(self):
         m = self._module()
-        m.checkSite("leonscott", _SUBDOMAIN_SITE)
-        assert self.fetched == ["https://leonscott.blogs.example/"]
+        m.checkSite("janeexample", _SUBDOMAIN_SITE)
+        assert self.fetched == ["https://janeexample.blogs.example/"]
         assert list(m.siteResults.values()) == [True]
 
     def test_a_dotted_name_is_still_checked_on_ordinary_profile_urls(self):
@@ -159,7 +159,7 @@ class TestAccountsFalsePositives(TestModuleBase):
 
     def test_a_profile_check_carries_no_weakness_note(self):
         m = self._module()
-        m.checkSite("leonscott", _PROFILE_SITE)
+        m.checkSite("janeexample", _PROFILE_SITE)
         (text, found), = m.siteResults.items()
         assert found is True and "weak evidence" not in text
 

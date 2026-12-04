@@ -141,7 +141,7 @@ class TestSubfinderRoot(TestModuleBase):
         self.assertEqual(self.ran, ["demo.testfire.net"])
 
     def test_other_target_types_are_not_enumerated(self):
-        for ttype, value in (("EMAILADDR", "a@b.c"), ("HUMAN_NAME", "Leon Scott"), ("IP_ADDRESS", "198.51.100.7"),
+        for ttype, value in (("EMAILADDR", "a@b.c"), ("HUMAN_NAME", "Jane Example"), ("IP_ADDRESS", "198.51.100.7"),
                              ("PHONE_NUMBER", "+61459053405")):
             m = self._module(ttype, value)
             m.handleEvent(SpiderFootEvent("ROOT", value, "", None))

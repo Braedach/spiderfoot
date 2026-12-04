@@ -18,7 +18,7 @@ sfp_validin x3, sfp_bevigil) instead emitted the "ours" event type
 the else branch too. sfp_dnsresolve trusts that event type as "ours" and
 registers the resolved IP as a target alias, which then lets invasive
 modules (nmap, httpx, sslyze, ...) actively scan it. Confirmed live: a
-scan of braedach.com registered a shared Cloudflare/Fastly edge IP as
+scan of example.net registered a shared Cloudflare/Fastly edge IP as
 in-scope purely because an unrelated site shared it, and active tools
 scanned that unrelated site's traffic.
 

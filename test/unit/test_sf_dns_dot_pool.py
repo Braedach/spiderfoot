@@ -1,6 +1,6 @@
 """sf-dns's DNS over TLS connection pool (rc.67).
 
-rc.66 on baden: after a quiet minute the resolver in Settings (1.1.1.1) had closed every kept-open connection. The
+rc.66 in production: after a quiet minute the resolver in Settings (1.1.1.1) had closed every kept-open connection. The
 retry after the first dead one took a second dead one from the pool, so the lookup failed (EOFError) and System
 Health showed sf-dns degraded until the next check.
 """

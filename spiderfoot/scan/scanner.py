@@ -119,8 +119,8 @@ def clean_target_value(value: str, target_type: str) -> str:
     """The target value without the quote marks that mark its type.
 
     The API passes a name target on exactly as typed, quotes included. The root event then carried the quote marks,
-    and so did every username derived from it: sfp_accounts searched 500 sites for ``"leonscott"`` and reported
-    ``https://www.patreon.com/"leonscott"`` as an account, while the modules that follow usernames (GitHub, Keybase)
+    and so did every username derived from it: sfp_accounts searched 500 sites for ``"janeexample"`` and reported
+    ``https://www.patreon.com/"janeexample"`` as an account, while the modules that follow usernames (GitHub, Keybase)
     looked up the quoted text and found nothing. (The older core/scan.py path already stripped them.)
     """
     if target_type in QUOTED_TARGET_TYPES and isinstance(value, str):
@@ -878,7 +878,7 @@ class SpiderFootScanner():
            to a shared anycast edge - matches() is correctly True for
            that address (it really is the target's), but the address is
            not the target's exclusively. Found live 2026-11-13: owned
-           braedach.com subdomains resolving straight to Cloudflare's
+           example.net subdomains resolving straight to Cloudflare's
            anycast edge, with no affiliate hop at all for the reactive
            check below to ever catch.
         2. *Marked shared* (see SpiderFootTarget.markIPShared()) - known,

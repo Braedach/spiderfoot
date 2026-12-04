@@ -27,7 +27,7 @@ def test_internal_names_are_recognised(host):
     assert is_internal_name(host)
 
 
-@pytest.mark.parametrize("host", ["example.com", "braedach.com", "WWW.Demo.Testfire.NET", "a.b.c.d.io"])
+@pytest.mark.parametrize("host", ["example.com", "example.net", "WWW.Demo.Testfire.NET", "a.b.c.d.io"])
 def test_public_names_are_not_internal(host):
     assert not is_internal_name(host)
 
@@ -71,8 +71,8 @@ def test_internal_names_still_use_system_resolver(monkeypatch):
 
 def test_public_names_use_the_configured_server(monkeypatch):
     calls = _install_with_fakes(monkeypatch)
-    assert socket.getaddrinfo("braedach.com", 443) == [("ext", "braedach.com")]
-    assert calls == [("external", "getaddrinfo", "braedach.com")]
+    assert socket.getaddrinfo("example.net", 443) == [("ext", "example.net")]
+    assert calls == [("external", "getaddrinfo", "example.net")]
 
 
 def test_real_override_keeps_internal_names_resolving():

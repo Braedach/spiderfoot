@@ -184,7 +184,7 @@ class TestStrictScopeGate(TestScannerBase):
         # for the reactive mechanism to key off at all. Only the static
         # CDN-range check (independent of any other module having run)
         # can catch this.
-        scanner = self._build_scanner("braedach.com", "INTERNET_NAME")
+        scanner = self._build_scanner("example.net", "INTERNET_NAME")
         scanner._SpiderFootScanner__target.setAlias("104.21.71.238", "IP_ADDRESS")
         scanner._SpiderFootScanner__cdnRanges = dict(cdn_ranges.FALLBACK_RANGES)
         invasive = _FakeModule("sfp_nmap", flags=["invasive"])
@@ -195,7 +195,7 @@ class TestStrictScopeGate(TestScannerBase):
         self.assertFalse(scanner._SpiderFootScanner__target.isSharedIP("104.21.71.238"))
 
     def test_invasive_module_rejects_shared_cdn_ip_with_port_suffix(self):
-        scanner = self._build_scanner("braedach.com", "INTERNET_NAME")
+        scanner = self._build_scanner("example.net", "INTERNET_NAME")
         scanner._SpiderFootScanner__target.setAlias("151.101.3.7", "IP_ADDRESS")
         scanner._SpiderFootScanner__cdnRanges = dict(cdn_ranges.FALLBACK_RANGES)
         invasive = _FakeModule("sfp_httpx", flags=["invasive"])
