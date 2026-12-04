@@ -19,6 +19,7 @@ import {
   User,
   Shield,
   Fingerprint,
+  UserCog,
   Sparkles,
   Lock,
   Sun,
@@ -86,6 +87,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: 'AI Connections', to: '/ai-connections', icon: Sparkles },
       // SpiderFoot's own REST tokens, not the third-party module keys above.
       { name: 'Access Tokens', to: '/api-keys', icon: Fingerprint, authOnly: true },
+      { name: 'Account', to: '/account', icon: UserCog, authOnly: true },
     ],
   },
   {
