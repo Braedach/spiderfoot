@@ -35,7 +35,7 @@ Workspace "Pat Example": a name, two email addresses, a phone number and a usern
 workspace collects the accounts, breaches and mentions found across all of them, and the AI report reads them together.
 
 **4. Watching something over time**
-Workspace "braedach.example monthly": the same domain scanned every month (Schedules), each scan added to the workspace, so the
+Workspace "example.com monthly": the same domain scanned every month (Schedules), each scan added to the workspace, so the
 summary and the comparison show what changed: new hosts, new ports, new breaches.
 
 ## What does not work yet (found 2026-12-02)

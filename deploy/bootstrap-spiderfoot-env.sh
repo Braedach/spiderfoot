@@ -22,11 +22,7 @@
 #     deployments get DIFFERENT secrets - the development host must never
 #     hold production credentials.
 #
-#     History: lived in Braedach/Code at Dev/spiderfoot-dev/ until it was
-#     deleted along with the rest of that directory (commit 18922aa,
-#     "Totally seperated development projects", 2026-09-22) and was then
-#     referenced by the stack docs but existed nowhere. Recovered from that
-#     history into this fork's deploy/ on 2026-10-23.
+#     History: kept in deploy/ since 2026-10-23.
 #
 #   Usage:
 #     ./deploy/bootstrap-spiderfoot-env.sh
