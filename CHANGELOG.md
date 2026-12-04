@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (next release candidate): BNB, TRON and Mastodon rebuilt
+
+Three of the modules removed as stubs come back as working modules, on keyless public APIs:
+
+- **`sfp_bnb`: BNB Smart Chain.** Each 0x address found in the scan (by `sfp_ethereum`) is checked on BNB Smart Chain through BNB Chain's public node: balance, transactions sent, wallet or contract. Unused addresses are skipped unless `report_unused` is on. (Etherscan's API covers BNB Chain only on paid plans, so it is not used.)
+- **`sfp_tron`: TRON.** Finds TRON addresses in scraped pages, checking each one's Base58Check checksum so look-alike words are not reported, and looks each up on TronGrid: balance, when it was created, TRC-20 tokens held.
+- **`sfp_mastodon`: Mastodon.** Each username found in the scan is looked up on a list of servers (`servers`, seven large ones by default). An account is reported only on its own server, not where another server keeps a cached copy. As with any username check, a match may be someone else with the same name.
+
+Reddit stays removed: Reddit now refuses requests that are not signed in, and `sfp_accounts` already checks for Reddit accounts.
+
 ## Unreleased (next release candidate): retired services removed or moved
 
 - **Etherscan and Arbitrum moved to Etherscan API V2.** Etherscan retired its old API (and the separate Arbiscan API) in 2025; both modules, and the Etherscan part of Advanced Blockchain Analytics, were asking an address that now only answers "deprecated". They use `api.etherscan.io/v2` with the chain's ID (1 for Ethereum, 42161 for Arbitrum One). One Etherscan key works for both: an Arbiscan key no longer does, so the Arbitrum module's key must be an Etherscan key.
