@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (next release candidate): two-factor authentication
+
+- **Two-factor sign-in (TOTP).** On the new **Account** page a user turns on a second step at sign-in: scan the QR code with any authenticator app (Aegis, Google or Microsoft Authenticator, 1Password, Bitwarden ...), confirm with a code, and save the ten one-time recovery codes shown once. Sign-in then asks for the six-digit code after the password; a recovery code works in its place, once.
+- The secret is stored encrypted (derived from `SF_JWT_SECRET_KEY`, as the AI provider keys are); recovery codes only as hashes. A code is never accepted twice, one 30-second step of phone clock drift is allowed, and wrong codes count towards the account lockout (5, then 30 minutes), so restarting the sign-in gives no extra guesses. The second step expires after 5 minutes.
+- Turning it off, or making new recovery codes, needs the password and a current code. An administrator can reset it on the **Users** page for someone who lost both phone and codes.
+- Local accounts only: LDAP and single sign-on use the provider's own second factor; access tokens for the REST API are not affected.
+- New dependency `segno` 1.6.6 (pure Python, no dependencies) draws the QR code.
+
 ## Unreleased (next release candidate): roles enforced, secrets never returned
 
 - **Roles are enforced.** `SF_RBAC_ENFORCE` defaulted to true in the auth settings but to false where permissions are checked, so a stack that never set it (the shipped stack files did not) checked no permission at all: any signed-in user, a viewer included, could create users, change every setting and read every key. Roles are now enforced unless `SF_RBAC_ENFORCE=false`.

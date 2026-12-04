@@ -91,6 +91,8 @@ ROUTE_TIER_MAP: dict[str, str] = {
 # These take precedence over tier-level limits.
 DEFAULT_ENDPOINT_OVERRIDES: dict[str, tuple[int, float]] = {
     "/api/auth/login": (5, 60.0),     # 5 login attempts per minute
+    "/api/auth/login/mfa": (5, 60.0), # 5 two-factor codes per minute (wrong codes also count towards the lockout)
+    "/api/auth/mfa": (10, 60.0),      # turning two-factor on or off, new recovery codes
     "/api/auth/register": (3, 60.0),  # 3 registrations per minute
 }
 

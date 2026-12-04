@@ -13,6 +13,7 @@ import {
   Pencil,
   Trash2,
   KeyRound,
+  ShieldOff,
   Shield,
   CheckCircle,
   XCircle,
@@ -26,7 +27,7 @@ import {
 import { clsx } from 'clsx';
 import { authApi } from '../lib/api';
 import { getErrorMessage } from '../lib/errors';
-import { ModalShell } from '../components/ui';
+import { ConfirmDialog, ModalShell } from '../components/ui';
 import { useAuthStore } from '../lib/auth';
 
 // ── Types ────────────────────────────────────────────────
@@ -87,6 +88,13 @@ export default function UsersPage() {
   const [editUser, setEditUser] = useState<UserRecord | null>(null);
   const [passwordUser, setPasswordUser] = useState<UserRecord | null>(null);
   const [deleteUser, setDeleteUser] = useState<UserRecord | null>(null);
+  const [mfaResetUser, setMfaResetUser] = useState<UserRecord | null>(null);
+  const [mfaResetDone, setMfaResetDone] = useState('');
+  const mfaResetMut = useMutation({
+    mutationFn: (u: UserRecord) => authApi.mfaAdminReset(u.id),
+    onSuccess: (_r, u) => setMfaResetDone(`Two-factor authentication is off for ${u.username}. They can turn it on again from their Account page.`),
+    onError: (e) => setMfaResetDone(getErrorMessage(e, 'The reset failed.')),
+  });
 
   // ── Data fetching ──────────────────────────────────────
 
@@ -256,6 +264,15 @@ export default function UsersPage() {
                             <KeyRound className="h-3.5 w-3.5" />
                           </button>
                         )}
+                        {canUpdate && (
+                          <button
+                            onClick={() => setMfaResetUser(u)}
+                            className="p-1.5 text-dark-500 hover:text-orange-400 hover:bg-dark-700 rounded-lg transition-colors"
+                            title="Reset two-factor authentication (lost phone and recovery codes)"
+                          >
+                            <ShieldOff className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         {canDelete && u.id !== currentUser?.id && (
                           <button
                             onClick={() => setDeleteUser(u)}
@@ -296,6 +313,20 @@ export default function UsersPage() {
             queryClient.invalidateQueries({ queryKey: ['users'] });
           }}
         />
+      )}
+
+      {/* ── Reset Two-Factor Dialog ── */}
+      <ConfirmDialog
+        open={!!mfaResetUser}
+        title="Reset two-factor authentication"
+        message={`Turn off two-factor authentication for ${mfaResetUser?.username ?? ''}? Do this only when they have lost both their phone and their recovery codes, and you have confirmed who is asking.`}
+        confirmLabel="Turn it off"
+        danger
+        onConfirm={() => { if (mfaResetUser) mfaResetMut.mutate(mfaResetUser); setMfaResetUser(null); }}
+        onCancel={() => setMfaResetUser(null)}
+      />
+      {mfaResetDone && (
+        <p className="mt-4 text-sm text-dark-300" role="status">{mfaResetDone}</p>
       )}
 
       {/* ── Change Password Modal ── */}

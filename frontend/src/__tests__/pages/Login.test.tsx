@@ -18,6 +18,9 @@ vi.mock('react-router-dom', () => ({
 // Mutable store values that individual tests can override
 const storeFns = {
   login: vi.fn(),
+  loginMfa: vi.fn(),
+  cancelMfa: vi.fn(),
+  mfaToken: null as string | null,
   ldapLogin: vi.fn(),
   fetchAuthStatus: vi.fn(),
   setTokensFromUrl: vi.fn(),
@@ -39,6 +42,9 @@ import LoginPage from '../../pages/Login';
 beforeEach(() => {
   vi.clearAllMocks();
   storeFns.login.mockReset();
+  storeFns.loginMfa.mockReset();
+  storeFns.cancelMfa.mockReset();
+  storeFns.mfaToken = null;
   storeFns.ldapLogin.mockReset();
   storeFns.fetchAuthStatus.mockReset();
   storeFns.setTokensFromUrl.mockReset();
@@ -110,7 +116,7 @@ describe('LoginPage', () => {
   /* ── Form submission ──────────────────────────────────── */
 
   it('calls login with username and password on submit', async () => {
-    storeFns.login.mockResolvedValue(undefined);
+    storeFns.login.mockResolvedValue('ok');
     const user = userEvent.setup();
     render(<LoginPage />);
 
@@ -124,7 +130,7 @@ describe('LoginPage', () => {
   });
 
   it('navigates to / on successful login', async () => {
-    storeFns.login.mockResolvedValue(undefined);
+    storeFns.login.mockResolvedValue('ok');
     const user = userEvent.setup();
     render(<LoginPage />);
 
@@ -135,6 +141,39 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
     });
+  });
+
+  /* ── Two-factor authentication ───────────────────────── */
+
+  it('stays on the page when the account needs a code', async () => {
+    storeFns.login.mockResolvedValue('mfa');
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    await user.type(screen.getByPlaceholderText('Enter username'), 'admin');
+    await user.type(screen.getByPlaceholderText('Enter password'), 'pass');
+    await user.click(screen.getByText('Sign In').closest('button')!);
+    await waitFor(() => expect(storeFns.login).toHaveBeenCalled());
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('asks for the code and signs in with it', async () => {
+    storeFns.mfaToken = 'challenge-token';
+    storeFns.loginMfa.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    expect(screen.queryByPlaceholderText('Enter password')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Code from your authenticator app'), '123456');
+    await user.click(screen.getByText('Verify').closest('button')!);
+    await waitFor(() => expect(storeFns.loginMfa).toHaveBeenCalledWith('123456'));
+    expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  it('goes back to the password form', async () => {
+    storeFns.mfaToken = 'challenge-token';
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    await user.click(screen.getByText('Back to sign in'));
+    expect(storeFns.cancelMfa).toHaveBeenCalled();
   });
 
   /* ── Error display ────────────────────────────────────── */
