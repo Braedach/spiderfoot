@@ -548,7 +548,7 @@ class ProfileManager:
             ],
             optional_modules=[
                 "sfp_numverify", "sfp_abstractapi", "sfp_neutrinoapi", "sfp_twilio", "sfp_textmagic",   # carrier / line type
-                "sfp_criminalip", "sfp_ipqualityscore", "sfp_seon",                                     # reputation / fraud
+                "sfp_ipqualityscore", "sfp_seon",                                                       # reputation / fraud
                 "sfp_intelx", "sfp_haveibeenpwned", "sfp_leakcheck",                                    # leaks
                 "sfp_sociallinks", "sfp_tiktok_osint", "sfp_c99",                                       # accounts
             ],
@@ -900,7 +900,7 @@ class ProfileManager:
                 # abuse.ch and ThreatFox need a (free) abuse.ch Auth-Key since 2026: keyed, so they join once it is saved
                 "sfp_abusech", "sfp_threatfox",
                 "sfp_shodan", "sfp_censys", "sfp_greynoise", "sfp_abuseipdb", "sfp_virustotal", "sfp_alienvault",
-                "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_criminalip", "sfp_netlas", "sfp_zoomeye",
+                "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_netlas", "sfp_zoomeye",
                 "sfp_fofa", "sfp_ipqualityscore", "sfp_pulsedive", "sfp_securitytrails", "sfp_spur", "sfp_xforce",
                 "sfp_hybrid_analysis", "sfp_leakix",
             ],

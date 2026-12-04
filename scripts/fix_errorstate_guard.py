@@ -87,7 +87,6 @@ def main():
         'sfp_abuseipdb.py',
         'sfp_arbitrum.py',
         'sfp_bluesky.py',
-        'sfp_criminalip.py',
         'sfp_discord.py',
         'sfp_dnsdumpster.py',
         'sfp_fofa.py',

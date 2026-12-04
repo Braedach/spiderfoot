@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (next release candidate): retired services removed or moved
+
+- **Etherscan and Arbitrum moved to Etherscan API V2.** Etherscan retired its old API (and the separate Arbiscan API) in 2025; both modules, and the Etherscan part of Advanced Blockchain Analytics, were asking an address that now only answers "deprecated". They use `api.etherscan.io/v2` with the chain's ID (1 for Ethereum, 42161 for Arbitrum One). One Etherscan key works for both: an Arbiscan key no longer does, so the Arbitrum module's key must be an Etherscan key.
+- **Bing removed.** Microsoft retired the Bing Search APIs in August 2025. `sfp_bingsearch` and `sfp_bingsharedip` are removed, and Social Profiles searches with Google only (Bing was its default, so it found nothing unless switched to Google); its `method`, `count` and `bing_api_key` options are gone. The Bing search helpers in the core library are removed.
+- **`sfp_criminalip` removed.** It was built from another service's template and called addresses Criminal IP does not have, so it never found anything. Shodan, Censys, GreyNoise, ONYPHE and others in the same profiles cover the same ground.
+- 265 modules remain. A saved key for a removed module stays in the database unused.
+
 ## Unreleased (next release candidate): every API key can be tested
 
 - **Test key works for every module that takes a key** (101 more modules; it was 7). Where the service has an account or status endpoint, the test uses it and costs nothing; otherwise it makes one lookup of a fixed, harmless value (8.8.8.8, example.com) and says it used one request of the quota. Modules with several keys (AbstractAPI, bug bounty platforms, blockchain explorers, Social Profiles) test each key that is entered and show every result.
