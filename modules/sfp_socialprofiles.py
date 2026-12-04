@@ -67,17 +67,11 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
                 "https://cse.google.com/cse"
             ],
             'apiKeyInstructions': [
-                "If using Google:",
                 "Visit https://developers.google.com/custom-search/v1/introduction",
                 "Register a free Google account",
                 "Click on 'Get A Key'",
                 "Connect a Project",
-                "The API Key will be listed under 'YOUR API KEY'",
-                "If using Bing:",
-                "Visit https://azure.microsoft.com/en-in/services/cognitive-services/bing-web-search-api/",
-                "Register a free account",
-                "Select on Bing Custom Search",
-                "The API keys are listed under 'Key1' and 'Key2' (both should work)"
+                "The API Key will be listed under 'YOUR API KEY'"
             ],
             'favIcon': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/developers/images/favicon.png",
             'logo': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/developers/images/favicon.png",
@@ -90,20 +84,14 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
 
     # Default options
     opts = {
-        "count": 20,
-        "method": "bing",
         "tighten": True,
-        "bing_api_key": "",
         "google_api_key": "",
         "google_cse_id": "013611106330597893267:tfgl3wxdtbp",
     }
 
     # Option descriptions
     optdescs = {
-        "count": "Number of bing search engine results of identified profiles to iterate through.",
-        "method": "Search engine to use: 'google' or 'bing'.",
         "tighten": "Tighten results by expecting to find the keyword of the target domain mentioned in the social media profile page results?",
-        "bing_api_key": "Bing API Key for social media profile search.",
         "google_api_key": "Google API Key for social media profile search.",
         "google_cse_id": "Google Custom Search Engine ID.",
     }
@@ -130,10 +118,6 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
                           http_check(self, "https://www.googleapis.com/customsearch/v1?" + urlencode({
                               "key": opt(self, "google_api_key"), "cx": cse, "q": "example", "num": 1}),
                               service="Google Custom Search", spends_quota=True, refused_codes=("400", "401", "403")))
-        if opt(self, "bing_api_key"):
-            checks.append(http_check(self, "https://api.bing.microsoft.com/v7.0/search?q=example.com&count=1",
-                                     headers={"Ocp-Apim-Subscription-Key": opt(self, "bing_api_key")},
-                                     service="Bing Web Search", spends_quota=True))
         return combine(checks)
 
     def watchedEvents(self) -> list:
@@ -160,9 +144,9 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
-        if self.opts['google_api_key'] == "" and self.opts['bing_api_key'] == "":
+        if self.opts['google_api_key'] == "":
             self.error(
-                "You enabled sfp_socialprofiles but did not set a Google or Bing API key!")
+                "You enabled sfp_socialprofiles but did not set a Google API key!")
             self.errorState = True
             return
 
@@ -184,38 +168,20 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
             searchStr = s.replace(" ", "%20")
             res = None
 
-            if self.opts["method"].lower() == "yahoo":
-                self.error(
-                    "Yahoo is no longer supported. Please try 'bing' or 'google'."
-                )
-                return
-
-            if self.opts["method"].lower() == "google":
-                res = self.sf.googleIterate(
-                    searchString=searchStr,
-                    opts={
-                        "timeout": self.opts["_fetchtimeout"],
-                        "useragent": self.opts["_useragent"],
-                        "api_key": self.opts["google_api_key"],
-                        "cse_id": self.opts["google_cse_id"],
-                    },
-                )
-                self.__dataSource__ = "Google"
-
-            if self.opts["method"].lower() == "bing":
-                res = self.sf.bingIterate(
-                    searchString=searchStr,
-                    opts={
-                        "timeout": self.opts["_fetchtimeout"],
-                        "useragent": self.opts["_useragent"],
-                        "count": self.opts["count"],
-                        "api_key": self.opts["bing_api_key"],
-                    },
-                )
-                self.__dataSource__ = "Bing"
+            # Google Custom Search (Bing's search API, the old default, was retired in 2025)
+            res = self.sf.googleIterate(
+                searchString=searchStr,
+                opts={
+                    "timeout": self.opts["_fetchtimeout"],
+                    "useragent": self.opts["_useragent"],
+                    "api_key": self.opts["google_api_key"],
+                    "cse_id": self.opts["google_cse_id"],
+                },
+            )
+            self.__dataSource__ = "Google"
 
             if res is None:
-                self.info("No data returned from " + self.opts["method"] + ".")
+                self.info("No data returned from Google.")
                 continue
 
             if self.checkForStop():
