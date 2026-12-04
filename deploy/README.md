@@ -54,8 +54,8 @@ compiles Go and C tools).
 TAG=v6.1.0-bd.1-rc.63
 R=ghcr.io/braedach/spiderfoot
 docker build -f deploy/docker/Dockerfile.base -t $R-base:$TAG .
-docker build -f docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
-docker build -f docker/Dockerfile.scanner         --build-arg BASE_IMAGE=$R-base:$TAG -t $R-scanner:$TAG .
+docker build -f deploy/docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
+docker build -f deploy/docker/Dockerfile.scanner         --build-arg BASE_IMAGE=$R-base:$TAG -t $R-scanner:$TAG .
 docker build -f deploy/docker/Dockerfile.active-scanner --build-arg BASE_IMAGE=$R-base:$TAG -t $R-active-scanner:$TAG .
 docker build -f deploy/docker/Dockerfile.frontend -t $R-frontend:$TAG frontend/
 ```

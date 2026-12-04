@@ -16,7 +16,7 @@ def _get_version():
         return version_string
     except (FileNotFoundError, OSError):
         # Fallback version if VERSION file is not found
-        return "6.1.0"
+        return "6.2.0"
 
 __version__ = _get_version()
 

@@ -12,8 +12,9 @@ import pytest
 
 # ── Paths ────────────────────────────────────────────────────────────────────
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DOCKER_DIR = os.path.join(ROOT, "docker")
-COMPOSE_DIR = os.path.join(DOCKER_DIR, "compose")
+# The images are built from deploy/docker (deploy/publish.sh); docker/compose is upstream's compose set.
+DOCKER_DIR = os.path.join(ROOT, "deploy", "docker")
+COMPOSE_DIR = os.path.join(ROOT, "docker", "compose")
 
 
 def _read(path: str) -> str:
@@ -56,7 +57,7 @@ class TestDockerfileFrontend:
 
     @pytest.fixture(autouse=True)
     def setup(self):
-        self.content = _read(os.path.join(ROOT, "frontend", "Dockerfile"))
+        self.content = _read(os.path.join(DOCKER_DIR, "Dockerfile.frontend"))
 
     def test_uses_non_root_user(self):
         assert "USER nginx" in self.content
@@ -97,11 +98,11 @@ class TestDockerfileBase:
         assert "slim" in self.content.lower() or "alpine" in self.content.lower()
 
     def test_removes_suid_binaries(self):
-        assert "find / -perm -4000" in self.content
+        assert re.search(r"find / (-xdev )?-perm -4000", self.content)
         assert "chmod u-s" in self.content
 
     def test_removes_sgid_binaries(self):
-        assert "find / -perm -2000" in self.content
+        assert re.search(r"find / (-xdev )?-perm -2000", self.content)
         assert "chmod g-s" in self.content
 
     def test_removes_package_managers(self):
@@ -111,7 +112,7 @@ class TestDockerfileBase:
         assert "rm -f /usr/bin/wget" in self.content
 
     def test_entrypoint_owned_by_root(self):
-        assert "COPY --chown=root:root docker/docker-entrypoint.sh" in self.content
+        assert "COPY --chown=root:root deploy/docker/docker-entrypoint.sh" in self.content
 
     def test_no_env_secrets(self):
         """No hardcoded secrets in ENV directives."""
@@ -123,8 +124,13 @@ class TestDockerfileBase:
     def test_pip_no_cache(self):
         assert "--no-cache-dir" in self.content
 
-    def test_pinned_pip_version(self):
-        assert re.search(r"pip==\d+\.\d+", self.content)
+    def test_pip_is_not_in_the_runtime_image(self):
+        # stronger than upstream's pinned pip: the runtime image has no package installer at all
+        assert "rm -rf /opt/venv/lib/python3.12/site-packages/pip" in self.content
+        assert "/usr/local/bin/pip" in self.content
+
+    def test_dependencies_are_hash_locked(self):
+        assert "--require-hashes" in self.content
 
     def test_has_entrypoint(self):
         assert "ENTRYPOINT" in self.content
@@ -363,7 +369,8 @@ class TestNginxMicroservicesConfig:
 
     @pytest.fixture(autouse=True)
     def setup(self):
-        self.content = _read(os.path.join(DOCKER_DIR, "nginx-microservices.conf"))
+        # upstream's config (not used by the fork's images); removed with the rest of docker/ in a later step
+        self.content = _read(os.path.join(ROOT, "docker", "nginx-microservices.conf"))
 
     def test_x_frame_options(self):
         assert "X-Frame-Options" in self.content
@@ -482,3 +489,23 @@ class TestDockerignore:
 
     def test_excludes_node_modules(self):
         assert "node_modules" in self.content
+
+
+class TestFrontendNginxConfig:
+    """frontend/nginx.conf: the config the frontend image actually serves (deploy/docker/Dockerfile.frontend)."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self):
+        self.content = _read(os.path.join(ROOT, "frontend", "nginx.conf"))
+
+    def test_hides_the_nginx_version(self):
+        assert "server_tokens off" in self.content
+
+    @pytest.mark.parametrize("header", ["X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy",
+                                        "Strict-Transport-Security", "Content-Security-Policy"])
+    def test_security_header(self, header):
+        assert f"add_header {header}" in self.content
+
+    def test_frontend_image_uses_this_config(self):
+        assert "COPY nginx.conf /etc/nginx/templates/default.conf.template" in _read(
+            os.path.join(DOCKER_DIR, "Dockerfile.frontend"))

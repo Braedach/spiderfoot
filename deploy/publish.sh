@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.2.0
+# Version: 1.3.0
 # Created: 2026-10-23
 #
 # Summary:
@@ -70,14 +70,17 @@
 #     - The 3 patches the old davros script applied at build time (nginx
 #       DNS resolver, nginx /api/agents/ timeout, frontend client timeout)
 #       are committed in the fork's source now. Nothing is patched here.
-#     - The 5 builds mirror docker/build.sh's order and contexts, but are
-#       run here so labels, tags and :latest can be controlled. If upstream
-#       adds a service to docker/build.sh, add it to SERVICES below too.
+#     - The 5 builds run here so labels, tags and :latest can be controlled.
+#       Every Dockerfile is in deploy/docker/ (api and scanner moved there
+#       from upstream's docker/ in 6.2.0).
 #     - This script is the only supported publisher. The inherited GitHub
 #       Actions publish workflows (docker.yml, release.yml) should stay
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.3.0 (2026-12-04) - api and scanner are built from deploy/docker/ (moved from
+#     upstream's docker/ with docker-entrypoint.sh); every Dockerfile is in one place.
+#     Refuses a tag whose version differs from VERSION at that commit.
 #   1.2.0 (2026-12-02) - The frontend image is built with SF_VERSION=<tag>, so the
 #     interface shows the release it belongs to (it showed a hand-typed 6.0.1).
 #   1.1.0 (2026-10-23) - Scan gate: every image is scanned (Trivy gates, Grype
@@ -122,7 +125,7 @@ GHCR_REGISTRY="ghcr.io"
 GHCR_NAMESPACE="braedach"
 GH_REPO_SLUG="Braedach/spiderfoot"
 
-# Order matters: base first, the rest are built FROM it. Mirrors docker/build.sh.
+# Order matters: base first, the rest are built FROM it.
 SERVICES=(base api scanner active-scanner frontend)
 
 TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+-bd\.[0-9]+(-rc\.[0-9]+)?$'
@@ -277,6 +280,16 @@ SHA_FULL=$(git -C "$REPO_ROOT" rev-parse HEAD)
 SHA=$(git -C "$REPO_ROOT" rev-parse --short HEAD)
 info "Source at ${TAG} (${SHA})"
 
+# The tag's version (v6.2.0 in v6.2.0-bd.1-rc.68) must be the one the source says it is (VERSION), so the
+# image tag, the API's version and the interface always agree.
+SRC_VERSION=$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION")
+TAG_VERSION="${TAG#v}"; TAG_VERSION="${TAG_VERSION%%-bd.*}"
+if [[ "$SRC_VERSION" != "$TAG_VERSION" ]]; then
+  error "Tag ${TAG} is for version ${TAG_VERSION}, but VERSION at that commit says ${SRC_VERSION}."
+  error "Bump VERSION (and frontend/package.json) in a PR first, then tag the merge commit."
+  exit 1
+fi
+
 # ---- build ------------------------------------------------------------------
 # Local images of this project (every tag, including the old repo-scoped names). A run that stops at
 # the scan gate or the push never reaches the cleanup at the end, and each one leaves about 4 GB
@@ -314,7 +327,7 @@ build_service() {   # $1 = service
     base)
       dockerfile="deploy/docker/Dockerfile.base"; ctx="$REPO_ROOT" ;;
     api|scanner)
-      dockerfile="docker/Dockerfile.${svc}"; ctx="$REPO_ROOT"
+      dockerfile="deploy/docker/Dockerfile.${svc}"; ctx="$REPO_ROOT"
       extra+=(--build-arg "BASE_IMAGE=spiderfoot-base:${TAG}") ;;
     active-scanner)
       dockerfile="deploy/docker/Dockerfile.active-scanner"; ctx="$REPO_ROOT"

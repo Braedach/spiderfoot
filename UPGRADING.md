@@ -5,6 +5,13 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Upgrading to 6.2.0 release candidates (from rc.66): non-breaking
+
+The version is now **6.2.0**, and release candidates are tagged `v6.2.0-bd.1-rc.N` (the counter carries on). Set `SPIDERFOOT_TAG` to the new tag and redeploy; no stack-file, database or setting change.
+
+- **Building the images yourself:** every Dockerfile is in `deploy/docker/` now. `Dockerfile.api`, `Dockerfile.scanner` and `docker-entrypoint.sh` moved there from `docker/`; use the commands in [`deploy/README.md`](deploy/README.md).
+- `deploy/publish.sh` refuses a tag whose version differs from `VERSION` at that commit.
+
 ## Upgrading to rc.64 (from rc.63): stack-file change, new service sf-dns
 
 **rc.64 adds a service and a network to the stack file** (`deploy/stack-podman.yml` 2.20.0, `deploy/stack-docker.yml` 2.10.0). Take the stack file from the tag and redeploy: there are 10 containers (9 without the "scan" profile). No database change.

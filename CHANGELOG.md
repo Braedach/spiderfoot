@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.0 release candidates)
+
+- Version **6.2.0**: `VERSION`, `frontend/package.json` and the code's fallback. Release candidates are tagged `v6.2.0-bd.1-rc.N`; `deploy/publish.sh` (1.3.0) refuses a tag whose version differs from `VERSION`, and a test keeps the three in step.
+- Every Dockerfile is in `deploy/docker/`: `Dockerfile.api`, `Dockerfile.scanner` and `docker-entrypoint.sh` moved from upstream's `docker/`. publish.sh, the CI workflows, `deploy/README.md` and `deploy/REFERENCE.md` follow.
+- `test/unit/test_docker_security.py` checked upstream's Dockerfiles and `frontend/Dockerfile`, which are not the ones built. It now checks `deploy/docker/` and the frontend's real `nginx.conf` (security headers, server_tokens), and checks for what the fork does (pip removed from the runtime image, hash-locked dependencies) instead of upstream's pinned pip.
+
 ## Unreleased (rc.66)
 
 - DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.

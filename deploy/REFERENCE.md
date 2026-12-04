@@ -303,7 +303,7 @@ for sslyze (`requirements-tools-overrides.txt`).
 
 ### Active scanner
 
-`docker/Dockerfile.active-scanner` replaces upstream's. Everything is pinned
+`deploy/docker/Dockerfile.active-scanner` replaces upstream's. Everything is pinned
 and checksum-verified; Python tools live in their own hash-locked venv.
 
 - **Go tools** are built by `docker/go-build.sh` with their vulnerable
@@ -908,7 +908,7 @@ now read from `/etc/davros/ghcr-token` works (GHCR login succeeded).
 - rc.44: the frontend image moves to nginx 1.30.7 (digest-pinned). rc.43 (the unit-test fixes, 9,367 tests passing and
   none failing) was never published: its scan gate rejected the frontend for six fixable critical/high nginx CVEs
   (CVE-2026-121810, -123007, -123633, -113425, -118899, -123634) in 1.30.6, newer than rc.42's scan. The pin is
-  refreshed by the procedure in `docker/Dockerfile.frontend`. No stack file change; set `SPIDERFOOT_TAG` and redeploy.
+  refreshed by the procedure in `deploy/docker/Dockerfile.frontend`. No stack file change; set `SPIDERFOOT_TAG` and redeploy.
 - rc.42: an IP address scan no longer stalls. `sfp_torexits` listed every address of an owned netblock (a /11, about two
   million addresses) and re-parsed the multi-megabyte Tor relay list for each; it now parses the list once and checks a
   netblock by looking for exit nodes inside it. `checknetblocks` is also switched off by the IP profile's "no expansion"

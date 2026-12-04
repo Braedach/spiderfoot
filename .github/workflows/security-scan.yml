@@ -6,8 +6,8 @@ on:
     paths:
       - "requirements.txt"
       - "Pipfile"
-      - "docker/Dockerfile.base"
-      - "docker/Dockerfile.api"
+      - "deploy/docker/Dockerfile.base"
+      - "deploy/docker/Dockerfile.api"
       - "docker-compose*.yml"
 
   pull_request:
@@ -64,8 +64,8 @@ jobs:
 
       - name: Build image for scanning
         run: |
-          docker build -f docker/Dockerfile.base -t spiderfoot-base:latest .
-          docker build -f docker/Dockerfile.api \
+          docker build -f deploy/docker/Dockerfile.base -t spiderfoot-base:latest .
+          docker build -f deploy/docker/Dockerfile.api \
             --build-arg BASE_IMAGE=spiderfoot-base:latest \
             -t spiderfoot:scan-target .
 
