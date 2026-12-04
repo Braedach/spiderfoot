@@ -90,7 +90,7 @@ export default function ModulesPage() {
         <p>Each module collects one kind of information (DNS, certificates, breach data, web content, port scans and so on). A scan runs the modules you pick, and each one reacts to what the others find.</p>
         <p>
           <strong className="text-dark-100">Options</strong> tune how a module behaves.{' '}
-          <strong className="text-dark-100">API keys</strong> unlock modules that query a third-party service; a module marked &quot;needs a key&quot; skips that service until one is saved here. Keys are stored encrypted.
+          <strong className="text-dark-100">API keys</strong> unlock modules that query a third-party service; a module marked &quot;needs a key&quot; skips that service until one is saved here. A saved key is never shown again, but it is stored in the database as plain text: treat database backups as secrets.
         </p>
       </InfoNote>
 
