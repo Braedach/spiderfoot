@@ -6,6 +6,7 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import json
 import requests
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 class sfp_bluesky(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to monitor Bluesky for posts and emit events."""
@@ -70,6 +71,12 @@ class sfp_bluesky(SpiderFootAsyncPlugin):
             self.errorState = True
 
             return
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the session endpoint (shows whether the access token is still valid)."""
+        return http_check(self, "https://bsky.social/xrpc/com.atproto.server.getSession",
+                          headers={"Authorization": f"Bearer {opt(self, 'access_token')}"}, service="Bluesky",
+                          refused_codes=("400", "401", "403"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

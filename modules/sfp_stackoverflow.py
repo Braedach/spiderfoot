@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_stackoverflow(SpiderFootAsyncPlugin):
@@ -74,6 +75,13 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the site information endpoint."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.stackexchange.com/2.3/info?site=stackoverflow&key={quote(opt(self, 'api_key'), safe='')}",
+                          service="Stack Exchange", refused_codes=("400", "401", "403"), limited_codes=("429", "502"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME"]

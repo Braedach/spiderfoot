@@ -19,6 +19,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_viewdns(SpiderFootAsyncPlugin):
@@ -76,6 +77,22 @@ class sfp_viewdns(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.accum = list()
         self.cohostcount = 0
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one reverse-IP lookup (uses one query of the quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            if isinstance(body, dict):
+                resp = body.get("response") or {}
+                err = body.get("error") or (resp.get("error") if isinstance(resp, dict) else None)
+                if err:
+                    return classify("ViewDNS.info", str(err))
+            elif isinstance(body, str) and "error" in body[:200].lower():
+                return classify("ViewDNS.info", body[:160])
+            return None
+        return http_check(self, "https://api.viewdns.info/reverseip/?" + urlencode({"host": "example.com",
+                          "apikey": opt(self, "api_key"), "output": "json"}), service="ViewDNS.info", spends_quota=True, judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

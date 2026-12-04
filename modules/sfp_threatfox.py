@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_threatfox(SpiderFootAsyncPlugin):
@@ -69,6 +70,13 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search for a fixed address."""
+        return http_check(self, "https://threatfox-api.abuse.ch/api/v1/", method="POST",
+                          data='{"query": "search_ioc", "search_term": "127.0.0.1"}',
+                          headers={"Accept": "application/json", "Auth-Key": opt(self, "api_key")}, service="ThreatFox",
+                          judge=error_field_judge("ThreatFox", "query_status", ("ok", "no_result", "no_results")))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

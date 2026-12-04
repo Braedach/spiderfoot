@@ -15,6 +15,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_netlas(SpiderFootAsyncPlugin):
@@ -71,6 +72,11 @@ class sfp_netlas(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._lookups = 0
         self._limit_noted = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no request credits used)."""
+        return http_check(self, "https://app.netlas.io/api/users/current/", headers={"Accept": "application/json",
+                          "Authorization": f"Bearer {opt(self, 'api_key')}"}, service="Netlas")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

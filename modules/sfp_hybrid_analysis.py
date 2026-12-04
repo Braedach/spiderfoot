@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_hybrid_analysis(SpiderFootAsyncPlugin):
@@ -74,6 +75,11 @@ class sfp_hybrid_analysis(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the key information endpoint (no search used)."""
+        return http_check(self, "https://www.hybrid-analysis.com/api/v2/key/current", headers={"api-key": opt(self, "api_key"),
+                          "User-Agent": "Falcon Sandbox", "Accept": "application/json"}, service="Hybrid Analysis")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "DOMAIN_NAME"]

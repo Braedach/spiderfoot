@@ -18,6 +18,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_bingsharedip(SpiderFootAsyncPlugin):
@@ -77,6 +78,12 @@ class sfp_bingsharedip(SpiderFootAsyncPlugin):
         self.__dataSource__ = "Bing"
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search (uses one transaction)."""
+        return http_check(self, "https://api.bing.microsoft.com/v7.0/search?q=example.com&count=1",
+                          headers={"Ocp-Apim-Subscription-Key": opt(self, "api_key")}, service="Bing Web Search",
+                          spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "NETBLOCK_OWNER"]

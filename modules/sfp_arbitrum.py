@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, etherscan_judge
 
 class sfp_arbitrum(SpiderFootAsyncPlugin):
     """Monitors Arbitrum blockchain for transactions and emits events."""
@@ -72,6 +73,13 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
             self.errorState = True
 
             return
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the price endpoint of the explorer API (no lookup of a target)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.arbiscan.io/api?module=stats&action=ethprice&apikey={quote(opt(self, 'api_key'), safe='')}",
+                          service="Arbiscan", judge=etherscan_judge("Arbiscan"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_emailrep(SpiderFootAsyncPlugin):
@@ -67,6 +68,11 @@ class sfp_emailrep(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        return http_check(self, "https://emailrep.io/bill@microsoft.com", headers={"Key": opt(self, "api_key"),
+                          "Accept": "application/json", "User-Agent": "SpiderFoot"}, service="EmailRep", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['EMAILADDR']

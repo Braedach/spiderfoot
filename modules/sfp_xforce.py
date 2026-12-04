@@ -24,6 +24,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_xforce(SpiderFootAsyncPlugin):
@@ -103,6 +104,16 @@ class sfp_xforce(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
         self.cohostcount = 0
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        from base64 import b64encode
+
+        if not opt(self, "xforce_api_key") or not opt(self, "xforce_api_key_password"):
+            return no_key("X-Force Exchange needs both the key and the password.")
+        auth = b64encode(f"{opt(self, 'xforce_api_key')}:{opt(self, 'xforce_api_key_password')}".encode()).decode()
+        return http_check(self, "https://api.xforce.ibmcloud.com/api/ipr/8.8.8.8", headers={"Authorization": f"Basic {auth}",
+                          "Accept": "application/json"}, service="X-Force Exchange", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

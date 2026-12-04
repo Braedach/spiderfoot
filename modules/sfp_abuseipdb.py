@@ -21,6 +21,7 @@ import requests
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_abuseipdb(SpiderFootAsyncPlugin):
@@ -80,6 +81,12 @@ class sfp_abuseipdb(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one check of a fixed address (uses one check of the daily quota)."""
+        return http_check(self, "https://api.abuseipdb.com/api/v2/check?ipAddress=127.0.0.1",
+                          headers={"Key": opt(self, "api_key"), "Accept": "application/json"},
+                          service="AbuseIPDB", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
