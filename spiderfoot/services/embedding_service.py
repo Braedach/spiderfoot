@@ -47,6 +47,19 @@ log = logging.getLogger("spiderfoot.embeddings")
 # Configuration
 # ---------------------------------------------------------------------------
 
+
+def _embedding_threads() -> int:
+    """Threads for the local embedding model: SF_EMBEDDING_THREADS, else the CPUs this process may use (at most 4)."""
+    import os
+    value = os.environ.get("SF_EMBEDDING_THREADS", "").strip()
+    if value.isdigit() and int(value) > 0:
+        return int(value)
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        cpus = os.cpu_count() or 1
+    return max(1, min(cpus, 4))
+
 class EmbeddingProvider(Enum):
     """Enumeration of supported embedding backends."""
     MOCK = "mock"
@@ -303,7 +316,9 @@ class FastEmbedBackend(EmbeddingBackend):
                 if self._model is None:
                     try:
                         from fastembed import TextEmbedding
-                        self._model = TextEmbedding(model_name=self._model_name)
+                        # An explicit thread count: left unset, onnxruntime pins its threads to CPUs the
+                        # container may not have and logs "pthread_setaffinity_np failed" on every start.
+                        self._model = TextEmbedding(model_name=self._model_name, threads=_embedding_threads())
                     except ImportError:
                         log.error("fastembed not installed, falling back to mock")
                         self._model = "UNAVAILABLE"

@@ -1590,6 +1590,25 @@ export const authApi = {
   setPassword: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
     api.post(`/api/auth/users/${id}/password`, data, { signal }).then((r) => r.data),
 
+  // Two-factor authentication (TOTP) for the signed-in user
+  mfaStatus: (signal?: AbortSignal) =>
+    api.get<{ enabled: boolean; recovery_codes_left: number }>('/api/auth/mfa', { signal }).then((r) => r.data),
+
+  mfaSetup: (signal?: AbortSignal) =>
+    api.post<{ secret: string; otpauth_uri: string; qr_svg: string }>('/api/auth/mfa/setup', null, { signal }).then((r) => r.data),
+
+  mfaEnable: (code: string, signal?: AbortSignal) =>
+    api.post<{ recovery_codes: string[] }>('/api/auth/mfa/enable', { code }, { signal }).then((r) => r.data),
+
+  mfaDisable: (data: { password: string; code: string }, signal?: AbortSignal) =>
+    api.post('/api/auth/mfa/disable', data, { signal }).then((r) => r.data),
+
+  mfaRecoveryCodes: (data: { password: string; code: string }, signal?: AbortSignal) =>
+    api.post<{ recovery_codes: string[] }>('/api/auth/mfa/recovery-codes', data, { signal }).then((r) => r.data),
+
+  mfaAdminReset: (userId: string, signal?: AbortSignal) =>
+    api.post(`/api/auth/users/${userId}/mfa/reset`, null, { signal }).then((r) => r.data),
+
   // Auth API keys (different from /api/keys)
   authApiKeys: (signal?: AbortSignal) =>
     api.get('/api/auth/api-keys', { signal }).then((r) => r.data),
