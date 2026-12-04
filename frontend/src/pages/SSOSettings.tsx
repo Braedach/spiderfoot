@@ -547,7 +547,7 @@ function ProviderFormModal({
                 <input type="text" value={clientId} onChange={(e) => setClientId(e.target.value)} className={inputClass} placeholder="spiderfoot-client" />
               </FormField>
               <FormField label="Client Secret">
-                <input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} className={inputClass} placeholder="••••••••" />
+                <input type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} className={inputClass} placeholder="••••••••" />
               </FormField>
             </div>
             <FormField label="Authorization URL" hint="OIDC authorization endpoint">
@@ -587,7 +587,7 @@ function ProviderFormModal({
                 <input type="text" value={ldapBindDn} onChange={(e) => setLdapBindDn(e.target.value)} className={inputClass} placeholder="cn=admin,dc=example,dc=com" />
               </FormField>
               <FormField label="Bind Password">
-                <input type="password" value={ldapBindPassword} onChange={(e) => setLdapBindPassword(e.target.value)} className={inputClass} />
+                <input type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore value={ldapBindPassword} onChange={(e) => setLdapBindPassword(e.target.value)} className={inputClass} />
               </FormField>
             </div>
             <div className="grid grid-cols-2 gap-4">

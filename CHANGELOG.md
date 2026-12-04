@@ -10,6 +10,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **System Health no longer lists MinIO or Vector.** Neither is part of the stack; both showed "Not configured" on every
   installation. Their checks are removed.
 - The Modules page counts data collection modules without the three storage modules (it said 266; it is 263).
+- **The Modules page was unusable in Chrome with a saved sign-in.** Opening a module showed its API key box; Chrome
+  treated it as a sign-in form (it ignores "autocomplete off" on a password box), filled the saved password into it and
+  the user name into the module search box, so the list showed "No modules found" until the page was opened again. Key,
+  secret and passphrase boxes (Modules, key export and import, AI Connections, SSO) are now marked as new passwords, which
+  browsers and password managers do not fill, and search boxes are search fields with autofill off.
 
 ## Unreleased (6.2.0 release candidates)
 

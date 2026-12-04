@@ -457,3 +457,14 @@ describe('ProgressBar', () => {
     expect(screen.queryByText('30%')).not.toBeInTheDocument();
   });
 });
+
+
+describe('SearchInput and browser autofill', () => {
+  it('is a search box that a password manager leaves alone', async () => {
+    const { SearchInput } = await import('../../components/ui');
+    render(<SearchInput value="" onChange={() => {}} placeholder="Search modules..." />);
+    const box = screen.getByPlaceholderText('Search modules...');
+    expect(box.getAttribute('type')).toBe('search');
+    expect(box.getAttribute('autocomplete')).toBe('off');
+  });
+});
