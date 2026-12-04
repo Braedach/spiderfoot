@@ -423,7 +423,6 @@ export interface Module {
   opts?: Record<string, unknown>;
   optdescs?: Record<string, string>;
   meta?: Record<string, unknown>;
-  modern?: boolean;
   enabled?: boolean;
 }
 

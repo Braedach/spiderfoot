@@ -11,8 +11,6 @@ from test.unit.utils.test_module_base import TestModuleBase
 from test.unit.utils.test_helpers import safe_recursion
 
 # Import fix before importing the module
-from spiderfoot.helpers import fix_module_for_tests
-fix_module_for_tests('sfp_cisco_umbrella')
 
 from modules.sfp_cisco_umbrella import sfp_cisco_umbrella
 

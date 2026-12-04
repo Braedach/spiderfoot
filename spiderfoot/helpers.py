@@ -261,14 +261,6 @@ class SpiderFootHelpers():
                         if not hasattr(mod_class, '__name__'):
                             setattr(mod_class, '__name__', module_name)
 
-                        # Detect if this is a modern plugin
-                        is_modern = False
-                        try:
-                            from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
-                            is_modern = issubclass(mod_class, SpiderFootModernPlugin)
-                        except ImportError:
-                            pass
-
                         # Get provides/consumes from instance methods
                         # (producedEvents/watchedEvents) which is where real
                         # modules store their event types, falling back to meta.
@@ -298,7 +290,6 @@ class SpiderFootHelpers():
                             'optdescs': getattr(mod_class, 'optdescs', {}),
                             'meta': getattr(mod_class, 'meta', {}),
                             'group': getattr(mod_class, 'meta', {}).get('useCases', []),
-                            'modern': is_modern,
                         }
             except Exception as e:
                 continue
@@ -1390,59 +1381,3 @@ class SpiderFootHelpers():
         """Return the absolute path to the repository root directory."""
         # This assumes this file is in spiderfoot/spiderfoot/helpers.py
         return os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-
-
-def fix_module_for_tests(module_name: str) -> typing.typing.Any | None:
-    """Fix a module to ensure it has the expected class attribute for tests.
-
-    This function ensures that modules have the expected sfp_modulename.sfp_modulename
-    pattern that tests expect.
-
-    Args:
-        module_name: Name of the module (e.g., 'sfp_zoomeye')
-    """
-    # Import the module
-    try:
-        import importlib
-        module_path = f'modules.{module_name}'
-        module = importlib.import_module(module_path)
-
-        # Check if the expected class attribute already exists
-        if hasattr(module, module_name):
-            mod_class = getattr(module, module_name)
-            # Ensure the class has __name__ attribute
-            if not hasattr(mod_class, '__name__'):
-                setattr(mod_class, '__name__', module_name)
-            return module
-
-        # Look for any class that inherits from SpiderFootPlugin
-        for attr_name in dir(module):
-            attr = getattr(module, attr_name)
-            if (isinstance(attr, type) and
-                hasattr(attr, '__bases__') and
-                any('SpiderFootPlugin' in str(base) for base in attr.__bases__)):
-
-                # Set the expected attribute name for tests
-                setattr(module, module_name, attr)
-
-                # Ensure the class has __name__ attribute
-                if not hasattr(attr, '__name__'):
-                    setattr(attr, '__name__', module_name)
-
-                break
-
-        return module
-    except Exception as e:
-        return None
-
-
-# Auto-fix common problematic modules when helpers is imported
-_problematic_modules = [
-    'sfp_cloudfront', 'sfp_deepinfo', 'sfp_fofa', 'sfp_greynoise_community',
-    'sfp_leakcheck', 'sfp_rocketreach', 'sfp_threatjammer', 'sfp_tool_gobuster',
-    'sfp_whoisfreaks', 'sfp_netlas', 'sfp_zoomeye', 'sfp_nameapi',
-    'sfp_cisco_umbrella', 'sfp_myspace'
-]
-
-for _module_name in _problematic_modules:
-    fix_module_for_tests(_module_name)
