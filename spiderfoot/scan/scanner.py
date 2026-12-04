@@ -243,7 +243,7 @@ class SpiderFootScanner():
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
             raise ValueError(f"Invalid target: {e}") from None
 
-        # Scope policy for active contact (docs/scope-guard-design.md). Reads the target live, so aliases added at
+        # Scope policy for active contact (docs/design/scope-guard.md). Reads the target live, so aliases added at
         # scan start are seen; modules reach it through target.scopePolicy.
         self.__scopePolicy = scope_policy.ScopePolicy(
             self.__target,
@@ -914,7 +914,7 @@ class SpiderFootScanner():
 
         legacy = self._legacyScopeAllows(mod, sfEvent) if invasive else True
 
-        # The scope policy (docs/scope-guard-design.md) covers every active module, not only the "invasive" ones.
+        # The scope policy (docs/design/scope-guard.md) covers every active module, not only the "invasive" ones.
         mode = self.__scopePolicy.mode
         if policyActive and mode != "off":
             decision = self.__scopePolicy.decide_event(sfEvent.eventType, sfEvent.data)

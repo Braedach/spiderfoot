@@ -131,7 +131,7 @@ export default function WorkspacesPage() {
         <p>A workspace groups the targets and scans of one investigation (a client, a person, your own network) so they can
           be summarised, searched and reported on together. You can create workspaces, add targets and add finished scans.</p>
         <p>Launching scans from a workspace is not available yet: start each scan from New Scan, then add it here. See
-          docs/workspaces.md for examples and the plan.</p>
+          docs/design/workspaces.md for examples and the plan.</p>
       </InfoNote>
 
       {/* Create Dialog */}

@@ -861,7 +861,7 @@ class ProfileManager:
             tags=["network", "active", "authorised-only"],
         ))
 
-        # ── Search by IP address and by ASN (added 2026-11-16, docs/scope-guard-design.md) ─────────────────────────
+        # ── Search by IP address and by ASN (added 2026-11-16, docs/design/scope-guard.md) ─────────────────────────
         # The scope guard keeps the active modules on the address itself and on names that resolve to it. These two
         # profiles also stop the scan from expanding to neighbours, which is what an IP scan under "Full Footprint"
         # did: it followed 947 netblock owners and harvested the contact details of 82 unrelated people.
@@ -923,7 +923,7 @@ class ProfileManager:
                 "scanning an ASN's address space "
                 "needs the explicit \"active contact authorised for this ASN\" setting, a per-scan decision, and "
                 "even then stays within a hard address cap. No ASN has been tested live; see "
-                "docs/scope-guard-design.md."
+                "docs/design/scope-guard.md."
             ),
             category=ProfileCategory.RECONNAISSANCE,
             include_modules=[

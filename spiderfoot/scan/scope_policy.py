@@ -2,7 +2,7 @@
 # -------------------------------------------------------------------------------
 # Name:         spiderfoot.scan.scope_policy
 # Purpose:      One definition of "what may an active module contact" for every search case,
-#               used by the dispatch gate and by the egress check. See docs/scope-guard-design.md.
+#               used by the dispatch gate and by the egress check. See docs/design/scope-guard.md.
 # Created:      2026-11-16
 # Licence:      MIT
 # -------------------------------------------------------------------------------
