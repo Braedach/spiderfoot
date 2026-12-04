@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.1): unused settings hidden
+
+- **Settings no longer shows MinIO, Elasticsearch or Vector.dev options.** None of those services is part of the stack and
+  the options had no effect (Object Storage and Elasticsearch on the Data tab, two Vector.dev options under Vector
+  Search, and the Elasticsearch options under Other). The code behind them is still there and is removed in a later
+  release; saved values are kept.
+
 ## Unreleased (6.2.0 release candidates)
 
 - Version **6.2.0**: `VERSION`, `frontend/package.json` and the code's fallback. Release candidates are tagged `v6.2.0-bd.1-rc.N`; `deploy/publish.sh` (1.3.0) refuses a tag whose version differs from `VERSION`, and a test keeps the three in step.
