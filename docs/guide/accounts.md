@@ -1,0 +1,52 @@
+# Accounts and sign-in
+
+## Users and roles
+
+Administrators add and change users on the **Users** page. Every user has one role; each role can do everything the one
+before it can, and more.
+
+| Role | Can |
+|---|---|
+| **viewer** | read scans, results, reports, schedules and engine status; see system health and notifications |
+| **analyst** | also start, change and stop scans; make reports; export data; create, change and run schedules; read the configuration and rate limits |
+| **operator** | also delete scans and schedules; manage scan engines; change notification settings |
+| **admin** | also change the configuration and module keys, change rate limits, manage users, and the system pages |
+
+**Where roles are enforced today:** the configuration, module and key pages, data export and user management check the
+role on the server. Most scan routes do not check it yet: any signed-in user can start or stop a scan through the API.
+Give accounts only to people you would trust with scanning.
+
+The first account is `admin`, with the password the setup script printed. Change it after the first sign-in.
+
+## Two-factor sign-in
+
+Each user can turn on two-factor sign-in on the **Account** page. After the password, sign-in then asks for a six-digit
+code from an authenticator app (Aegis, Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden and others).
+
+1. Press **Turn on two-factor authentication**, scan the QR code with the app (or type the key shown under it), and
+   enter the code the app shows.
+2. Ten **recovery codes** are shown once. Each one signs you in once if you lose your phone. Save them in a password
+   manager or print them.
+3. Turning two-factor off, or making new recovery codes, needs your password and a current code.
+
+Good to know:
+
+- A code works once; a code from up to 30 seconds either side is accepted, for a phone clock that is slightly off.
+- The code must be entered within five minutes of the password. Five wrong codes end the attempt and lock the account
+  (30 minutes by default, `SF_LOCKOUT_DURATION_MINUTES`).
+- An administrator can turn two-factor off for a user who has lost both phone and recovery codes (Users page).
+- It applies to local accounts. Single sign-on and LDAP users get their second factor from their provider, and access
+  tokens for the REST API are not affected.
+- The secret is stored encrypted with `SF_JWT_SECRET_KEY`. If that secret changes, everyone with two-factor turned on
+  needs an administrator to reset it.
+
+## Single sign-on
+
+The **SSO Settings** page connects an OpenID Connect, SAML 2.0 or LDAP provider. Users who sign in that way are created on
+first sign-in. Their role comes from the provider (an attribute or group mapped on that page); without one they are viewers.
+Single sign-on has not been tested against a live provider in this project yet.
+
+## Access tokens
+
+The **Access Tokens** page (administrators only) makes tokens for scripts that use the REST API. A token acts with its owner's role. It is shown
+once when it is made: store it like a password, and delete it when it is no longer needed.

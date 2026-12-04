@@ -9,9 +9,12 @@ environment file.
    many have one.
 2. Paste the key and save.
 3. Press **Test key**. It asks the service whether it accepts the key, without running a scan, and says one of: the key
-   works, the key was refused, no key is entered, the service did not answer, or the module has no key test yet (a scan
-   then shows whether the key works). Modules with a key test so far: DNSDumpster, Hunter.io, OpenCorporates,
-   SecurityTrails, Shodan, Spamhaus and VirusTotal.
+   works, the key was refused, the key's quota or rate limit is used up, no key is entered, or the service did not
+   answer. Every keyed module has a test except Telegram (its login is not a plain API key) and TikTok. A few services
+   count the test against your quota; the result says so where that is known.
+
+A saved key is never shown again: the field reads **Saved (hidden)**, and typing a new value replaces it. Only
+administrators can save or test keys, or turn modules on and off.
 
 **A module that needs a key is left out of every scan until its key is saved.** Once it is saved, the profiles that use
 keyed modules pick it up without any change. A key that stops working (refused, quota used up, plan expired) is reported
@@ -31,11 +34,12 @@ search type:
 | **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | Twilio Lookup (pay per lookup) |
 | **Domain** | SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains |
 | **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive | Shodan membership or Censys paid |
-| **Person name** | Google Custom Search (social profiles), IntelligenceX | Social Links (broad account discovery; commercial and costly) |
+| **Person name** | IntelligenceX; Google Custom Search if you already have one (closed to new customers) | Social Links (broad account discovery; commercial and costly) |
 | **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo | none needed |
 
 Also free and useful for any search: abuse.ch (one Auth-Key covers the abuse.ch and ThreatFox modules), Netlas and
-Spamhaus DQS. Spamhaus refuses lookups that arrive through a public DNS server, so with a DNS server set in Settings
+Spamhaus DQS. One Etherscan key covers both the Ethereum and the Arbitrum modules (Etherscan API V2; old Arbiscan keys
+no longer work). BNB Smart Chain, TRON and Mastodon need no key. Spamhaus refuses lookups that arrive through a public DNS server, so with a DNS server set in Settings
 (recommended, see [Install](install.md#7-set-the-dns-server)) it needs a DQS key.
 
 Best value overall: SecurityTrails for domains, IntelligenceX and DeHashed for people. Shodan, VirusTotal, Censys and
@@ -55,3 +59,4 @@ damaged file is refused before anything is changed.
 - **AI provider keys** (AI Connections page) are encrypted in the database with `SF_JWT_SECRET_KEY` from the settings
   file. Changing that secret makes them unreadable: enter them again.
 - Keys are never written into scan records, and the scan settings view masks any that older builds stored there.
+- Every page and API answer shows a saved key as `********`; sending that mask back keeps the saved value.

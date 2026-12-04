@@ -26,7 +26,6 @@ exclude_paths:
   - "frontend/src/api/generated/**"   # auto-generated OpenAPI SDK
   - "proto/**"                         # generated protobuf stubs
   - "**/*.gen.ts"
-  - "documentation/**"
   - "**/migrations/**"
   - "**/node_modules/**"
   - "**/*.min.js"

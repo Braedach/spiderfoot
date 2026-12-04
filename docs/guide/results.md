@@ -1,6 +1,26 @@
-# AI report, search indexing and scan progress
+# Results and the AI report
 
-Settings for all of this are in [`deploy/REFERENCE.md`](../deploy/REFERENCE.md#ai-report-and-search-indexing).
+## The scan page
+
+A scan's page has these tabs:
+
+| Tab | What it shows |
+|---|---|
+| **Summary** | counts by type of finding, and what is still running |
+| **Browse** | every finding, by type, with the module that found it and where it came from |
+| **Correlations** | findings that the correlation rules link together, highest risk first |
+| **Graph**, **GeoMap** | how findings connect, and where addresses are |
+| **AI Report** | the AI-written report (below) |
+| **IaC** | Terraform, Ansible or Docker Compose drafts that rebuild what was found, with a check of each draft (for test labs; not tested in this project) |
+| **Scan Settings** | the target, modules and options the scan ran with (keys masked) |
+| **Log** | what each module did, including what it **could not check**: a refused key, a used-up quota, a service that did not answer |
+
+Read the Log tab before trusting an empty result: "not checked" and "nothing found" are different things, and the log
+says which.
+
+**Export** saves a scan's findings as CSV, Excel, JSON, GEXF (for graph tools such as Gephi) or a STIX 2.1 bundle.
+
+Settings for all of this are in [`deploy/REFERENCE.md`](../../deploy/REFERENCE.md#ai-report-and-search-indexing).
 
 ## The AI report
 
