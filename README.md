@@ -4,6 +4,10 @@ A hardened fork of [poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoo
 kept public for licence reasons and run internally. For general SpiderFoot use, documentation and issues, go to
 upstream.
 
+SpiderFoot was created by Steve Micallef ([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot));
+poppopjmp turned it into the microservices version this fork started from. The original MIT copyright notice is
+kept in [`LICENSE`](LICENSE).
+
 **Current release candidate: `v6.1.0-bd.1-rc.63`.** Release candidates are built, deployed and tested with live scans
 before any public release; a public build takes no new fixes. See the [changelog](CHANGELOG.md) for what each build
 changed and [`UPGRADING.md`](UPGRADING.md) before moving between builds.
@@ -71,4 +75,5 @@ Only scan targets you are authorised to test.
 
 ## Licence
 
-MIT, as upstream, except `modules/sfp_tool_sqlmap.py`, which is GPL-2.0-or-later because it runs sqlmap.
+MIT, as upstream (copyright Steve Micallef, see [`LICENSE`](LICENSE)), except `modules/sfp_tool_sqlmap.py`, which is
+GPL-2.0-or-later because it runs sqlmap.
