@@ -4,6 +4,10 @@ A hardened fork of [poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoo
 kept public for licence reasons (MIT). For general SpiderFoot documentation go upstream. This page says what is different
 here, how a scan runs, and how to deploy it.
 
+SpiderFoot was created by Steve Micallef ([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot));
+poppopjmp turned it into the microservices version this fork started from. The original MIT copyright notice is
+kept in [`LICENSE`](../LICENSE).
+
 ## Current state
 
 - **Release candidates only.** Every build so far is a test build (`v6.1.0-bd.1-rc.N`); the first public release will be
