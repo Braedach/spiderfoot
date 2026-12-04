@@ -75,7 +75,7 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
         """The "Test key" button: the price endpoint (no lookup of a target)."""
         from urllib.parse import quote, urlencode
 
-        return http_check(self, f"https://api.etherscan.io/api?module=stats&action=ethprice&apikey={quote(opt(self, 'api_key'), safe='')}",
+        return http_check(self, f"https://api.etherscan.io/v2/api?chainid=1&module=stats&action=ethprice&apikey={quote(opt(self, 'api_key'), safe='')}",
                           service="Etherscan", judge=etherscan_judge("Etherscan"))
 
     def watchedEvents(self) -> list:
@@ -96,7 +96,7 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
 
     def query(self, qry: str) -> dict | None:
         """Query the data source."""
-        queryString = f"https://api.etherscan.io/api?module=account&action=balance&address={qry}&tag=latest&apikey={self.opts['api_key']}"
+        queryString = f"https://api.etherscan.io/v2/api?chainid=1&module=account&action=balance&address={qry}&tag=latest&apikey={self.opts['api_key']}"
         # Wallet balance
         res = self.fetch_url(queryString,
                                timeout=self.opts['_fetchtimeout'],
