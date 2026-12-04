@@ -2,11 +2,43 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dataApi, Module } from '../lib/api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { Search, Cpu, Tag, ChevronRight, ChevronDown, BookOpen, Layers, Shield, ExternalLink } from 'lucide-react';
+import { KIND_TEXT, ModuleKind, moduleKind, moduleSource, moduleTraits } from '../lib/moduleKind';
+import { Search, Cpu, Tag, ChevronRight, ChevronDown, BookOpen, Layers, Shield, ExternalLink, KeyRound, Wrench, Globe, FolderOpen } from 'lucide-react';
+import { clsx } from 'clsx';
+
+const KIND_STYLE: Record<ModuleKind, string> = {
+  passive: 'bg-green-900/30 text-green-400 border-green-800/40',
+  active: 'bg-yellow-900/30 text-yellow-400 border-yellow-800/40',
+  invasive: 'bg-red-900/30 text-red-400 border-red-800/40',
+  storage: 'bg-dark-700 text-dark-300 border-dark-600',
+};
+
+type KindFilter = 'all' | ModuleKind | 'key' | 'tool';
+const KIND_FILTERS: { key: KindFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'passive', label: 'Passive' },
+  { key: 'active', label: 'Active' },
+  { key: 'invasive', label: 'Invasive' },
+  { key: 'key', label: 'Needs a key' },
+  { key: 'tool', label: 'External tool' },
+];
+
+function KindBadge({ kind, large }: { kind: ModuleKind; large?: boolean }) {
+  return (
+    <span
+      title={KIND_TEXT[kind].desc}
+      className={clsx('rounded-full border flex-shrink-0', large ? 'px-3 py-1 text-xs' : 'px-2 py-0.5 text-[10px]', KIND_STYLE[kind])}
+    >
+      {KIND_TEXT[kind].label}
+    </span>
+  );
+}
+
 
 export default function DocumentationPage() {
   useDocumentTitle('Documentation');
   const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [selectedModule, setSelectedModule] = useState<Module | null>(null);
   const [activeTab, setActiveTab] = useState<'modules' | 'events' | 'guides'>('modules');
 
@@ -27,10 +59,20 @@ export default function DocumentationPage() {
   const entityTypes = entityData?.entity_types ?? [];
   const categories = catData?.module_categories ?? [];
 
+  const matchesKind = (m: Module): boolean => {
+    if (kindFilter === 'all') return true;
+    if (kindFilter === 'key' || kindFilter === 'tool') {
+      return moduleTraits(m).some((t) => t.key === (kindFilter === 'key' ? 'apikey' : 'tool'));
+    }
+    return moduleKind(m) === kindFilter;
+  };
+  const q = search.toLowerCase();
   const filtered = modules.filter(
     (m) =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
-      (m.descr ?? m.description ?? '').toLowerCase().includes(search.toLowerCase()),
+      matchesKind(m) &&
+      (m.name.toLowerCase().includes(q) ||
+        (m.descr ?? m.description ?? '').toLowerCase().includes(q) ||
+        (m.cats ?? []).some((c) => c.toLowerCase().includes(q))),
   );
 
   return (
@@ -41,16 +83,16 @@ export default function DocumentationPage() {
             <BookOpen className="h-6 w-6 text-spider-500" /> Documentation
           </h1>
           <p className="text-dark-400 text-sm mt-1">
-            Browse module reference, event types, and usage guides
+            What each module does and how it touches the target, the event types, and short guides
           </p>
         </div>
         <a
-          href="https://www.spiderfoot.net/documentation/"
+          href="https://github.com/Braedach/spiderfoot/tree/main/docs"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-2 px-4 py-2 text-sm bg-dark-800 border border-dark-700 rounded-lg text-dark-300 hover:text-foreground hover:border-dark-500 transition-colors"
         >
-          <ExternalLink className="h-4 w-4" /> Online Docs
+          <ExternalLink className="h-4 w-4" /> Full documentation
         </a>
       </div>
 
@@ -59,7 +101,7 @@ export default function DocumentationPage() {
         {(['modules', 'events', 'guides'] as const).map((tab) => (
           <button
             key={tab}
-            onClick={() => { setActiveTab(tab); setSelectedModule(null); }}
+            onClick={() => { setActiveTab(tab); setSelectedModule(null); setKindFilter('all'); }}
             className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
               activeTab === tab
                 ? 'bg-spider-600 text-white'
@@ -96,6 +138,27 @@ export default function DocumentationPage() {
             ))}
           </div>
 
+          <div className="flex flex-wrap gap-1 bg-dark-800 rounded-lg p-1 w-fit" role="group" aria-label="Filter modules by how they work">
+            {KIND_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setKindFilter(f.key)}
+                aria-pressed={kindFilter === f.key}
+                className={clsx(
+                  'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
+                  kindFilter === f.key ? 'bg-spider-600 text-white' : 'text-dark-400 hover:text-foreground',
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-dark-500">
+            {filtered.length} of {modules.length} modules. <strong className="text-dark-300">Passive</strong> modules never contact the target;{' '}
+            <strong className="text-dark-300">active</strong> ones contact it as a visitor would; <strong className="text-dark-300">invasive</strong> ones
+            probe it like an attacker and need authorisation.
+          </p>
+
           <div className="grid gap-2">
             {filtered.map((mod) => (
               <button
@@ -108,11 +171,18 @@ export default function DocumentationPage() {
                   <p className="text-sm font-medium text-foreground">{mod.name}</p>
                   <p className="text-xs text-dark-400 truncate">{mod.descr ?? mod.description}</p>
                 </div>
-                {(mod.cats?.length) && (
+                {moduleTraits(mod).some((t) => t.key === 'apikey') && (
+                  <KeyRound className="h-3.5 w-3.5 text-dark-400 flex-shrink-0" aria-label="Needs a key" />
+                )}
+                {moduleTraits(mod).some((t) => t.key === 'tool') && (
+                  <Wrench className="h-3.5 w-3.5 text-dark-400 flex-shrink-0" aria-label="External tool" />
+                )}
+                {mod.cats?.length ? (
                   <span className="px-2 py-0.5 text-[10px] bg-dark-700 text-dark-300 rounded-full flex-shrink-0">
                     {mod.cats[0]}
                   </span>
-                )}
+                ) : null}
+                <KindBadge kind={moduleKind(mod)} />
                 <ChevronRight className="h-4 w-4 text-dark-600 group-hover:text-dark-400 flex-shrink-0" />
               </button>
             ))}
@@ -140,12 +210,48 @@ export default function DocumentationPage() {
                 <p className="text-dark-400 text-sm mt-1">
                   {selectedModule.descr ?? selectedModule.description}
                 </p>
-                {selectedModule.cats?.length && (
-                  <span className="inline-block mt-2 px-3 py-1 text-xs bg-spider-600/20 text-spider-400 rounded-full">
-                    {selectedModule.cats.join(', ')}
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  <KindBadge kind={moduleKind(selectedModule)} large />
+                  {selectedModule.cats?.length ? (
+                    <span className="px-3 py-1 text-xs bg-spider-600/20 text-spider-400 rounded-full">
+                      {selectedModule.cats.join(', ')}
+                    </span>
+                  ) : null}
+                </div>
               </div>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-semibold text-dark-300 mb-2">How it works</h3>
+              <ul className="space-y-1.5 text-sm text-dark-300">
+                <li>
+                  <strong className="text-foreground">{KIND_TEXT[moduleKind(selectedModule)].label}.</strong>{' '}
+                  {KIND_TEXT[moduleKind(selectedModule)].desc}
+                </li>
+                {moduleTraits(selectedModule).map((t) => (
+                  <li key={t.key}>
+                    <strong className="text-foreground">{t.label}.</strong> {t.desc}
+                  </li>
+                ))}
+                {moduleSource(selectedModule).tool && (
+                  <li className="flex items-center gap-1.5">
+                    <Wrench className="h-3.5 w-3.5 text-dark-500" /> Runs {moduleSource(selectedModule).tool}.
+                  </li>
+                )}
+                {moduleSource(selectedModule).website && (
+                  <li className="flex items-center gap-1.5">
+                    <Globe className="h-3.5 w-3.5 text-dark-500" /> Source:{' '}
+                    <a
+                      href={moduleSource(selectedModule).website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-spider-400 hover:text-spider-300"
+                    >
+                      {moduleSource(selectedModule).website}
+                    </a>
+                  </li>
+                )}
+              </ul>
             </div>
 
             {selectedModule.provides && selectedModule.provides.length > 0 && (
@@ -168,19 +274,6 @@ export default function DocumentationPage() {
                   {selectedModule.consumes.map((e) => (
                     <span key={e} className="px-2 py-0.5 text-xs bg-blue-900/30 text-blue-400 rounded-full border border-blue-800/40">
                       {e}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {selectedModule.flags && selectedModule.flags.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-dark-300 mb-2">Flags</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedModule.flags.map((f) => (
-                    <span key={f} className="px-2 py-0.5 text-xs bg-yellow-900/30 text-yellow-400 rounded-full border border-yellow-800/40">
-                      {f}
                     </span>
                   ))}
                 </div>
@@ -263,96 +356,105 @@ interface Guide {
   sections: GuideSection[];
 }
 
+// Short guides. The full documentation is in the repository's docs/ folder (the "Full documentation" link above);
+// keep these in step with it rather than adding detail here.
 const GUIDES: Guide[] = [
   {
-    title: 'Getting Started',
-    desc: 'Learn how to run your first scan, interpret results, and configure modules.',
+    title: 'Running a scan',
+    desc: 'Search types, profiles, and reading the results.',
     icon: BookOpen,
     sections: [
       {
-        title: 'Creating a scan target',
-        content: `To create a scan, navigate to **New Scan** from the sidebar. Enter a target — this can be a domain name (e.g. example.com), an IP address, email address, username, phone number, or even a human name.\n\nSpiderFoot will auto-detect the target type and enable only the modules relevant to that type. You can override the detection by selecting a specific target type from the dropdown.`,
+        title: 'Starting a scan',
+        content: `Open **New Scan**. The quickest way is **By Search Type**: say what you are looking up (a domain, an IP address or a range you own, an email address, a phone number in international format, a person's name, or an ASN) and its profile runs.\n\nThe other tabs choose the modules differently: **By Profile** (a saved set of modules and options), **By Required Data** (the kinds of data you want, and the modules that feed them) and **By Module** (exactly the modules you tick).\n\nA private address or range (for example 10.20.30.0/24) is an internal scan: it uses your network's own DNS, and nmap finds the live hosts.`,
       },
       {
-        title: 'Choosing modules or scan type',
-        content: `SpiderFoot offers individual module selection or AI-powered scan configuration.\n\n**Manual selection**: Pick specific modules like sfp_dnsresolve, sfp_portscan_tcp, etc.\n\n**AI-powered**: Use the "AI Recommend" feature to get an optimal module set for your objective (e.g. reconnaissance, vulnerability assessment) while balancing stealth, speed, and coverage.\n\n**Presets**: Quick configuration profiles like "Passive Only", "Full Scan", and "Stealth" are available for common scenarios.`,
+        title: 'Authorised profiles',
+        content: `Profiles that probe a target like an attacker (**Web Application Test**, **Network Service Test**, **Vulnerability Assessment**) will not start until you confirm you are authorised to test the target, and a rerun asks again.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
       },
       {
-        title: 'Viewing scan results and correlations',
-        content: `After a scan completes, you can view results organized by:\n\n- **Event Types**: INTERNET_NAME, IP_ADDRESS, DOMAIN_NAME, etc.\n- **Modules**: Which module produced each finding\n- **Timeline**: Chronological discovery order\n- **Graph**: Visual relationship map between entities\n\nClick on any event to see its full details, source chain, and related findings. Use the **Correlations** tab to find cross-referenced intelligence patterns.`,
+        title: 'Reading the results',
+        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **Scan Settings** and **Log**.\n\nRead the **Log** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer) and "nothing found" are different things, and the log says which.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.`,
       },
       {
-        title: 'Exporting reports (PDF, CSV, JSON)',
-        content: `SpiderFoot supports multiple export formats:\n\n- **CSV**: Download all events in a structured spreadsheet format\n- **JSON**: Full machine-readable export including metadata\n- **GEXF**: Graph format for visualization in tools like Gephi\n\nNavigate to a scan's detail page and use the export buttons in the Events tab. You can filter by event type before exporting.`,
+        title: 'The AI report',
+        content: `Press **Generate AI Report** on a scan's AI Report tab. It is written from the scan's stored findings, runs as a background job with its steps shown, and works on any finished scan without rescanning. Choose the AI provider on the **AI Connections** page.`,
       },
     ],
   },
   {
-    title: 'Module Reference',
-    desc: 'Detailed information about every SpiderFoot module and its options.',
+    title: 'Modules and API keys',
+    desc: 'Passive, active and invasive modules; adding and testing keys.',
     icon: Cpu,
     sections: [
       {
-        title: 'Passive vs Active modules',
-        content: `Modules are classified as passive or active:\n\n**Passive modules** query third-party services and APIs without directly interacting with the target. These are safe and stealthy (e.g. sfp_dnsresolve, sfp_shodan, sfp_haveibeenpwned).\n\n**Active modules** directly probe the target infrastructure. These include port scanning, web crawling, and banner grabbing (e.g. sfp_portscan_tcp, sfp_spider). Use with caution and proper authorization.`,
+        title: 'Passive, active and invasive',
+        content: `Each module in the **Modules** tab above is marked with how it touches the target:\n\n**Passive** modules ask third-party sources (search engines, registries, breach and threat feeds) and never contact the target.\n\n**Active** modules contact the target the way an ordinary visitor would: DNS lookups to its servers, fetching its pages, reading its certificates. The target can see them in its logs.\n\n**Invasive** modules probe the target the way an attacker would: port scans, vulnerability and injection tests. Run them only against systems you are authorised to test.\n\nThe **Passive Only** profile runs no module that contacts the target.`,
       },
       {
-        title: 'API key configuration',
-        content: `Many modules require API keys for third-party services. Open **Modules**, expand the module and enter the key in its API key box (not Access Tokens — those are SpiderFoot's own API tokens, a separate thing). **Export keys** and **Import keys** on the Modules page move all of them between installs in one encrypted file.\n\nCommon services requiring keys:\n- Shodan, Censys (infrastructure search)\n- VirusTotal (malware/threat intelligence)\n- Have I Been Pwned (breach data)\n- SecurityTrails (DNS history)\n- Hunter.io (email discovery)\n\nModules degrade gracefully if no API key is provided — they simply skip their lookups.`,
+        title: 'API keys',
+        content: `A module marked **Needs a key** is left out of a scan until its key is saved. Open **Modules**, expand the module, enter the key, and press **Test key**: it checks the key with the service (using a free status call where there is one, otherwise one harmless lookup, and it says which).\n\nA saved key is never shown again: pages and API answers show \`********\`. Keys are stored in the database as plain text, so treat database backups as secrets.\n\n**Export keys** and **Import keys** on the Modules page move every key to another install in one file.`,
       },
       {
-        title: 'Module dependencies',
-        content: `Modules form an event-driven pipeline. Each module:\n\n- **Consumes** specific event types (e.g. INTERNET_NAME)\n- **Produces** new event types (e.g. IP_ADDRESS)\n\nWhen a module produces an event, other modules that consume that event type automatically process it. This creates a cascading discovery chain.\n\nView the full dependency graph in the **Modules** tab under Documentation.`,
+        title: 'External tools',
+        content: `Modules marked **External tool** run a program installed in the scan worker image (nmap, nuclei, testssl.sh, httpx, subfinder, katana, nikto and others). The **External Tools Only** profile runs all of them.`,
       },
       {
-        title: 'Custom module development',
-        content: `Create custom modules by implementing the SpiderFoot module interface:\n\n1. Create a new Python file in the modules/ directory\n2. Define \`watchedEvents()\` — events your module consumes\n3. Define \`producedEvents()\` — events your module produces\n4. Implement \`handleEvent()\` — your processing logic\n5. Use \`self.notifyListeners()\` to emit new events\n\nSee existing modules as templates. The module framework handles registration, configuration, and error recovery automatically.`,
+        title: 'How modules work together',
+        content: `Each module **consumes** some event types and **produces** others (both are listed on its page here). When a module produces an event, every module that consumes that type receives it, so one finding leads to the next: a domain gives host names, host names give addresses, addresses give open ports and owners.`,
       },
     ],
   },
   {
-    title: 'Architecture',
-    desc: "Understand SpiderFoot's microservices architecture, event system, and data flow.",
-    icon: Layers,
+    title: 'Workspaces',
+    desc: 'Group scans, and report on the same targets over time.',
+    icon: FolderOpen,
     sections: [
       {
-        title: 'Microservices overview (FastAPI, Celery, Redis)',
-        content: `SpiderFoot v5 uses a microservices architecture:\n\n- **FastAPI**: REST API server handling all HTTPS requests\n- **Celery**: Distributed task queue for scan execution\n- **Redis**: Message broker for Celery + caching layer\n- **PostgreSQL**: Primary persistent data store\n- **Traefik**: Reverse proxy with TLS termination\n- **Flower**: Celery task monitoring dashboard\n- **MinIO**: Object storage for reports and artifacts\n\nAll services are orchestrated via Docker Compose.`,
+        title: 'What a workspace is',
+        content: `A workspace groups scans: for example every scan of yourself (email address, phone number, name), run again each month. Add scans from the scan list.`,
       },
       {
-        title: 'Event-driven data pipeline',
-        content: `The scan engine uses an event-driven architecture:\n\n1. Scanner receives a target and module list\n2. ROOT event is created for the target\n3. Each module watches for specific event types\n4. When a module discovers data, it emits new events\n5. Other modules consume those events, creating a cascade\n6. All events are stored in PostgreSQL with full provenance\n\nThis architecture enables parallel processing and modular extensibility.`,
-      },
-      {
-        title: 'Database schema (PostgreSQL)',
-        content: `Core PostgreSQL tables:\n\n- **tbl_scan_instance**: Scan metadata (ID, name, target, status, timestamps)\n- **tbl_scan_results**: All discovered events with module attribution\n- **tbl_scan_log**: Scan execution logs\n- **tbl_event_types**: Registry of all event type definitions\n- **tbl_scan_config**: Per-scan configuration snapshots\n\nPostgreSQL enables concurrent access, full-text search, and is used as the primary deployment database.`,
-      },
-      {
-        title: 'Docker Compose deployment',
-        content: `Deploy with: \`docker compose -f docker-compose.yml up -d\`\n\nKey services:\n- **sf-api**: FastAPI backend (port 443 via Traefik)\n- **celery-worker**: Scan execution workers\n- **celery-beat**: Periodic task scheduler\n- **redis**: Message broker and cache\n- **postgres**: Primary database\n- **flower**: Celery monitoring (accessible at /flower/)\n- **traefik**: Reverse proxy and TLS\n\nAll services run on internal Docker networks with only Traefik exposed externally.`,
+        title: 'The workspace report',
+        content: `The workspace's AI report reads the **newest finished scan of each target**, each judged against its own target. It lists the identifiers and findings that more than one target's scan found, once, and compares each target with its **previous finished scan**: what is new, what is no longer found, and a note when the two scans ran different modules.`,
       },
     ],
   },
   {
-    title: 'Security & Access',
-    desc: 'Configure SSO, RBAC, access tokens, and audit logging for your deployment.',
+    title: 'Accounts and security',
+    desc: 'Roles, two-factor sign-in and access tokens.',
     icon: Shield,
     sections: [
       {
-        title: 'Setting up SAML / OIDC SSO',
-        content: `SpiderFoot supports SSO via SAML and OpenID Connect:\n\n1. Configure your identity provider (Okta, Azure AD, Keycloak)\n2. Set SSO environment variables in docker-compose\n3. Map IdP groups to SpiderFoot roles\n\nEnvironment variables:\n- \`SF_SSO_PROVIDER\`: saml or oidc\n- \`SF_SSO_CLIENT_ID\`: OAuth2 client ID\n- \`SF_SSO_ISSUER_URL\`: Identity provider URL\n- \`SF_SSO_REDIRECT_URI\`: Callback URL`,
+        title: 'Roles',
+        content: `Every user has one role, and each can do everything the one before it can:\n\n**viewer**: read scans, results and reports.\n\n**analyst**: also start and stop scans, make reports and export data.\n\n**operator**: also delete scans and schedules.\n\n**admin**: also change the configuration and module keys, and manage users.\n\nThe configuration, module and key pages, data export and user management check the role on the server. Most scan routes do not yet, so give accounts only to people you would trust with scanning.`,
       },
       {
-        title: 'Role-Based Access Control (RBAC)',
-        content: `RBAC roles control access to SpiderFoot features:\n\n- **Admin**: Full access — manage users, settings, and all scans\n- **Analyst**: Create and view scans, export results\n- **Viewer**: Read-only access to scan results\n- **API**: Programmatic access with rate limiting\n\nConfigure RBAC in Settings > Access Control. Access tokens inherit the role of the user who created them.`,
+        title: 'Two-factor sign-in',
+        content: `On the **Account** page, turn on a second step at sign-in: scan the QR code with any authenticator app, confirm with a code, and keep the ten recovery codes shown once. An administrator can reset it on the **Users** page for someone who lost both phone and codes. Single sign-on and LDAP accounts use their provider's own second factor.`,
       },
       {
-        title: 'Access token management',
-        content: `Access tokens provide programmatic access to SpiderFoot's own REST API — distinct from the third-party API keys scan modules need (those are set on the Modules page):\n\n1. Navigate to **Access Tokens**\n2. Click "Generate Token"\n3. Set permissions and expiration\n4. Store the token securely — it's shown only once\n\nUse the token in requests via the \`Authorization: Bearer <token>\` header. Tokens can be revoked at any time from the Access Tokens page.`,
+        title: 'Access tokens',
+        content: `**Access Tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. A token is shown once and can be revoked at any time.`,
+      },
+    ],
+  },
+  {
+    title: 'How it runs',
+    desc: 'The services in the stack and what System Health shows.',
+    icon: Layers,
+    sections: [
+      {
+        title: 'The services',
+        content: `**sf-frontend-ui**: this interface.\n\n**sf-api**: the REST API.\n\n**sf-celery-worker** and **sf-celery-worker-active**: run scans; the active worker holds the tools that need raw network access.\n\n**sf-agents**: writes the AI reports.\n\n**sf-dns**: the DNS server of the scan workers.\n\n**sf-tor**: Tor, for .onion sites.\n\n**sf-postgres**: the database. **sf-redis**: the task queue. **sf-qdrant**: the search index behind AI reports.`,
       },
       {
-        title: 'Audit log review and compliance',
-        content: `SpiderFoot logs all significant actions for audit compliance:\n\n- Scan creation, modification, and deletion\n- User authentication events\n- Configuration changes\n- Access token usage\n- Data exports\n\nAccess audit logs via the API: \`GET /api/config/history\`. Logs include timestamps, user identity, action type, and affected resources. Use Grafana dashboards for visual audit trail analysis.`,
+        title: 'DNS in scans',
+        content: `Every lookup a scan makes, by modules and external tools alike, goes through **sf-dns**. It asks the DNS server set in **Settings > Network** over DNS over TLS (or DNS over HTTPS for an https:// address), and asks your network's own DNS for local names and private reverse lookups.`,
+      },
+      {
+        title: 'System Health',
+        content: `The Dashboard's **System Health** shows whether the database, cache, scan workers, sf-dns, Tor and the search index answer. A core service that is down stops scans from starting; **degraded** for sf-dns means the encrypted DNS server cannot be reached.`,
       },
     ],
   },

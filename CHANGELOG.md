@@ -3,6 +3,20 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.1): module reference and guides
+
+- **The Documentation page says how each module touches the target.** Every module is marked **Passive** (asks
+  third-party sources, never contacts the target), **Active** (contacts the target as a visitor would) or **Invasive**
+  (probes it like an attacker; needs authorisation), with filters for those and for "Needs a key" and "External tool".
+  A module's page explains its kind and flags (slow, Tor, error-prone), the program it runs and the website it asks.
+  The flags list it had before was always empty.
+- **The Guides tab is rewritten** for this version: running a scan and authorised profiles, reading results, modules and
+  keys (Test key, masked keys), workspaces, roles and two-factor sign-in, and the services in the stack. It described
+  Traefik, Flower and MinIO, Grafana audit dashboards and an "Access Control" settings page, none of which exist.
+- "Online Docs" pointed at the original project's website; "Full documentation" now opens this repository's `docs/`.
+- The Modules page said keys "are stored encrypted". Module keys are stored as plain text (only AI provider keys are
+  encrypted); it now says so, and that database backups are secrets.
+
 ## Unreleased (6.2.0 release candidates)
 
 - Version **6.2.0**: `VERSION`, `frontend/package.json` and the code's fallback. Release candidates are tagged `v6.2.0-bd.1-rc.N`; `deploy/publish.sh` (1.3.0) refuses a tag whose version differs from `VERSION`, and a test keeps the three in step.
