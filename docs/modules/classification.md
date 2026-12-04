@@ -3,23 +3,25 @@
 Scans, profiles, the scope guard, the AI scan planner, the AI report and the Documentation page all decide things
 about modules: which to run, which may touch the target, how to weigh their results. Today they do it from many
 separate classifications that overlap and drift apart. This page lists every one of them (section 1), what is wrong
-(section 2), the single classification we are moving to (section 3) and the plan (section 5).
+(section 2), the **module type** that replaces them (section 3) and the plan (section 5).
 
 What a blasted mess this is.  
 
-Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 5 are a plan, not built yet.**
+Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 6 are a plan, not built yet.** Work
+starts after 6.2.0 is released.
 
 ## Summary
 
-- Each module declares **6 kinds of information** in its own `meta` block, some of it inconsistently.
-- **4 more** classifications are worked out from that at run time.
-- **14 hand-kept lists** in the code classify modules again, each in its own way. Only one of them is checked by a
-  test. Nine of them name **39 modules that do not exist**; three are never used.
+- Each module declares **6 kinds of information** in a loose `meta` dictionary of strings, some of it inconsistently.
+- **4 more** classifications are worked out from that at run time, one of them by guessing from option names.
+- **14 hand-kept lists** in the code classify modules again, each in its own way. Only one is checked by a test. Nine
+  of them name **39 modules that do not exist**; three are never used.
 - **Nothing says whether a module suits a public or a private target**, so an internal scan sent every private address
   to outside services.
 
-The goal: **the module's own `meta` is the only place a module is classified.** Every list in the code is either
-worked out from it or deleted, and tests keep it that way.
+The lists exist because `meta` cannot say what the code needs to know, so whoever needed "these modules are X" wrote a
+list somewhere else. The fix is a **module type**: one defined structure, with fixed fields and fixed values, that every
+module fills in and that is checked when the module loads. Every list is then a query over that type, or deleted.
 
 ## 1. Inventory
 
@@ -29,7 +31,7 @@ Counts are for the 265 scan modules and the 3 storage modules (`sfp__stor_*`).
 
 | # | Field | Values | Read by | Problems |
 |---|---|---|---|---|
-| 1 | `categories` | 11 categories: Reputation Systems 65, Search Engines 52, Crawling and Scanning 33, Content Analysis 28, Social Media 20, Passive DNS 13, Leaks/Dumps/Breaches 12, DNS 12, Real World 11, Public Registries 9, Secondary Networks 6 | Modules page grouping; profiles (`include_categories`) | `sfp_example` uses `test` |
+| 1 | `categories` | 11 categories: Reputation Systems 65, Search Engines 52, Crawling and Scanning 33, Content Analysis 28, Social Media 20, Passive DNS 13, Leaks/Dumps/Breaches 12, DNS 12, Real World 11, Public Registries 9, Secondary Networks 6 | Modules page grouping; profiles (`include_categories`) | `sfp_example` uses `test`; 4 modules have none (the AI module and the 3 storage modules) |
 | 2 | `useCases` | Passive 210, Investigate 237, Footprint 175 (one or more each) | profiles (`use_cases`); Kind (item 8) | 5 modules write `group` instead; Footprint and Investigate are on almost every module and select almost nothing |
 | 3 | `flags` | apikey 102, slow 36, tool 30, invasive 13, errorprone 6, tor 3, interactive 1 | profiles (`exclude_flags`); key handling; the scanner's invasive gate | 6 modules have none; 1 writes `labels`; 4 meaningless values (`enterprise`, `ai`, `ml`, `security`) |
 | 4 | `dataSource` | the outside service: website (228 modules) and pricing model (free unlimited 112, free with key and limits 76, free limited 14, free with key 12, commercial only 13, private only 1, not stated 38) | Documentation page (website only) | the pricing model is used nowhere |
@@ -46,7 +48,7 @@ Also: `targetType` (1 module) and `title` (1) are leftovers. Two modules (`sfp_d
 | 7 | Key status | needs a key, key exists, key missing | Modules page, from option names that look like credentials |
 | 8 | Kind | Passive, Active, Invasive, Storage | Documentation page: invasive flag, else Passive use case, else Active |
 | 9 | Storage | the name starts with `sfp__stor` | Modules page count; scan activity |
-| 10 | Modern or legacy | which plugin base class the module uses | API field `modern`; shown nowhere |
+| 10 | Modern or legacy | which plugin base class the module's code uses (264 `SpiderFootAsyncPlugin`, 3 `SpiderFootModernPlugin`, 1 `SpiderFootPlugin`) | API field `modern`; shown nowhere |
 
 ### 1.3 Hand-kept lists in the code
 
@@ -79,7 +81,21 @@ These stay as they are; they are listed so they are not mistaken for module clas
 
 ## 2. What is wrong
 
-1. **The same question is answered in several places, differently.**
+1. **`meta` is a dictionary of free strings.** Nothing defines its fields or their values, so a misspelt field
+   (`group` for `useCases`, `labels` for `flags`), an unknown value (`enterprise`, `test`) or a missing field is accepted
+   silently. That is why everything below could happen.
+2. **`useCases` doubles up.** "Passive" is half of what "whom does it contact" should say; Footprint and Investigate are
+   on almost every module and select almost nothing.
+3. **`flags` is a grab-bag:** seven unrelated yes-or-no strings in one list (a key, a program, speed, harm, Tor,
+   reliability, interaction) plus four that mean nothing.
+4. **`dataSource` is untidy:** 38 modules leave it out, its pricing model is used nowhere, and it cannot describe a
+   module that asks hundreds of sites (`sfp_accounts`).
+5. **Key status is guessed** from option names that look like credentials (`api_key`, `token`, `password` and so on).
+   A guess can be wrong: Archive.org's "password pages" switch was once counted as a key.
+6. **"Modern or legacy" is not a classification.** It is which internal base class a module's code is built on (264
+   modules use `SpiderFootAsyncPlugin`, 3 `SpiderFootModernPlugin`, 1 the old `SpiderFootPlugin`). It changes nothing a
+   person or a scan needs to know, yet the API reports it.
+7. **The same question is answered in several places, differently.**
 
    | Question | Answered by |
    |---|---|
@@ -91,50 +107,59 @@ These stay as they are; they are listed so they are not mistaken for module clas
    | What targets does it take? | consumed event types (6), the planner's `targets` (14) |
    | Does it return records about a person? | lists 15 and 16, which already disagree (13 against 3 modules) |
 
-2. **Only one list is checked.** The active modules list (11) has a test tying it to the `invasive` flag. Nothing checks
-   the rest, so they drift: 39 names in nine lists are for modules that were removed or never existed.
-3. **Nothing says whether a module suits a public or a private target.** An internal scan of a `/24` sent every private
+8. **Only one list is checked.** The active modules list (11) has a test tying it to the `invasive` flag. Nothing
+   checks the rest, so 39 names in nine lists are for modules that were removed or never existed.
+9. **Nothing says whether a module suits a public or a private target.** An internal scan of a `/24` sent every private
    address to outside services: Shodan answered "Invalid IP" 255 times, RapidDNS returned 1,847 "co-hosted sites"
    (public domains whose DNS points at a private address), and WHOIS, InternetDB and the country lookup were asked too.
    That is wasted quota, noise, and the internal layout handed to third parties. 85 modules that ask an outside
    service accept IP addresses.
-4. **"Passive" mixes two things:** asking a third party, and only analysing what the scan already found (extractors
-   such as `sfp_email`, `sfp_phone`, `sfp_hashes`, `sfp_iban`, which contact nothing). Only the first is unsafe with
-   private data.
-5. **Unused code carries its own lists** (18 to 24): features with no page, or never called, each with a vocabulary of
-   its own.
-6. **Production code patches modules for the tests** (17) every time `helpers` is imported.
-7. **The declarations are inconsistent** (section 1.1, Problems column) and nothing makes a module pass the existing
-   module audit (`plugins/module_audit.py`).
+10. **"Passive" mixes two things:** asking a third party, and only analysing what the scan already found (extractors
+    such as `sfp_email`, `sfp_phone`, `sfp_hashes`, `sfp_iban`, which contact nothing). Only the first is unsafe with
+    private data.
+11. **Unused code carries its own lists** (18 to 24), and **production code patches modules for the tests** (17)
+    every time `helpers` is imported.
 
-## 3. The classification we are moving to
+## 3. The module type
 
-Every module declares, in a plain-literal `meta`:
+Every module declares one `ModuleType`: a Python class with fixed fields, each with a fixed set of allowed values
+(enumerations). A module that misses a field, misspells one or uses a value that does not exist fails when it loads,
+and fails the tests. Nothing else in the code classifies modules.
 
 | Field | Question | Values | Replaces |
 |---|---|---|---|
-| `categories` | What kind of information? | the 11 categories | 1; the category vocabularies of 14, 18, 19, 21 |
-| `contacts` | Whom does it send data to? | one or more of `none` (only analyses what the scan found), `target` (connects to the target: its DNS servers, web pages, ports), `third_party` (asks an outside service) | the Passive use case (2); active modules list (11); the planner's `passive` (14) |
-| `reach` | Which targets is it useful for? | `public`, `internal` or `any` | new |
-| `flags` | Anything else? | `apikey`, `tool`, `slow`, `invasive`, `tor`, `errorprone`, `interactive`, and two new ones: `identity` (sends a person's identifiers to many sites) and `person_record` (its results are records about the exact person searched) | 3; identity list (12); record lists (15, 16) |
-| `dataSource` | Which outside service? | website, pricing model | unchanged (4) |
-| `toolDetails` | Which program? | name, website | unchanged (5) |
-| event types | What does it take and give? | `watchedEvents`, `producedEvents` | unchanged (6); the planner's `targets` (14) |
+| `category` | What kind of information? | exactly one of the 11 categories, plus Storage | `categories` (1); the other category vocabularies (14, 18, 19, 21) |
+| `contacts` | Whom does it send data to? | one or more of: `none` (only analyses what the scan found), `target` (connects to the target: its DNS servers, web pages, ports), `third_party` (asks an outside service or site) | the Passive use case (2); the active modules list (11); the planner's `passive` (14) |
+| `reach` | Which targets is it useful for? | `public`, `internal`, `any` | new |
+| `invasive` | Does it probe like an attacker? | yes or no | the `invasive` flag |
+| `key` | Does it need an API key, and where is it? | `none`; `optional` or `required`, with the names of the option(s) that hold it | the `apikey` flag; key status guessed from option names (7); the planner's `api_key` |
+| `tool` | Does it run a program? | the program's name, or none | the `tool` flag; `toolDetails` (5) |
+| `speed` | How long can it take? | `fast`, `normal`, `slow` | the `slow` flag; the planner's `speed` |
+| `network` | How does it connect? | `direct`, `tor` | the `tor` flag |
+| `reliability` | Can its results be trusted to be complete? | `normal`, `unreliable` | the `errorprone` flag |
+| `service` | Which outside service? (required when `contacts` includes `third_party`) | name; website; `reach_out`: `one` service or `many` sites; cost: `free`, `free_with_key`, `paid` | `dataSource` (4); the identity modules list (12) is `reach_out: many` |
+| `results` | What are its results, for the AI report? | `general`, `identifier_check` (asks a site about the exact identifier searched), `person_record` (returns a record about that person) | the record and hit-scoring lists (15, 16) |
+| event types | What does it take and give? | `watchedEvents`, `producedEvents` | unchanged (6); the planner's `targets` |
 
-Everything else is **worked out** from these, never kept by hand:
+Gone, not replaced: `useCases` (2), the `flags` list (3), `dataSource` (4), the `interactive` flag (on `sfp_document_analyzer`, whose
+code never asks for input), "modern or legacy" (10).
+
+**Worked out from the type, never kept by hand:**
 
 | Worked out | From |
 |---|---|
-| Kind (8) | `contacts` and `invasive`: `none` or `third_party` only is Passive; `target` is Active; `invasive` is Invasive |
+| Kind (8) | `invasive` is Invasive; else `contacts` including `target` is Active; else Passive. Storage modules have their own category. |
+| Key status (7) | `key` plus whether that option has a saved value: not needed, saved, missing. No guessing. |
 | Active modules (11) | `contacts` includes `target` |
-| Key status (7), the planner's `api_key` | `apikey` |
-| The planner's speed and targets (14) | `slow`; consumed event types |
-| Profiles (13) | fields first; a name list only where no field says it |
+| Identity modules (12) | `service.reach_out` is `many` |
+| Record and hit-scoring lists (15, 16) | `results` |
+| The planner's catalogue (14) | `category`, `contacts`, `speed`, `key`, the event types |
+| Profiles (13) | queries over the fields; a name list only where no field says it |
 
-`useCases` is kept until the profiles no longer read it, then removed. The planner's three "value" scores have no
-source and are a decision (section 6).
+**While modules move over,** the type also produces the old `meta` dictionary (`flags`, `useCases` and so on), so the
+code that reads `meta` keeps working unchanged until each reader is moved to the type.
 
-### Rules built on the fields
+### Rules built on the type
 
 1. **No private data to outside services.** A module whose `contacts` include `third_party` is not given a private or
    reserved address, an internal range, or an internal host name, in any scan. The check runs when the event is
@@ -143,47 +168,44 @@ source and are a decision (section 6).
    ([scope-guard.md](../design/scope-guard.md)).
 2. **Module choice follows the target.** An internal scan leaves out `reach: public`; a domain, email, phone, name or
    ASN scan leaves out `reach: internal`. New Scan says how many were left out and why.
-3. **Profiles select by field** (for example "internal network": reach internal or any, nothing invasive unless
+3. **Profiles select by field** (for example "internal network": `reach` internal or any, not `invasive` unless
    authorised).
-4. **Tests keep it single-sourced:**
-   - every module's `meta` is a plain literal with the required fields and only allowed values (the module audit, run
-     as a unit test);
-   - every module name written anywhere in `spiderfoot/` is a module that exists;
-   - the worked-out lists equal what the fields say (as the active modules test does today).
+4. **Tests keep it single-sourced:** every module declares a valid type; every module name written anywhere in
+   `spiderfoot/` is a module that exists; and, while hand-kept lists remain, each equals the query that will replace it.
 
-## 4. First pass of `contacts` and `reach`
+## 4. First pass
 
-Worked out from today's metadata, then reviewed:
+Worked out from today's metadata, then reviewed by reading each module's code (where it actually sends requests):
 
-| Rule | Modules | Then |
+| Today | Modules | Proposed type |
 |---|---|---|
-| Has a `dataSource` website and is not a tool | 178 | `third_party`, `public` (spot-checked) |
-| External tool | 32 | `target`, `any`; network-local tools (`sfp_tool_nbtscan`, `sfp_tool_onesixtyone`) reviewed for `internal` |
+| Has a `dataSource` website, not a tool | 178 | `contacts: third_party`, `reach: public`, `service` from `dataSource` (spot-checked) |
+| External tool | 32 | `contacts: target`, `reach: any`, `tool` from `toolDetails`; network-local tools (`sfp_tool_nbtscan`, `sfp_tool_onesixtyone`) reviewed for `internal` |
 | Category DNS or Crawling and Scanning, not a tool | 21 | one by one: mostly `target` (DNS lookups, spider, port scan, certificates); cloud-bucket checks (`sfp_s3bucket` and others) and `sfp_certspotter` are `third_party` |
-| No data source, not a tool | 34 | one by one: most are extractors (`none`, `any`); others ask outside sites without a `dataSource` (for example `sfp_accounts`, and the blockchain and social modules) |
-| Storage | 3 | `none`, `any` |
+| No data source, not a tool | 34 | one by one: most are extractors (`contacts: none`, `reach: any`); others ask outside sites without a `dataSource` (for example `sfp_accounts`, `service.reach_out: many`) |
+| Storage | 3 | `contacts: none`, `reach: any`, their own category |
 
-About 55 modules need a decision; the rest follow from what they declare. The active modules list (11) is the check:
-every module on it must come out with `contacts` including `target`.
+`key`, `speed`, `network`, `reliability` and `invasive` come straight from today's flags; `key` also names the
+option(s) holding the key, checked against each module's options. About 55 modules need a human decision. The active
+modules list (11) is the check: every module on it must come out with `contacts` including `target`.
 
 ## 5. The plan
 
 Each step is its own pull request, tested, and checked against the reference scans (event counts per module before
-and after). No step changes what a scan does until step 4.
+and after). Nothing changes what a scan does until step 4.
 
 | Step | What | Changes scans? |
 |---|---|---|
 | 1 | This page | no |
-| 2 | **Guard rails and clean-up.** Fix the declarations in 1.1 (readable `meta`, `useCases` spelling, missing and meaningless flags, `test` category). Run the module audit as a unit test. Add the "every module name exists" test. Delete the unused code and lists (21, 22, 23) and the dead names in 24; move the test patching (17) into the tests. | no |
-| 3 | **Declare `contacts`, `reach`, `identity`, `person_record`** on every module (section 4). Work the active modules list (11), the identity list (12), Kind (8) and the report lists (15, 16) out from them, with tests that the result equals today's lists before the hand-kept ones are deleted. Documentation page shows Reach. | no (same lists, now worked out) |
-| 4 | **Rule 1**, no private data to outside services, next to the scope guard. | yes: fewer third-party lookups in scans that meet private data |
-| 5 | **Rules 2 and 3**: New Scan and the profiles select by field; the AI planner catalogue (14) is built from `meta`; name lists shrink to what no field says. | yes: module selection |
-| 6 | Remove `useCases`; settle 18, 19 and 20 (section 6). | no |
+| 2 | **The type and its guard rails.** Define `ModuleType` and its enumerations, with the bridge that produces today's `meta` from it. Tests: the type rejects bad fields and values; every module name in `spiderfoot/` exists. Clean up: delete the unused code and lists (21, 22, 23) and the dead names (24); move the test patching (17) into the tests; stop reporting "modern or legacy" in the API. | no |
+| 3 | **Every module declares its type** (section 4; the review table is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. | no |
+| 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. | no |
+| 5 | **Rule 1**, no private data to outside services, next to the scope guard. | yes: fewer third-party lookups in scans that meet private data |
+| 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). | yes: module selection |
 
 **Timing: after 6.2.0.** This was found late in the 6.2.0 release candidates, and those builds are proving out well.
-None of this goes into them: 6.2.0 ships with today's classification, and this work starts as the next development
-line once 6.2.0 is released. Steps 2 and 3 change no scan behaviour and can go first; step 4 follows once step 3's
-worked-out lists match today's.
+None of this goes into them. Steps 2 to 4 change no scan behaviour and can share one release candidate; step 5 follows
+in the next, step 6 after that.
 
 Until then, two stopgaps are possible if the internal-scan leak matters before this lands: leave the worst offenders
 (`sfp_shodan`, `sfp_rapiddns`, `sfp_internetdb`, `sfp_whois`) out of internal-scan profiles by name, or say in the
@@ -193,22 +215,19 @@ documentation that an internal scan sends private addresses to outside services.
 
 1. **Distributed scan groups (18), concurrency categories (19), plugin marketplace (20):** features with an API but no
    page, built for upstream's design and naming removed modules. Remove them, or keep them and build their groups from
-   `categories`.
+   `category`.
 2. **The AI planner's "value" scores** (recon, vulnerability, OSINT, 0-100) for 32 modules: hand-guessed numbers with
-   no source. Drop them, or keep them as declared fields on every module.
-3. **`dataSource` pricing model:** unused. Show it (for example "free", "needs a paid plan") on the Modules and
-   Documentation pages, or leave it.
-4. **Timing:** proposed after 6.2.0 is released (section 5). Whether either stopgap goes into 6.2.0.
+   no source. Drop them, or make them a field of the type for every module.
+3. **Showing cost:** `service.cost` (free, free with a key, paid) on the Modules and Documentation pages, or not.
+4. **A category for the four modules that have none:** the 3 storage modules get a new category, Storage; the AI
+   threat-intelligence module (`sfp__ai_threat_intel`) needs one chosen.
+5. **Timing:** proposed after 6.2.0 (section 5). Whether either stopgap goes into 6.2.0.
 
 ## 7. Declaring a new module
 
-In the module's `meta`, as a plain literal (no function calls or variables):
+Fill in the module's `ModuleType` (from step 2; until then, `meta` as today). Every field in section 3 is required,
+except `service` when the module contacts no third party and `tool` when it runs no program. The tests tell you what is
+missing or wrong.
 
-- `name`, `summary`: what it does, in one line.
-- `categories`: one or more from section 1.1.
-- `contacts` and `reach` (from step 3): whom it sends data to; which targets it suits.
-- `flags`: only the values in section 3.
-- `dataSource` for an outside service (website, pricing model); `toolDetails` for an external program.
-
-Do not add the module to a list anywhere else in the code: if a list needs it, the list should be worked out from a
-field. If no field fits, propose one here first.
+Do not add the module to a list anywhere else in the code: if a list needs it, it should be a query over the type. If
+no field fits, propose one here first.
