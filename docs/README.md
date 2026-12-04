@@ -12,6 +12,12 @@
 | [Results and the AI report](guide/results.md) | the scan page, exports, the AI report and its providers, search |
 | [System health and troubleshooting](guide/troubleshooting.md) | is it healthy, common problems, which log to read |
 
+## Modules
+
+| | |
+|---|---|
+| [How modules are classified](modules/classification.md) | the fields every module declares, what reads them, and the plan for public/internal reach |
+
 ## How it works
 
 | | |
