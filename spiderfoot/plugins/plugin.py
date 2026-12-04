@@ -28,6 +28,13 @@ from contextlib import suppress
 import io
 import logging
 import os
+
+import urllib3
+
+# Modules fetch target sites with certificate checks off on purpose (a scan must still read a site whose certificate
+# is expired, self-signed or for another name, and reports the certificate problem separately). urllib3 warned on
+# every such request: thousands of lines per scan in the worker log, hiding real problems.
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 import queue
 import sys
 from time import sleep
@@ -269,6 +276,13 @@ class SpiderFootPlugin:
             *kwargs: passed through to logging.info()
         """
         self.log.info(*args, extra={'scanId': self.__scanId__}, **kwargs)
+
+    def warning(self, *args, **kwargs) -> None:
+        """For logging. A wrapper around logging.warning() that adds the scanId to LogRecord, so the warning is
+        kept in the scan's log (shown as WARNING) as well as the worker's."""
+        extra = kwargs.pop('extra', {})
+        extra = {**extra, 'scanId': self.__scanId__}
+        self.log.warning(*args, extra=extra, **kwargs)
 
     def error(self, *args, **kwargs) -> None:
         """For logging. A wrapper around logging.error() that adds the scanId
