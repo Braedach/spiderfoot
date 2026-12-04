@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_nameapi(SpiderFootAsyncPlugin):
@@ -68,6 +69,13 @@ class sfp_nameapi(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one disposable-address check of a fixed address (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, "https://api.nameapi.org/rest/v5.3/email/disposableemailaddressdetector?" + urlencode({
+                          "apiKey": opt(self, "api_key"), "emailAddress": "test@example.com"}), service="NameAPI", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

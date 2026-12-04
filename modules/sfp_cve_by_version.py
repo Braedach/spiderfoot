@@ -23,6 +23,7 @@ import time
 from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin
+from spiderfoot.key_check import KeyCheck, http_check, combine, opt
 
 NVD = "https://services.nvd.nist.gov/rest/json"
 OSV = "https://api.osv.dev/v1/query"
@@ -220,6 +221,19 @@ class sfp_cve_by_version(SpiderFootPlugin):
         self._declared = None
         for opt in list(userOpts or {}):
             self.opts[opt] = userOpts[opt]
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one CVE lookup at NVD and GitHub's rate-limit endpoint, for each key that is entered."""
+        checks = []
+        if opt(self, "nvd_api_key"):
+            checks.append(http_check(self, "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2021-44228",
+                                     headers={"apiKey": opt(self, "nvd_api_key")}, service="NVD",
+                                     refused_codes=("401", "403", "404")))
+        if opt(self, "github_token"):
+            checks.append(http_check(self, "https://api.github.com/rate_limit", headers={
+                "Authorization": f"Bearer {opt(self, 'github_token')}", "Accept": "application/vnd.github+json"},
+                service="GitHub"))
+        return combine(checks)
 
     def watchedEvents(self):
         return ["WEBSERVER_BANNER", "WEBSERVER_TECHNOLOGY", "SOFTWARE_USED", "INTERNET_NAME"]

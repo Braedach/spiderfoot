@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_leakcheck(SpiderFootAsyncPlugin):
@@ -64,6 +65,12 @@ class sfp_leakcheck(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one domain query of example.com (uses one query of the quota)."""
+        return http_check(self, "https://leakcheck.io/api/v2/query/example.com?type=domain",
+                          headers={"Accept": "application/json", "X-API-Key": opt(self, "api_key")}, service="LeakCheck",
+                          spends_quota=True, ok_codes=("200", "404"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

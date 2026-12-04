@@ -23,6 +23,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_fraudguard(SpiderFootAsyncPlugin):
@@ -93,6 +94,16 @@ class sfp_fraudguard(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        from base64 import b64encode
+
+        if not opt(self, "fraudguard_api_key_account") or not opt(self, "fraudguard_api_key_password"):
+            return no_key("FraudGuard needs both the username and the password.")
+        auth = b64encode(f"{opt(self, 'fraudguard_api_key_account')}:{opt(self, 'fraudguard_api_key_password')}".encode()).decode()
+        return http_check(self, "https://api.fraudguard.io/ip/8.8.8.8", headers={"Authorization": f"Basic {auth}"},
+                          service="FraudGuard", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

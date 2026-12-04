@@ -18,6 +18,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_iknowwhatyoudownload(SpiderFootAsyncPlugin):
@@ -69,6 +70,13 @@ class sfp_iknowwhatyoudownload(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.antitor.com/history/peer/?ip=8.8.8.8&key={quote(opt(self, 'api_key'), safe='')}",
+                          service="I Know What You Download", spends_quota=True, judge=error_field_judge("I Know What You Download"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "IPV6_ADDRESS"]

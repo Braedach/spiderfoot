@@ -20,6 +20,7 @@ import urllib
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, refused, limited
 
 
 class sfp_googlemaps(SpiderFootAsyncPlugin):
@@ -71,6 +72,21 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one geocoding request (uses one request of the free allowance)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            status = body.get("status") if isinstance(body, dict) else None
+            if status in ("REQUEST_DENIED", "INVALID_REQUEST"):
+                return refused("Google Maps", str(body.get("error_message") or status))
+            if status in ("OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT"):
+                return limited("Google Maps", str(body.get("error_message") or status))
+            return None
+        return http_check(self, "https://maps.googleapis.com/maps/api/geocode/json?" + urlencode({
+                          "address": "Sydney Opera House", "key": opt(self, "api_key")}), service="Google Maps",
+                          spends_quota=True, judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['DOMAIN_NAME', 'PHYSICAL_ADDRESS']

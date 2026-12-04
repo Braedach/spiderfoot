@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_hunterhow(SpiderFootAsyncPlugin):
@@ -76,6 +77,22 @@ class sfp_hunterhow(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search of a single result (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        import base64
+        import datetime
+        end = datetime.date.today()
+        params = {"api-key": opt(self, "api_key"), "query": base64.urlsafe_b64encode(b'domain="example.com"').decode(),
+                  "page": 1, "page_size": 10, "start_time": str(end - datetime.timedelta(days=30)), "end_time": str(end)}
+        def judge(body):
+            if isinstance(body, dict) and str(body.get("code", 200)) != "200":
+                return classify("Hunter.how", str(body.get("message") or body.get("code")))
+            return None
+        return http_check(self, "https://api.hunter.how/search?" + urlencode(params), service="Hunter.how",
+                          spends_quota=True, judge=judge)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

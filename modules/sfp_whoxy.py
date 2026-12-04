@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_whoxy(SpiderFootAsyncPlugin):
@@ -78,6 +79,17 @@ class sfp_whoxy(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account balance request (no credits used)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            if isinstance(body, dict) and str(body.get("status")) == "0":
+                return classify("Whoxy", str(body.get("status_reason") or "request failed"))
+            return None
+        return http_check(self, f"https://api.whoxy.com/?key={quote(opt(self, 'api_key'), safe='')}&account=balance",
+                          service="Whoxy", judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["EMAILADDR"]

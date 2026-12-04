@@ -19,6 +19,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
@@ -74,6 +75,11 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the subscription status endpoint (no search used)."""
+        return http_check(self, "https://haveibeenpwned.com/api/v3/subscription/status",
+                          headers={"hibp-api-key": opt(self, "api_key"), "User-Agent": "SpiderFoot"}, service="Have I Been Pwned")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["EMAILADDR", "PHONE_NUMBER"]

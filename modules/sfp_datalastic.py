@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_datalastic(SpiderFootAsyncPlugin):
@@ -85,6 +86,13 @@ class sfp_datalastic(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the usage statistics endpoint (no credits used)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.datalastic.com/api/v0/stat?api-key={quote(opt(self, 'api_key'), safe='')}",
+                          service="Datalastic")
 
     def watchedEvents(self) -> list[str]:
         return [

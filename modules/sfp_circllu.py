@@ -21,6 +21,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_circllu(SpiderFootAsyncPlugin):
@@ -94,6 +95,16 @@ class sfp_circllu(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one passive DNS lookup of example.com."""
+        from base64 import b64encode
+
+        if not opt(self, "api_key_login") or not opt(self, "api_key_password"):
+            return no_key("CIRCL.LU needs both the login and the password.")
+        auth = b64encode(f"{opt(self, 'api_key_login')}:{opt(self, 'api_key_password')}".encode()).decode()
+        return http_check(self, "https://www.circl.lu/pdns/query/example.com", headers={"Authorization": f"Basic {auth}"},
+                          service="CIRCL.LU")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["INTERNET_NAME", "NETBLOCK_OWNER", "IP_ADDRESS", "DOMAIN_NAME"]

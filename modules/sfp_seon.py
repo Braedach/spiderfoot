@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_seon(SpiderFootAsyncPlugin):
@@ -70,6 +71,15 @@ class sfp_seon(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        def judge(body):
+            if isinstance(body, dict) and body.get("success") is False:
+                return classify("SEON", str((body.get("error") or {}).get("message") if isinstance(body.get("error"), dict) else body.get("error") or "request failed"))
+            return None
+        return http_check(self, "https://api.seon.io/SeonRestService/ip-api/v1.0/8.8.8.8", headers={"X-API-KEY": opt(self, "api_key")},
+                          service="SEON", spends_quota=True, judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
