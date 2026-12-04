@@ -1,0 +1,165 @@
+"""The module type (docs/modules/classification.md, section 3): fixed fields, fixed values, checked when built."""
+from __future__ import annotations
+
+import ast
+import glob
+import os
+
+import pytest
+
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, ModuleTypeError, Network, Reach, ReachOut, Reliability, Results,
+    Service, Speed, legacy_flags, legacy_meta,
+)
+
+SHODAN_LIKE = dict(
+    category=Category.SEARCH_ENGINES, contacts={Contact.THIRD_PARTY}, reach=Reach.PUBLIC, invasive=False,
+    key=Key(KeyNeed.REQUIRED, ("api_key",)), speed=Speed.NORMAL, network=Network.DIRECT,
+    reliability=Reliability.NORMAL, results=Results.GENERAL,
+    service=Service("Example Search", "https://search.example.com/", ReachOut.ONE, Cost.FREE_WITH_KEY),
+)
+
+
+def make(**changes):
+    return ModuleType(**{**SHODAN_LIKE, **changes})
+
+
+# ------------------------------------------------------------------------------------------------ valid types
+
+
+def test_a_complete_declaration_is_accepted_and_contacts_become_a_frozenset():
+    mt = make()
+    assert mt.contacts == frozenset({Contact.THIRD_PARTY}) and mt.kind == "Passive"
+
+
+def test_kind_is_worked_out_from_the_type():
+    assert make(contacts={Contact.TARGET}, service=None).kind == "Active"
+    assert make(contacts={Contact.TARGET}, service=None, invasive=True).kind == "Invasive"
+    assert make(category=Category.STORAGE, contacts={Contact.NONE}, service=None).kind == "Storage"
+    assert make(contacts=[Contact.TARGET, Contact.THIRD_PARTY]).contacts_target
+
+
+# ------------------------------------------------------------------------------------------------ rejected
+
+
+@pytest.mark.parametrize("changes", [
+    {"category": "Search Engines"},             # a string, not the enumeration
+    {"reach": "public"},
+    {"speed": "slow"},
+    {"network": "tor"},
+    {"reliability": "errorprone"},
+    {"results": "general"},
+    {"invasive": "no"},
+    {"contacts": set()},
+    {"contacts": "third_party"},
+    {"contacts": {"third_party"}},
+    {"contacts": {Contact.NONE, Contact.TARGET}},
+    {"key": "api_key"},
+], ids=lambda c: next(iter(c)))
+def test_a_wrong_value_fails_when_the_type_is_built(changes):
+    with pytest.raises(ModuleTypeError):
+        make(**changes)
+
+
+def test_a_missing_field_fails():
+    fields = dict(SHODAN_LIKE)
+    del fields["reach"]
+    with pytest.raises(TypeError):
+        ModuleType(**fields)
+
+
+def test_contradictions_fail():
+    with pytest.raises(ModuleTypeError, match="invasive"):
+        make(invasive=True)                                          # invasive but never contacts the target
+    with pytest.raises(ModuleTypeError, match="service"):
+        make(service=None)                                           # third party with no service named
+    with pytest.raises(ModuleTypeError, match="service"):
+        make(contacts={Contact.TARGET})                              # a service but no third party
+    with pytest.raises(ModuleTypeError, match="Storage"):
+        make(category=Category.STORAGE)                              # storage contacts nothing
+
+
+def test_a_key_names_the_option_that_holds_it():
+    with pytest.raises(ModuleTypeError):
+        Key(KeyNeed.REQUIRED)
+    with pytest.raises(ModuleTypeError):
+        Key(KeyNeed.NONE, ("api_key",))
+    with pytest.raises(ModuleTypeError):
+        Key("required", ("api_key",))
+    assert Key(KeyNeed.OPTIONAL, ("api_key", "api_secret")).options == ("api_key", "api_secret")
+
+
+def test_a_service_has_a_name_a_web_address_and_fixed_values():
+    with pytest.raises(ModuleTypeError):
+        Service("", "https://example.com/")
+    with pytest.raises(ModuleTypeError):
+        Service("Example", "example.com")
+    with pytest.raises(ModuleTypeError):
+        Service("Example", "https://example.com/", cost="paid")
+    with pytest.raises(ModuleTypeError):
+        Service("Example", "https://example.com/", reach_out="many")
+
+
+def test_there_are_the_eleven_categories_and_storage():
+    assert len(Category) == 12 and Category.STORAGE.value == "Storage"
+
+
+# ------------------------------------------------------------------------------------------------ the bridge
+
+
+def test_the_bridge_produces_the_old_meta_fields():
+    meta = legacy_meta(make(speed=Speed.SLOW), name="Example", summary="Looks things up.",
+                       data_source={"references": ["https://search.example.com/docs"]})
+    assert meta["flags"] == ["apikey", "slow"]
+    assert meta["categories"] == ["Search Engines"]
+    assert meta["useCases"] == ["Footprint", "Investigate", "Passive"]
+    assert meta["dataSource"] == {"references": ["https://search.example.com/docs"],
+                                  "website": "https://search.example.com/", "model": "FREE_AUTH_LIMITED"}
+
+
+def test_the_bridge_keeps_given_use_cases_and_data_source_values_exactly():
+    meta = legacy_meta(make(), name="Example", summary="", use_cases=["Investigate"],
+                       data_source={"website": "https://old.example.com/", "model": "FREE_AUTH_UNLIMITED"})
+    assert meta["useCases"] == ["Investigate"]
+    assert meta["dataSource"]["website"] == "https://old.example.com/"
+    assert meta["dataSource"]["model"] == "FREE_AUTH_UNLIMITED"
+
+
+def test_the_bridge_flags_for_a_tool_that_probes_the_target():
+    mt = make(contacts={Contact.TARGET}, service=None, invasive=True, tool="nmap", key=Key(),
+              reliability=Reliability.UNRELIABLE, network=Network.TOR)
+    assert legacy_flags(mt) == ["tool", "errorprone", "invasive", "tor"]
+    meta = legacy_meta(mt, name="Nmap", summary="")
+    assert "Passive" not in meta["useCases"] and "dataSource" not in meta
+
+
+def test_the_bridge_refuses_anything_but_a_module_type():
+    with pytest.raises(ModuleTypeError):
+        legacy_meta({"flags": []}, name="x", summary="")
+
+
+# ------------------------------------------------------------------------------------------------ every module
+
+
+MODULES_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "modules")
+
+
+def _declares_module_type(path: str) -> bool:
+    tree = ast.parse(open(path, encoding="utf-8").read())
+    return any(isinstance(n, (ast.Assign, ast.AnnAssign)) and any(
+        isinstance(t, ast.Name) and t.id == "module_type" for t in (n.targets if isinstance(n, ast.Assign) else [n.target]))
+        for cls in ast.walk(tree) if isinstance(cls, ast.ClassDef) for n in cls.body)
+
+
+def test_every_module_that_declares_a_type_declares_a_valid_one():
+    """Until every module declares its type (plan step 3) this checks those that do; then it checks all of them."""
+    import importlib.util
+
+    for path in sorted(glob.glob(os.path.join(MODULES_DIR, "sfp_*.py"))):
+        if not _declares_module_type(path):
+            continue
+        name = os.path.basename(path)[:-3]
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)                 # a bad declaration raises here
+        assert isinstance(getattr(getattr(mod, name), "module_type"), ModuleType), name

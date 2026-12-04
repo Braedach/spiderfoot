@@ -7,8 +7,9 @@ separate classifications that overlap and drift apart. This page lists every one
 
 What a blasted mess this is.  
 
-Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 6 are a plan, not built yet.** Work
-starts after 6.2.0 is released.
+Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 5 are the agreed plan; section 6
+records the owner's decisions.** Step 2 has started: the type is defined in `spiderfoot/module_type.py`. None of this
+goes into a 6.2.0 build.
 
 ## Summary
 
@@ -207,25 +208,25 @@ and after). Nothing changes what a scan does until step 4.
 None of this goes into them. Steps 2 to 4 change no scan behaviour and can share one release candidate; step 5 follows
 in the next, step 6 after that.
 
-Until then, two stopgaps are possible if the internal-scan leak matters before this lands: leave the worst offenders
-(`sfp_shodan`, `sfp_rapiddns`, `sfp_internetdb`, `sfp_whois`) out of internal-scan profiles by name, or say in the
-documentation that an internal scan sends private addresses to outside services.
+No stopgap for the internal-scan leak goes into 6.2.0 (section 6).
 
-## 6. Decisions for the owner
+## 6. Decisions
 
-1. **Distributed scan groups (18), concurrency categories (19), plugin marketplace (20):** features with an API but no
-   page, built for upstream's design and naming removed modules. Remove them, or keep them and build their groups from
-   `category`.
-2. **The AI planner's "value" scores** (recon, vulnerability, OSINT, 0-100) for 32 modules: hand-guessed numbers with
-   no source. Drop them, or make them a field of the type for every module.
-3. **Showing cost:** `service.cost` (free, free with a key, paid) on the Modules and Documentation pages, or not.
-4. **A category for the four modules that have none:** the 3 storage modules get a new category, Storage; the AI
-   threat-intelligence module (`sfp__ai_threat_intel`) needs one chosen.
-5. **Timing:** proposed after 6.2.0 (section 5). Whether either stopgap goes into 6.2.0.
+Decided by the owner on 4 December 2026:
+
+1. **Distributed scan groups (18), concurrency categories (19), plugin marketplace (20): removed** (step 6).
+2. **The AI planner's "value" scores: dropped.** The planner catalogue (14) is built from the type (step 6).
+3. **Cost is shown:** `service.cost` (free, free with a key, paid) on the Modules and Documentation pages (step 4),
+   since some modules cost money.
+4. **One category per module.** The 3 storage modules get the new Storage category; the AI threat-intelligence module
+   (`sfp__ai_threat_intel`) gets one chosen in the review table (step 3).
+5. **Timing: after 6.2.0** (section 5), with **no stopgap for the internal-scan leak in 6.2.0**: the private-data rule
+   (step 5) handles it. The 6.2.0 AI report already treats an internal scan as an internal network assessment and
+   calls outside services' answers about private addresses noise.
 
 ## 7. Declaring a new module
 
-Fill in the module's `ModuleType` (from step 2; until then, `meta` as today). Every field in section 3 is required,
+Fill in the module's `module_type` (a `ModuleType` from `spiderfoot/module_type.py`; until step 3 is done, also `meta` as today). Every field in section 3 is required,
 except `service` when the module contacts no third party and `tool` when it runs no program. The tests tell you what is
 missing or wrong.
 
