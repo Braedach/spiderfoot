@@ -32,3 +32,51 @@ def is_secret_option(opt: str) -> bool:
 def without_secrets(opt_map: dict) -> dict:
     """The option map without its secrets."""
     return {k: v for k, v in opt_map.items() if not is_secret_option(k)}
+
+
+# What the API shows in place of a saved secret. A write that sends it back means "unchanged".
+SECRET_MASK = "********"
+
+
+def mask_secrets(opt_map: dict) -> dict:
+    """The option map with every non-empty secret replaced by ``SECRET_MASK`` (empty ones stay empty, so "no key" shows)."""
+    return {k: (SECRET_MASK if is_secret_option(k) and v not in ("", None) else v) for k, v in opt_map.items()}
+
+
+def drop_masked(opt_map: dict) -> dict:
+    """The option map without the values that are ``SECRET_MASK``: a form or file sent back unchanged keeps the saved secret."""
+    return {k: v for k, v in opt_map.items() if v != SECRET_MASK}
+
+
+def mask_config(config: dict) -> dict:
+    """A copy of a full configuration (global options and ``__modules__``) with every secret masked."""
+    out = mask_secrets({k: v for k, v in config.items() if k != "__modules__"})
+    modules = config.get("__modules__")
+    if isinstance(modules, dict):
+        out["__modules__"] = {name: mask_module(meta) for name, meta in modules.items()}
+    return out
+
+
+def mask_module(meta):
+    """A copy of one module's metadata with the secrets in its ``opts`` masked."""
+    if not isinstance(meta, dict) or not isinstance(meta.get("opts"), dict):
+        return meta
+    return {**meta, "opts": mask_secrets(meta["opts"])}
+
+
+def restore_masked(new_config: dict, current: dict) -> dict:
+    """A full configuration to replace ``current`` with, where every ``SECRET_MASK`` takes the saved value back.
+
+    An exported configuration has its secrets masked; importing it must not overwrite the real keys with the mask.
+    """
+    out = {k: (current.get(k, "") if v == SECRET_MASK else v) for k, v in new_config.items() if k != "__modules__"}
+    new_mods, cur_mods = new_config.get("__modules__"), current.get("__modules__") or {}
+    if isinstance(new_mods, dict):
+        mods = {}
+        for name, meta in new_mods.items():
+            if isinstance(meta, dict) and isinstance(meta.get("opts"), dict):
+                saved = ((cur_mods.get(name) or {}).get("opts") or {})
+                meta = {**meta, "opts": {k: (saved.get(k, "") if v == SECRET_MASK else v) for k, v in meta["opts"].items()}}
+            mods[name] = meta
+        out["__modules__"] = mods
+    return out
