@@ -85,16 +85,24 @@ def parse_upstream(spec: str | None) -> tuple[str, str, str | None, int] | None:
 
 
 class DoTUpstream:
-    """DNS over TLS with a small pool of kept-open connections (a TLS handshake per lookup would be slow)."""
+    """DNS over TLS with a small pool of kept-open connections (a TLS handshake per lookup would be slow).
 
-    def __init__(self, address: str, tls_name: str | None, port: int = 853, timeout: float = 5.0, pool: int = 4):
+    Public resolvers close an idle connection after some seconds (Cloudflare after about 10), so a connection that
+    has been idle longer than ``max_idle`` is closed instead of reused, and when a reused connection turns out to be
+    closed the lookup is asked again on a new connection, never on another kept-open one (rc.66: after a quiet minute
+    every pooled connection was dead, the retry took a second dead one, and the lookup failed).
+    """
+
+    def __init__(self, address: str, tls_name: str | None, port: int = 853, timeout: float = 5.0, pool: int = 4,
+                 max_idle: float = 8.0):
         self.address, self.tls_name, self.port, self.timeout = address, tls_name, port, timeout
         self._ctx = ssl.create_default_context()
         if not tls_name:
             self._ctx.check_hostname = False  # the certificate chain is still verified; the address is what we dial
-        self._idle: list[ssl.SSLSocket] = []
+        self._idle: list[tuple[ssl.SSLSocket, float]] = []  # (connection, when it was last used)
         self._lock = threading.Lock()
         self._pool = pool
+        self.max_idle = max_idle
 
     def describe(self) -> str:
         return f"{self.address} over DNS over TLS"
@@ -103,33 +111,69 @@ class DoTUpstream:
         raw = socket.create_connection((self.address, self.port), self.timeout)
         return self._ctx.wrap_socket(raw, server_hostname=self.tls_name or self.address)
 
+    @staticmethod
+    def _close(sock) -> None:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+    def _take_idle(self):
+        """A kept-open connection that is still young enough to reuse, or None. Older ones are closed."""
+        stale = []
+        sock = None
+        now = time.monotonic()
+        with self._lock:
+            while self._idle:
+                candidate, used = self._idle.pop()
+                if now - used <= self.max_idle:
+                    sock = candidate
+                    break
+                stale.append(candidate)
+        for old in stale:
+            self._close(old)
+        return sock
+
+    def _drop_idle(self) -> None:
+        with self._lock:
+            idle, self._idle = self._idle, []
+        for old, _ in idle:
+            self._close(old)
+
+    def _exchange(self, sock, q: dns.message.Message) -> dns.message.Message:
+        sock.settimeout(self.timeout)
+        dns.query.send_tcp(sock, q, expiration=time.time() + self.timeout)
+        resp, _ = dns.query.receive_tcp(sock, expiration=time.time() + self.timeout)
+        return resp
+
     def query(self, q: dns.message.Message) -> dns.message.Message:
-        for attempt in (0, 1):
-            with self._lock:
-                sock = self._idle.pop() if self._idle else None
-            fresh = sock is None
-            if fresh:
-                sock = self._connect()
+        sock = self._take_idle()
+        if sock is not None:
             try:
-                sock.settimeout(self.timeout)
-                dns.query.send_tcp(sock, q, expiration=time.time() + self.timeout)
-                resp, _ = dns.query.receive_tcp(sock, expiration=time.time() + self.timeout)
+                resp = self._exchange(sock, q)
             except Exception:
-                try:
-                    sock.close()
-                except Exception:
-                    pass
-                if fresh or attempt:
-                    raise
-                continue  # a kept-open connection the server closed: try once on a new one
-            with self._lock:
-                if len(self._idle) < self._pool:
-                    self._idle.append(sock)
-                    sock = None
-            if sock is not None:
-                sock.close()
-            return resp
-        raise dns.exception.Timeout()
+                # the server closed it; the others were opened at about the same time, so drop them too
+                self._close(sock)
+                self._drop_idle()
+                sock = None
+            else:
+                self._give_back(sock)
+                return resp
+        sock = self._connect()
+        try:
+            resp = self._exchange(sock, q)
+        except Exception:
+            self._close(sock)
+            raise
+        self._give_back(sock)
+        return resp
+
+    def _give_back(self, sock) -> None:
+        with self._lock:
+            if len(self._idle) < self._pool:
+                self._idle.append((sock, time.monotonic()))
+                return
+        self._close(sock)
 
 
 class DoHUpstream:
