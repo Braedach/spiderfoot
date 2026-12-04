@@ -6,6 +6,7 @@ import {
 } from '../lib/api';
 import {
   isCredentialOption, metaForGlobalKey, GLOBAL_GROUPS, type SettingsTab,
+  SECRET_MASK,
 } from '../lib/settingsMeta';
 import {
   Settings as SettingsIcon, Globe, Upload, Download,
@@ -293,7 +294,8 @@ export default function SettingsPage() {
                   const currentVal = editedVal ?? String(val ?? '');
                   const shortKey = optKey.includes(':') ? optKey.split(':').slice(1).join(':') : optKey;
                   const displayLabel = opt.label || shortKey;
-                  const isSensitive = isCredentialOption(shortKey);
+                  const savedSecret = editedVal === undefined && String(val ?? '') === SECRET_MASK;
+                  const isSensitive = isCredentialOption(shortKey) || String(val ?? '') === SECRET_MASK;
                   const isHidden = isSensitive && !showPasswords.has(optKey);
 
                   // Detect value type for appropriate control
@@ -364,11 +366,11 @@ export default function SettingsPage() {
                         <input
                           type={isHidden ? 'password' : 'text'}
                           className="input-field text-sm font-mono"
-                          value={currentVal}
+                          value={savedSecret ? '' : currentVal}
                           onChange={(e) => {
                             setEditedValues((prev) => ({ ...prev, [optKey]: e.target.value }));
                           }}
-                          placeholder={isSensitive ? 'Enter API key...' : ''}
+                          placeholder={savedSecret ? 'Saved (hidden). Type a new value to replace it.' : isSensitive ? 'Enter API key...' : ''}
                         />
                       )}
                     </div>
