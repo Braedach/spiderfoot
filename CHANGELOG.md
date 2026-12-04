@@ -5,6 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased (rc.67)
 
+- sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.
 - Internal scans: the scan's own range (for example `10.20.30.0/24`) never reached nmap, so an internal scan stopped at 2 events (rc.61 to rc.66). The scope gate in front of invasive modules asks `SpiderFootTarget.matches()`, which knew an address inside a netblock target but not the target's own range. A range inside a netblock target now matches; a wider or different range still does not. nmap then scans the range and reports each live host as an IP address for the other modules.
 
 ## Unreleased (rc.66)
