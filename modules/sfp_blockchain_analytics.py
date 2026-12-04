@@ -190,8 +190,9 @@ class BlockchainAnalyzer:
         
         if 'etherscan' in self.api_keys:
             try:
-                url = "https://api.etherscan.io/api"
+                url = "https://api.etherscan.io/v2/api"
                 params = {
+                    'chainid': 1,
                     'module': 'account',
                     'action': 'txlist',
                     'address': address,

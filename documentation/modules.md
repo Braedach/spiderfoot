@@ -32,7 +32,6 @@ Modules are plugins that collect, enrich, or analyze data from various sources. 
 
 ### Search Engines
 - **sfp_google**: Google search results
-- **sfp_bing**: Bing search results
 - **sfp_yandex**: Yandex search engine
 
 ### Social Media
