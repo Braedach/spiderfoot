@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.67)
+
+- Internal scans: the scan's own range (for example `10.20.30.0/24`) never reached nmap, so an internal scan stopped at 2 events (rc.61 to rc.66). The scope gate in front of invasive modules asks `SpiderFootTarget.matches()`, which knew an address inside a netblock target but not the target's own range. A range inside a netblock target now matches; a wider or different range still does not. nmap then scans the range and reports each live host as an IP address for the other modules.
+
 ## Unreleased (rc.66)
 
 - DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.

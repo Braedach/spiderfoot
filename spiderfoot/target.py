@@ -391,6 +391,15 @@ class SpiderFootTarget():
 
             return False
 
+        # A network (CIDR) inside a netblock target, the target's own range included. Before this, an internal scan's
+        # own range did not match its target, so the scope gate dropped it for every invasive module and nmap never
+        # scanned it (rc.61 to rc.66: an internal scan stopped at 2 events).
+        if "/" in value and self.targetType in ["NETBLOCK_OWNER", "NETBLOCKV6_OWNER"]:
+            try:
+                return netaddr.IPNetwork(value) in netaddr.IPNetwork(self.targetValue)
+            except (netaddr.AddrFormatError, ValueError, TypeError):
+                return False
+
         # For everything else, check if the value is within or equal to target names
         for name in self.getNames():
             if value == name:

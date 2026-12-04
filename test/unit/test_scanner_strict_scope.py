@@ -258,3 +258,31 @@ class TestStrictScopeGate(TestScannerBase):
             "URL_FORM", "https://unrelated-third-party.com/login", "sfp_spider", None)
 
         self.assertFalse(scanner.shouldDispatchToModule(invasive, event))
+
+
+class TestInternalScanRangeReachesNmap(TestScannerBase):
+    """rc.61 to rc.66: an internal scan's own NETBLOCK_OWNER never reached sfp_nmap (the gate dropped it)."""
+
+    def _scanner(self):
+        opts = self.default_options.copy()
+        scanner = SpiderFootScanner("internal range test", str(uuid.uuid4()), "10.20.30.0/24", "NETBLOCK_OWNER",
+                                    ["sfp_example"], opts, start=False)
+        scanner._SpiderFootScanner__config["_strict_scope"] = True
+        return scanner
+
+    def test_nmap_gets_the_scans_own_range(self):
+        nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+        event = SpiderFootEvent("NETBLOCK_OWNER", "10.20.30.0/24", "SpiderFoot UI", None)
+        self.assertTrue(self._scanner().shouldDispatchToModule(nmap, event))
+
+    def test_nmap_gets_a_live_host_inside_it(self):
+        nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+        event = SpiderFootEvent("IP_ADDRESS", "10.20.30.7", "sfp_nmap", None)
+        self.assertTrue(self._scanner().shouldDispatchToModule(nmap, event))
+
+    def test_nmap_does_not_get_a_wider_or_other_range(self):
+        nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+        scanner = self._scanner()
+        for net in ("10.20.0.0/16", "10.20.31.0/24"):
+            event = SpiderFootEvent("NETBLOCK_OWNER", net, "sfp_ripe", None)
+            self.assertFalse(scanner.shouldDispatchToModule(nmap, event), net)
