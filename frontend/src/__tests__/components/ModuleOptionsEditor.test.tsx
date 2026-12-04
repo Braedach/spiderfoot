@@ -31,6 +31,13 @@ function renderEditor(onResult = vi.fn()) {
 describe('ModuleOptionsEditor', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('keeps the browser from filling a saved sign-in into the key box', () => {
+    // Chrome ignores autocomplete="off" on a password box: it filled the sign-in password here and the username into
+    // the page's search box, which then showed "No modules found".
+    renderEditor();
+    expect(screen.getByLabelText('api_key').getAttribute('autocomplete')).toBe('new-password');
+  });
+
   it('masks API keys until revealed and lists them first', () => {
     renderEditor();
     const key = screen.getByLabelText('api_key') as HTMLInputElement;

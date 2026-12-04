@@ -77,10 +77,9 @@ def test_first_call_answers_at_once_and_probes_in_the_background():
     health._tor_state.update(result=None, at=0.0, key="", running=False)
 
 
-def test_tor_and_unconfigured_minio_are_in_the_dashboard(monkeypatch):
-    monkeypatch.delenv("SF_MINIO_ENDPOINT", raising=False)
+def test_tor_is_in_the_dashboard_and_minio_is_not():
     assert "tor" in health._SUBSYSTEM_CHECKS
-    assert health._check_minio() == {"status": "unknown", "message": "Not configured"}
+    assert "minio" not in health._SUBSYSTEM_CHECKS
 
 
 class _FakeRedis:
@@ -166,9 +165,8 @@ def test_broken_redis_falls_back_to_the_per_process_state():
     health._tor_state.update(result=None, at=0.0, key="", running=False)
 
 
-def test_vector_and_qdrant_rows(monkeypatch):
-    monkeypatch.delenv("VECTOR_API_URL", raising=False)
-    assert health._check_vector()["status"] == "unknown"          # not deployed: not "down"
+def test_qdrant_row_and_no_vector_row(monkeypatch):
+    assert "vector" not in health._SUBSYSTEM_CHECKS
     assert "qdrant" in health._SUBSYSTEM_CHECKS
     monkeypatch.setenv("SF_QDRANT_URL", "http://qdrant.test:6333")
     ok = mock.MagicMock()

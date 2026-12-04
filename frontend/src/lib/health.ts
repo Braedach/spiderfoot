@@ -7,7 +7,6 @@ const COMPONENT_LABELS: Record<string, string> = {
   redis: 'Redis',
   celery: 'Celery workers',
   qdrant: 'Qdrant',
-  minio: 'MinIO',
   tor: 'Tor',
 };
 

@@ -122,7 +122,12 @@ export function SearchInput({
     <div className={clsx('relative', className)}>
       <Search className="h-4 w-4 text-dark-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input
-        type="text"
+        type="search"
+        name="sf-search"
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        data-bwignore
         className="input-search"
         placeholder={placeholder}
         value={local}
