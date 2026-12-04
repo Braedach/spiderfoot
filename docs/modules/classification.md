@@ -7,9 +7,11 @@ separate classifications that overlap and drift apart. This page lists every one
 
 This is rather chaotic and not helpful
 
-Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 5 are the agreed plan; section 6
-records the owner's decisions.** Step 2 has started: the type is defined in `spiderfoot/module_type.py`. None of this
-goes into a 6.2.0 build.
+Status (5 December 2026): **sections 1 and 2 describe the code on 4 December. Sections 3 to 5 are the agreed plan;
+section 6 records the owner's decisions.** Step 2 is done: the type is defined in `spiderfoot/module_type.py`, and the
+unused code and dead names are gone. Step 3 is in review: the proposed type for every module is in
+[classification-review.md](classification-review.md), awaiting the owner's approval. None of this goes into a 6.2.0
+build.
 
 ## Summary
 
@@ -130,7 +132,7 @@ and fails the tests. Nothing else in the code classifies modules.
 | Field | Question | Values | Replaces |
 |---|---|---|---|
 | `category` | What kind of information? | exactly one of the 11 categories, plus Storage | `categories` (1); the other category vocabularies (14, 18, 19, 21) |
-| `contacts` | Whom does it send data to? | one or more of: `none` (only analyses what the scan found), `target` (connects to the target: its DNS servers, web pages, ports), `third_party` (asks an outside service or site) | the Passive use case (2); the active modules list (11); the planner's `passive` (14) |
+| `contacts` | Whom does it send data to? | one or more of: `none` (only analyses what the scan found), `target` (connects to the target: its DNS servers, web pages, ports), `third_party` (asks an outside service or site). Proposed in the step 3 review: `dns` (asks the scan's DNS server) | the Passive use case (2); the active modules list (11); the planner's `passive` (14) |
 | `reach` | Which targets is it useful for? | `public`, `internal`, `any` | new |
 | `invasive` | Does it probe like an attacker? | yes or no | the `invasive` flag |
 | `key` | Does it need an API key, and where is it? | `none`; `optional` or `required`, with the names of the option(s) that hold it | the `apikey` flag; key status guessed from option names (7); the planner's `api_key` |
@@ -176,6 +178,10 @@ code that reads `meta` keeps working unchanged until each reader is moved to the
 
 ## 4. First pass
 
+The step 3 review ([classification-review.md](classification-review.md)) replaces this estimate with a proposed type for
+every module: 44 modules needed a decision, grouped there as A to J, each with a recommendation. The estimate below is
+kept for the record.
+
 Worked out from today's metadata, then reviewed by reading each module's code (where it actually sends requests):
 
 | Today | Modules | Proposed type |
@@ -197,9 +203,9 @@ and after). Nothing changes what a scan does until step 4.
 
 | Step | What | Changes scans? |
 |---|---|---|
-| 1 | This page | no |
-| 2 | **The type and its guard rails.** Define `ModuleType` and its enumerations, with the bridge that produces today's `meta` from it. Tests: the type rejects bad fields and values; every module name in `spiderfoot/` exists. Clean up: delete the unused code and lists (21, 22, 23) and the dead names (24); move the test patching (17) into the tests; stop reporting "modern or legacy" in the API. | no |
-| 3 | **Every module declares its type** (section 4; the review table is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. | no |
+| 1 | This page. **Done.** | no |
+| 2 | **The type and its guard rails.** Define `ModuleType` and its enumerations, with the bridge that produces today's `meta` from it. Tests: the type rejects bad fields and values; every module name in `spiderfoot/` exists. Clean up: delete the unused code and lists (21, 22, 23) and the dead names (24); move the test patching (17) into the tests; stop reporting "modern or legacy" in the API. **Done (5 December).** | no |
+| 3 | **Every module declares its type** (section 4; the review table, [classification-review.md](classification-review.md), is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. | no |
 | 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. | no |
 | 5 | **Rule 1**, no private data to outside services, next to the scope guard. | yes: fewer third-party lookups in scans that meet private data |
 | 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). | yes: module selection |
@@ -219,7 +225,8 @@ Decided by the owner on 4 December 2026:
 3. **Cost is shown:** `service.cost` (free, free with a key, paid) on the Modules and Documentation pages (step 4),
    since some modules cost money.
 4. **One category per module.** The 3 storage modules get the new Storage category; the AI threat-intelligence module
-   (`sfp__ai_threat_intel`) gets one chosen in the review table (step 3).
+   (`sfp__ai_threat_intel`) gets one chosen in the review table (step 3). The review found it cannot run and recommends
+   deleting it (decision H).
 5. **Timing: after 6.2.0** (section 5), with **no stopgap for the internal-scan leak in 6.2.0**: the private-data rule
    (step 5) handles it. The 6.2.0 AI report already treats an internal scan as an internal network assessment and
    calls outside services' answers about private addresses noise.
