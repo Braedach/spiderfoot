@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 
 
 class sfp_aviationstack(SpiderFootAsyncPlugin):
@@ -82,6 +83,13 @@ class sfp_aviationstack(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one airline lookup (uses one request of the monthly quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.aviationstack.com/v1/airlines?limit=1&access_key={quote(opt(self, 'api_key'), safe='')}",
+                          service="AviationStack", spends_quota=True, judge=apilayer_judge("AviationStack"))
 
     def watchedEvents(self) -> list[str]:
         return [

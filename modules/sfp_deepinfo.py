@@ -18,6 +18,7 @@ import json
 import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_deepinfo(SpiderFootAsyncPlugin):
@@ -74,6 +75,11 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one passive DNS lookup of example.com (uses quota)."""
+        return http_check(self, "https://api.deepinfo.com/v1/discovery/passive-dns?domain=example.com",
+                          headers={"apikey": opt(self, "api_key")}, service="Deepinfo", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "INTERNET_NAME"]

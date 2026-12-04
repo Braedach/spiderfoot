@@ -21,6 +21,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_intelx(SpiderFootAsyncPlugin):
@@ -100,6 +101,12 @@ class sfp_intelx(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account information endpoint (no search credits used)."""
+        host = self.host() or "free.intelx.io"
+        return http_check(self, f"https://{host}/authenticate/info", headers={"x-key": opt(self, "api_key"), "User-Agent": "SpiderFoot"},
+                          service="Intelligence X", refused_codes=("401", "402", "403"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "AFFILIATE_IPADDR", "INTERNET_NAME", "EMAILADDR",

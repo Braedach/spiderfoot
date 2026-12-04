@@ -7,6 +7,7 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import requests
 import re
 import base64
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 class sfp_apileak(SpiderFootAsyncPlugin):
     """Searches for leaked API keys and secrets on GitHub and paste sites."""
@@ -55,6 +56,11 @@ class sfp_apileak(SpiderFootAsyncPlugin):
             self.patterns = [re.compile(p) for p in patterns]
         else:
             self.patterns = []
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: GitHub's rate-limit endpoint (no quota used)."""
+        return http_check(self, "https://api.github.com/rate_limit", headers={"Authorization": f"token {opt(self, 'github_token')}",
+                          "Accept": "application/vnd.github+json"}, service="GitHub")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

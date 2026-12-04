@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_bevigil(SpiderFootAsyncPlugin):
@@ -77,6 +78,11 @@ class sfp_bevigil(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one subdomain lookup of example.com (uses quota)."""
+        return http_check(self, "https://osint.bevigil.com/api/example.com/subdomains/",
+                          headers={"X-Access-Token": opt(self, "api_key")}, service="BeVigil", spends_quota=True)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

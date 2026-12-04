@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
@@ -72,6 +73,18 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address."""
+        from urllib.parse import quote, urlencode
+
+        import json
+        body = {"client": {"clientId": "spiderfoot", "clientVersion": "1"}, "threatInfo": {
+            "threatTypes": ["MALWARE"], "platformTypes": ["ANY_PLATFORM"], "threatEntryTypes": ["URL"],
+            "threatEntries": [{"url": "http://example.com/"}]}}
+        return http_check(self, f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={quote(opt(self, 'api_key'), safe='')}",
+                          method="POST", data=json.dumps(body), headers={"Content-Type": "application/json"},
+                          service="Google Safe Browsing", refused_codes=("400", "401", "403"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

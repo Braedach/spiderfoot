@@ -22,6 +22,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_publicwww(SpiderFootAsyncPlugin):
@@ -75,6 +76,16 @@ class sfp_publicwww(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            text = (body if isinstance(body, str) else "")[:300]
+            return classify("PublicWWW", text) if "error" in text.lower() or "invalid" in text.lower() else None
+        return http_check(self, f"https://publicwww.com/websites/%22example.com%22/?export=urls&key={quote(opt(self, 'api_key'), safe='')}",
+                          service="PublicWWW", spends_quota=True, judge=judge)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

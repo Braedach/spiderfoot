@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_twilio(SpiderFootAsyncPlugin):
@@ -70,6 +71,17 @@ class sfp_twilio(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no lookups charged)."""
+        from base64 import b64encode
+
+        sid, token = opt(self, "api_key_account_sid"), opt(self, "api_key_auth_token")
+        if not sid or not token:
+            return no_key("Twilio needs both the Account SID and the Auth Token.")
+        auth = b64encode(f"{sid}:{token}".encode()).decode()
+        return http_check(self, f"https://api.twilio.com/2010-04-01/Accounts/{sid}.json", headers={"Authorization": f"Basic {auth}"},
+                          service="Twilio", refused_codes=("401", "403", "404"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["PHONE_NUMBER"]

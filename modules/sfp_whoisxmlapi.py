@@ -21,6 +21,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
@@ -86,6 +87,13 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account balance endpoint (no credits used)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://user.whoisxmlapi.com/user-service/account-balance?apiKey={quote(opt(self, 'api_key'), safe='')}",
+                          service="WhoisXML API", judge=error_field_judge("WhoisXML API", "messages"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

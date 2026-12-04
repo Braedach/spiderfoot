@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, etherscan_judge
 
 
 class sfp_etherscan(SpiderFootAsyncPlugin):
@@ -70,6 +71,13 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the price endpoint (no lookup of a target)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.etherscan.io/api?module=stats&action=ethprice&apikey={quote(opt(self, 'api_key'), safe='')}",
+                          service="Etherscan", judge=etherscan_judge("Etherscan"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

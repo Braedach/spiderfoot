@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 
 
 class sfp_whoisology(SpiderFootAsyncPlugin):
@@ -77,6 +78,14 @@ class sfp_whoisology(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one flat lookup (uses quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, "https://whoisology.com/api?" + urlencode({"auth": opt(self, "api_key"), "request": "flat",
+                          "field": "email", "value": "test@example.com"}), service="Whoisology", spends_quota=True,
+                          judge=error_field_judge("Whoisology"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["EMAILADDR"]

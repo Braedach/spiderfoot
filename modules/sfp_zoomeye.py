@@ -20,6 +20,7 @@ import requests
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_zoomeye(SpiderFootAsyncPlugin):
@@ -72,6 +73,11 @@ class sfp_zoomeye(SpiderFootAsyncPlugin):
         if not self.opts["api_key"]:
             self.error("ZoomEye API key is required.")
             self.errorState = True
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the resources endpoint (no query credits used)."""
+        return http_check(self, "https://api.zoomeye.org/resources-info", headers={"API-KEY": opt(self, "api_key")},
+                          service="ZoomEye")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

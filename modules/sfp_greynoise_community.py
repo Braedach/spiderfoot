@@ -22,6 +22,7 @@ from datetime import datetime
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_greynoise_community(SpiderFootAsyncPlugin):
@@ -81,6 +82,11 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one community lookup of a fixed address (uses one of the daily lookups)."""
+        return http_check(self, "https://api.greynoise.io/v3/community/8.8.8.8", headers={"key": opt(self, "api_key")},
+                          service="GreyNoise Community", spends_quota=True, ok_codes=("200", "404"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "AFFILIATE_IPADDR", "NETBLOCK_MEMBER", "NETBLOCK_OWNER"]

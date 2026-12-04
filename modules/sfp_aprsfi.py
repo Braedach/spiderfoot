@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_aprsfi(SpiderFootAsyncPlugin):
@@ -77,6 +78,17 @@ class sfp_aprsfi(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one station lookup."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            if isinstance(body, dict) and body.get("result") == "fail":
+                return classify("aprs.fi", str(body.get("description") or "request failed"))
+            return None
+        return http_check(self, f"https://api.aprs.fi/api/get?name=OH7RDA&what=loc&format=json&apikey={quote(opt(self, 'api_key'), safe='')}",
+                          headers={"User-Agent": "SpiderFoot"}, service="aprs.fi", judge=judge)
 
     def watchedEvents(self) -> list[str]:
         return [
