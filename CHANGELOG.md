@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (rc.67)
+
+- sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen on baden every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.
+
 ## Unreleased (rc.66)
 
 - DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.
