@@ -333,6 +333,19 @@ def get_default_user() -> UserContext:
 # FastAPI dependency — require_permission
 # ---------------------------------------------------------------------------
 
+def rbac_enforced() -> bool:
+    """Whether roles are enforced: on unless ``SF_RBAC_ENFORCE`` says false (the same default as ``AuthConfig``).
+
+    The default used to be false here while ``AuthConfig`` said true, so a stack that never set the variable checked no
+    permission at all: any signed-in user, a viewer included, could create users and change every setting.
+    """
+    return os.environ.get("SF_RBAC_ENFORCE", "true").lower() in ("true", "1", "yes")
+
+
+def _auth_required() -> bool:
+    return os.environ.get("SF_AUTH_REQUIRED", "true").lower() not in ("false", "0", "no")
+
+
 def require_permission(permission: str):
     """FastAPI dependency that checks for a specific permission.
 
@@ -344,20 +357,19 @@ def require_permission(permission: str):
         ):
             ...
 
-    When RBAC enforcement is enabled (``SF_RBAC_ENFORCE=true``), this will
-    return 403 Forbidden if the user lacks the permission.  When disabled,
-    it returns the default user context.
+    Returns 403 Forbidden if the user lacks the permission. Enforcement is on unless ``SF_RBAC_ENFORCE`` is set to
+    false; it is read on every request. With no user on the request: 401 when authentication is required, otherwise
+    (``SF_AUTH_REQUIRED=false``, a development setting) the default user context.
     """
     from fastapi import Depends, HTTPException, Request
 
-    enforce = os.environ.get("SF_RBAC_ENFORCE", "false").lower() in ("true", "1", "yes")
-
     async def _check(request: Request) -> UserContext:
+        enforce = rbac_enforced()
         # Try to get user context from request state (set by auth middleware)
         user: UserContext | None = getattr(request.state, "user", None)
 
         if user is None:
-            if enforce:
+            if enforce and _auth_required():
                 raise HTTPException(
                     status_code=401,
                     detail="Authentication required",
@@ -386,15 +398,31 @@ def require_permission(permission: str):
     return _check
 
 
+def require_read_write(read_permission: str, write_permission: str):
+    """A router-wide dependency: ``read_permission`` for GET and HEAD, ``write_permission`` for every other method."""
+    from fastapi import Request
+
+    read_check = require_permission(read_permission)
+    write_check = require_permission(write_permission)
+
+    async def _check(request: Request) -> UserContext:
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return await read_check(request)
+        return await write_check(request)
+
+    _check.__annotations__["request"] = Request
+    _check.__annotations__["return"] = UserContext
+    return _check
+
+
 # ---------------------------------------------------------------------------
 # RBAC info endpoint helpers
 # ---------------------------------------------------------------------------
 
 def get_rbac_summary() -> dict[str, Any]:
     """Return the full RBAC configuration summary."""
-    enforce = os.environ.get("SF_RBAC_ENFORCE", "false").lower() in ("true", "1", "yes")
     return {
-        "enforced": enforce,
+        "enforced": rbac_enforced(),
         "default_role": DEFAULT_ROLE,
         "roles": get_role_hierarchy(),
         "permissions": {k: v for k, v in sorted(PERMISSIONS.items())},

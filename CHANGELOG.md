@@ -17,6 +17,29 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`sfp_ethereum` works again.** The original module found Ethereum addresses in web pages; a later rewrite turned it into a stub that asked for an API key and found nothing, so `sfp_etherscan` never had an address to look up. The extractor is restored (no key needed): each address is reported once per scan, transaction hashes and the zero address are ignored.
 - 268 modules remain. A saved key for a removed module stays in the database unused; nothing else changes.
 
+## Unreleased (next release candidate): quieter worker and AI logs, warnings in the scan log
+
+- **"Cannot publish: event bus not running" is gone.** A Celery worker registers an in-process event bus but never connects it (nothing in the worker listens), and the scan's start and finish events were sent there anyway, logging a warning twice per scan. They are now sent only to a connected bus.
+- **No more "Unverified HTTPS request" warnings.** Modules fetch target sites with certificate checks off on purpose (a site with a bad certificate must still be read; the certificate problem is reported separately), and urllib3 warned on every such request: about 3,500 lines in one web app scan.
+- **Warnings reach the scan's log.** Modules now have `self.warning()`, kept in the scan's log as WARNING (the Log tab already shows it). Errors from the shared network helpers (`fetch_url`, the DNS lookups, storing an event, a module's `finish()`) now carry the scan ID, so they appear in the scan's log rather than only in the worker's.
+- **sf-agents runs as the image user (1000:1000)** like sf-api and the workers. As root with all capabilities dropped it could not read the model cache files the other services write, and logged "Ignoring corrupted tree cache file ... Permission denied" on start. Takes effect when the stack is redeployed.
+- **The local embedding model gets an explicit thread count** (`SF_EMBEDDING_THREADS`, else the CPUs the container may use, at most 4). Left unset, onnxruntime pinned threads to CPUs the container does not have and logged "pthread_setaffinity_np failed".
+
+## Unreleased (next release candidate): two-factor authentication
+
+- **Two-factor sign-in (TOTP).** On the new **Account** page a user turns on a second step at sign-in: scan the QR code with any authenticator app (Aegis, Google or Microsoft Authenticator, 1Password, Bitwarden ...), confirm with a code, and save the ten one-time recovery codes shown once. Sign-in then asks for the six-digit code after the password; a recovery code works in its place, once.
+- The secret is stored encrypted (derived from `SF_JWT_SECRET_KEY`, as the AI provider keys are); recovery codes only as hashes. A code is never accepted twice, one 30-second step of phone clock drift is allowed, and wrong codes count towards the account lockout (5, then 30 minutes), so restarting the sign-in gives no extra guesses. The second step expires after 5 minutes.
+- Turning it off, or making new recovery codes, needs the password and a current code. An administrator can reset it on the **Users** page for someone who lost both phone and codes.
+- Local accounts only: LDAP and single sign-on use the provider's own second factor; access tokens for the REST API are not affected.
+- New dependency `segno` 1.6.6 (pure Python, no dependencies) draws the QR code.
+
+## Unreleased (next release candidate): roles enforced, secrets never returned
+
+- **Roles are enforced.** `SF_RBAC_ENFORCE` defaulted to true in the auth settings but to false where permissions are checked, so a stack that never set it (the shipped stack files did not) checked no permission at all: any signed-in user, a viewer included, could create users, change every setting and read every key. Roles are now enforced unless `SF_RBAC_ENFORCE=false`.
+- **The configuration routes need a role.** Reading the configuration needs `config:read` (analyst and above); changing it, the Settings export, the platform API keys and stored credentials need `config:write` (administrators). Testing a module key and switching modules on or off need `config:write`.
+- **No API response contains a saved secret.** `GET /api/config`, the Settings export, `/api/config/diff`, `/api/config/sources`, `/api/config/environment`, `/api/module-config/{name}` and `/api/data/modules` returned module API keys, the database password and the AI provider key in plain text. Each secret is now shown as `********`; a save, import or key test that sends `********` back keeps the saved value. The Modules page and Settings show a saved key as "Saved (hidden)".
+- A test calls every GET route of the API (about 480) with a canary planted in every kind of secret and fails if any response contains it.
+
 ## Unreleased (rc.67)
 
 - sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.

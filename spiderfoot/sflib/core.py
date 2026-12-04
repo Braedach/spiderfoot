@@ -140,6 +140,12 @@ class SpiderFoot:
             return
         self.log.error(message, extra={'scanId': self._scanId})
 
+    def warning(self, message: str) -> None:
+        """Log a warning for the current scan (kept in the scan's log)."""
+        if not self.opts.get('__logging', False):
+            return
+        self.log.warning(message, extra={'scanId': self._scanId})
+
     def fatal(self, error: str) -> None:
         """Log a critical error and terminate the process."""
         self.log.critical(error, extra={'scanId': self._scanId})
