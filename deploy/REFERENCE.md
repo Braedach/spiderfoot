@@ -669,7 +669,7 @@ ambiguous.
 
 Verified against the real module catalog: a domain target correctly
 excludes exactly the handle-based social-media and wallet-address modules
-(`sfp_reddit`, `sfp_etherscan`, `sfp_telegram`, etc. — 20 of 305).
+(`sfp_etherscan`, `sfp_telegram`, etc. — 20 of 305).
 Also surfaced something worth knowing rather than quietly shipping around:
 the real module graph is far more interconnected than intuition suggests —
 `sfp_tool_phoneinfoga` produces `RAW_RIR_DATA`, a "hub" event type huge

@@ -21,6 +21,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_networksdb(SpiderFootAsyncPlugin):
@@ -82,6 +83,10 @@ class sfp_networksdb(SpiderFootAsyncPlugin):
         self.cohostcount = 0
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the key information endpoint (no lookups used)."""
+        return http_check(self, "https://networksdb.io/api/key", headers={"X-Api-Key": opt(self, "api_key")}, service="NetworksDB.io")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "IPV6_ADDRESS", "INTERNET_NAME", "DOMAIN_NAME"]

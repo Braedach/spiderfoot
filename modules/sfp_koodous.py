@@ -21,6 +21,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_koodous(SpiderFootAsyncPlugin):
@@ -69,6 +70,11 @@ class sfp_koodous(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one search limited to a single app."""
+        return http_check(self, "https://developer.koodous.com/apks/?search=com.example&page_size=1",
+                          headers={"Authorization": f"Token {opt(self, 'api_key')}"}, service="Koodous")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

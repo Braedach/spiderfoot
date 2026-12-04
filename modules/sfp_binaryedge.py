@@ -21,6 +21,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_binaryedge(SpiderFootAsyncPlugin):
@@ -98,6 +99,11 @@ class sfp_binaryedge(SpiderFootAsyncPlugin):
         self.checkedips = self.tempStorage()
         self.cohostcount = 0
         self.errorState = False
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the subscription endpoint (no quota used)."""
+        return http_check(self, "https://api.binaryedge.io/v2/user/subscription",
+                          headers={"X-Key": opt(self, "binaryedge_api_key")}, service="BinaryEdge")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

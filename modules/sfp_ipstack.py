@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 
 
 class sfp_ipstack(SpiderFootAsyncPlugin):
@@ -68,6 +69,13 @@ class sfp_ipstack(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses one request of the monthly quota)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"http://api.ipstack.com/8.8.8.8?access_key={quote(opt(self, 'api_key'), safe='')}",
+                          service="ipstack", spends_quota=True, judge=apilayer_judge("ipstack"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['IP_ADDRESS']

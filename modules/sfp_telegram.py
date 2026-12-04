@@ -6,6 +6,7 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import time
 import threading
+from spiderfoot.key_check import KeyCheck, NO_TEST
 
 try:
     from telethon import TelegramClient, events
@@ -161,6 +162,11 @@ class sfp_telegram(SpiderFootAsyncPlugin):
                     except Exception as e:
                         self.error(f"Error fetching messages from {channel}: {e}")
                 time.sleep(poll_interval)
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: nothing to test over the web."""
+        return KeyCheck(NO_TEST, "Telegram checks the API ID and hash only when a Telegram account signs in with them, so they "
+                                 "cannot be tested here. A scan will show whether they work.")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

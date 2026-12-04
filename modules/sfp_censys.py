@@ -23,6 +23,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_censys(SpiderFootAsyncPlugin):
@@ -86,6 +87,16 @@ class sfp_censys(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the account endpoint (no query credits used)."""
+        from base64 import b64encode
+
+        if not opt(self, "censys_api_key_uid") or not opt(self, "censys_api_key_secret"):
+            return no_key("Censys needs both the API ID and the secret.")
+        auth = b64encode(f"{opt(self, 'censys_api_key_uid')}:{opt(self, 'censys_api_key_secret')}".encode()).decode()
+        return http_check(self, "https://search.censys.io/api/v1/account", headers={"Authorization": f"Basic {auth}"},
+                          service="Censys")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

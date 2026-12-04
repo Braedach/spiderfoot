@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, etherscan_judge
 
 class sfp_arbitrum(SpiderFootAsyncPlugin):
     """Monitors Arbitrum blockchain for transactions and emits events."""
@@ -14,12 +15,12 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
         'useCases': ["Passive", "Investigate"],
         'categories': ["Reputation Systems"],
         'dataSource': {
-            'name': 'Arbiscan',
-            'summary': 'Arbiscan API for Arbitrum blockchain monitoring',
+            'name': 'Etherscan (Arbitrum One)',
+            'summary': 'Etherscan API V2 (Arbitrum One) for Arbitrum blockchain monitoring',
             'model': 'FREE_AUTH_LIMITED',
             'apiKeyInstructions': [
-                'Register at https://arbiscan.io/',
-                'Get your API key and paste it into the module configuration.'
+                'Register at https://etherscan.io/register (one Etherscan key covers Arbitrum and the other chains).',
+                'Create a key at https://etherscan.io/myapikey and paste it into the module configuration.'
             ]
         }
     }
@@ -36,7 +37,7 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
     }
 
     optdescs = {
-        "api_key": "Arbiscan API key.",
+        "api_key": "Etherscan API key (Etherscan API V2; Arbiscan keys no longer work).",
         "addresses": "Comma-separated list of Arbitrum addresses.",
         "max_transactions": "Maximum number of transactions to fetch per address.",
         "start_block": "Start block number for filtering transactions (0 for earliest).",
@@ -72,6 +73,13 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
             self.errorState = True
 
             return
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the price endpoint of the explorer API (no lookup of a target)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.etherscan.io/v2/api?chainid=42161&module=stats&action=ethprice&apikey={quote(opt(self, 'api_key'), safe='')}",
+                          service="Etherscan (Arbitrum)", judge=etherscan_judge("Etherscan (Arbitrum)"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -109,7 +117,7 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
                 return
 
             url = (
-                f"https://api.arbiscan.io/api?module=account&action=txlist&address={address}"
+                f"https://api.etherscan.io/v2/api?chainid=42161&module=account&action=txlist&address={address}"
                 f"&startblock={start_block}&endblock={end_block if end_block > 0 else 99999999}"
                 f"&sort=desc&apikey={api_key}"
             )
@@ -117,7 +125,7 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
             try:
                 resp = requests.get(url, timeout=15)
                 if resp.status_code != 200:
-                    self.error(f"[handleEvent] Arbiscan API error: {resp.status_code}")
+                    self.error(f"[handleEvent] Etherscan API error: {resp.status_code}")
                     continue
                 data = resp.json()
                 if data.get("status") != "1" or not data.get("result"):

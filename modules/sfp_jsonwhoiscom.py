@@ -20,6 +20,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_jsonwhoiscom(SpiderFootAsyncPlugin):
@@ -75,6 +76,11 @@ class sfp_jsonwhoiscom(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one WHOIS lookup of example.com (uses quota)."""
+        return http_check(self, "https://jsonwhois.com/api/v1/whois?domain=example.com", headers={"Accept": "application/json",
+                          "Authorization": "Token token=" + opt(self, "api_key")}, service="JsonWHOIS.com", spends_quota=True)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME", "AFFILIATE_DOMAIN_NAME"]

@@ -21,6 +21,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_spur(SpiderFootAsyncPlugin):
@@ -84,6 +85,10 @@ class sfp_spur(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
     # What events is this module interested in for input
     # For a list of all events, check sfdb.py.
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the status endpoint (no queries used)."""
+        return http_check(self, "https://api.spur.us/status", headers={"token": opt(self, "api_key")}, service="Spur")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

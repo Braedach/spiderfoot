@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_adsbexchange(SpiderFootAsyncPlugin):
@@ -74,6 +75,12 @@ class sfp_adsbexchange(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one aircraft lookup through RapidAPI (uses quota)."""
+        host = "adsbexchange-com1.p.rapidapi.com"
+        return http_check(self, f"https://{host}/v2/callsign/TEST1/", headers={"x-rapidapi-key": opt(self, "api_key"),
+                          "x-rapidapi-host": host}, service="ADS-B Exchange (RapidAPI)", spends_quota=True)
 
     def watchedEvents(self) -> list[str]:
         return [

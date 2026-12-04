@@ -213,7 +213,7 @@ Extracted HTTP client from the legacy `SpiderFoot` god object:
 - SOCKS4/5 and HTTP proxy support
 - Configurable timeouts and user-agents
 - TLS certificate parsing
-- Google/Bing API pagination helpers
+- Google API pagination helpers
 
 ### DnsService (`spiderfoot/dns_service.py`)
 

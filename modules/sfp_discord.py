@@ -6,6 +6,7 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import json
 import requests
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 class sfp_discord(SpiderFootAsyncPlugin):
     """Discord Channel Monitor"""
@@ -60,6 +61,11 @@ class sfp_discord(SpiderFootAsyncPlugin):
             self.errorState = True
 
             return
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the bot's own user (no messages read)."""
+        return http_check(self, "https://discord.com/api/v10/users/@me", headers={"Authorization": f"Bot {opt(self, 'bot_token')}",
+                          "User-Agent": "DiscordBot (https://github.com/sm/sfp_discord, 1.0)"}, service="Discord")
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

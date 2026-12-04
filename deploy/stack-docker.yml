@@ -439,15 +439,11 @@ services:
     memswap_limit: 1536m     # same as mem_limit: this container cannot use swap
     hostname: sf-agents
     restart: always
-    # Runs as root (0:0), unlike the other services - the embeddings-cache
-    # bind mount below needs a writable owner and podman's ":U" auto-chown
-    # bind option isn't actually being honored through this stack's compose
-    # engine (confirmed: podman inspect showed a plain rbind, no chown
-    # applied). Running as root sidesteps the UID-mismatch entirely without
-    # a manual host-side chown on every fresh deploy. Contained by cap_drop:
-    # ALL below - root here has no elevated Linux capabilities (no
-    # CAP_DAC_OVERRIDE, CAP_SYS_ADMIN, etc.), so it's UID 0 in name only.
-    user: "0:0"
+    # Runs as the image's own user (1000:1000), like sf-api and the workers, which share the embeddings-cache
+    # bind mount below and keep it owned by 1000:1000. This used to run as root with cap_drop: ALL, but root without
+    # CAP_DAC_OVERRIDE cannot read the model cache's 0600 files that the other services write, so every start logged
+    # "Ignoring corrupted tree cache file ... Permission denied".
+    user: "1000:1000"
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
     command: ["python", "-m", "spiderfoot.agents.service"]
     # No GPU device here, deliberately. The fork-owned base image is CPU-only

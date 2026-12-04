@@ -19,6 +19,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_ipregistry(SpiderFootAsyncPlugin):
@@ -66,6 +67,13 @@ class sfp_ipregistry(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses one credit)."""
+        from urllib.parse import quote, urlencode
+
+        return http_check(self, f"https://api.ipregistry.co/8.8.8.8?key={quote(opt(self, 'api_key'), safe='')}",
+                          service="ipregistry", spends_quota=True, refused_codes=("401", "403"), limited_codes=("402", "429"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""

@@ -87,22 +87,11 @@ def main():
         'sfp_abuseipdb.py',
         'sfp_arbitrum.py',
         'sfp_bluesky.py',
-        'sfp_criminalip.py',
         'sfp_discord.py',
         'sfp_dnsdumpster.py',
-        'sfp_ethereum.py',
         'sfp_fofa.py',
-        'sfp_mastodon.py',
-        'sfp_matrix.py',
-        'sfp_mattermost.py',
         'sfp_netlas.py',
-        'sfp_openwifimap.py',
-        'sfp_rocketchat.py',
         'sfp_spamhaus.py',
-        'sfp_tron.py',
-        'sfp_unwiredlabs.py',
-        'sfp_wificafespots.py',
-        'sfp_wifimapio.py',
     ]
 
     count = 0

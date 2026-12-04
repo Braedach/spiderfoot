@@ -18,6 +18,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_fullhunt(SpiderFootAsyncPlugin):
@@ -63,6 +64,11 @@ class sfp_fullhunt(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the authentication status endpoint (no credits used)."""
+        return http_check(self, "https://fullhunt.io/api/v1/auth/status", headers={"X-API-KEY": opt(self, "api_key")},
+                          service="FullHunt")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [

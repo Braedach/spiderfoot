@@ -18,6 +18,7 @@ import time
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_builtwith(SpiderFootAsyncPlugin):
@@ -81,6 +82,16 @@ class sfp_builtwith(SpiderFootAsyncPlugin):
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the usage endpoint (no lookup credits used)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            errors = body.get("Errors") if isinstance(body, dict) else None
+            return classify("BuiltWith", "; ".join(str(e.get("Message", e)) if isinstance(e, dict) else str(e) for e in errors)) if errors else None
+        return http_check(self, f"https://api.builtwith.com/usagev2/api.json?KEY={quote(opt(self, 'api_key'), safe='')}",
+                          service="BuiltWith", judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["DOMAIN_NAME"]

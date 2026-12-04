@@ -3,6 +3,55 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (next release candidate): retired services removed or moved
+
+- **Etherscan and Arbitrum moved to Etherscan API V2.** Etherscan retired its old API (and the separate Arbiscan API) in 2025; both modules, and the Etherscan part of Advanced Blockchain Analytics, were asking an address that now only answers "deprecated". They use `api.etherscan.io/v2` with the chain's ID (1 for Ethereum, 42161 for Arbitrum One). One Etherscan key works for both: an Arbiscan key no longer does, so the Arbitrum module's key must be an Etherscan key.
+- **Bing removed.** Microsoft retired the Bing Search APIs in August 2025. `sfp_bingsearch` and `sfp_bingsharedip` are removed, and Social Profiles searches with Google only (Bing was its default, so it found nothing unless switched to Google); its `method`, `count` and `bing_api_key` options are gone. The Bing search helpers in the core library are removed.
+- **`sfp_criminalip` removed.** It was built from another service's template and called addresses Criminal IP does not have, so it never found anything. Shodan, Censys, GreyNoise, ONYPHE and others in the same profiles cover the same ground.
+- 265 modules remain. A saved key for a removed module stays in the database unused.
+
+## Unreleased (next release candidate): every API key can be tested
+
+- **Test key works for every module that takes a key** (101 more modules; it was 7). Where the service has an account or status endpoint, the test uses it and costs nothing; otherwise it makes one lookup of a fixed, harmless value (8.8.8.8, example.com) and says it used one request of the quota. Modules with several keys (AbstractAPI, bug bounty platforms, blockchain explorers, Social Profiles) test each key that is entered and show every result.
+- Services that report a bad key inside a normal answer (APILayer's ipstack/ipapi/numverify/AviationStack, Etherscan-type explorers, abuse.ch, Google Maps, WhatCMS, Whoxy and others) are read properly, so a refused key or a used-up quota is no longer shown as "accepted".
+- Two modules cannot be tested and say why: Telegram (its ID and hash are only checked when an account signs in) and TikTok (the module does not use its keys).
+- `sfp_archiveorg` no longer counts as a module that needs a key: its "password pages" switch was mistaken for a password.
+
+## Unreleased (next release candidate): modules that did nothing or invented results are removed
+
+- **Removed three modules that invented results.** `sfp_wechat`, `sfp_douyin` and `sfp_xiaohongshu` never contacted their service: given a list of accounts, they reported made-up messages and videos ("Test message 1 from ...") as findings. A scan with those options set showed fiction as intelligence.
+- **Removed fifteen modules that did nothing.** `sfp_bnb`, `sfp_tron`, `sfp_instagram`, `sfp_mastodon`, `sfp_matrix`, `sfp_mattermost`, `sfp_reddit`, `sfp_rocketchat`, `sfp_whatsapp`, `sfp_unwiredlabs`, `sfp_openwifimap`, `sfp_rubika`, `sfp_soroush`, `sfp_wificafespots` and `sfp_wifimapio` made no request and produced nothing, yet most asked for an API key and were counted on the Modules page as "needs a key".
+- **`sfp_ethereum` works again.** The original module found Ethereum addresses in web pages; a later rewrite turned it into a stub that asked for an API key and found nothing, so `sfp_etherscan` never had an address to look up. The extractor is restored (no key needed): each address is reported once per scan, transaction hashes and the zero address are ignored.
+- 268 modules remain. A saved key for a removed module stays in the database unused; nothing else changes.
+
+## Unreleased (next release candidate): quieter worker and AI logs, warnings in the scan log
+
+- **"Cannot publish: event bus not running" is gone.** A Celery worker registers an in-process event bus but never connects it (nothing in the worker listens), and the scan's start and finish events were sent there anyway, logging a warning twice per scan. They are now sent only to a connected bus.
+- **No more "Unverified HTTPS request" warnings.** Modules fetch target sites with certificate checks off on purpose (a site with a bad certificate must still be read; the certificate problem is reported separately), and urllib3 warned on every such request: about 3,500 lines in one web app scan.
+- **Warnings reach the scan's log.** Modules now have `self.warning()`, kept in the scan's log as WARNING (the Log tab already shows it). Errors from the shared network helpers (`fetch_url`, the DNS lookups, storing an event, a module's `finish()`) now carry the scan ID, so they appear in the scan's log rather than only in the worker's.
+- **sf-agents runs as the image user (1000:1000)** like sf-api and the workers. As root with all capabilities dropped it could not read the model cache files the other services write, and logged "Ignoring corrupted tree cache file ... Permission denied" on start. Takes effect when the stack is redeployed.
+- **The local embedding model gets an explicit thread count** (`SF_EMBEDDING_THREADS`, else the CPUs the container may use, at most 4). Left unset, onnxruntime pinned threads to CPUs the container does not have and logged "pthread_setaffinity_np failed".
+
+## Unreleased (next release candidate): two-factor authentication
+
+- **Two-factor sign-in (TOTP).** On the new **Account** page a user turns on a second step at sign-in: scan the QR code with any authenticator app (Aegis, Google or Microsoft Authenticator, 1Password, Bitwarden ...), confirm with a code, and save the ten one-time recovery codes shown once. Sign-in then asks for the six-digit code after the password; a recovery code works in its place, once.
+- The secret is stored encrypted (derived from `SF_JWT_SECRET_KEY`, as the AI provider keys are); recovery codes only as hashes. A code is never accepted twice, one 30-second step of phone clock drift is allowed, and wrong codes count towards the account lockout (5, then 30 minutes), so restarting the sign-in gives no extra guesses. The second step expires after 5 minutes.
+- Turning it off, or making new recovery codes, needs the password and a current code. An administrator can reset it on the **Users** page for someone who lost both phone and codes.
+- Local accounts only: LDAP and single sign-on use the provider's own second factor; access tokens for the REST API are not affected.
+- New dependency `segno` 1.6.6 (pure Python, no dependencies) draws the QR code.
+
+## Unreleased (next release candidate): roles enforced, secrets never returned
+
+- **Roles are enforced.** `SF_RBAC_ENFORCE` defaulted to true in the auth settings but to false where permissions are checked, so a stack that never set it (the shipped stack files did not) checked no permission at all: any signed-in user, a viewer included, could create users, change every setting and read every key. Roles are now enforced unless `SF_RBAC_ENFORCE=false`.
+- **The configuration routes need a role.** Reading the configuration needs `config:read` (analyst and above); changing it, the Settings export, the platform API keys and stored credentials need `config:write` (administrators). Testing a module key and switching modules on or off need `config:write`.
+- **No API response contains a saved secret.** `GET /api/config`, the Settings export, `/api/config/diff`, `/api/config/sources`, `/api/config/environment`, `/api/module-config/{name}` and `/api/data/modules` returned module API keys, the database password and the AI provider key in plain text. Each secret is now shown as `********`; a save, import or key test that sends `********` back keeps the saved value. The Modules page and Settings show a saved key as "Saved (hidden)".
+- A test calls every GET route of the API (about 480) with a canary planted in every kind of secret and fails if any response contains it.
+
+## Unreleased (rc.67)
+
+- sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.
+- Internal scans: the scan's own range (for example `10.20.30.0/24`) never reached nmap, so an internal scan stopped at 2 events (rc.61 to rc.66). The scope gate in front of invasive modules asks `SpiderFootTarget.matches()`, which knew an address inside a netblock target but not the target's own range. A range inside a netblock target now matches; a wider or different range still does not. nmap then scans the range and reports each live host as an IP address for the other modules.
+
 ## Unreleased (rc.66)
 
 - DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.

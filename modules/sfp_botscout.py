@@ -19,6 +19,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 
 
 class sfp_botscout(SpiderFootAsyncPlugin):
@@ -69,6 +70,16 @@ class sfp_botscout(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one address check (uses one query of the daily quota)."""
+        from urllib.parse import quote, urlencode
+
+        def judge(body):
+            text = body if isinstance(body, str) else ""
+            return classify("BotScout", text.strip()[:160]) if text.strip().startswith("!") else None
+        return http_check(self, f"https://botscout.com/test/?ip=127.0.0.1&key={quote(opt(self, 'api_key'), safe='')}",
+                          service="BotScout", spends_quota=True, judge=judge)
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['IP_ADDRESS', 'EMAILADDR']

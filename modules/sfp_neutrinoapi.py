@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 
 
 class sfp_neutrinoapi(SpiderFootAsyncPlugin):
@@ -78,6 +79,17 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses one request of the daily quota)."""
+        from urllib.parse import quote, urlencode
+
+        if not opt(self, "user_id"):
+            return no_key("NeutrinoAPI needs the user ID as well as the key.")
+        return http_check(self, "https://neutrinoapi.com/ip-info", method="POST", data=urlencode({"output-format": "json",
+                          "ip": "8.8.8.8", "user-id": opt(self, "user_id"), "api-key": opt(self, "api_key")}),
+                          headers={"Content-Type": "application/x-www-form-urlencoded"}, service="NeutrinoAPI", spends_quota=True,
+                          limited_codes=("402", "429"))
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['IP_ADDRESS', 'IPV6_ADDRESS', 'PHONE_NUMBER']

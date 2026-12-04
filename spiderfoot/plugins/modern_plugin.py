@@ -303,7 +303,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 return result
 
         except Exception as e:
-            self.log.error("fetch_url error: %s", e)
+            self.error(f"fetch_url error: {e}")
             self._record_http_metric(method, 0, t0)
 
         return None
@@ -318,7 +318,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 return self.sf.resolveHost(hostname) or []
 
         except Exception as e:
-            self.log.error("resolve_host error: %s", e)
+            self.error(f"resolve_host error: {e}")
 
         return []
 
@@ -332,7 +332,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 return self.sf.resolveHost6(hostname) or []
 
         except Exception as e:
-            self.log.error("resolve_host6 error: %s", e)
+            self.error(f"resolve_host6 error: {e}")
 
         return []
 
@@ -346,7 +346,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 return self.sf.resolveIP(ip_address) or []
 
         except Exception as e:
-            self.log.error("reverse_resolve error: %s", e)
+            self.error(f"reverse_resolve error: {e}")
 
         return []
 
@@ -400,7 +400,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
 
             # Legacy: scan engine handles storage
         except Exception as e:
-            self.log.error("store_event error: %s", e)
+            self.error(f"store_event error: {e}")
 
     def publish_event(self, topic: str, data: Any) -> None:
         """Publish an event to the event bus."""
@@ -532,7 +532,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 try:
                     self.finish()
                 except Exception as e:
-                    self.log.error("Module %s finish() failed: %s", self.__name__, e)
+                    self.error(f"Module {self.__name__} finish() failed: {e}")
                 self.incomingEventQueue.task_done()
                 continue
 

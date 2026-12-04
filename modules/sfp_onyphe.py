@@ -21,6 +21,7 @@ from datetime import datetime
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.key_check import KeyCheck, http_check, opt
 
 
 class sfp_onyphe(SpiderFootAsyncPlugin):
@@ -86,6 +87,11 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     # What events is this module interested in for input
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: the user endpoint (no query credits used)."""
+        return http_check(self, "https://www.onyphe.io/api/v2/user", headers={"Content-Type": "application/json",
+                          "Authorization": f"apikey {opt(self, 'api_key')}"}, service="ONYPHE")
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ["IP_ADDRESS", "IPV6_ADDRESS"]
