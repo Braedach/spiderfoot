@@ -5,6 +5,8 @@ about modules: which to run, which may touch the target, how to weigh their resu
 separate classifications that overlap and drift apart. This page lists every one of them (section 1), what is wrong
 (section 2), the single classification we are moving to (section 3) and the plan (section 5).
 
+What a blasted mess this is.  
+
 Status: **sections 1 and 2 describe the code on 4 December 2026. Sections 3 to 5 are a plan, not built yet.**
 
 ## Summary
