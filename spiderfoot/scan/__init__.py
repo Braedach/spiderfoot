@@ -138,7 +138,6 @@ from .scan_scheduler import (
 from .scan_service_facade import ScanService, ScanServiceError
 
 # Scan templates
-from .scan_templates import ScanTemplate, TemplateCategory, TemplateRegistry
 
 # Scan workflow
 from .scan_workflow import (
@@ -258,10 +257,6 @@ __all__ = [
     # Scan service facade
     "ScanService",
     "ScanServiceError",
-    # Scan templates
-    "ScanTemplate",
-    "TemplateCategory",
-    "TemplateRegistry",
     # Scan workflow
     "CheckpointStep",
     "ConditionalStep",

@@ -57,16 +57,16 @@ Also: `targetType` (1 module) and `title` (1) are leftovers. Two modules (`sfp_d
 | 11 | Active modules (`scan/scope_policy.py`) | 31 | contacts the target; must include every invasive module (tested) | every scan | 0 |
 | 12 | Identity modules (`scan/scope_policy.py`) | 4 | send a person's identifiers to many sites | every scan | 0 |
 | 13 | Scan profiles (`scan/scan_profile.py`) | 18 profiles, 141 names | use cases + flags + categories, plus include and exclude lists (11 profiles list modules by name) | every scan | 0 |
-| 14 | AI scan planner catalogue (`ai/scan_config.py`) | 32 | its own categories, passive yes or no, target types, speed, three 0-100 "value" scores, needs a key | New Scan, AI recommendation | 3 |
+| 14 | AI scan planner catalogue (`ai/scan_config.py`) | 32 (29 after step 2 removed the 3 that do not exist) | its own categories, passive yes or no, target types, speed, three 0-100 "value" scores, needs a key | New Scan, AI recommendation | 3 |
 | 15 | Record modules (`agents/report_digest.py`) | 13 | results that are records about the person searched | AI report | 0 |
 | 16 | Hit scoring (`agents/hit_scoring.py`) | 5 + 1 + 3 | identifier checks, phone checks, record modules (confidence of a match) | AI report | 0 |
-| 17 | "Problematic modules" (`helpers.py`) | 14 | modules patched for the tests each time `helpers` is imported, in production too | always | 1 |
+| 17 | **Deleted in step 2.** "Problematic modules" (`helpers.py`) | 14 | modules patched for the tests each time `helpers` is imported, in production too | always | 1 |
 | 18 | Distributed scan groups (`scan/distributed.py`) | 34 | dns, web, osint, email, vuln, social | API route only; no page uses it | 10 |
 | 19 | Concurrency categories (`scan/concurrency.py`) | 23 | passive_dns, active_scan, osint, threat_intel, identity | loaded by the service registry | 5 |
 | 20 | Plugin marketplace (`plugins/marketplace.py`) | 10 | marketplace entries | API route only; no page uses it | 5 |
-| 21 | Scan templates (`scan/scan_templates.py`) | 20 | template categories | never used | 2 |
-| 22 | Research planning and risk scoring (`research/`) | 8 + 8 | objectives; entity to module | never used | 5 + 5 |
-| 23 | Stealth profiles (`recon/stealth_scan_engine.py`) | 12 | per-module stealth settings | never used | 1 |
+| 21 | **Deleted in step 2.** Scan templates (`scan/scan_templates.py`) | 20 | template categories | never used | 2 |
+| 22 | **Deleted in step 2.** Research planning and risk scoring (`research/`) | 8 + 8 | objectives; entity to module | never used | 5 + 5 |
+| 23 | **Deleted in step 2.** Stealth profiles (`recon/stealth_scan_engine.py`) | 12 | per-module stealth settings | never used | 1 |
 | 24 | Module dependencies (`plugins/module_deps.py`) | 3 | load order | exported only | 2 |
 
 ### 1.4 Related: classifications of findings, not modules

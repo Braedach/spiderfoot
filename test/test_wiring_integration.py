@@ -47,13 +47,6 @@ import pytest
     ("spiderfoot.ops", "DeadLetterQueue"),
     ("spiderfoot.ops", "SLOTracker"),
     ("spiderfoot.ops", "AlertManager"),
-    # research
-    ("spiderfoot.research", "GraphRiskScorer"),
-    ("spiderfoot.research", "AutonomousScanPlanner"),
-    ("spiderfoot.research", "FederatedScanCoordinator"),
-    ("spiderfoot.research", "PassiveMonitor"),
-    ("spiderfoot.research", "FalsePositiveReducer"),
-    ("spiderfoot.research", "NaturalLanguageParser"),
     # ai
     ("spiderfoot.ai", "SeverityLevel"),
     ("spiderfoot.ai", "RiskAssessmentOutput"),
@@ -115,7 +108,6 @@ def test_symbol_importable(module: str, symbol: str) -> None:
     ("spiderfoot.observability", "get_tracer"),
     ("spiderfoot.ops", "ScanBenchmark"),
     ("spiderfoot.ops", "ModuleWatcher"),
-    ("spiderfoot.research", "GraphRiskScorer"),
     ("spiderfoot.ai", "SeverityLevel"),
     ("spiderfoot.eventbus", "ResilientEventBus"),
     ("spiderfoot.recon", "FingerprintEvasionEngine"),

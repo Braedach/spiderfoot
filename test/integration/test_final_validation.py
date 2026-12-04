@@ -1,9 +1,9 @@
 """Final validation suite — cross-module integration tests for Cycles 89-98.
 
 Tests interactions between the new infrastructure components:
-event_taxonomy + event_store, scan_templates + scan_workflow,
+event_taxonomy + event_store, scan_workflow,
 result_cache + event_store, alert_rules + event_store,
-module_versioning + scan_templates, and full pipeline compositions.
+module_versioning, and full pipeline compositions.
 """
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import time
 import pytest
 
 from spiderfoot.events.event_taxonomy import EventCategory, RiskLevel, EventTaxonomy
-from spiderfoot.scan.scan_templates import TemplateCategory, ScanTemplate, TemplateRegistry
 from spiderfoot.result_cache import ResultCache, ScanResultCache, EvictionPolicy
 from spiderfoot.plugins.module_api_client import ModuleApiClient, RateLimiter, RequestConfig
 from spiderfoot.notifications.alerts import (
@@ -65,41 +64,6 @@ class TestTaxonomyWithEventStore:
         critical_events = store.query(EventQuery(min_priority=EventPriority.CRITICAL))
         assert len(critical_events) == 1
         assert critical_events[0].event_type == "VULNERABILITY_CVE_CRITICAL"
-
-
-class TestTemplatesWithWorkflow:
-    """Convert scan templates into executable workflows."""
-
-    def test_template_to_workflow(self):
-        registry = TemplateRegistry()
-        template = registry.get("passive_recon")
-        assert template is not None
-
-        # Build workflow from template modules
-        wf = ScanWorkflow(template.name, template.description)
-        par = ParallelStep("modules")
-        for mod in list(template.modules)[:3]:
-            par.add_step(ModuleStep(mod, mod))
-        wf.add_step(par)
-
-        result = wf.execute()
-        assert result.status == StepStatus.COMPLETED
-        assert len(wf.steps) == 1  # the parallel step
-
-    def test_template_chain_to_sequence(self):
-        reg = TemplateRegistry()
-        recon = reg.get("passive_recon")
-        vuln = reg.get("vulnerability_scan")
-        assert recon and vuln
-
-        wf = ScanWorkflow("chained_scan")
-        seq = SequenceStep("phases")
-        seq.add_step(ModuleStep("phase1_recon", list(recon.modules)[0]))
-        seq.add_step(ModuleStep("phase2_vuln", list(vuln.modules)[0]))
-        wf.add_step(seq)
-
-        result = wf.execute()
-        assert result.status == StepStatus.COMPLETED
 
 
 class TestCacheWithEventStore:
@@ -170,24 +134,8 @@ class TestAlertRulesWithEventStore:
         assert len(alerts) == 0
 
 
-class TestVersioningWithTemplates:
-    """Module versioning validates template module compatibility."""
-
-    def test_template_modules_versioned(self):
-        reg = ModuleVersionRegistry()
-        template = TemplateRegistry().get("passive_recon")
-        assert template is not None
-
-        # Register all template modules with versions
-        for mod in template.modules:
-            reg.register(mod, "1.0.0")
-
-        assert len(reg.list_modules()) == len(template.modules)
-
-        # Bump one module
-        info = reg.get(list(template.modules)[0])
-        info.bump(VersionBump.MINOR, "New feature")
-        assert str(info.current_version) == "1.1.0"
+class TestModuleVersioning:
+    """Module versioning checks dependency compatibility."""
 
     def test_dependency_check_across_modules(self):
         reg = ModuleVersionRegistry()
@@ -249,22 +197,21 @@ class TestWorkflowWithAlerts:
 
 
 class TestFullPipeline:
-    """End-to-end: template → workflow → store → cache → alert."""
+    """End-to-end: modules → workflow → store → cache → alert."""
 
     def test_end_to_end(self):
-        # 1. Pick a template
-        template = TemplateRegistry().get("passive_recon")
-        assert template is not None
+        # 1. Pick modules
+        modules = ["sfp_dnsresolve", "sfp_whois", "sfp_crt"]
 
         # 2. Version the modules
         ver_reg = ModuleVersionRegistry()
-        for mod in list(template.modules)[:3]:
+        for mod in modules:
             ver_reg.register(mod, "1.0.0")
 
-        # 3. Build workflow from template
-        wf = ScanWorkflow(template.name)
+        # 3. Build the workflow
+        wf = ScanWorkflow("passive recon")
         par = ParallelStep("modules")
-        for mod in list(template.modules)[:3]:
+        for mod in modules:
             par.add_step(ModuleStep(mod, mod))
         wf.add_step(par)
 
@@ -274,7 +221,7 @@ class TestFullPipeline:
 
         # 5. Store results in event store
         store = EventStore()
-        for i, mod in enumerate(list(template.modules)[:3]):
+        for i, mod in enumerate(modules):
             store.store(StoredEvent(
                 event_id=f"e{i}", scan_id="scan_001",
                 event_type="IP_ADDRESS", module=mod,

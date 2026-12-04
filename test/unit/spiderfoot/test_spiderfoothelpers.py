@@ -90,7 +90,7 @@ class TestSpiderFootHelpers(TestModuleBase):
             modules = SpiderFootHelpers.loadModulesAsDict(tmpdir)
             self.assertIn('sfp_test', modules)
             self.assertEqual(modules['sfp_test']['name'], 'Test Module')
-            self.assertTrue(modules['sfp_test'].get('modern', False))
+            self.assertNotIn('modern', modules['sfp_test'])
 
     def test_loadCorrelationRulesRaw_invalid_ignore_files_type(self):
         with self.assertRaises(TypeError):
