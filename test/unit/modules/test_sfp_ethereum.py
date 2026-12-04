@@ -1,56 +1,43 @@
+"""sfp_ethereum: finds Ethereum addresses in web page content (restored extractor)."""
 from __future__ import annotations
 
-"""Tests for sfp_ethereum module."""
-
-import unittest
-from test.unit.utils.test_module_base import TestModuleBase
 from modules.sfp_ethereum import sfp_ethereum
+from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib import SpiderFoot
+from test.unit.utils.test_module_base import TestModuleBase
+
+ADDR = "0x52908400098527886E0F7030069857D2E4169EE7"
+TX_HASH = "0x" + "ab" * 32
 
 
 class TestSfpEthereum(TestModuleBase):
-    def setUp(self):
-        self.valid_opts = {"api_key": "key", "addresses": "0x123", "max_transactions": 10, "output_format": "summary"}
-        self.plugin = sfp_ethereum()
-        self.plugin.setup(None, self.valid_opts)
 
-    def test_meta(self):
-        self.assertIn('name', self.plugin.meta)
-        self.assertIsInstance(self.plugin.meta['categories'], list)
+    def _module(self):
+        m = sfp_ethereum()
+        m.__name__ = "sfp_ethereum"
+        m.setup(SpiderFoot(self.default_options), {})
+        self.found = []
+        m.notifyListeners = lambda evt: self.found.append(evt)
+        return m
 
-    def test_opts(self):
-        for opt in [
-            'api_key', 'addresses', 'max_transactions',
-            'start_block', 'end_block', 'min_value', 'event_types', 'output_format']:
-            self.assertIn(opt, self.plugin.opts)
+    def _page(self, text):
+        root = SpiderFootEvent("ROOT", "example.com", "", "")
+        return SpiderFootEvent("TARGET_WEB_CONTENT", text, "sfp_spider", root)
 
-    def test_opts_defaults(self):
-        plugin = sfp_ethereum()
-        plugin.setup(None, {"api_key": "key", "addresses": "0x123", "max_transactions": 10, "output_format": "summary"})
-        self.assertEqual(plugin.opts['start_block'], 0)
-        self.assertEqual(plugin.opts['end_block'], 0)
-        self.assertEqual(plugin.opts['min_value'], 0.0)
-        self.assertEqual(plugin.opts['event_types'], 'transfer,contract')
-        self.assertEqual(plugin.opts['output_format'], 'summary')
+    def test_watches_web_content_and_needs_no_key(self):
+        m = self._module()
+        assert m.watchedEvents() == ["TARGET_WEB_CONTENT"]
+        assert m.producedEvents() == ["ETHEREUM_ADDRESS"]
+        assert not any("key" in o for o in m.opts)
 
-    def test_produced_events(self):
-        self.assertIn('ETHEREUM_ADDRESS', self.plugin.producedEvents())
-        self.assertIn('ETHEREUM_TX', self.plugin.producedEvents())
+    def test_finds_addresses_once_per_scan(self):
+        m = self._module()
+        m.handleEvent(self._page(f"Donate: {ADDR}<br>or {ADDR.lower()} (same address)"))
+        m.handleEvent(self._page(f'<a href="https://etherscan.io/address/{ADDR}">'))
+        assert [e.data for e in self.found] == [ADDR]
+        assert self.found[0].eventType == "ETHEREUM_ADDRESS"
 
-    def test_option_validation(self):
-        p = self.plugin.__class__()
-        p.setup(None, {"api_key": "", "addresses": "0x123", "max_transactions": 10, "output_format": "summary"})
-        self.assertTrue(p.errorState)
-        p = self.plugin.__class__()
-        p.setup(None, {"api_key": "key", "addresses": "", "max_transactions": 10, "output_format": "summary"})
-        self.assertTrue(p.errorState)
-        p = self.plugin.__class__()
-        p.setup(None, {"api_key": "key", "addresses": "0x123", "max_transactions": 0, "output_format": "summary"})
-        self.assertTrue(p.errorState)
-        p = self.plugin.__class__()
-        p.setup(None, {"api_key": "key", "addresses": "0x123", "max_transactions": 10, "output_format": "invalid"})
-        self.assertTrue(p.errorState)
-
-    def test_handle_event_stub(self):
-        from spiderfoot import SpiderFootEvent
-        event = SpiderFootEvent('ROOT', 'test', 'test', None)
-        self.assertIsNone(self.plugin.handleEvent(event))
+    def test_ignores_hashes_and_the_zero_address(self):
+        m = self._module()
+        m.handleEvent(self._page(f"tx {TX_HASH} burn 0x{'0' * 40} id=0x{'1' * 41}"))
+        assert self.found == []

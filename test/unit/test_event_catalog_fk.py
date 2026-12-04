@@ -78,15 +78,17 @@ class TestModuleEventsFKSatisfied(unittest.TestCase):
         cls.modules = sf.opts.get("__modules__", {})
 
     def test_modules_loaded(self):
-        """Sanity: at least 280 modules should load.
+        """Sanity: at least 260 modules should load.
 
         Was 300 pre-cleanup (2026-11); lowered after removing 11 dead/
         superseded modules (7 tool wrappers the active-scanner Dockerfile's
         own comments already documented as replaced, 3 explicitly
         "no longer needed" stub modules, 1 storage backend superseded by
-        Vector.dev) - see that PR's description for the full list.
+        Vector.dev) - see that PR's description for the full list. Lowered
+        again (2026-12) after removing 15 modules that did nothing and 3 that
+        invented results (268 remain).
         """
-        self.assertGreaterEqual(len(self.modules), 280,
+        self.assertGreaterEqual(len(self.modules), 260,
                                 f"Only {len(self.modules)} modules loaded")
 
     def test_all_produced_events_in_catalog(self):

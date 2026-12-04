@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (next release candidate): modules that did nothing or invented results are removed
+
+- **Removed three modules that invented results.** `sfp_wechat`, `sfp_douyin` and `sfp_xiaohongshu` never contacted their service: given a list of accounts, they reported made-up messages and videos ("Test message 1 from ...") as findings. A scan with those options set showed fiction as intelligence.
+- **Removed fifteen modules that did nothing.** `sfp_bnb`, `sfp_tron`, `sfp_instagram`, `sfp_mastodon`, `sfp_matrix`, `sfp_mattermost`, `sfp_reddit`, `sfp_rocketchat`, `sfp_whatsapp`, `sfp_unwiredlabs`, `sfp_openwifimap`, `sfp_rubika`, `sfp_soroush`, `sfp_wificafespots` and `sfp_wifimapio` made no request and produced nothing, yet most asked for an API key and were counted on the Modules page as "needs a key".
+- **`sfp_ethereum` works again.** The original module found Ethereum addresses in web pages; a later rewrite turned it into a stub that asked for an API key and found nothing, so `sfp_etherscan` never had an address to look up. The extractor is restored (no key needed): each address is reported once per scan, transaction hashes and the zero address are ignored.
+- 268 modules remain. A saved key for a removed module stays in the database unused; nothing else changes.
+
 ## Unreleased (rc.67)
 
 - sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.
