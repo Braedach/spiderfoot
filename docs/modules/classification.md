@@ -196,7 +196,25 @@ Worked out from today's metadata, then reviewed by reading each module's code (w
 option(s) holding the key, checked against each module's options. About 55 modules need a human decision. The active
 modules list (11) is the check: every module on it must come out with `contacts` including `target`.
 
-## 5. The plan
+## 5. Proposed Solution
+
+So the classification becomes a module type, roughly:
+
+| Field | Values |
+|---|---|
+| category | one of the 11 |
+| contacts | none, target, third party (one or more) |
+| reach | public, internal, any |
+| invasive | yes or no |
+| key | none, optional or required, plus the option holding it |
+| tool | program name or none |
+| speed | fast, normal, slow |
+| network | direct, tor |
+| reliability | normal, unreliable |
+| service | name, website, cost (when contacts includes third party) |
+| results | what kind of results, for the AI report: records about the person, identifier checks, or general |
+
+## 6. The plan
 
 Each step is its own pull request, tested, and checked against the reference scans (event counts per module before
 and after). Nothing changes what a scan does until step 4.
@@ -216,7 +234,7 @@ in the next, step 6 after that.
 
 No stopgap for the internal-scan leak goes into 6.2.0 (section 6).
 
-## 6. Decisions
+## 7. Decisions
 
 Decided by the owner on 4 December 2026:
 
@@ -231,7 +249,7 @@ Decided by the owner on 4 December 2026:
    (step 5) handles it. The 6.2.0 AI report already treats an internal scan as an internal network assessment and
    calls outside services' answers about private addresses noise.
 
-## 7. Declaring a new module
+## 8. Declaring a new module
 
 Fill in the module's `module_type` (a `ModuleType` from `spiderfoot/module_type.py`; until step 3 is done, also `meta` as today). Every field in section 3 is required,
 except `service` when the module contacts no third party and `tool` when it runs no program. The tests tell you what is
