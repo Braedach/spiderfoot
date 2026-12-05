@@ -224,8 +224,28 @@ class SpiderFootWorkspace:
             self.log.error("Failed to save workspace: %s", e)
             raise
 
+    @staticmethod
+    def _target_key(value) -> str:
+        """The form two target values are compared in: no surrounding space or quote marks, case ignored.
+
+        A name or username scan stores its target with the quote marks it was typed with ("Pat Example"), while the
+        same target added to a workspace has none; both are one target.
+        """
+        v = str(value or '').strip()
+        if len(v) >= 2 and v[0] == '"' and v[-1] == '"':
+            v = v[1:-1].strip()
+        return v.casefold()
+
+    def find_target(self, value) -> dict | None:
+        """The workspace's target that is the same as ``value`` (see ``_target_key``), or None."""
+        key = self._target_key(value)
+        return next((t for t in self.targets if self._target_key(t.get('value')) == key), None)
+
     def add_target(self, target: str, target_type: str = None, metadata: dict = None) -> str:
         """Add target to workspace.
+
+        A target the workspace already has (the same value, ignoring quote marks and case) is not added again: its
+        existing ID is returned.
 
         Args:
             target: Target value (domain, IP, etc.)
@@ -235,6 +255,10 @@ class SpiderFootWorkspace:
         Returns:
             Target ID
         """
+        existing = self.find_target(target)
+        if existing:
+            return existing['target_id']
+
         if not target_type:
             target_type = SpiderFootHelpers.targetTypeFromString(target)
 
@@ -328,19 +352,16 @@ class SpiderFootWorkspace:
             if not target_value:
                 raise ValueError(f"Scan {scan_id} has empty target value")
 
-            # Try to determine target type. A name or username target is stored without the quote marks that mark
-            # its type when it is typed, so a value with no type of its own is tried again in quotes.
+            # Try to determine target type. A name or username scan may store its target with or without the quote
+            # marks that mark its type when it is typed, so a value with no type of its own is tried again in quotes.
             target_type = SpiderFootHelpers.targetTypeFromString(target_value)
             if not target_type:
                 target_type = SpiderFootHelpers.targetTypeFromString(f'"{target_value.strip(chr(34))}"')
 
-            # Add target to workspace if not exists
-            target_id = None
-            existing_target = next((t for t in self.targets if t['value'] == target_value), None)
-            if not existing_target:
-                target_id = self.add_target(target_value, target_type, {'imported_with_scan': scan_id})
-            else:
-                target_id = existing_target['target_id']
+            # Add the target unless the workspace has it already. It is stored without quote marks, like a target
+            # typed into the workspace, so the two match.
+            target_id = self.add_target(target_value.strip('"').strip(), target_type,
+                                        {'imported_with_scan': scan_id})
 
             # Import scan
             import_metadata = metadata or {}
@@ -770,9 +791,7 @@ class SpiderFootWorkspace:
         try:
             # Merge targets (avoid duplicates)
             for target in other_workspace.targets:
-                existing = next((t for t in self.targets if t['value'] == target['value']), None)
-                if not existing:
-                    self.add_target(target['value'], target['type'], target.get('metadata', {}))
+                self.add_target(target['value'], target['type'], target.get('metadata', {}))   # skips duplicates
 
             # Merge scans
             for scan in other_workspace.scans:
@@ -893,13 +912,7 @@ class SpiderFootWorkspace:
                     )
 
                 # Add target + scan to workspace
-                existing_target = next(
-                    (t for t in self.targets if t['value'] == target), None
-                )
-                if not existing_target:
-                    target_id = self.add_target(target, target_type)
-                else:
-                    target_id = existing_target['target_id']
+                target_id = self.add_target(target, target_type)   # the existing ID when it is already here
 
                 self.add_scan(scan_id, target_id, {
                     'launched_via': 'multiscan',

@@ -171,6 +171,9 @@ async def add_target(workspace_id: SafeId, target_request: TargetRequest, api_ke
         valid_type = SpiderFootHelpers.targetTypeFromString(target_request.target)
         if not valid_type or valid_type != target_request.target_type:
             raise HTTPException(status_code=422, detail="Invalid target type")
+        existing = workspace.find_target(target_request.target)
+        if existing:
+            return {"target_id": existing["target_id"], "message": "Target already in workspace"}
         target_id = workspace.add_target(
             target_request.target,
             target_request.target_type,
@@ -432,7 +435,9 @@ async def clone_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> d
 @router.get("/workspaces/{workspace_id}/export")
 async def export_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> StreamingResponse:
     """
-    Export a workspace as a downloadable JSON file.
+    Export a workspace as a downloadable JSON file: its details, targets and scans, with each scan's results.
+
+    Importing the file on the same install links the scans again; the results are a record of what each scan found.
 
     Args:
         workspace_id (str): Workspace ID to export.
@@ -447,7 +452,9 @@ async def export_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> 
     try:
         config = get_app_config()
         ws = SpiderFootWorkspace(config.get_config(), workspace_id)
+        full = ws.export_data()
         export_data = {
+            "format": 2,                                    # 1 (6.2.0 and earlier): details and targets only
             "workspace_id": ws.workspace_id,
             "name": ws.name,
             "description": ws.description,
@@ -455,6 +462,8 @@ async def export_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> 
             "modified_time": ws.modified_time,
             "metadata": ws.metadata,
             "targets": ws.get_targets(),
+            "scans": full.get("scans", []),
+            "scan_results": full.get("scan_results", {}),
         }
         file_bytes = BytesIO(json.dumps(export_data, ensure_ascii=False, indent=2).encode("utf-8"))
         file_bytes.seek(0)
@@ -479,7 +488,11 @@ async def import_workspace(
     api_key: str = api_key_dep
 ) -> dict:
     """
-    Import a workspace from a JSON file upload.
+    Import a workspace from a JSON file upload (a workspace export).
+
+    Targets are added again. Each scan in the file that exists in this install's database is linked to the new
+    workspace; the others are listed in ``scans_missing`` (a scan's results cannot be imported). An export from 6.2.0
+    or earlier has no scans.
 
     Args:
         file (UploadFile): JSON file to import.
@@ -499,18 +512,30 @@ async def import_workspace(
         description = data.get("description", "")
         metadata = data.get("metadata", {})
         targets = data.get("targets", [])
+        scan_ids = [s.get("scan_id") for s in data.get("scans") or [] if isinstance(s, dict)]
+        if any(not isinstance(s, str) or not s or len(s) > 64 for s in scan_ids):
+            raise ValueError("invalid scan id in the file")
         new_workspace = SpiderFootWorkspace(config.get_config(), name=name)
         new_workspace.description = description
         new_workspace.metadata = dict(metadata)
         new_workspace.save_workspace()
         for t in targets:
             new_workspace.add_target(t['value'], t['type'], t.get('metadata', {}))
+        linked, missing = [], []
+        for scan_id in dict.fromkeys(scan_ids):            # in order, each once
+            try:
+                new_workspace.import_single_scan(scan_id)
+                linked.append(scan_id)
+            except LookupError:
+                missing.append(scan_id)
         return {
             "workspace_id": new_workspace.workspace_id,
             "name": new_workspace.name,
             "description": new_workspace.description,
             "created_time": new_workspace.created_time,
             "metadata": new_workspace.metadata,
+            "scans_linked": linked,
+            "scans_missing": missing,
             "message": "Workspace imported successfully"
         }
     except Exception as e:

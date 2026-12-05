@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): workspace targets and export
+
+- Version **6.2.1**: every build after the 6.2.0 release is 6.2.1 or later (`VERSION`, `frontend/package.json`, the
+  code's fallback).
+- **A name scan no longer adds its name to a workspace twice.** A name scan stores its target in quote marks
+  (`"Pat Example"`), and a workspace compared it with the unquoted target already there, so adding the scan added a
+  second copy. Targets are now matched ignoring quote marks and case, everywhere a workspace adds one (the API, adding
+  a scan, import, merge).
+- **A workspace export includes its scans.** The file held only the details and targets, so an import gave an empty
+  copy. It now carries each scan and its results (`"format": 2`), and an import links every scan that exists in that
+  install's database and lists the rest in `scans_missing`. Older export files still import.
+
 ## [6.2.0-bd.1] — 2026-12-06
 
 The first public release of this fork, built from the commit of `v6.2.0-bd.1-rc.2` after it was tested on a live stack.
