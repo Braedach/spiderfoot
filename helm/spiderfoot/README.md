@@ -1,5 +1,8 @@
 # SpiderFoot Helm Chart
 
+> **Inherited, not maintained.** This Helm chart came from the upstream project and is not built, tested or released by
+> this fork. The supported deployment is the Compose stack in [`deploy/`](../../deploy/README.md).
+
 Kubernetes deployment for SpiderFoot OSINT automation platform.
 
 ## Prerequisites

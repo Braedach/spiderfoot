@@ -11,9 +11,11 @@ flowchart TD
     D -.->|"sf-dns or the DNS server unreachable at scan start"| XF["scan stops and says why<br/>(no silent fallback)"]
     Q --> W{"does the module watch<br/>this event type?"}
     W -->|no| X1["not sent"]
-    W -->|yes| A{"does the module contact hosts?<br/>(active module)"}
+    W -->|yes| P{"private address or internal name,<br/>and the module asks an outside service?"}
+    P -->|yes| X3["withheld, counted in the scan log"]
+    P -->|no| A{"does the module contact hosts?<br/>(active module, from its module type)"}
     A -->|no: lookups, parsers| MQ
-    A -->|yes| G["scope guard (enforced by default)<br/>is this host the target's?<br/>public scan: never a private address,<br/>nor a name that resolves to one here"]
+    A -->|yes| G["scope guard (enforced by default)<br/>is this host the target's?<br/>external scan: never a private address,<br/>nor a name that resolves to one here"]
     G -->|"out of scope: refused"| X2["counted in the scan log"]
     G -->|in scope| MQ["module's own queue"]
     MQ --> R["module runs<br/>(shared worker pool)"]
@@ -39,7 +41,10 @@ flowchart LR
   are answered by this network's DNS, so internal scans and your own services (a local SearXNG) still work.
 - For a public target the scope guard refuses a name that resolves to a private address, and a name only this network
   knows (the public DNS has no address for it), whatever its address: private IPv4, ULA or a global IPv6 on your LAN.
-  A private address or range is an internal scan and keeps those names.
+  A scan the person marked **Internal** on New Scan keeps those names.
+- At scan start, the modules that do not fit the scope are left out: an internal scan drops modules that only ask public
+  services, an external scan drops internal-only ones. A list of modules picked by hand runs as picked.
+- A scan that would run an invasive module needs the authorisation statement; `sf-api` refuses it otherwise.
 - The server sits inside your network, so its probes of your own public address reach your router from the inside, not as
   the internet sees it (see [Internal and external testing](internal-network-plan.md)).
 - Network filtering (IDS/IPS, ad blockers, DNS filters) can hide results without an error; New Scan warns about it.
@@ -49,7 +54,7 @@ flowchart LR
 | New Scan tab | What runs |
 |---|---|
 | By Search Type, a search | the profile for that kind of target (`full-footprint`, `ip-address`, `email-address`, `phone-number`, `person-name`, `asn`) |
-| By Search Type, All Modules | every reliable module (error-prone and retired ones left out) |
+| By Search Type, All Modules | every module except unreliable ones |
 | By Profile | the profile's modules, thread limit and options; keyed modules join once their key is saved |
 | By Required Data | the modules producing the chosen data, plus those that feed them |
 | By Module | exactly the modules ticked |

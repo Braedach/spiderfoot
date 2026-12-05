@@ -7,13 +7,28 @@ A scan starts from one **target** and a set of modules chosen by a **profile**. 
 | Tab | What runs |
 |---|---|
 | **By Search Type** | you pick what kind of thing you are looking up; its profile runs (below) |
-| **By Search Type, All Modules** | every reliable module for that target (error-prone and retired ones left out) |
+| **By Search Type, All Modules** | every module for that target except unreliable ones |
 | **By Profile** | the profile you choose, with its modules, thread limit and options |
 | **By Required Data** | the modules that produce the kinds of data you tick, plus the modules that feed them |
 | **By Module** | exactly the modules you tick |
 
 Modules that need an API key are left out of a scan until their key is saved on the Modules page. The profiles that
 mention "join once their key is saved" pick them up automatically.
+
+Above the tabs, New Scan asks **where the target is**:
+
+- **External** (the default): a target on the internet. Names are resolved by the DNS server in Settings, encrypted, and
+  modules that only make sense inside a network are left out.
+- **Internal**: a target on your own network. The online check under the target box asks your network's DNS, and
+  modules that only ask public services (which know nothing about private addresses) are left out.
+
+New Scan lists the modules it left out for the scope. The choice is stored with the scan, shown in Scan Settings, and
+kept by a rerun or a clone, so a rerun cannot change the scope. Whatever the scope, **a private address or an internal
+name is never sent to an outside service**: those deliveries are withheld and counted in the scan log.
+
+**Authorisation.** When the modules about to run include an invasive one (port scanners, web vulnerability tests, SQL
+injection detection), New Scan shows an "I am authorised to test this target" box, on every tab. The scan does not
+start until it is ticked; the server checks this too, and a rerun asks again. The box clears when the target changes.
 
 ## Search types
 
@@ -26,19 +41,22 @@ mention "join once their key is saved" pick them up automatically.
 | Person name | `Pat Example` | Person Name Intelligence | a full name (or a username) |
 | ASN | `AS64496` | ASN Intelligence | an autonomous system number |
 
-**A private address or range** (for example `10.20.30.0/24`) is an *internal* scan: it uses your network's own DNS
-for local names, and nmap finds the live hosts in the range. [Internal and external testing](../design/internal-network-plan.md).
+**A private address or range** (for example `10.20.30.0/24`): choose **Internal**. nmap finds the live hosts in the
+range and the other tools follow on each one.
+[Internal and external testing](../design/internal-network-plan.md).
 
 ## Profiles
 
-"Time limit" is the profile's run limit in minutes (none: runs until done). Profiles marked **authorised** will not
-start until you confirm you are authorised to test the target, and a rerun asks again.
+"Time limit" is the profile's run limit in minutes (none: runs until done). Profiles marked **authorised** always ask
+for the authorisation statement; any other profile asks when it would run an invasive module (above). Profiles choose
+modules by what their module type says (passive, keyed, slow, Tor, invasive and so on), so a new module joins the right
+profiles without a list being edited.
 
 | Profile | What it does | Time limit |
 |---|---|---|
 | **Quick Reconnaissance** | Fast: modules that need no key and are not slow or invasive, plus one light crawl of the target's own site (at most 30 pages, 2 levels). That crawl is the only contact with the target. Can still take hours on a large domain, because account lookups are kept. | 30 |
-| **Passive Only** | No module that contacts the target. | none |
-| **Full Footprint** | Everything except Tor modules, including active ones. The Domain search. | none |
+| **Passive Only** | Only modules that make no contact with the target, and no external tools. | none |
+| **Full Footprint** | Every module except Tor and unreliable ones, active ones included; sqlmap and dalfox are left out. The Domain search. Asks for authorisation, because it runs invasive modules. | none |
 | **IP Address Intelligence** | Ownership, network, reputation, open ports and services, TLS and web fingerprints and known weaknesses for one address or a range you own. Neighbouring ranges are not followed. | 60 |
 | **Email Address Intelligence** | Validity, pattern, breach, leaked-credential and account lookups, and the usernames and profiles they lead to. | 20 |
 | **Phone Number Intelligence** | Carrier, region, country and infostealer-breach lookups. | 15 |
@@ -46,14 +64,14 @@ start until you confirm you are authorised to test the target, and a rerun asks 
 | **ASN Intelligence** | Who operates an autonomous system, what it announces, and whether its netblocks appear on reputation feeds. No contact with any address unless you allow it for that ASN, and then only up to a hard cap. | 30 |
 | **Social Media Discovery** | Social media profiles, usernames and public presence. | none |
 | **Dark Web Scan** | Mentions on Tor hidden services, through sf-tor (Settings > System > Tor). | none |
-| **Infrastructure Analysis** | DNS, ports, hosting, certificates and network mapping. | none |
-| **Investigation Mode** | All modules tagged for deep investigation of a specific entity. | none |
+| **Infrastructure Analysis** | The DNS and passive DNS modules. | none |
+| **Investigation Mode** | Every module except unreliable ones, Tor and invasive modules included. Asks for authorisation. | none |
 | **API-Powered Scan** | Only modules that need an API key. | none |
 | **External Tools Only** | Every external tool (nmap, nuclei, testssl.sh, whatweb, httpx, subfinder, naabu, katana, nikto and more). | 240 |
 | **Minimal Scan** | DNS resolution and basic web checks: a quick check that scanning works. | 10 |
 | **Web Application Test** (authorised) | Crawls one web application, finds its parameters and hidden paths, and tests them for cross-site scripting, SQL injection (detection only), known vulnerabilities, misconfigurations and weak TLS. | 240 |
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
-| **Vulnerability Assessment** (authorised) | Vulnerabilities, exposed services and security issues. | none |
+| **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
 ## Staying in scope
 

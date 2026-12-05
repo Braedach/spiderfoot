@@ -29,7 +29,14 @@ The online check under the target box looks the name up the same way.
 | Scope | Resolver | Why |
 |---|---|---|
 | External (default) | The server in Settings (`_dnsserver`), over **DNS over TLS** (port 853) | A gateway cannot rewrite TLS, so the answers are the public ones. If the server cannot be reached over TLS the scan stops and says why; it never falls back to plain DNS on its own. With the setting empty, every scan uses the network's own resolver, and the scan log says its answers may be rewritten. |
-| Internal | The network's own resolver | Only it knows the printer, the streaming box and the laptops, and private reverse lookups must not be sent to a public server. |
+| Internal | The network's own resolver for the names only it knows | Only it knows the printer, the streaming box and the laptops, and private reverse lookups must not be sent to a public server. |
+
+In the stack, both scopes resolve through **sf-dns**, whose policy is the same for every scan ([DNS](dns.md)): the
+server in Settings first, encrypted, and this network's DNS for stack names, private reverse lookups and names the
+internet does not know. What the scope changes is what the guard allows: an internal scan keeps the names and private
+addresses that an external scan refuses. One consequence: a name that has both a public and an internal answer
+(split-horizon DNS) resolves to its public answer, in an internal scan too. The online check on New Scan asks this
+network's DNS for an internal scan. The table above is also what a scan run outside the stack does.
 
 - Modules that need their own resolver start from `dns_override.scan_resolver()`, never a bare
   `dns.resolver.Resolver()` (which reads resolv.conf) or `nameservers = [_dnsserver]` (plain DNS).

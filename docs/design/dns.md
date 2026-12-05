@@ -18,7 +18,8 @@ Many home and small-office gateways intercept every plain DNS query on port 53 a
 
 With the DNS server setting empty, sf-dns forwards everything to this network's DNS, which is the behaviour before rc.63.
 
-A name only this network knows is **refused by the scope guard for a public target**, whatever its address: private IPv4, IPv6 ULA, or a global IPv6 address on your LAN. You do not list your internal names or ranges anywhere. Whether a name is internal is decided by what the internet says about it. An internal target (a private address or range) keeps those names.
+A name only this network knows is **refused by the scope guard for a public target**, whatever its address: private IPv4, IPv6 ULA, or a global IPv6 address on your LAN. You do not list your internal names or ranges anywhere. Whether a name is internal is decided by what the internet says about it. A scan marked **Internal** on New Scan keeps those names. A name with both a public and an internal answer
+(split-horizon DNS) gets its public answer, in an internal scan too.
 
 The setting is read from the database every 60 seconds, so changing it in Settings needs no restart. Each scan also checks at start that sf-dns answers and that the DNS server can be reached. If either fails, the scan stops and says why.
 

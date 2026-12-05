@@ -48,8 +48,8 @@ and has proven itself to be very competant, and is capable of push-back on devel
 | 3. Test build | workstation, then build host | on `main`, create an **annotated** tag `v6.2.0-bd.1-rc.N` (`git tag -a`) and push it, then run `publish.sh` on the build host in a **login shell**. Exact commands in "Cutting a build" below |
 | 4. Soak | test host | paste the stack file from the same tag into the deploy tool if its version changed, set `SPIDERFOOT_TAG`, **redeploy** the stack, then soak and test ("Deploying a build" below). The test host is the development host, or the production host while it is the only deployment in use |
 | 5. Fix forward | workstation | anything the soak shows goes back to step 1 and ships as the next candidate. Write the release notes for each candidate, with a **Breaking change** section when it needs one |
-| 6. Release | build host | tag the commit of the candidate that passed as `v6.1.0-bd.1`, push it, `./deploy/publish.sh v6.1.0-bd.1` |
-| 7. Deploy | production host | set `SPIDERFOOT_TAG=v6.1.0-bd.1` in the stack's environment and redeploy |
+| 6. Release | build host | tag the commit of the candidate that passed as `v6.2.0-bd.1`, push it, `./deploy/publish.sh v6.2.0-bd.1` |
+| 7. Deploy | production host | set `SPIDERFOOT_TAG=v6.2.0-bd.1` in the stack's environment and redeploy |
 
 Why merge before building: a candidate built from a branch tip is not the code that ends up on `main` once other
 work merges, so the thing that soaked is not the thing that is released. Building from `main` means the tag, the
@@ -58,7 +58,7 @@ live; the unit tests and the review are the gate for that, and `main` is never d
 
 ### Cutting a build, step by step
 
-Every command, in order. Replace `N` with the next free rc number (`git tag -l 'v6.1.0-bd.1-rc.*' | sort -V | tail -1`).
+Every command, in order. Replace `N` with the next free rc number (`git tag -l 'v6.2.0-bd.1-rc.*' | sort -V | tail -1`).
 
 **1. Workstation: tag the commit and push the tag.**
 

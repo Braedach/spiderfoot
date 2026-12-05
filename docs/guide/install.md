@@ -99,7 +99,8 @@ needs an AI provider: choose it on **AI Connections**.
 ## 9. Run a first scan
 
 **New Scan**, tab **By Search Type**: type a target you own or are authorised to test (your own domain or address),
-and press **Launch Scan**. The scan page shows progress; its **Log** tab shows anything a module could not check.
+leave **External** selected (choose **Internal** for an address or range on your own network), and press **Launch
+Scan**. If the scan would run an invasive module, tick the authorisation box first. The scan page shows progress; its **Log** tab shows anything a module could not check.
 What each search does: [Searches and profiles](searches-and-profiles.md).
 
 ## 10. Upgrade to a newer release
