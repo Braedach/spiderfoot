@@ -30,7 +30,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
-from spiderfoot.sflib.dns_override import is_private_address, is_private_network
+from spiderfoot.sflib.dns_override import INTERNAL_SUFFIXES, is_private_address, is_private_network
 
 
 @functools.lru_cache(maxsize=1)   # the types do not change while the process runs
@@ -57,6 +57,68 @@ HOST_EVENT_TYPES = frozenset({
 })
 
 MODES = ("off", "log", "enforce")
+
+# ------------------------------------------------------------------------------------------------ private data rule
+# Rule 1 of docs/modules/classification.md: a module that asks an outside service is never given a private or reserved
+# address, a range that includes one, or an internal host name, in any scan. Checked when an event is delivered, so it
+# also covers a public scan that finds a private address (a DNS record pointing at 10.20.30.40).
+
+# Addresses that name no host on the Internet, beyond the local-network ranges of is_private_address: "this network",
+# multicast, the old class E, broadcast, unspecified IPv6, IPv6 multicast. The documentation ranges are not included.
+_RESERVED_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "0.0.0.0/8", "224.0.0.0/4", "240.0.0.0/4", "::/128", "ff00::/8"))
+_NETWORK_TYPES = frozenset({"NETBLOCK_OWNER", "NETBLOCK_MEMBER", "NETBLOCKV6_OWNER", "NETBLOCKV6_MEMBER",
+                            "NETBLOCK_WHOIS"})
+_EMAIL_TYPES = frozenset({"EMAILADDR", "EMAILADDR_GENERIC", "EMAILADDR_DELIVERABLE", "EMAILADDR_UNDELIVERABLE",
+                          "EMAILADDR_DISPOSABLE", "EMAILADDR_COMPROMISED"})
+PRIVATE_DATA_TYPES = HOST_EVENT_TYPES | _NETWORK_TYPES | _EMAIL_TYPES
+
+
+def _reserved(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return any(addr.version == n.version and addr in n for n in _RESERVED_NETWORKS)
+
+
+def private_data(event_type: str, data: object) -> str | None:
+    """Why this event's data must not go to an outside service, or None when it may.
+
+    ``event_type`` is the type of the data (for the scan's ROOT event, the target's type). Only types that name a host,
+    an address, a range or an email address are judged; other text is never misread as a host name.
+    """
+    if event_type not in PRIVATE_DATA_TYPES or not isinstance(data, str) or not data.strip():
+        return None
+    text = data.strip()
+    if event_type in _NETWORK_TYPES:
+        try:
+            net = ipaddress.ip_network(text.split(" ", 1)[0], strict=False)
+        except ValueError:
+            return None
+        from spiderfoot.sflib.dns_override import PRIVATE_NETWORKS
+        if any(net.version == n.version and net.overlaps(n) for n in PRIVATE_NETWORKS):
+            return "a private range"
+        if any(net.version == n.version and net.overlaps(n) for n in _RESERVED_NETWORKS):
+            return "a reserved range"
+        return None
+    if event_type in _EMAIL_TYPES:
+        text = text.rsplit("@", 1)[-1] if "@" in text else ""
+    host = host_of(text)
+    if not host:
+        return None
+    try:
+        addr = ipaddress.ip_address(host.strip("[]").split("%")[0])
+    except ValueError:
+        addr = None
+    if addr is not None:
+        if is_private_address(host):
+            return "a private address"
+        mapped = getattr(addr, "ipv4_mapped", None) or addr
+        return "a reserved address" if _reserved(mapped) else None
+    name = host.rstrip(".")
+    if "." not in name or name.endswith(INTERNAL_SUFFIXES):
+        return "an internal host name"
+    from spiderfoot.sflib.dns_override import _SERVICE_HOSTS   # the owner's own services (SearXNG, Tika, ...)
+    if name in _SERVICE_HOSTS:
+        return "one of this network's own service hosts"
+    return None
 
 # IP and range targets; the rest (names, ASNs, people) are public by nature
 _ADDRESS_TARGETS = ("IP_ADDRESS", "IPV6_ADDRESS", "NETBLOCK_OWNER", "NETBLOCKV6_OWNER")
@@ -167,6 +229,8 @@ class ScopePolicy:
         self._public: dict[str, frozenset[str] | None] = {}
         self.internal = is_internal_target(target.targetType, target.targetValue)
         self._lock = threading.Lock()
+        self.withheld: dict[tuple[str, str], int] = {}       # (module, reason) -> events not sent (private data rule)
+        self.withheld_examples: dict[tuple[str, str], str] = {}
         self._resolved: dict[str, frozenset[str]] = {}
         self._local: dict[str, frozenset[str]] = {}
         self._discovered: set[str] = set()
@@ -347,6 +411,20 @@ class ScopePolicy:
         with self._lock:
             self.counts[key] = self.counts.get(key, 0) + 1
             self.examples.setdefault(key, str(host_of(value) or value)[:80])
+
+    def record_withheld(self, module_name: str, value: object, reason: str) -> None:
+        """Count an event the private data rule kept from a module that asks an outside service."""
+        key = (module_name, reason)
+        with self._lock:
+            self.withheld[key] = self.withheld.get(key, 0) + 1
+            self.withheld_examples.setdefault(key, str(host_of(value) or value)[:80])
+
+    def withheld_summary(self) -> list[str]:
+        """One line per module and reason, most frequent first, for the scan log."""
+        with self._lock:
+            items = sorted(self.withheld.items(), key=lambda kv: -kv[1])
+            return [f"{n} x {mod}: {why} (first: {self.withheld_examples.get((mod, why), '')})"
+                    for (mod, why), n in items]
 
     def summary(self) -> list[str]:
         """One line per module and reason, most frequent first, for the scan log."""

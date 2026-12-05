@@ -904,6 +904,9 @@ class SpiderFootScanner():
         Returns:
             bool: True if the event should be queued for this module.
         """
+        if self._withholdsPrivateData(mod, sfEvent):
+            return False
+
         if not self.__config.get('_strict_scope', True):
             return True
 
@@ -924,6 +927,23 @@ class SpiderFootScanner():
                 if mode == "enforce":
                     return False
         return legacy
+
+    def _withholdsPrivateData(self, mod: SpiderFootPlugin, sfEvent: SpiderFootEvent) -> bool:
+        """The private data rule (docs/modules/classification.md, rule 1), in every scan whatever the scope settings.
+
+        A module that asks an outside service is not given a private or reserved address, a range that includes one,
+        or an internal host name: that would hand the network's layout to a third party, use its quota, and answer
+        nothing (Shodan answers "Invalid IP"). Counted for the scan log.
+        """
+        mt = getattr(mod, "module_type", None)
+        if mt is None or not mt.contacts_third_party:
+            return False
+        etype = self.__targetType if sfEvent.eventType == "ROOT" else sfEvent.eventType
+        reason = scope_policy.private_data(etype, sfEvent.data)
+        if reason is None:
+            return False
+        self.__scopePolicy.record_withheld(mod.__name__, sfEvent.data, reason)
+        return True
 
     def _cdnAsnLookup(self):
         """Address -> origin ASN for the shared-edge ASN check, or None when switched off (_cdn_asn_check = False)."""
@@ -994,7 +1014,13 @@ class SpiderFootScanner():
             self.__sf.status(f"Egress health: {line}")
 
     def _logScopeGuardSummary(self) -> None:
-        """Write what the scope policy blocked (or would have blocked) to the scan log."""
+        """Write what the scope policy blocked (or would have blocked), and what the private data rule kept back."""
+        withheld = self.__scopePolicy.withheld_summary()
+        if withheld:
+            self.__sf.status(f"Private data rule: {sum(self.__scopePolicy.withheld.values())} event(s) with private"
+                             " addresses or internal names were not sent to modules that ask outside services:")
+            for line in withheld[:25]:
+                self.__sf.status(f"  private data: {line}")
         lines = self.__scopePolicy.summary()
         if not lines:
             return
