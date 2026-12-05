@@ -15,6 +15,7 @@ import { PageHeader, Tabs, SearchInput, Toast, InfoNote, useDebounce, type Toast
 import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
 import { getErrorMessage } from '../lib/errors';
+import { detectTargetType } from '../lib/targetType';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
@@ -130,22 +131,8 @@ export default function NewScanPage() {
   const modules: Module[] = modulesData?.items ?? [];
   const entityTypes: string[] = entityData?.entity_types ?? [];
 
-  /* Target type detection */
-  const detectedType = useMemo(() => {
-    const t = target.trim();
-    if (!t) return null;
-    if (/^(1|3|bc1)[a-zA-HJ-NP-Z0-9]{25,62}$/.test(t)) return 'Bitcoin Address';
-    if (/^(0x)?[0-9a-fA-F]{40}$/.test(t)) return 'Ethereum Address';
-    if (/^(\d{1,3}\.){3}\d{1,3}(\/\d+)?$/.test(t)) return 'IP Address';
-    if (/^[a-f0-9:]+$/i.test(t) && t.includes(':')) return 'IPv6 Address';
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return 'Email Address';
-    if (/^(\+?\d[\d\s-]{6,})$/.test(t)) return 'Phone Number';
-    if (/^[a-zA-Z0-9][a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(t)) return 'Domain Name';
-    if (/^AS\d+$/i.test(t)) return 'ASN';
-    if (/^"[^"]+"$/.test(t) || /^@?[a-zA-Z0-9_]{1,30}$/.test(t)) return 'Username';
-    if (/\s/.test(t)) return 'Human Name';
-    return 'Unknown';
-  }, [target]);
+  /* Target type detection (display only) */
+  const detectedType = useMemo(() => detectTargetType(target), [target]);
 
   /* Filtered modules for the Module tab */
   const filteredModules = useMemo(() => {
