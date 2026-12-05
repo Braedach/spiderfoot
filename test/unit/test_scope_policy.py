@@ -243,8 +243,8 @@ def _catalog():
 
 
 def test_every_invasive_module_is_classed_active():
-    invasive = {n for n, i in _catalog().items() if "invasive" in (i.get("meta", {}).get("flags") or [])
-                and "deprecated" not in (i.get("meta", {}).get("flags") or [])}
+    from spiderfoot.module_type import read_declared_types
+    invasive = {n for n, mt in read_declared_types().items() if mt.invasive}
     active = sp.active_modules()
     assert invasive <= active, f"invasive but not active: {sorted(invasive - active)}"
 

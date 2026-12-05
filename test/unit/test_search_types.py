@@ -23,7 +23,9 @@ def catalog():
 
 
 def flags(catalog, name):
-    return set((catalog[name].get("meta") or {}).get("flags") or [])
+    """The module's traits, from its declared type (the old meta flags are gone since step 6c)."""
+    from spiderfoot.module_type import traits, type_of
+    return set(traits(type_of(name)))
 
 
 # ------------------------------------------------------------------------------------------------ the map
@@ -70,12 +72,12 @@ def test_every_listed_module_exists_and_is_reliable(catalog, name):
     p = get_profile_manager().get(name)
     for m in p.include_modules + p.optional_modules:
         assert m in catalog, f"{name} lists {m}, which is not in the catalog"
-        assert not flags(catalog, m) & {"deprecated", "errorprone"}, (name, m)
+        assert not flags(catalog, m) & {"unreliable"}, (name, m)
 
 
 def test_the_ip_profile_runs_without_keys_and_leaves_out_what_would_wander(catalog):
     p = get_profile_manager().get("ip-address")
-    assert not [m for m in p.include_modules if "apikey" in flags(catalog, m)]
+    assert not [m for m in p.include_modules if "keyed" in flags(catalog, m)]
     for wandering in ("sfp_dnsneighbor", "sfp_tool_nbtscan", "sfp_tool_onesixtyone", "sfp_tool_massdns",
                       "sfp_accounts", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_phone", "sfp_tldsearch"):
         assert wandering not in p.include_modules, wandering

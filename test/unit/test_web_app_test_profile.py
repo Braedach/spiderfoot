@@ -40,7 +40,8 @@ def test_every_module_exists_and_is_resolved(profile, catalog):
 
 
 def test_no_passive_person_or_dark_web_module_is_in_it(profile, catalog):
-    assert not [m for m in profile.include_modules if "tor" in set((catalog[m].get("meta") or {}).get("flags") or [])]
+    from spiderfoot.module_type import traits, type_of
+    assert not [m for m in profile.include_modules if "tor" in traits(type_of(m))]
     assert not [m for m in profile.include_modules if m in {"sfp_accounts", "sfp_tool_maigret", "sfp_searxng", "sfp_torch"}]
 
 
@@ -122,3 +123,11 @@ def test_network_service_test_profile_is_gated_governed_and_read_only():
     assert [m for m in prof.include_modules if m.startswith("sfp_tool_") or m == "sfp_nmap"]
     assert all(m in ACTIVE_MODULES for m in prof.include_modules if m.startswith("sfp_tool_") or m == "sfp_nmap")
     assert "checknetblocks" in EXPANSION_OPTION_KEYS
+
+
+def test_it_locates_the_host_for_the_geomap(profile):
+    # one keyless lookup always runs; ipinfo joins once its key is saved (a keyed module without a key skips its service)
+    from spiderfoot.module_type import type_of
+    assert {"sfp_ipapico", "sfp_ipinfo"} <= set(profile.include_modules)
+    assert type_of("sfp_ipapico").key.need.value == "none"
+    assert type_of("sfp_ipinfo").key.need.value == "required"

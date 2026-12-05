@@ -14,6 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (botscout, cve_by_version, netlas, spamhaus, stackoverflow, tiktok_osint) as well: 105 instead of 99. The Needs API
   Key and Key Missing filters leave them out too. Their key box is unchanged.
 
+## Unreleased (v6.2.0-bd.1-rc.2): web application test locates its host
+
+- **Web Application Test fills the GeoMap.** The profile had no module that locates an address, so its GeoMap was
+  always empty. It now runs `sfp_ipapico` (no key; sends the target's public address to ip-api.com) and `sfp_ipinfo`
+  (joins once its key is saved on the Modules page).
+
 ## Unreleased (v6.2.0-bd.1-rc.2): System Health tidy
 
 - **Tor reads like every other service.** The System Health panel showed Tor as "working" or "not working"; it now

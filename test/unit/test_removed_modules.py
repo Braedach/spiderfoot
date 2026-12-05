@@ -29,8 +29,10 @@ def test_the_module_is_gone(catalog, name):
 def test_no_module_is_marked_deprecated(catalog):
     """A module that does not work is removed. If one must be kept for a reason, give this test an exception with the
     reason next to it."""
-    deprecated = sorted(n for n, i in catalog.items() if "deprecated" in ((i.get("meta") or {}).get("flags") or []))
-    assert not deprecated, f"remove these instead of deprecating them: {deprecated}"
+    # the module type has no "deprecated" state: every module declares a type, and one that does not work is removed
+    from spiderfoot.module_type import read_declared_types
+    untyped = sorted(set(catalog) - set(read_declared_types()))
+    assert not untyped, f"every module declares a module_type: {untyped}"
 
 
 def test_no_profile_names_a_module_that_does_not_exist(catalog):
