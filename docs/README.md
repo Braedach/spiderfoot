@@ -26,7 +26,7 @@
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
 | [Internal and external testing](design/internal-network-plan.md) | scanning your own network from inside and outside |
-| [Workspaces](design/workspaces.md) | grouping scans into one piece of work (under review) |
+| [Workspaces](design/workspaces.md) | grouping scans into one piece of work, and its API (partly built) |
 
 ## Running, building and contributing
 
