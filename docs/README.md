@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| [How modules are classified](modules/classification.md) | the module type every module declares, what reads it, and how it was introduced |
+| [How modules are classified](modules/classification.md) | the module type every module declares, what reads it, and how to write a module to the standard |
 
 ## How it works
 

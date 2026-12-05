@@ -1,6 +1,6 @@
 """Every module's meta comes from its type, and the queries that replaced the hand-kept lists (plan steps 3 and 4).
 
-docs/modules/classification.md and classification-review.md record what each query returns and why.
+docs/modules/classification.md describes the type and the rules built on it.
 """
 from __future__ import annotations
 

@@ -37,7 +37,7 @@ such as `sfp_mastodon.py`, as a start. A module must:
 - declare its **module type** (`module_type = ModuleType(...)`): category, whom it contacts, which networks it may
   reach, whether it is invasive, its key, speed, network, reliability, results and service. Profiles, the scope rules
   and the pages read it; do not add the module to a list anywhere else
-  ([Declaring a new module](docs/modules/classification.md#8-declaring-a-new-module));
+  ([Writing a module](docs/modules/classification.md#7-writing-a-module));
 - declare what it watches and produces, using event types that exist in the catalogue (`spiderfoot/db`);
 - say in the scan log when it could not check something (no key, a refused key, a used-up quota, a service that did not
   answer), instead of returning nothing quietly: "not checked" must never look like "nothing found";
