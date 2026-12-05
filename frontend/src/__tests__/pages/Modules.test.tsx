@@ -65,3 +65,27 @@ describe('Modules: API Key Exists', () => {
     expect(screen.queryByText('dnsresolve')).toBeNull();
   });
 });
+
+describe('Modules: Need an API Key counts only required keys', () => {
+  const mods = [
+    { name: 'sfp_hunter', descr: 'Hunter lookups', opts: { api_key: '' },
+      type: { category: 'Reputation Systems', key: { need: 'required', options: ['api_key'] } } },
+    { name: 'sfp_netlas', descr: 'Netlas lookups', opts: { api_key: '' },
+      type: { category: 'Reputation Systems', key: { need: 'optional', options: ['api_key'] } } },
+  ];
+
+  it('leaves a module with an optional key out of the count and both key filters', async () => {
+    const { dataApi } = await import('../../lib/api');
+    (dataApi.modules as ReturnType<typeof vi.fn>).mockResolvedValue({ items: mods });
+    render(<Modules />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getByText('netlas')).toBeTruthy());
+    const tile = screen.getByText('Need an API Key').parentElement!;
+    expect(tile.textContent).toContain('1');
+    expect(tile.textContent).not.toContain('2');
+    for (const label of ['Needs API Key', 'Key Missing']) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      await waitFor(() => expect(screen.queryByText('netlas')).toBeNull());
+      expect(screen.getByText('hunter')).toBeTruthy();
+    }
+  });
+});

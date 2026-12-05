@@ -39,6 +39,11 @@ export function moduleHasCredential(m: Pick<Module, 'type'> | undefined): boolea
   return (m?.type?.key.options.length ?? 0) > 0;
 }
 
+/** Does this module need a key to run, as its declared type says? Optional keys do not count. */
+export function moduleNeedsKey(m: Pick<Module, 'type'> | undefined): boolean {
+  return m?.type?.key.need === 'required';
+}
+
 /**
  * Key status for a module, from the key options its type declares: 'none' (no key), 'configured' (every key option
  * has a value) or 'missing' (at least one is blank). Modules and New Scan show it as the lock and unlock badges.

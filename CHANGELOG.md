@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.2): key count
+
+- **Modules: "Need an API Key" counts only modules that need one.** It counted the 6 modules whose key is optional
+  (botscout, cve_by_version, netlas, spamhaus, stackoverflow, tiktok_osint) as well: 105 instead of 99. The Needs API
+  Key and Key Missing filters leave them out too. Their key box is unchanged.
+
 ## Unreleased (v6.2.0-bd.1-rc.1): unused settings hidden
 
 - **Settings no longer shows MinIO, Elasticsearch or Vector.dev options.** None of those services is part of the stack and
