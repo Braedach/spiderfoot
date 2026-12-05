@@ -22,6 +22,7 @@ import openpyxl
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
+from typing import Literal
 
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.scan.scanner import startSpiderFootScanner
@@ -98,6 +99,11 @@ class ScanRequest(BaseModel):
                     "logged-in part of the application is tested. A credential: held in Redis for the scan, never "
                     "stored with it or logged, and gone when the scan has started.",
     )
+    scope: Literal["external", "internal"] = Field(
+        "external",
+        description="External (the default): a target on the internet. Internal: a target on this network. Decides "
+                    "which modules can work on it, which DNS server the scan uses, and the scope guard's rules.",
+    )
     authorised_to_test: bool | None = Field(
         None,
         description="Required (true) to start a profile that tests the target actively, such as 'web-app-test': the "
@@ -149,6 +155,28 @@ def _stash_request_headers(profile, scan_request: "ScanRequest", scan_id: str) -
     if not auth_headers.stash(scan_id, headers):
         raise HTTPException(status_code=503, detail="The credential store (Redis) is not available, so the headers "
                                                     "cannot be held safely. Start the scan without them or retry.")
+
+
+def invasive_modules(names) -> list[str]:
+    """The modules of ``names`` whose declared type is invasive (they probe the target the way an attacker would)."""
+    from spiderfoot.scan.scan_profile import module_traits
+    return sorted(n for n in names if "invasive" in module_traits(n))
+
+
+def _require_authorisation_for_invasive(modules, scan_request: "ScanRequest") -> None:
+    """Refuse to start a scan that would run an invasive module unless the request states authorisation.
+
+    Whatever chose the modules (a search, a profile, all modules, required data, a hand-picked list or an engine file),
+    the module types decide. Raises HTTPException(422) naming the modules.
+    """
+    found = invasive_modules(modules)
+    if found and scan_request.authorised_to_test is not True:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This scan would run {len(found)} invasive module(s) ({', '.join(found)}), which probe the target "
+                   "for weaknesses. Confirm that you are authorised to test this target (authorised_to_test = true) "
+                   "to start it.",
+        )
 
 
 def _authorisation_record(scan_request: "ScanRequest") -> dict:
@@ -251,7 +279,7 @@ def _with_module_option_overrides(sf_config: dict, overrides: dict) -> dict:
 
 # Global options a scan's own start sets (a profile's, the scope guard, stealth). Everything else global (database, Redis,
 # LLM and storage settings) stays as it is now: an old scan must not put back an old infrastructure setting.
-_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
+_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
 
 _CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.IGNORECASE)
 
@@ -312,29 +340,23 @@ def _config_from_scan(sf_config: dict, scanconfig: dict) -> dict:
 
 
 def _needs_fresh_authorisation(scanconfig: dict) -> bool:
-    """True for a scan that was started with the "authorised to test" confirmation (an active-testing profile).
+    """True for a scan that was started with the "authorised to test" confirmation, or that ran an invasive module.
 
-    A statement of authorisation belongs to one start; a rerun must not reuse it silently.
+    A statement of authorisation belongs to one start; a rerun must not reuse it silently. A scan from before every
+    invasive module needed the confirmation is caught by its module list.
     """
-    return str((scanconfig or {}).get("_authorised_to_test", "")).strip().lower() in ("1", "true", "yes", "on")
-
-
-# Modules never picked automatically: they are known to give unreliable results or are retired.
-# A profile or an explicit module list can still name them.
-_AUTO_EXCLUDED_FLAGS = {"errorprone", "deprecated"}
-
-
-def _module_flags(info: dict) -> set[str]:
-    """Flags of a module as loaded into the config (``meta.flags``)."""
-    meta = info.get("meta") if isinstance(info, dict) else None
-    flags = (meta or {}).get("flags") if isinstance(meta, dict) else None
-    return set(flags or info.get("flags") or []) if isinstance(info, dict) else set()
+    cfg = scanconfig or {}
+    if str(cfg.get("_authorised_to_test", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return True
+    return bool(invasive_modules(str(cfg.get("_modulesenabled") or "").split(",")))
 
 
 def _reliable_modules(sf: SpiderFoot, names: list[str]) -> list[str]:
-    """Drop error-prone and deprecated modules from an automatically built list."""
+    """Drop the modules whose type is unreliable from an automatically built list (a profile or an explicit module
+    list can still name them)."""
+    from spiderfoot.scan.scan_profile import module_traits
     loaded = sf.opts.get("__modules__") or {}
-    return [n for n in names if not (_module_flags(loaded.get(n, {})) & _AUTO_EXCLUDED_FLAGS)]
+    return [n for n in names if "unreliable" not in module_traits(n, loaded.get(n))]
 
 
 def _modules_for_required_data(sf: SpiderFoot, event_types: list[str]) -> list[str]:
@@ -402,8 +424,10 @@ def get_scan_profile(profile_name: str, api_key: str = api_key_dep):
             raise HTTPException(status_code=404, detail=f"Profile '{profile_name}' not found")
         all_modules = _get_all_modules_dict()
         result = _profile_to_dict(p, all_modules, _configured_modules())
-        result["include_flags"] = p.include_flags
-        result["exclude_flags"] = p.exclude_flags
+        result["select_all"] = p.select_all
+        result["include_traits"] = p.include_traits
+        result["exclude_traits"] = p.exclude_traits
+        result["include_categories"] = p.include_categories
         return result
     except HTTPException:
         raise
@@ -1086,6 +1110,19 @@ async def create_scan(
             modules = _reliable_modules(sf, sf.modulesProducing(["*"]))
             selection = "All modules"
 
+        # Rule 2 of docs/modules/classification.md: an automatic selection follows the target. An internal target leaves
+        # out the modules that only work on public targets, a public one those that only work on an internal network.
+        # A module list the person picked (or an engine file) is used as it is.
+        internal = scan_request.scope == "internal"
+        sf_config = {**sf_config, "_scan_scope": scan_request.scope}
+        if not (scan_request.engine or scan_request.modules):
+            from spiderfoot.scan.scan_profile import apply_reach_rule
+            modules, left_out = apply_reach_rule(sf_config.get("__modules__") or {}, modules, internal)
+            if left_out["modules"]:
+                log.info("Scan %s leaves out %d module(s): %s (%s)", scan_id, len(left_out["modules"]),
+                         left_out["reason"], ", ".join(left_out["modules"]))
+                sf_config = {**sf_config, "_reach_left_out": ",".join(left_out["modules"])}
+
         # Recorded with the scan's configuration so Scan Settings can show how it was launched.
         sf_config = {**sf_config, "_scan_selection": "".join(c for c in selection if c.isprintable())[:120],
                      **_subject_context(scan_request), **_authorisation_record(scan_request)}
@@ -1099,6 +1136,8 @@ async def create_scan(
         for storage_mod in ["sfp__stor_db"]:
             if storage_mod not in modules:
                 modules.append(storage_mod)
+
+        _require_authorisation_for_invasive(modules, scan_request)
 
         try:
             svc.create_scan(scan_id, scan_request.name, scan_request.target)

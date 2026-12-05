@@ -349,6 +349,48 @@ def modules_where(test) -> frozenset[str]:
     return frozenset(n for n, t in declared_types().items() if test(t))
 
 
+# What a profile can select on (plan step 6). Each trait is worked out from the type; profiles name traits, never modules
+# by a hand-kept flag.
+TRAITS = ("passive", "active", "invasive", "storage", "keyed", "key_optional", "tool", "slow", "tor", "unreliable",
+          "third_party", "dns", "many_sites", "paid")
+
+
+def traits(mt: ModuleType | None) -> frozenset[str]:
+    """The traits of a type (see ``TRAITS``); none for a module without a type."""
+    if mt is None:
+        return frozenset()
+    out = set()
+    if mt.category is Category.STORAGE:
+        out.add("storage")
+    elif mt.contacts_target:
+        out.add("active")
+    else:
+        out.add("passive")
+    if mt.invasive:
+        out.add("invasive")
+    if mt.key.need is KeyNeed.REQUIRED:
+        out.add("keyed")
+    elif mt.key.need is KeyNeed.OPTIONAL:
+        out.add("key_optional")
+    if mt.tool:
+        out.add("tool")
+    if mt.speed is Speed.SLOW:
+        out.add("slow")
+    if mt.network is Network.TOR:
+        out.add("tor")
+    if mt.reliability is Reliability.UNRELIABLE:
+        out.add("unreliable")
+    if mt.contacts_third_party:
+        out.add("third_party")
+    if Contact.DNS in mt.contacts:
+        out.add("dns")
+    if mt.service is not None and mt.service.reach_out is ReachOut.MANY:
+        out.add("many_sites")
+    if mt.service is not None and mt.service.cost is Cost.PAID:
+        out.add("paid")
+    return frozenset(out)
+
+
 def type_as_dict(mt: ModuleType) -> dict:
     """The type as plain values, for the API and the pages."""
     return {
@@ -366,4 +408,5 @@ def type_as_dict(mt: ModuleType) -> dict:
             "name": mt.service.name, "website": mt.service.website,
             "reach_out": mt.service.reach_out.value, "cost": mt.service.cost.value},
         "tool": mt.tool,
+        "traits": sorted(traits(mt)),
     }

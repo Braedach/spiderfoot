@@ -279,7 +279,8 @@ def not_tested(modules_run: set[str], target_type: str) -> list[str]:
 
 
 def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iterable[tuple] = (),
-                 modules_run: Iterable[str] | None = None, context: dict | None = None) -> dict:
+                 modules_run: Iterable[str] | None = None, context: dict | None = None,
+                 scan_scope: str | None = None) -> dict:
     """Build the digest of one scan from all of its event rows.
 
     ``context`` is what the owner told the scan about the subject (``country``, ``region``); it is kept under another name
@@ -290,7 +291,7 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
     rows = [r for r in all_rows if r[_TYPE] != "ROOT"]
     in_scope = make_scope_check(target, target_type, all_rows)     # the root event is a parent: keep it for lookups
     person_scan = target_type in PERSON_TARGETS
-    internal = _is_internal(target, target_type)
+    internal = _is_internal(target, target_type, scan_scope)
     modules_seen = set(modules_run or []) or {str(r[_MODULE]) for r in rows}
 
     by_type = Counter(str(r[_TYPE]) for r in rows)
@@ -484,11 +485,12 @@ def _take(lines: list[str], budget: int) -> tuple[list[str], int, int]:
     return out, budget - used, 0
 
 
-def _is_internal(target: str, target_type: str) -> bool:
-    """True when the scan is of the owner's own network (a private address or range): the scan engine's own test."""
+def _is_internal(target: str, target_type: str, scan_scope: str | None = None) -> bool:
+    """True when the scan is of the owner's own network: the External/Internal choice the scan was started with, or,
+    for a scan stored without it, the scan engine's old test (a private address or range)."""
     try:
-        from spiderfoot.scan.scope_policy import is_internal_target
-        return bool(is_internal_target(target_type, str(target)))
+        from spiderfoot.scan.scope_policy import scan_is_internal
+        return bool(scan_is_internal({"_scan_scope": scan_scope}, target_type, str(target)))
     except Exception:
         return False
 

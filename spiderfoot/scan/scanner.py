@@ -253,6 +253,8 @@ class SpiderFootScanner():
             cdn_lookup=lambda ip: self.__target.isKnownCdnIP(ip, self.__cdnRanges, self._cdnAsnLookup()),
             resolver=self._resolveForScope,
             local_resolver=self._resolveLocally,
+            internal=scope_policy.scan_is_internal(self.__config, self.__target.targetType,
+                                                   self.__target.targetValue),
         )
         self.__target.scopePolicy = self.__scopePolicy
 
@@ -910,7 +912,8 @@ class SpiderFootScanner():
         if not self.__config.get('_strict_scope', True):
             return True
 
-        invasive = "invasive" in getattr(mod, "meta", {}).get("flags", [])
+        mt = getattr(mod, "module_type", None)
+        invasive = bool(mt.invasive) if mt is not None else "invasive" in (getattr(mod, "meta", None) or {}).get("flags", [])
         policyActive = mod.__name__ in scope_policy.active_modules()
         if not invasive and not policyActive:
             return True

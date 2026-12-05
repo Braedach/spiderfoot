@@ -130,12 +130,25 @@ def _private(value: str) -> bool:
 
 
 def is_internal_target(target_type: str, value: str) -> bool:
-    """True when the scan is of the owner's internal network: a private address or a private range.
+    """How a scan started before New Scan's External/Internal choice was judged: a private address or range.
 
-    An internal scan uses the network's own resolver (only it knows the printer, the streaming box and the laptops),
-    and its scope is the address or range itself. Every other scan is public.
+    Used only for those scans (and for a scan started without the choice, such as from the command line).
     """
     return target_type in _ADDRESS_TARGETS and is_private_network(value)
+
+
+def scan_is_internal(config: dict | None, target_type: str = "", value: str = "") -> bool:
+    """Whether a scan is of the owner's internal network: the External/Internal choice made on New Scan
+    (``_scan_scope``). External is the default. A scan stored without the choice falls back to
+    :func:`is_internal_target`.
+
+    An internal scan uses the network's own resolver (only it knows the printer, the streaming box and the laptops),
+    and its scope is the target itself.
+    """
+    scope = str((config or {}).get("_scan_scope") or "").strip().lower()
+    if scope in ("internal", "external"):
+        return scope == "internal"
+    return is_internal_target(target_type, value)
 
 # Second-level public suffixes, enough to compare a vendor's domain (not a full public-suffix list)
 _SLD = {"com.au", "net.au", "org.au", "edu.au", "gov.au", "co.uk", "org.uk", "ac.uk", "gov.uk", "co.nz", "co.jp",
@@ -204,7 +217,8 @@ class ScopePolicy:
     def __init__(self, target, mode: str = "enforce", *, asn_authorised: bool = False, asn_max_addresses: int = 256,
                  cdn_lookup: Callable[[str], str | None] | None = None,
                  resolver: Callable[[str], Iterable[str]] | None = None,
-                 local_resolver: Callable[[str], Iterable[str]] | None = None) -> None:
+                 local_resolver: Callable[[str], Iterable[str]] | None = None,
+                 internal: bool | None = None) -> None:
         """Create the policy.
 
         Args:
@@ -227,7 +241,9 @@ class ScopePolicy:
         self._local_resolver = local_resolver
         self._public_resolver: Callable[[str], Iterable[str] | None] | None = None
         self._public: dict[str, frozenset[str] | None] = {}
-        self.internal = is_internal_target(target.targetType, target.targetValue)
+        # the External/Internal choice of New Scan; None (an older caller) judges from the target
+        self.internal = (is_internal_target(target.targetType, target.targetValue) if internal is None
+                         else bool(internal))
         self._lock = threading.Lock()
         self.withheld: dict[tuple[str, str], int] = {}       # (module, reason) -> events not sent (private data rule)
         self.withheld_examples: dict[tuple[str, str], str] = {}

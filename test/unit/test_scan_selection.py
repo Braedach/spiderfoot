@@ -20,14 +20,13 @@ class FakeSf:
 
 
 MODULES = {
-    "sfp_phone": {"provides": ["PHONE_NUMBER"], "consumes": ["EMAILADDR"], "meta": {"flags": []}},
-    "sfp_email": {"provides": ["EMAILADDR"], "consumes": ["DOMAIN_NAME"], "meta": {"flags": []}},
-    "sfp_dns": {"provides": ["DOMAIN_NAME"], "consumes": ["ROOT"], "meta": {"flags": []}},
-    "sfp_unrelated": {"provides": ["BITCOIN_ADDRESS"], "consumes": ["TARGET_WEB_CONTENT"], "meta": {"flags": []}},
-    "sfp_flaky": {"provides": ["PHONE_NUMBER"], "consumes": ["ROOT"], "meta": {"flags": ["errorprone"]}},
-    "sfp_old": {"provides": ["EMAILADDR"], "consumes": ["ROOT"], "meta": {"flags": ["deprecated"]}},
-    "sfp_onion": {"provides": ["DARKNET_MENTION_URL"], "consumes": ["DOMAIN_NAME"], "meta": {"flags": ["tor"]}},
-    "sfp__stor_db": {"provides": [], "consumes": ["*"], "meta": {"flags": []}},
+    "sfp_phone": {"provides": ["PHONE_NUMBER"], "consumes": ["EMAILADDR"], "type": {"traits": ["passive"]}},
+    "sfp_email": {"provides": ["EMAILADDR"], "consumes": ["DOMAIN_NAME"], "type": {"traits": ["passive"]}},
+    "sfp_dns": {"provides": ["DOMAIN_NAME"], "consumes": ["ROOT"], "type": {"traits": ["passive"]}},
+    "sfp_unrelated": {"provides": ["BITCOIN_ADDRESS"], "consumes": ["TARGET_WEB_CONTENT"], "type": {"traits": ["passive"]}},
+    "sfp_flaky": {"provides": ["PHONE_NUMBER"], "consumes": ["ROOT"], "type": {"traits": ["passive", "unreliable"]}},
+    "sfp_onion": {"provides": ["DARKNET_MENTION_URL"], "consumes": ["DOMAIN_NAME"], "type": {"traits": ["passive", "tor"]}},
+    "sfp__stor_db": {"provides": [], "consumes": ["*"], "type": {"traits": ["passive"]}},
 }
 
 
@@ -44,7 +43,7 @@ def test_all_modules_keeps_tor_and_drops_unreliable():
     sf = FakeSf(MODULES)
     mods = scan_router._reliable_modules(sf, sf.modulesProducing(["*"]))
     assert "sfp_onion" in mods
-    assert "sfp_flaky" not in mods and "sfp_old" not in mods
+    assert "sfp_flaky" not in mods
 
 
 def test_dark_web_profile_no_longer_overrides_the_general_proxy():
@@ -56,3 +55,26 @@ def test_dark_web_profile_no_longer_overrides_the_general_proxy():
 def test_builtin_profiles_exist_with_a_display_name(name):
     profile = get_profile_manager().get(name)
     assert profile is not None and profile.display_name
+
+
+class _Req:
+    def __init__(self, authorised=None):
+        self.authorised_to_test = authorised
+
+
+def test_a_scan_with_an_invasive_module_needs_the_confirmation():
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as e:
+        scan_router._require_authorisation_for_invasive(["sfp_dnsresolve", "sfp_nmap"], _Req())
+    assert e.value.status_code == 422 and "sfp_nmap" in e.value.detail
+    scan_router._require_authorisation_for_invasive(["sfp_dnsresolve", "sfp_nmap"], _Req(True))
+
+
+def test_a_scan_without_an_invasive_module_needs_no_confirmation():
+    scan_router._require_authorisation_for_invasive(["sfp_dnsresolve", "sfp__stor_db"], _Req())
+
+
+def test_a_rerun_of_a_scan_that_ran_an_invasive_module_asks_again():
+    assert scan_router._needs_fresh_authorisation({"_modulesenabled": "sfp_dnsresolve,sfp_tool_nikto"})
+    assert not scan_router._needs_fresh_authorisation({"_modulesenabled": "sfp_dnsresolve,sfp__stor_db"})
+    assert scan_router._needs_fresh_authorisation({"_authorised_to_test": "1", "_modulesenabled": "sfp_dnsresolve"})

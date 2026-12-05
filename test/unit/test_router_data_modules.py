@@ -273,4 +273,4 @@ class TestReachableModules:
         # is reachable", which would grey out every module.
         r = reachability_client.get("/data/modules/reachable", params={"target": ""})
         assert r.status_code == 200
-        assert r.json() == {"target_type": None, "reachable": None}
+        assert r.json() == {"target_type": None, "reachable": None, "left_out": None}

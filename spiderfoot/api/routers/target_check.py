@@ -1,7 +1,12 @@
 """New Scan page hint: is the typed domain or IP address answering on the web ports?
 
 GET /api/target/online?target=example.com&contact=true answers
-``{"status": "online" | "offline" | "resolves" | "unresolved" | "not_checked"}``.
+``{"status": "online" | "offline" | "resolves" | "unresolved" | "private" | "not_checked"}``.
+
+``scope`` is New Scan's External/Internal choice, and the name is looked up the way that scan will look it up: an
+internal scan asks this network's own DNS; an external scan asks the DNS server set in Settings over encrypted DNS (this
+network's own when none is set). An external name that points only at private addresses is "private": the scan's scope
+guard will not contact it, so neither does the check.
 
 ``contact`` is false unless the page says the scan about to be started tests the target actively. Without it only the name
 lookup is done and no connection is made to the target (passive searches make no contact, so the hint makes none either):
@@ -75,25 +80,50 @@ def _connects(addr: str, family: int, port: int) -> bool:
         return False
 
 
-def check_online(raw: str, contact: bool = False) -> dict:
-    """Check the host once. ``status`` is online or offline (``contact`` only), resolves, unresolved, or not_checked."""
+def _addresses(host: str, internal: bool, dnsserver: str | None) -> list[str] | None:
+    """The addresses the scan would use for ``host``; [] when the name does not resolve, None when DNS could not be
+    asked."""
+    try:
+        ipaddress.ip_address(host)
+        return [host]
+    except ValueError:
+        pass
+    if internal or not dnsserver:        # this network's own DNS (in the stack, sf-dns)
+        try:
+            return sorted({info[4][0] for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)})
+        except (OSError, UnicodeError):
+            return []
+    from spiderfoot.dns_service.resolver import make_upstream, public_addresses
+    try:
+        return public_addresses(make_upstream(dnsserver, timeout=CONNECT_TIMEOUT), host)
+    except Exception:
+        return None
+
+
+def check_online(raw: str, contact: bool = False, *, internal: bool = False, dnsserver: str | None = None) -> dict:
+    """Check the host once. ``status`` is online or offline (``contact`` only), resolves, unresolved, private (an
+    external scan of a name that points only at private addresses), or not_checked."""
     host = clean_host(raw)
     if host is None:
         return {"status": "not_checked"}
-    try:
-        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-    except OSError:
+    found = _addresses(host, internal, dnsserver)
+    if found is None:
+        return {"status": "not_checked"}
+    if not found:
         return {"status": "unresolved"}
 
+    from spiderfoot.sflib.dns_override import is_private_address
     targets: list[tuple[str, int]] = []
-    for family, _t, _p, _c, sockaddr in infos:
-        addr = sockaddr[0]
+    for addr in found:
         if _never_probed(addr):
             return {"status": "not_checked"}
+        family = socket.AF_INET6 if ":" in addr else socket.AF_INET
         if (addr, family) not in targets:
             targets.append((addr, family))
-    if not targets:
-        return {"status": "unresolved"}
+    if not internal:
+        if all(is_private_address(a) for a, _f in targets):
+            return {"status": "private"}
+        targets = [(a, f) for a, f in targets if not is_private_address(a)]
 
     if not contact:
         return {"status": "resolves"}
@@ -107,6 +137,16 @@ def check_online(raw: str, contact: bool = False) -> dict:
 
 @router.get("/target/online", summary="Quick online / offline hint for a typed domain or IP address")
 def target_online(target: str = Query(..., max_length=300), contact: bool = Query(False),
+                  scope: str = Query("external", pattern="^(external|internal)$"),
                   api_key: str | None = Depends(get_api_key)):
     """One word about whether the target resolves or, for an active scan, answers on a web port. Advice only."""
-    return check_online(target, contact=contact)
+    return check_online(target, contact=contact, internal=scope == "internal", dnsserver=_configured_dnsserver())
+
+
+def _configured_dnsserver() -> str | None:
+    """The DNS server set in Settings (``_dnsserver``), or None when none is set."""
+    from ..dependencies import get_app_config, with_fresh_settings
+    try:
+        return str(with_fresh_settings(get_app_config()).get_config().get("_dnsserver") or "").strip() or None
+    except Exception:
+        return None

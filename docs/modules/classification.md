@@ -59,8 +59,8 @@ Also: `targetType` (1 module) and `title` (1) are leftovers. Two modules (`sfp_d
 |---|---|---|---|---|---|
 | 11 | **A query since step 4.** Active modules (`scan/scope_policy.py`) | 31 | contacts the target; must include every invasive module (tested) | every scan | 0 |
 | 12 | **Deleted in step 4** (nothing read it). Identity modules (`scan/scope_policy.py`) | 4 | send a person's identifiers to many sites | every scan | 0 |
-| 13 | Scan profiles (`scan/scan_profile.py`) | 18 profiles, 141 names | use cases + flags + categories, plus include and exclude lists (11 profiles list modules by name) | every scan | 0 |
-| 14 | AI scan planner catalogue (`ai/scan_config.py`) | 32 (29 after step 2 removed the 3 that do not exist) | its own categories, passive yes or no, target types, speed, three 0-100 "value" scores, needs a key | New Scan, AI recommendation | 3 |
+| 13 | **Select by type since step 6.** Scan profiles (`scan/scan_profile.py`) | 18 profiles, 141 names | use cases + flags + categories, plus include and exclude lists (11 profiles list modules by name) | every scan | 0 |
+| 14 | **Built from the type since step 6** (no value scores). AI scan planner catalogue (`ai/scan_config.py`) | 32 (29 after step 2 removed the 3 that do not exist) | its own categories, passive yes or no, target types, speed, three 0-100 "value" scores, needs a key | New Scan, AI recommendation | 3 |
 | 15 | **A query since step 4.** Record modules (`agents/report_digest.py`) | 13 | results that are records about the person searched | AI report | 0 |
 | 16 | **Queries since step 4.** Hit scoring (`agents/hit_scoring.py`) | 5 + 1 + 3 | identifier checks, phone checks, record modules (confidence of a match) | AI report | 0 |
 | 17 | **Deleted in step 2.** "Problematic modules" (`helpers.py`) | 14 | modules patched for the tests each time `helpers` is imported, in production too | always | 1 |
@@ -168,10 +168,10 @@ code that reads `meta` keeps working unchanged until each reader is moved to the
    given a private or reserved address, a range that includes one, an internal host name (no dot, or ending `.lan`,
    `.local`, `.internal` and the like) or one of this network's own service hosts, in any scan. The check runs when the event is
    delivered, so it also covers a public scan that finds a private address (a DNS record pointing at `10.20.30.40`).
-   The scan log counts what was not sent. "Internal" uses the scope guard's definition
-   ([scope-guard.md](../design/scope-guard.md)).
-2. **Module choice follows the target.** An internal scan leaves out `reach: public`; a domain, email, phone, name or
-   ASN scan leaves out `reach: internal`. New Scan says how many were left out and why.
+   The scan log counts what was not sent.
+2. **Module choice follows the scope.** The person chooses External (the default) or Internal on New Scan
+   ([scope-guard.md](../design/scope-guard.md)). An internal scan leaves out `reach: public`; an external scan leaves
+   out `reach: internal`. New Scan says how many were left out and why.
 3. **Profiles select by field** (for example "internal network": `reach` internal or any, not `invasive` unless
    authorised).
 4. **Tests keep it single-sourced:** every module declares a valid type; every module name written anywhere in
@@ -227,7 +227,7 @@ and after). Nothing changes what a scan does until step 4.
 | 3 | **Every module declares its type** (section 4; the review table, [classification-review.md](classification-review.md), is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. **Done (5 December)**, with the approved differences below. | profiles only, as approved |
 | 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. **Done (5 December)**: the scope guard, the AI report and the key status read the declared types (`module_type.declared_types()`, read from the module sources once per process); the Modules and Documentation pages show Kind, Reach, service and cost from the type. | only the scope guard now also covers the 7 modules added in the review (decisions D and I) |
 | 5 | **Rule 1**, no private data to outside services, next to the scope guard. **Done (5 December):** checked at every delivery (`scope_policy.private_data`, called from the scanner's dispatch gate) in every scan, whatever the scope guard's settings; the scan log counts what was withheld per module and reason. Replayed on the rc.67 reference scans: the internal `/24` scan withholds 8,182 deliveries to 8 outside services (and with them the 7,388 "co-hosted sites" RapidDNS returned for private addresses); the domain, email, phone and name scans withhold none. | yes: fewer third-party lookups in scans that meet private data |
-| 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). | yes: module selection |
+| 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). **6a done (5 December):** lists 18 to 20 deleted. **6b (5 December):** profiles select on traits worked out from the type (`module_type.traits`: passive, active, storage, invasive, keyed, key_optional, tool, slow, tor, unreliable, third_party, dns, many_sites, paid) and categories; saved profiles with the old flags and use cases are read as traits; rule 2 applies at scan start to every automatic selection (not to a hand-picked module list) and New Scan shows what it left out; the scanner's invasive gate and the "unreliable" auto-exclusion read the type; the planner catalogue is every typed module except storage and unreliable ones, its targets from the events each module watches. Any scan that would run an invasive module needs the authorisation confirmation on New Scan (every tab; the server checks the module types; a rerun asks again). Footprint and Investigate have no field in the type: Full Footprint and Investigation Mode now take every module (less their exclusions), see the PR. **6c:** remove the `meta` bridge. | yes: module selection |
 
 **Step 3's approved differences.** The active, identity and report lists equal their queries except for the
 approved additions (decisions D and G), which take effect when step 4 moves the readers to the type. Profiles change

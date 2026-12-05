@@ -166,6 +166,8 @@ export interface ScanCreateRequest {
   subject_region?: string;
   /** Must be true to start a profile that tests the target actively (e.g. web-app-test). */
   authorised_to_test?: boolean;
+  /** External (the default) or internal: decides the modules, the DNS server and the scope guard's rules. */
+  scope?: 'external' | 'internal';
   /** Optional, web-app-test only: request headers ('Name: value') sent to the target so the logged-in part is tested. A credential: kept in Redis for the scan only. */
   request_headers?: string[];
   /** Optional: scans sharing a label are about one subject; each report also sees the others. */
@@ -351,13 +353,14 @@ export const webSearchApi = {
     api.post<WebSearchTestResult>('/api/websearch/test', url ? { url } : {}, { signal }).then((r) => r.data),
 };
 
-export type TargetOnlineStatus = 'online' | 'offline' | 'resolves' | 'unresolved' | 'not_checked';
+export type TargetOnlineStatus = 'online' | 'offline' | 'resolves' | 'unresolved' | 'private' | 'not_checked';
 
 export const targetApi = {
   /** A quick hint about a typed domain or IP address. With `contact` false only the name is looked up; with it true the host is
    * also tried on web ports (used only when the scan about to start tests the target actively). Advice only. */
-  online: (target: string, contact: boolean, signal?: AbortSignal) =>
-    api.get<{ status: TargetOnlineStatus }>('/api/target/online', { params: { target, contact }, signal }).then((r) => r.data),
+  /** Looked up the way the scan will: this network's DNS for an internal scan, the encrypted DNS server for an external one. */
+  online: (target: string, contact: boolean, scope: 'external' | 'internal' = 'external', signal?: AbortSignal) =>
+    api.get<{ status: TargetOnlineStatus }>('/api/target/online', { params: { target, contact, scope }, signal }).then((r) => r.data),
 };
 
 export type KeyImportAction = 'add' | 'same' | 'overwrite' | 'keep' | 'unknown_module' | 'unknown_option' | 'not_a_key';
@@ -398,6 +401,13 @@ export interface ScanProfile {
   requires_authorisation?: boolean;
 }
 
+/** The modules an automatic selection leaves out for a target (rule 2), and why. */
+export interface ReachLeftOut {
+  reach: 'public' | 'internal' | null;
+  reason: string;
+  modules: string[];
+}
+
 /** One search offered on the New Scan page, with the profile it runs and what that profile would run now. */
 export interface SearchType {
   key: 'domain' | 'ip' | 'email' | 'phone' | 'name' | 'asn';
@@ -423,6 +433,8 @@ export interface ModuleTypeInfo {
   results: 'general' | 'identifier_check' | 'person_record';
   service: { name: string; website: string; reach_out: 'one' | 'many'; cost: 'free' | 'free_with_key' | 'paid' } | null;
   tool: string | null;
+  /** What profiles select on, worked out from the type (module_type.TRAITS). */
+  traits?: string[];
 }
 
 export interface Module {
@@ -474,9 +486,9 @@ export const dataApi = {
   /** Which modules can ever actually fire for this target, per its detected
    * type — null `reachable` means the type couldn't be determined, which
    * callers should treat as "don't filter anything", not "nothing fires". */
-  reachableModules: (target: string, signal?: AbortSignal) =>
-    api.get<{ target_type: string | null; reachable: string[] | null }>(
-      '/api/data/modules/reachable', { params: { target }, signal },
+  reachableModules: (target: string, scope: 'external' | 'internal' = 'external', signal?: AbortSignal) =>
+    api.get<{ target_type: string | null; reachable: string[] | null; left_out?: ReachLeftOut | null }>(
+      '/api/data/modules/reachable', { params: { target, scope }, signal },
     ).then((r) => r.data),
 
   riskLevels: (signal?: AbortSignal) =>

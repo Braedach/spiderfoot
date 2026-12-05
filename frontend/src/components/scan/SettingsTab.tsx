@@ -13,7 +13,13 @@ function SettingsTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
   const scanOptions: Record<string, unknown> = options?.config ?? options?.options ?? {};
   const selection = (scanOptions._scan_selection as string | undefined) || scan?.profile || 'Not recorded (launched before rc.35)';
 
-  const globalEntries = Object.entries(scanOptions).filter(([k]) => !k.includes(':') && k !== '_scan_selection');
+  // External or Internal, chosen on New Scan; a rerun keeps it. Older scans were judged from the target (a private
+  // address or range was internal).
+  const scopeValue = String(scanOptions._scan_scope ?? '').toLowerCase();
+  const scope = scopeValue === 'internal' ? 'Internal' : scopeValue === 'external' ? 'External'
+    : 'Not recorded (judged from the target)';
+
+  const globalEntries = Object.entries(scanOptions).filter(([k]) => !k.includes(':') && k !== '_scan_selection' && k !== '_scan_scope');
   const moduleEntries = Object.entries(scanOptions).filter(([k]) => k.includes(':'));
   const moduleGroups = new Map<string, [string, unknown][]>();
   moduleEntries.forEach(([k, v]) => {
@@ -33,6 +39,7 @@ function SettingsTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
             ['Target', scan?.target],
             ['Status', scan?.status],
             ['Module selection', selection],
+            ['Scope', scope],
             ['Created', formatEpoch(scan?.created ?? 0)],
             ['Started', formatEpoch(scan?.started ?? 0)],
             ['Ended', formatEpoch(scan?.ended ?? 0)],

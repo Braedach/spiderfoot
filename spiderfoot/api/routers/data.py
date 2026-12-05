@@ -138,6 +138,7 @@ def _refresh_module_opts(module_list: list[dict]) -> None:
 @router.get("/data/modules/reachable")
 async def get_reachable_modules(
     target: str,
+    scope: str = "external",
     api_key: str = optional_auth_dep,
 ) -> dict:
     """Which modules can ever actually fire for a given target.
@@ -158,7 +159,7 @@ async def get_reachable_modules(
     """
     target_type = SpiderFootHelpers.targetTypeFromString(target)
     if not target_type:
-        return {"target_type": None, "reachable": None}
+        return {"target_type": None, "reachable": None, "left_out": None}
 
     try:
         config = get_app_config()
@@ -181,7 +182,10 @@ async def get_reachable_modules(
             roots.add("DOMAIN_NAME")
 
         reachable = _forward_reachable_modules(resolver, roots)
-        return {"target_type": target_type, "reachable": sorted(reachable)}
+        # Rule 2: the modules an automatic selection leaves out for this target, and why (shown on New Scan).
+        from spiderfoot.scan.scan_profile import apply_reach_rule
+        _, left_out = apply_reach_rule(modules, list(modules), scope == "internal")
+        return {"target_type": target_type, "reachable": sorted(reachable), "left_out": left_out}
     except Exception as e:
         log.exception("Failed to compute reachable modules for target type %s", target_type)
         raise HTTPException(status_code=500, detail="Failed to compute reachable modules") from e

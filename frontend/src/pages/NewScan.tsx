@@ -14,6 +14,7 @@ import {
 import { PageHeader, Tabs, SearchInput, Toast, InfoNote, useDebounce, type ToastType } from '../components/ui';
 import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
+import { getErrorMessage } from '../lib/errors';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
@@ -45,6 +46,8 @@ export default function NewScanPage() {
   const [subjectCountry, setSubjectCountry] = useState('');
   const [subjectRegion, setSubjectRegion] = useState('');
   const [authorisedToTest, setAuthorisedToTest] = useState(false);
+  /* Where the target is: the person decides. Most searches are of the internet, so External is chosen already. */
+  const [scope, setScope] = useState<'external' | 'internal'>('external');
   const [requestHeaders, setRequestHeaders] = useState('');
   const [subjectLabel, setSubjectLabel] = useState('');
   const [userEditedCountry, setUserEditedCountry] = useState(false);
@@ -98,8 +101,8 @@ export default function NewScanPage() {
    * null while unknown/undetected means "don't grey anything out". */
   const debouncedTarget = useDebounce(target.trim(), 400);
   const { data: reachabilityData } = useQuery({
-    queryKey: ['reachable-modules', debouncedTarget],
-    queryFn: ({ signal }) => dataApi.reachableModules(debouncedTarget, signal),
+    queryKey: ['reachable-modules', debouncedTarget, scope],
+    queryFn: ({ signal }) => dataApi.reachableModules(debouncedTarget, scope, signal),
     enabled: debouncedTarget.length > 0,
   });
   const reachableModules = reachabilityData?.reachable
@@ -116,8 +119,8 @@ export default function NewScanPage() {
     ? !!selectedSearch?.profile_info?.requires_authorisation
     : !!profiles.find((pr) => pr.name === selectedProfile)?.requires_authorisation;
   const { data: onlineHint, isFetching: onlineChecking } = useQuery({
-    queryKey: ['target-online', hintTarget, activeScan],
-    queryFn: ({ signal }) => targetApi.online(hintTarget, activeScan, signal),
+    queryKey: ['target-online', hintTarget, activeScan, scope],
+    queryFn: ({ signal }) => targetApi.online(hintTarget, activeScan, scope, signal),
     enabled: wantsOnlineHint,
     staleTime: 60_000,
     retry: false,
@@ -188,6 +191,18 @@ export default function NewScanPage() {
     return [];
   }, [tab, selectedModules, selectedProfile, profiles, selectedTypes, useCase, modules, selectedSearch]);
 
+  /* Rule 2 (docs/modules/classification.md): an automatic selection follows the target. The server leaves out the
+   * modules that cannot work on it (public-only modules on an internal target, internal-only ones on a public target);
+   * a module list picked by hand on the Modules tab is used as it is. */
+  const leftOut = reachabilityData?.left_out ?? null;
+  const leftOutHere = useMemo(() => {
+    if (!leftOut?.modules?.length || tab === 'module') return [];
+    if (tab === 'usecase' && useCase === 'all') return leftOut.modules;
+    const chosen = new Set(effectiveModules);
+    return leftOut.modules.filter((m) => chosen.has(m));
+  }, [leftOut, tab, useCase, effectiveModules]);
+  const runCount = effectiveModules.length - (tab === 'usecase' && useCase === 'all' ? 0 : leftOutHere.length);
+
   /* Create scan */
   const createMut = useMutation({
     mutationFn: (data: ScanCreateRequest) => scanApi.create(data),
@@ -195,14 +210,30 @@ export default function NewScanPage() {
       setToast({ type: 'success', message: 'Scan started!' });
       setTimeout(() => navigate(`/scans/${r.id}`), 800);
     },
-    onError: () => {
-      setToast({ type: 'error', message: 'Failed to create scan' });
+    onError: (err) => {
+      setToast({ type: 'error', message: getErrorMessage(err, 'Failed to create scan') });
     },
   });
 
-  // A profile that tests the target actively needs the person's confirmation that they are authorised to test it.
-  const profileNeedsAuthorisation = tab === 'profile'
-    && !!profiles.find((pr) => pr.name === selectedProfile)?.requires_authorisation;
+  /* Any scan that would run an invasive module (one that probes the target the way an attacker would) needs the
+   * person's confirmation that they are authorised to test the target, whichever tab chose the modules. The server
+   * checks the same thing from the module types. */
+  const invasiveInScan = useMemo(() => {
+    const isInvasive = (m?: Module) => !!m?.type?.invasive;
+    if (tab === 'usecase' && useCase === 'all') {
+      const out = new Set(leftOut?.modules ?? []);
+      return modules.filter((m) => isInvasive(m) && m.type?.reliability !== 'unreliable' && !out.has(m.name))
+        .map((m) => m.name).sort();
+    }
+    const byName = new Map(modules.map((m) => [m.name, m]));
+    const out = new Set(leftOutHere);
+    return effectiveModules.filter((n) => !out.has(n) && isInvasive(byName.get(n))).sort();
+  }, [tab, useCase, modules, effectiveModules, leftOut, leftOutHere]);
+  const profileNeedsAuthorisation = (tab === 'profile'
+    && !!profiles.find((pr) => pr.name === selectedProfile)?.requires_authorisation) || invasiveInScan.length > 0;
+
+  /* A confirmation is about one target: typing another one clears it. */
+  useEffect(() => { setAuthorisedToTest(false); }, [target]);
 
   const handleSubmit = () => {
     if (!target.trim()) {
@@ -216,12 +247,12 @@ export default function NewScanPage() {
     const payload: ScanCreateRequest = {
       name: scanName || `Scan of ${target}`,
       target: target.trim(),
+      scope,
     };
     if (tab === 'module' && selectedModules.size > 0) {
       payload.modules = [...selectedModules];
     } else if (tab === 'profile' && selectedProfile) {
       payload.profile = selectedProfile;
-      if (profileNeedsAuthorisation) payload.authorised_to_test = true;
       if (selectedProfile === 'web-app-test') {
         const headers = requestHeaders.split('\n').map((h) => h.trim()).filter(Boolean);
         if (headers.length > 0) payload.request_headers = headers;
@@ -238,6 +269,7 @@ export default function NewScanPage() {
       if (subjectRegion.trim()) payload.subject_region = subjectRegion.trim();
       if (subjectLabel.trim()) payload.subject_label = subjectLabel.trim();
     }
+    if (profileNeedsAuthorisation) payload.authorised_to_test = true;
     // When useCase === 'all' or no selection, send no modules/type_filter → server uses all modules
     if (stealthLevel !== 'none') {
       payload.stealth_level = stealthLevel;
@@ -283,6 +315,27 @@ export default function NewScanPage() {
             </span>
           )}
         </div>
+        <div className="mt-3 flex items-center gap-2 text-sm" role="radiogroup" aria-label="Where the target is" data-testid="scan-scope">
+          {(['external', 'internal'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={scope === s}
+              onClick={() => setScope(s)}
+              className={`px-3 py-1 rounded-lg border transition-all ${scope === s
+                ? 'border-spider-500/60 bg-spider-600/15 text-foreground'
+                : 'border-dark-600 text-dark-400 hover:bg-dark-700/30'}`}
+            >
+              {s === 'external' ? 'External' : 'Internal'}
+            </button>
+          ))}
+          <span className="text-xs text-dark-500">
+            {scope === 'external'
+              ? 'A target on the internet.'
+              : "A target on this network: uses this network's own DNS and leaves out modules that only work on public targets."}
+          </span>
+        </div>
         {wantsOnlineHint && !typingAhead && (
           <p className="mt-2 text-xs" data-testid="online-hint" role="status">
             {onlineChecking ? (
@@ -295,6 +348,8 @@ export default function NewScanPage() {
               <span className="text-dark-400">
                 {hintKind === 'ip' ? 'This is a valid IP address.' : 'The name resolves.'} This search makes no contact with the target, so no online check was made.
               </span>
+            ) : onlineHint?.status === 'private' ? (
+              <span className="text-amber-400">This points to a private address on this network. An external scan will not contact it: choose Internal to scan it.</span>
             ) : onlineHint?.status === 'unresolved' ? (
               <span className="text-amber-400">That name does not resolve. Check the spelling; a scan may find little.</span>
             ) : null}
@@ -353,17 +408,44 @@ export default function NewScanPage() {
         )}
       </div>
 
+      {/* Authorisation: shown on every tab when the scan would probe the target for weaknesses */}
+      {profileNeedsAuthorisation && (
+        <label className="card flex items-start gap-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm cursor-pointer" data-testid="authorised-to-test">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={authorisedToTest}
+            onChange={(e) => setAuthorisedToTest(e.target.checked)}
+          />
+          <span className="text-foreground">
+            <strong>I am authorised to test this target.</strong> This scan probes the target for weaknesses (port scans,
+            vulnerability, injection and fuzzing tests). Run it only against systems you own or have written permission
+            to test.
+            {invasiveInScan.length > 0 && (
+              <span className="block text-xs text-dark-400 mt-1">
+                Invasive modules in this scan ({invasiveInScan.length}): {invasiveInScan.map((n) => n.replace('sfp_', '')).join(', ')}
+              </span>
+            )}
+          </span>
+        </label>
+      )}
+
       {/* Launch Button (also in left column) */}
       <div className="card animate-fade-in-up flex items-center justify-between" style={{ animationDelay: '150ms' }}>
         <div className="text-sm text-dark-400">
           {tab === 'usecase' && useCase === 'all' ? (
             <span>All available modules will be used</span>
           ) : tab === 'usecase' && selectedSearch ? (
-            <span>{selectedSearch.label} search: {selectedSearch.profile_info?.display_name ?? selectedSearch.profile} ({effectiveModules.length} modules)</span>
+            <span>{selectedSearch.label} search: {selectedSearch.profile_info?.display_name ?? selectedSearch.profile} ({runCount} modules)</span>
           ) : tab === 'profile' && selectedProfile ? (
-            <span>Profile: {profiles.find((p) => p.name === selectedProfile)?.display_name ?? selectedProfile} ({effectiveModules.length} modules)</span>
+            <span>Profile: {profiles.find((p) => p.name === selectedProfile)?.display_name ?? selectedProfile} ({runCount} modules)</span>
           ) : (
-            <span>{effectiveModules.length} module(s) selected</span>
+            <span>{runCount} module(s) selected</span>
+          )}
+          {leftOutHere.length > 0 && (
+            <p className="text-xs text-dark-500 mt-1" title={leftOutHere.join(', ')}>
+              {leftOutHere.length} module(s) left out: {leftOut?.reason}.
+            </p>
           )}
         </div>
         <button
@@ -387,7 +469,7 @@ export default function NewScanPage() {
         <label className="section-label mb-4 block">Module Selection</label>
 
         <InfoNote className="mb-4" title="Scope guard: active modules stay on the target">
-          <p>Discovery modules report whatever they find, including third-party hosts. Active modules (port scans, web and TLS probes, fuzzers) are meant to act only on the target itself, and addresses that belong to someone else, such as shared CDN infrastructure, are not meant to be probed. The scope guard enforces this and the scan log lists what it blocked. A scan of a public target never contacts a private address, or a name that resolves to one on this network (split-horizon DNS): to test your internal network, scan its address or range, which uses this network's own DNS.</p>
+          <p>Discovery modules report whatever they find, including third-party hosts. Active modules (port scans, web and TLS probes, fuzzers) are meant to act only on the target itself, and addresses that belong to someone else, such as shared CDN infrastructure, are not meant to be probed. The scope guard enforces this and the scan log lists what it blocked. A scan of a public target never contacts a private address, or a name that resolves to one on this network (split-horizon DNS): to test your internal network, choose Internal under the target: the scan then uses this network's own DNS.</p>
           <p>Modules that need an API key are skipped for that service until a key is saved on the Modules page.</p>
         </InfoNote>
 
@@ -466,20 +548,7 @@ export default function NewScanPage() {
                   ))}
                 </div>
               )}
-              {profileNeedsAuthorisation && (
-                <label className="flex items-start gap-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm cursor-pointer" data-testid="authorised-to-test">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={authorisedToTest}
-                    onChange={(e) => setAuthorisedToTest(e.target.checked)}
-                  />
-                  <span className="text-foreground">
-                    <strong>I am authorised to test this target.</strong> This profile tests the target actively (crawling, fuzzing and probing for weaknesses). Run it only against systems you own or have written permission to test.
-                  </span>
-                </label>
-              )}
-              {profileNeedsAuthorisation && selectedProfile === 'web-app-test' && (
+              {tab === 'profile' && selectedProfile === 'web-app-test' && (
                 <div className="space-y-1" data-testid="request-headers">
                   <label htmlFor="request-headers-input" className="text-sm font-medium text-foreground">
                     Request headers for a logged-in test (optional)
