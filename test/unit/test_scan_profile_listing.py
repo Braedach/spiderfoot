@@ -27,7 +27,9 @@ def test_listing_with_a_key_saved():
 
 def test_configured_modules_come_from_the_live_configuration():
     cfg = mock.Mock()
-    cfg.get_config.return_value = {"__modules__": {"sfp_b": {"opts": {"api_key": "k"}}, "sfp_c": {"opts": {"api_key": ""}}}}
+    cfg.get_config.return_value = {"__modules__": {
+        "sfp_b": {"opts": {"api_key": "k"}, "type": {"key": {"need": "required", "options": ["api_key"]}}},
+        "sfp_c": {"opts": {"api_key": ""}, "type": {"key": {"need": "required", "options": ["api_key"]}}}}}
     with mock.patch.object(scan_router, "get_app_config", return_value=cfg):
         assert scan_router._configured_modules() == {"sfp_b"}
     cfg.get_config.side_effect = RuntimeError("db down")

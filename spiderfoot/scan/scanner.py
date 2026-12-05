@@ -908,7 +908,7 @@ class SpiderFootScanner():
             return True
 
         invasive = "invasive" in getattr(mod, "meta", {}).get("flags", [])
-        policyActive = mod.__name__ in scope_policy.ACTIVE_MODULES
+        policyActive = mod.__name__ in scope_policy.active_modules()
         if not invasive and not policyActive:
             return True
 

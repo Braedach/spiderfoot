@@ -46,8 +46,10 @@ describe('Modules', () => {
 
 describe('Modules: API Key Exists', () => {
   const mods = [
-    { name: 'sfp_abusech', descr: 'abuse', cats: ['Reputation Systems'], opts: { api_key: 'SET' } },
-    { name: 'sfp_hunter', descr: 'hunter', cats: ['Reputation Systems'], opts: { api_key: '' } },
+    { name: 'sfp_abusech', descr: 'abuse', cats: ['Reputation Systems'], opts: { api_key: 'SET' },
+      type: { key: { need: 'required', options: ['api_key'] } } },
+    { name: 'sfp_hunter', descr: 'hunter', cats: ['Reputation Systems'], opts: { api_key: '' },
+      type: { key: { need: 'required', options: ['api_key'] } } },
     { name: 'sfp_dnsresolve', descr: 'dns', cats: ['DNS'], opts: { cacheperiod: 18 } },
   ];
 

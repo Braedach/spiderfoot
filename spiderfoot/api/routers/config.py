@@ -211,7 +211,8 @@ async def get_modules(api_key: str = optional_auth_dep) -> dict[str, Any]:
                 "dependencies": module_config.get('deps', []),
                 "provides": module_config.get('provides', []),
                 "consumes": module_config.get('consumes', []),
-                "group": module_config.get('group', [])
+                "group": module_config.get('group', []),
+                "type": module_config.get('type'),
             }
             modules_list.append(module_info)
         return {"modules": sorted(modules_list, key=lambda x: x['name'])}

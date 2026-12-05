@@ -291,6 +291,10 @@ class SpiderFootHelpers():
                             'meta': getattr(mod_class, 'meta', {}),
                             'group': getattr(mod_class, 'meta', {}).get('useCases', []),
                         }
+                        declared = getattr(mod_class, 'module_type', None)
+                        if declared is not None:
+                            from spiderfoot.module_type import type_as_dict
+                            modules[module_name]['type'] = type_as_dict(declared)
             except Exception as e:
                 continue
 

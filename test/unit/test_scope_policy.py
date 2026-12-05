@@ -245,17 +245,12 @@ def _catalog():
 def test_every_invasive_module_is_classed_active():
     invasive = {n for n, i in _catalog().items() if "invasive" in (i.get("meta", {}).get("flags") or [])
                 and "deprecated" not in (i.get("meta", {}).get("flags") or [])}
-    assert invasive <= sp.ACTIVE_MODULES, f"invasive but not in ACTIVE_MODULES: {sorted(invasive - sp.ACTIVE_MODULES)}"
+    active = sp.active_modules()
+    assert invasive <= active, f"invasive but not active: {sorted(invasive - active)}"
 
 
-def test_every_listed_module_exists():
-    cat = _catalog()
-    missing = sorted((sp.ACTIVE_MODULES | sp.IDENTITY_MODULES) - set(cat))
-    assert not missing, missing
-
-
-def test_active_and_identity_do_not_overlap():
-    assert not sp.ACTIVE_MODULES & sp.IDENTITY_MODULES
+def test_every_active_module_exists():
+    assert not sorted(sp.active_modules() - set(_catalog()))
 
 
 def test_identity_modules_act_only_on_person_scans_by_default():
@@ -382,7 +377,7 @@ class TestMoreSharedEdgeProviders:
 
 def test_a_module_that_requests_discovered_files_is_held_to_scope():
     """sfp_intfiles now requests each file link it finds, so it is an active module."""
-    assert "sfp_intfiles" in sp.ACTIVE_MODULES
+    assert "sfp_intfiles" in sp.active_modules()
     policy = policy_for("203.0.113.10", "IP_ADDRESS")
     assert not policy.egress("sfp_intfiles", "https://elsewhere.example/a.pdf").allowed
     assert policy.egress("sfp_intfiles", "https://203.0.113.10/a.pdf").allowed

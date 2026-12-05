@@ -1,6 +1,6 @@
-"""Plan step 3: every module's meta comes from its type, and the hand-kept lists equal the queries that replace them.
+"""Every module's meta comes from its type, and the queries that replaced the hand-kept lists (plan steps 3 and 4).
 
-docs/modules/classification.md (section 5) and classification-review.md hold the approved differences listed here.
+docs/modules/classification.md and classification-review.md record what each query returns and why.
 """
 from __future__ import annotations
 
@@ -9,22 +9,15 @@ import os
 
 import pytest
 
-from spiderfoot.agents import hit_scoring as hs
-from spiderfoot.agents import report_digest as rd
+from spiderfoot.agents.hit_scoring import identifier_checks, profile_record_modules
+from spiderfoot.agents.report_digest import record_modules
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
-    apply_to_meta,
+    apply_to_meta, declared_types,
 )
-from spiderfoot.scan.scope_policy import ACTIVE_MODULES, IDENTITY_MODULES, PERSON_TARGETS
+from spiderfoot.scan.scope_policy import active_modules
 
 MODULES_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "modules")
-
-# Approved in the review (decisions D and I): they reach the target but are not on the active list yet (step 4 moves
-# the list to the type, and the scope guard then gates them too)
-NEW_ACTIVE = {"sfp_binstring", "sfp_crossref", "sfp_dnsbrute", "sfp_dnscommonsrv", "sfp_dnsneighbor", "sfp_tool_dnsx",
-              "sfp_tool_massdns"}
-# Approved in the review (decision G): an identifier check's answer is a record about the person, so the report adds it
-NEW_RECORDS = {"sfp_myspace"}
 
 
 def _classes() -> dict[str, type]:
@@ -62,24 +55,34 @@ def test_meta_classification_comes_from_the_type(classes):
                                                    and not cls.module_type.contacts_target), name
 
 
-def test_the_active_list_is_the_modules_that_contact_the_target(classes):
-    assert _where(classes, lambda t: t.contacts_target) == ACTIVE_MODULES | NEW_ACTIVE
+def test_the_types_read_from_source_are_the_types_the_classes_declare(classes):
+    assert declared_types() == {n: c.module_type for n, c in classes.items()}
 
 
-def test_every_invasive_module_contacts_the_target_and_is_on_the_active_list(classes):
-    assert _where(classes, lambda t: t.invasive) <= ACTIVE_MODULES
+def test_the_active_modules_are_those_that_contact_the_target_and_include_every_invasive_one(classes):
+    active = active_modules()
+    assert active == _where(classes, lambda t: t.contacts_target)
+    assert _where(classes, lambda t: t.invasive) <= active
+    # the review's additions (decisions D and I) and a sample of the old hand-kept list
+    assert {"sfp_binstring", "sfp_crossref", "sfp_dnsbrute", "sfp_tool_massdns", "sfp_nmap", "sfp_spider",
+            "sfp_sslcert", "sfp_intfiles"} <= active
+    assert not {"sfp_dnsresolve", "sfp_shodan", "sfp_email"} & active
 
 
-def test_the_identity_list_is_many_site_modules_that_take_a_person(classes):
+def test_the_report_queries_return_what_the_old_lists_named(classes):
+    assert record_modules() == {"sfp_phone", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint",
+                                "sfp_hudsonrock", "sfp_gravatar", "sfp_venmo", "sfp_github", "sfp_keybase",
+                                "sfp_emailformat", "sfp_debounce", "sfp_myspace"}
+    assert identifier_checks() == {"sfp_tool_user_scanner", "sfp_gravatar", "sfp_myspace", "sfp_venmo",
+                                   "sfp_keybase", "sfp_tool_phonsint"}
+    assert profile_record_modules() == {"sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"}
+
+
+def test_the_many_site_modules_that_take_a_person_are_the_identity_tools(classes):
+    from spiderfoot.scan.scope_policy import PERSON_TARGETS
     assert {n for n, c in classes.items() if _many(c.module_type)
-            and set(c().watchedEvents()) & PERSON_TARGETS} == IDENTITY_MODULES
-
-
-def test_the_report_lists_are_the_results_field(classes):
-    assert _where(classes, lambda t: t.results is not Results.GENERAL) == rd.RECORD_MODULES | NEW_RECORDS
-    assert _where(classes, lambda t: t.results is Results.IDENTIFIER_CHECK) == (
-        hs.IDENTIFIER_CHECKS | hs.PHONE_IDENTIFIER_CHECKS)
-    assert _where(classes, lambda t: t.results is not Results.GENERAL and _many(t)) == hs.RECORD_MODULES
+            and set(c().watchedEvents()) & PERSON_TARGETS} == {
+        "sfp_accounts", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"}
 
 
 def test_a_key_option_is_a_real_option_of_the_module(classes):

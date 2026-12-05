@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dataApi, Module } from '../lib/api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { KIND_TEXT, ModuleKind, moduleKind, moduleSource, moduleTraits } from '../lib/moduleKind';
+import { KIND_TEXT, ModuleKind, REACH_TEXT, moduleKind, moduleSource, moduleTraits } from '../lib/moduleKind';
 import { Search, Cpu, Tag, ChevronRight, ChevronDown, BookOpen, Layers, Shield, ExternalLink, KeyRound, Wrench, Globe, FolderOpen } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -228,6 +228,12 @@ export default function DocumentationPage() {
                   <strong className="text-foreground">{KIND_TEXT[moduleKind(selectedModule)].label}.</strong>{' '}
                   {KIND_TEXT[moduleKind(selectedModule)].desc}
                 </li>
+                {selectedModule.type && (
+                  <li>
+                    <strong className="text-foreground">{REACH_TEXT[selectedModule.type.reach].label}.</strong>{' '}
+                    {REACH_TEXT[selectedModule.type.reach].desc}
+                  </li>
+                )}
                 {moduleTraits(selectedModule).map((t) => (
                   <li key={t.key}>
                     <strong className="text-foreground">{t.label}.</strong> {t.desc}
@@ -249,6 +255,12 @@ export default function DocumentationPage() {
                     >
                       {moduleSource(selectedModule).website}
                     </a>
+                    {moduleSource(selectedModule).cost && (
+                      <span className="text-dark-400">
+                        {' '}({moduleSource(selectedModule).cost}
+                        {moduleSource(selectedModule).manySites ? ', asks many sites' : ''})
+                      </span>
+                    )}
                   </li>
                 )}
               </ul>

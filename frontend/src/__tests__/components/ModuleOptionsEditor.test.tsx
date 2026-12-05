@@ -16,6 +16,7 @@ vi.mock('../../lib/api', async () => {
 const mod = {
   name: 'sfp_example',
   opts: { api_key: 'secret-value', max_results: 25, verify: true, note: 'hello' },
+  type: { key: { need: 'required', options: ['api_key'] } },
   optdescs: { api_key: 'Your API key', max_results: 'How many results' },
 } as unknown as Module;
 

@@ -689,6 +689,7 @@ class ModuleRegistry:
         This allows the registry to be a drop-in replacement for the
         old ``loadModulesAsDict()`` output.
         """
+        from spiderfoot.module_type import type_as_dict, type_of
         result = {}
         for desc in self._descriptors.values():
             if desc.status != ModuleStatus.LOADED:
@@ -711,8 +712,10 @@ class ModuleRegistry:
                     "dataSource": desc.data_source,
                 },
                 "group": list(desc.use_cases),
-                "modern": desc.is_modern,
             }
+            declared = type_of(desc.name)
+            if declared is not None:
+                result[desc.name]["type"] = type_as_dict(declared)
         return result
 
     # ------------------------------------------------------------------

@@ -46,7 +46,6 @@ import copy
 import json
 import logging
 import os
-import re
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -57,7 +56,6 @@ log = logging.getLogger("spiderfoot.scan_profile")
 
 # An option that holds a third-party secret. Same rule as the Modules page (frontend/src/lib/settingsMeta.ts), so a
 # module the page shows as "configured" is one a profile counts as configured.
-_CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|api_hash$|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.I)
 # pinned in every profile that runs nikto: an older saved copy of the global settings holds max_targets=20, which made nikto
 # test only the first 20 servers a scan found (a different 20 each time), so a saved value must not override these
 NIKTO_COVERAGE = {"max_targets": 0, "total_budget": 0, "request_timeout": 10, "timeout": 300}
@@ -69,21 +67,38 @@ NUCLEI_COVERAGE = {"max_targets": 0, "total_budget": 0}
 # setting must not drop them (this is what keeps a detection-only profile detection only)
 NUCLEI_SAFETY = {"template_exclude_tags": "dos,fuzz,intrusive"}
 NUCLEI_PINS = {**NUCLEI_COVERAGE, **NUCLEI_SAFETY}
-_NOT_CREDENTIALS = {"remote_password", "remote_ssh_key", "remote_ssh_key_data",
-                    "passwordpages"}  # sfp_archiveorg: a switch (look for password pages), not a password
+
+
+def module_key(module_name: str, info: dict | None = None) -> tuple[str, tuple[str, ...]]:
+    """A module's declared key: (need, options), need being "none", "optional" or "required".
+
+    Read from the module's entry (``info["type"]``, which the module loader fills in from the declared type) when it has
+    one, else from the declared types by name. A module without a type has no key.
+    """
+    key = ((info or {}).get("type") or {}).get("key")
+    if isinstance(key, dict):
+        return str(key.get("need") or "none"), tuple(key.get("options") or ())
+    from spiderfoot.module_type import type_of
+    mt = type_of(module_name)
+    return (mt.key.need.value, mt.key.options) if mt is not None else ("none", ())
+
+
+def key_options(module_name: str, info: dict | None = None) -> tuple[str, ...]:
+    """The options that hold a module's key, as its declared type names them (none for a module without a key)."""
+    return module_key(module_name, info)[1]
 
 
 def modules_with_credentials(modules: dict[str, dict] | None) -> set[str]:
-    """Names of the modules whose credential options are all filled in.
+    """Names of the modules whose key options are all filled in.
 
     ``modules`` is the ``__modules__`` section of the live configuration (each entry has an ``opts`` dict holding the
-    saved values). A module with no credential option, or with one left blank, is not included.
+    saved values). A module without a key, or with a key option left blank, is not included.
     """
     configured: set[str] = set()
     for name, info in (modules or {}).items():
         opts = (info or {}).get("opts") or {}
-        keys = [k for k in opts if _CREDENTIAL_OPT.search(str(k)) and k not in _NOT_CREDENTIALS]
-        if keys and all(str(opts[k] if opts[k] is not None else "").strip() for k in keys):
+        keys = key_options(name, info)
+        if keys and all(str(opts.get(k) if opts.get(k) is not None else "").strip() for k in keys):
             configured.add(name)
     return configured
 
@@ -223,25 +238,8 @@ class ScanProfile:
 
     @staticmethod
     def keyed_filter_modules(all_modules: dict[str, dict], candidates: set[str]) -> set[str]:
-        """The modules of ``candidates`` that cannot work until a credential is saved.
-
-        A module counts when it carries the ``apikey`` flag, its data source does not say a key is optional
-        (``FREE_NOAUTH_*``), and it has at least one credential option. A module whose credential options cannot be
-        told apart from its other options is left in, rather than skipped forever.
-        """
-        keyed: set[str] = set()
-        for name in candidates:
-            info = all_modules.get(name) or {}
-            meta = info.get("meta") or {}
-            if "apikey" not in (meta.get("flags") or []):
-                continue
-            model = str((meta.get("dataSource") or {}).get("model") or "")
-            if model.startswith("FREE_NOAUTH"):
-                continue
-            opts = info.get("opts") or {}
-            if any(_CREDENTIAL_OPT.search(str(k)) and k not in _NOT_CREDENTIALS for k in opts):
-                keyed.add(name)
-        return keyed
+        """The modules of ``candidates`` that cannot work until their key is saved: the declared key is required."""
+        return {n for n in candidates if module_key(n, all_modules.get(n))[0] == "required"}
 
     def optional_candidates(self, all_modules: dict[str, dict]) -> list[str]:
         """Every module this profile would add once its key is saved: ``optional_modules`` plus keyed filter picks."""

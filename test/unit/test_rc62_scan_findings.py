@@ -8,17 +8,17 @@ from modules.sfp_stevenblack_hosts import sfp_stevenblack_hosts
 from spiderfoot.scan.scan_profile import ScanProfile
 
 
-def _mod(flags, model, opts, cats=("Social Media",)):
+def _mod(flags, model, opts, cats=("Social Media",), key=("none", ())):
     return {"meta": {"flags": list(flags), "categories": list(cats), "useCases": [], "dataSource": {"model": model}},
-            "opts": dict(opts)}
+            "opts": dict(opts), "type": {"key": {"need": key[0], "options": list(key[1])}}}
 
 
 ALL = {
-    "sfp_keyed": _mod(["apikey"], "FREE_AUTH_LIMITED", {"bot_token": ""}),
-    "sfp_keyoptional": _mod(["apikey"], "FREE_NOAUTH_LIMITED", {"api_key": ""}),
+    "sfp_keyed": _mod(["apikey"], "FREE_AUTH_LIMITED", {"bot_token": ""}, key=("required", ("bot_token",))),
+    "sfp_keyoptional": _mod([], "FREE_NOAUTH_LIMITED", {"api_key": ""}, key=("optional", ("api_key",))),
     "sfp_free": _mod([], "FREE_NOAUTH_UNLIMITED", {"max_results": 10}),
     "sfp_flagged_no_cred_opt": _mod(["apikey"], "FREE_AUTH_LIMITED", {"api_id": "", "channels": ""}),
-    "sfp_named": _mod(["apikey"], "COMMERCIAL_ONLY", {"api_key": ""}, cats=("Other",)),
+    "sfp_named": _mod(["apikey"], "COMMERCIAL_ONLY", {"api_key": ""}, cats=("Other",), key=("required", ("api_key",))),
     "sfp__stor_db": _mod([], "", {}, cats=("Storage",)),
 }
 PROFILE = ScanProfile(name="t", display_name="T", include_categories=["Social Media"], include_modules=["sfp_named"])

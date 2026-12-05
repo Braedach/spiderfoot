@@ -40,9 +40,11 @@ would not have closed:
 
 ### What was built, and what it was checked against
 
-- 37 modules are classed active (`ACTIVE_MODULES`): the 12 flagged `invasive`, plus the web, TLS and crawling modules that
-  were never gated, plus `sfp_intfiles` (it now requests the files it reports). A test fails if a module flagged
-  `invasive` is not in the list.
+- The active modules are those whose declared type contacts the target (`scope_policy.active_modules()`; see
+  [classification.md](../modules/classification.md)): the invasive modules, the web, TLS and crawling modules,
+  `sfp_intfiles` (it requests the files it reports), and since step 4 of the module plan the DNS modules that guess
+  names under the target's domain, `sfp_binstring` and `sfp_crossref`. Until then this was a hand-kept list of 31.
+  The type refuses an invasive module that does not contact the target.
 - The egress check sits in `SpiderFootModernPlugin.fetch_url`, which 188 modules use, including the spider. Active modules
   are held to scope; every other module is only logged.
 - Replay on real data: the rc.39 IP scan's 3,536 discovered hosts, run through the policy, allow contact with 2 (the

@@ -219,11 +219,10 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
             decision = policy.egress(self.__name__, url, vendor_hosts)
             if decision.allowed:
                 return None
-            from spiderfoot.scan.scope_policy import ACTIVE_MODULES as _ACTIVE
-            policy.record(self.__name__, url, decision,
-                          "egress blocked" if (policy.mode == "enforce" and self.__name__ in _ACTIVE) else "egress would block")
-            from spiderfoot.scan.scope_policy import ACTIVE_MODULES
-            if policy.mode == "enforce" and self.__name__ in ACTIVE_MODULES:   # others are only ever logged
+            from spiderfoot.scan.scope_policy import active_modules
+            blocks = policy.mode == "enforce" and self.__name__ in active_modules()   # others are only ever logged
+            policy.record(self.__name__, url, decision, "egress blocked" if blocks else "egress would block")
+            if blocks:
                 return {"content": None, "code": None, "headers": None, "realurl": url, "status": "scope-guard"}
         except Exception:
             return None

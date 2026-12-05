@@ -283,3 +283,87 @@ def apply_to_meta(mt: ModuleType, meta: dict | None) -> dict:
         ds.setdefault("model", _LEGACY_MODEL[mt.service.cost])
         meta["dataSource"] = ds
     return meta
+
+
+# ----------------------------------------------------------------------------------------------- reading the types
+# Plan step 4: the lists that classified modules by name are queries over the declared types.
+
+_NAMESPACE = {n: globals()[n] for n in ("Category", "Contact", "Cost", "Key", "KeyNeed", "ModuleType", "Network",
+                                        "Reach", "ReachOut", "Reliability", "Results", "Service", "Speed")}
+
+
+def _modules_dir() -> str:
+    from spiderfoot import get_modules_path   # the same search the scanner uses to load the modules
+    return get_modules_path()
+
+
+def read_declared_types(modules_dir: str | None = None) -> dict[str, ModuleType]:
+    """Every module's ``module_type``, read from its source without importing the module.
+
+    A declaration is a ``ModuleType(...)`` call over the enumerations above, so it is evaluated with only those names
+    in scope: fast, and free of the modules' own imports. A module without one is left out.
+    """
+    import ast
+    import os
+    folder = modules_dir or _modules_dir()
+    types: dict[str, ModuleType] = {}
+    for f in sorted(os.listdir(folder)):
+        if not (f.startswith("sfp_") and f.endswith(".py")):
+            continue
+        name = f[:-3]
+        with open(os.path.join(folder, f), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read(), filename=f)
+        for cls in tree.body:
+            if not (isinstance(cls, ast.ClassDef) and cls.name == name):
+                continue
+            for node in cls.body:
+                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "module_type"
+                                                        for t in node.targets):
+                    code = compile(ast.Expression(node.value), f, "eval")
+                    types[name] = eval(code, {"__builtins__": {}, **_NAMESPACE}, {})  # noqa: S307 (own enums only)
+    return types
+
+
+_TYPES: dict[str, ModuleType] | None = None
+
+
+def declared_types() -> dict[str, ModuleType]:
+    """The declared types of the installed modules, read once per process."""
+    global _TYPES
+    if _TYPES is None:
+        types = read_declared_types()
+        if not types:
+            # the scope guard's active modules and the report's record modules are queries over these: an empty
+            # answer would quietly switch them off, so a missing modules folder is an error, not "no modules"
+            raise RuntimeError(f"no module declares a module_type under {_modules_dir()}")
+        _TYPES = types
+    return _TYPES
+
+
+def type_of(module_name: str) -> ModuleType | None:
+    return declared_types().get(module_name)
+
+
+def modules_where(test) -> frozenset[str]:
+    """Names of the modules whose type passes ``test``."""
+    return frozenset(n for n, t in declared_types().items() if test(t))
+
+
+def type_as_dict(mt: ModuleType) -> dict:
+    """The type as plain values, for the API and the pages."""
+    return {
+        "kind": mt.kind,
+        "category": mt.category.value,
+        "contacts": sorted(c.value for c in mt.contacts),
+        "reach": mt.reach.value,
+        "invasive": mt.invasive,
+        "key": {"need": mt.key.need.value, "options": list(mt.key.options)},
+        "speed": mt.speed.value,
+        "network": mt.network.value,
+        "reliability": mt.reliability.value,
+        "results": mt.results.value,
+        "service": None if mt.service is None else {
+            "name": mt.service.name, "website": mt.service.website,
+            "reach_out": mt.service.reach_out.value, "cost": mt.service.cost.value},
+        "tool": mt.tool,
+    }

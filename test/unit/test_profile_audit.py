@@ -1,6 +1,6 @@
 """Profile audit (2026-12-02): each profile must only run what its name promises.
 
-- A module that contacts the hosts in its events (scope_policy.ACTIVE_MODULES) must not carry the "Passive" use case,
+- A module that contacts the hosts in its events (scope_policy.active_modules(), from the declared types) must not carry the "Passive" use case,
   or "Passive Only" runs it. sfp_cloudfront and sfp_intfiles did.
 - A profile that runs invasive modules must require the authorisation confirmation and enforce the scope guard, unless
   the owner has accepted it (listed below).
@@ -12,7 +12,9 @@ import os
 import pytest
 
 from spiderfoot.scan.scan_profile import get_profile_manager
-from spiderfoot.scan.scope_policy import ACTIVE_MODULES
+from spiderfoot.scan.scope_policy import active_modules
+
+ACTIVE_MODULES = active_modules()
 
 # Profiles that run invasive tools without the confirmation. The owner decided to keep them so (2026-12-02); see
 # the profile-audit PR. Domain (full-footprint) and IP Address are the New Scan defaults.

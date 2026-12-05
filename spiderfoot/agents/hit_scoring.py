@@ -30,6 +30,8 @@ Pure functions over event rows.
 
 from __future__ import annotations
 
+import functools
+
 import json
 import re
 from typing import Iterable
@@ -37,11 +39,22 @@ from typing import Iterable
 _DATA, _MODULE, _HASH, _TYPE, _SRC = 1, 2, 3, 4, 5
 
 LABELS = ("Confirmed", "Likely", "Unconfirmed", "Unlikely")
-# Modules that ask a site about the exact email address they were given
-IDENTIFIER_CHECKS = frozenset({"sfp_tool_user_scanner", "sfp_gravatar", "sfp_myspace", "sfp_venmo", "sfp_keybase"})
-# Modules that ask a site about the exact phone number they were given
-PHONE_IDENTIFIER_CHECKS = frozenset({"sfp_tool_phonsint"})
-RECORD_MODULES = frozenset({"sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"})
+
+
+@functools.lru_cache(maxsize=1)   # the types do not change while the process runs
+def identifier_checks() -> frozenset[str]:
+    """Modules that ask a site about the exact identifier (email address, phone number) they were given."""
+    from spiderfoot.module_type import Results, modules_where
+    return modules_where(lambda t: t.results is Results.IDENTIFIER_CHECK)
+
+
+@functools.lru_cache(maxsize=1)   # the types do not change while the process runs
+def profile_record_modules() -> frozenset[str]:
+    """Modules that ask many sites and publish a record of each profile found (Maigret, user-scanner, phonsint)."""
+    from spiderfoot.module_type import ReachOut, Results, modules_where
+    return modules_where(lambda t: t.results is not Results.GENERAL and t.service is not None
+                         and t.service.reach_out is ReachOut.MANY)
+
 
 _COUNTRY_NAMES = {
     "AU": "australia", "US": "united states", "GB": "united kingdom", "UK": "united kingdom", "NZ": "new zealand",
@@ -93,8 +106,9 @@ def parse_account(text: str) -> dict:
 def _record_details(rows: Iterable[tuple]) -> dict[str, dict]:
     """Profile details published by a site, keyed by profile URL, from the Maigret and user-scanner records."""
     out: dict[str, dict] = {}
+    record_modules = profile_record_modules()
     for r in rows:
-        if r[_TYPE] != "RAW_RIR_DATA" or r[_MODULE] not in RECORD_MODULES:
+        if r[_TYPE] != "RAW_RIR_DATA" or r[_MODULE] not in record_modules:
             continue
         try:
             rec = json.loads(str(r[_DATA]))
@@ -130,6 +144,7 @@ def score_accounts(rows: list, *, target: str, target_type: str, context: dict |
     target_name = _tokens(target.strip().strip('"')) if target_type == "HUMAN_NAME" else frozenset()
 
     scored: dict[str, dict] = {}
+    checks = identifier_checks()
     for r in rows:
         if r[_TYPE] != "ACCOUNT_EXTERNAL_OWNED":
             continue
@@ -141,9 +156,9 @@ def score_accounts(rows: list, *, target: str, target_type: str, context: dict |
 
         parent = by_hash.get(r[_SRC])
         parent_data = str(parent[_DATA]).strip().lower() if parent else ""
-        if module in IDENTIFIER_CHECKS and target_email and parent_data == target_email:
+        if module in checks and target_email and parent_data == target_email:
             item["strong"].append("the site confirmed that this exact email address is registered there")
-        if module in PHONE_IDENTIFIER_CHECKS and target_phone_digits and parent and re.sub(r"\D", "", parent_data) == target_phone_digits:
+        if module in checks and target_phone_digits and parent and re.sub(r"\D", "", parent_data) == target_phone_digits:
             item["strong"].append("the site confirmed that this exact phone number is registered there")
         if local_part and parent and parent[_TYPE] == "USERNAME" and parent_data == local_part:
             item["positives"].append("the username is the email address's local part")
