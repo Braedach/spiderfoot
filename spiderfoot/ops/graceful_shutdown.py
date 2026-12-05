@@ -3,7 +3,7 @@ Graceful shutdown coordination for SpiderFoot services.
 
 Ensures:
 - Running scans are checkpointed before exit
-- gRPC/HTTP connections are drained
+- HTTP connections are drained
 - EventBus subscriptions are cleanly closed
 - Database connections are released
 - All resources are torn down in reverse-dependency order

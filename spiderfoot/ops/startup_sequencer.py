@@ -7,7 +7,7 @@ traffic.  This module provides:
 
 - ``StartupSequencer``: orchestrates ordered dependency checks
 - ``DependencyProbe``: base class for probing a dependency
-- Built-in probes for Postgres, Redis, NATS, API, gRPC
+- Built-in probes for Postgres, Redis, NATS, API
 - Configurable retry/backoff and timeout policy
 - Integration with health endpoint startup probe
 

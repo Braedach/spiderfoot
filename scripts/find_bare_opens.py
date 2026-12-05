@@ -11,7 +11,7 @@ def main():
     for root, dirs, files in os.walk('spiderfoot'):
         dirs[:] = [d for d in dirs if d not in ('__pycache__',)]
         for f in files:
-            if not f.endswith('.py') or f == 'spiderfoot_pb2_grpc.py':
+            if not f.endswith('.py'):
                 continue
             path = os.path.join(root, f)
             with open(path, encoding='utf-8') as fh:

@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): gRPC removed
+
+- **The gRPC data-service backend and the gRPC side of the service client are removed.** The stubs they needed were
+  never generated in this project, so the backend could not start and every service call already went over HTTP.
+  `spiderfoot.services.grpc_service` is now `spiderfoot.services.service_client` (JSON over HTTP only), and
+  `SF_DATASERVICE_BACKEND` accepts `local` or `http` (anything else falls back to `local`, as before).
+- `grpcio`, `grpcio-tools` and the direct `protobuf` requirement are removed; `protobuf` stays in the lock for
+  onnxruntime (embeddings), at the same version. The `SF_GRPC_*` and `SF_DATASERVICE_GRPC_*` variables are gone.
+- Qdrant's `grpc` backend option is unchanged: it was always an alias for HTTP.
+
 ## Unreleased (6.2.1): upstream leftovers, MinIO and Vector.dev removed
 
 Nothing that this stack builds, runs or shows is removed. Git history keeps all of it.

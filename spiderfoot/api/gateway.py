@@ -18,7 +18,7 @@ SpiderFoot API Gateway
 
 Provides a single entry point that routes requests to backend microservices.
 In monolith mode, calls go directly to in-process services.
-In microservices mode, calls go via ServiceClient (HTTP/gRPC).
+In microservices mode, calls go via ServiceClient (JSON over HTTP).
 
 Features:
     - Request routing to scanner, data, config services
@@ -297,7 +297,7 @@ class APIGateway:
     def _get_client(self, service: str):
         """Get or create a ServiceClient for a service."""
         if service not in self._clients:
-            from spiderfoot.services.grpc_service import ServiceDirectory
+            from spiderfoot.services.service_client import ServiceDirectory
             self._clients[service] = ServiceDirectory.get_client(service)
         return self._clients[service]
 

@@ -3,7 +3,7 @@ Pydantic schemas for SpiderFoot domain objects.
 
 These schemas define the **service-boundary contract** for data
 exchanged between microservices (API ↔ Scanner ↔ WebUI) via
-HTTP/gRPC.  They replace the ad-hoc dicts and positional tuples
+HTTP.  They replace the ad-hoc dicts and positional tuples
 previously used for serialisation.
 
 Schemas are grouped by domain:

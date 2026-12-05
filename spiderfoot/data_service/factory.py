@@ -26,7 +26,7 @@ def create_data_service(
 
     Args:
         config: DataServiceConfig specifying backend and settings
-        resilient: If True, wrap remote backends (HTTP/gRPC) with a
+        resilient: If True, wrap the remote backend (HTTP) with a
             circuit breaker and optional local fallback.
 
     Returns:
@@ -42,14 +42,6 @@ def create_data_service(
         from spiderfoot.data_service.http_client import HttpDataService
         log.info("Using HTTP data service backend: %s", config.api_url)
         primary = HttpDataService(config=config)
-        if resilient:
-            return _wrap_resilient(primary, config)
-        return primary
-
-    elif config.backend == DataServiceBackend.GRPC:
-        from spiderfoot.data_service.grpc_client import GrpcDataService
-        log.info("Using gRPC data service backend: %s", config.api_url)
-        primary = GrpcDataService(config=config)
         if resilient:
             return _wrap_resilient(primary, config)
         return primary
@@ -84,7 +76,7 @@ def create_data_service_from_config(sf_config: dict[str, Any]) -> DataService:
     Reads _dataservice_* keys from the SpiderFoot config.
 
     Config keys:
-        _dataservice_backend: 'local', 'http', or 'grpc'
+        _dataservice_backend: 'local' or 'http'
         _dataservice_api_url: URL for remote backends
         _dataservice_api_key: Auth key for remote backends
         _dataservice_timeout: Request timeout (seconds)
@@ -123,7 +115,7 @@ def create_data_service_from_env() -> DataService:
     """Create a DataService from environment variables.
 
     Environment variables:
-        SF_DATASERVICE_BACKEND: 'local', 'http', or 'grpc'
+        SF_DATASERVICE_BACKEND: 'local' or 'http'
         SF_DATASERVICE_API_URL: URL for remote backends
         SF_DATASERVICE_API_KEY: Auth key for remote backends
         SF_DATASERVICE_TIMEOUT: Request timeout (seconds)

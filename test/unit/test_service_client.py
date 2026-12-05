@@ -9,7 +9,7 @@ import unittest
 from http.client import HTTPConnection
 from unittest.mock import MagicMock, patch
 
-from spiderfoot.services.grpc_service import (
+from spiderfoot.services.service_client import (
     ServiceClient,
     ServiceServer,
     ServiceCallError,
@@ -83,23 +83,23 @@ class TestServiceClient(unittest.TestCase):
         cls.server.stop()
 
     def test_call(self):
-        client = ServiceClient("client_test", self.addr, use_grpc=False)
+        client = ServiceClient("client_test", self.addr)
         result = client.call("Ping")
         self.assertTrue(result["pong"])
 
     def test_call_with_payload(self):
-        client = ServiceClient("client_test", self.addr, use_grpc=False)
+        client = ServiceClient("client_test", self.addr)
         result = client.call("Greet", {"name": "SpiderFoot"})
         self.assertEqual(result["msg"], "Hello SpiderFoot")
 
     def test_health_check(self):
-        client = ServiceClient("client_test", self.addr, use_grpc=False)
+        client = ServiceClient("client_test", self.addr)
         # HealthCheck not registered, so it should return error
         result = client.health_check()
         self.assertIn("status", result)
 
     def test_unreachable_service(self):
-        client = ServiceClient("bad", "127.0.0.1:19999", use_grpc=False)
+        client = ServiceClient("bad", "127.0.0.1:19999")
         with self.assertRaises(ServiceCallError):
             client.call("Ping", timeout=1.0)
 

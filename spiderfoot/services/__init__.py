@@ -1,7 +1,7 @@
 """SpiderFoot services subpackage.
 
 This subpackage contains various service components for caching,
-configuration, DNS, embedding, gRPC, HTTP, notifications, and more.
+configuration, DNS, embedding, service client, HTTP, notifications, and more.
 
 Usage::
 
@@ -57,8 +57,8 @@ from .embedding_service import (
     SentenceTransformerBackend,
 )
 
-# gRPC service
-from .grpc_service import (
+# Service client and server (JSON over HTTP)
+from .service_client import (
     ServiceCallError,
     ServiceClient,
     ServiceDirectory,
@@ -147,7 +147,7 @@ __all__ = [
     "MockEmbeddingBackend",
     "OpenAIEmbeddingBackend",
     "SentenceTransformerBackend",
-    # gRPC service
+    # Service client and server
     "ServiceCallError",
     "ServiceClient",
     "ServiceDirectory",
