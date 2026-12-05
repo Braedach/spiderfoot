@@ -39,7 +39,8 @@ MODULES = _modules()
 @pytest.mark.parametrize("name", sorted(ACTIVE_MODULES))
 def test_active_modules_are_not_passive(name):
     if name in MODULES:
-        assert "Passive" not in (MODULES[name]["meta"].get("useCases") or []), f"{name} contacts hosts"
+        from spiderfoot.module_type import traits, type_of
+        assert "passive" not in traits(type_of(name)), f"{name} contacts hosts"
 
 
 def test_passive_only_runs_no_active_module():
