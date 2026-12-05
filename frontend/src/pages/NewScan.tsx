@@ -24,7 +24,7 @@ type TabKey = 'usecase' | 'profile' | 'data' | 'module';
  * Investigate and Passive use cases are profiles now (quick-recon, full-footprint, investigate, passive-only) and live
  * on the By Profile tab: they ignored what was being searched for. */
 const ALL_MODULES_DESC =
-  'Every reliable module, including active tools and dark-web searches (error-prone and retired modules are left out)';
+  'Every module except the unreliable ones, including active tools and dark-web searches';
 
 const SEARCH_ICONS: Record<SearchKey, typeof Globe> = {
   domain: Globe, ip: Server, email: Mail, phone: Phone, name: User, asn: Network,
