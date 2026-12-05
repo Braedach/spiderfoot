@@ -17,14 +17,7 @@ NAME = re.compile(r"^sfp_[a-z0-9_]+$")
 # Names that are not module names: synthetic modules the plugin test harness builds.
 NOT_MODULES = {"sfp_test", "sfp_harness"}
 
-# Removed by the owner's decision 1 (step 6); until then their dead names are known and not added to.
-PENDING_REMOVAL = {
-    "spiderfoot/scan/distributed.py": {"sfp_asn", "sfp_bgp", "sfp_cloudflare", "sfp_cve_search", "sfp_dns",
-                                       "sfp_dnspassive", "sfp_linkedin", "sfp_netblock", "sfp_robots", "sfp_vulndb"},
-    "spiderfoot/scan/concurrency.py": {"sfp_dnscommonfqdn", "sfp_linkedin", "sfp_portscan_basic", "sfp_ssl"},
-    "spiderfoot/plugins/marketplace.py": {"sfp_amass", "sfp_censys_deep", "sfp_masscan", "sfp_shodan_monitor",
-                                          "sfp_wappalyzer"},
-}
+PENDING_REMOVAL: dict[str, set[str]] = {}   # emptied in step 6: the code that named removed modules is gone
 
 
 def _names_in(path: str):
