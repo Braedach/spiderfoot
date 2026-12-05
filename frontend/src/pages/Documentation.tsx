@@ -382,7 +382,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Authorised profiles',
-        content: `Profiles that probe a target like an attacker (**Web Application Test**, **Network Service Test**, **Vulnerability Assessment**) will not start until you confirm you are authorised to test the target, and a rerun asks again.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
+        content: `A scan that would run any invasive module (one that probes the target like an attacker: port scans, vulnerability, injection and fuzzing tests) will not start until you tick **I am authorised to test this target** on New Scan. This applies whichever way the modules were chosen: a search type, a profile, all modules, required data or a hand-picked list. A rerun asks again.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
       },
       {
         title: 'Reading the results',

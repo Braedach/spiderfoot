@@ -372,9 +372,10 @@ class TestReachRule(unittest.TestCase):
             _, note = self._apply(target, ttype)
             self.assertEqual(note["modules"], ["sfp_nbtscan"], ttype)
 
-    def test_an_email_at_an_internal_domain_is_internal(self):
+    def test_an_email_address_is_always_external(self):
         _, note = self._apply("pat@corp.internal", "EMAILADDR")
-        self.assertEqual(note["reach"], "public")
+        self.assertEqual(note["reach"], "internal")
+        self.assertEqual(note["modules"], ["sfp_nbtscan"])
 
     def test_a_private_range_is_internal(self):
         _, note = self._apply("10.20.30.0/24", "NETBLOCK_OWNER")

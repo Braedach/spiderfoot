@@ -151,6 +151,28 @@ def _stash_request_headers(profile, scan_request: "ScanRequest", scan_id: str) -
                                                     "cannot be held safely. Start the scan without them or retry.")
 
 
+def invasive_modules(names) -> list[str]:
+    """The modules of ``names`` whose declared type is invasive (they probe the target the way an attacker would)."""
+    from spiderfoot.scan.scan_profile import module_traits
+    return sorted(n for n in names if "invasive" in module_traits(n))
+
+
+def _require_authorisation_for_invasive(modules, scan_request: "ScanRequest") -> None:
+    """Refuse to start a scan that would run an invasive module unless the request states authorisation.
+
+    Whatever chose the modules (a search, a profile, all modules, required data, a hand-picked list or an engine file),
+    the module types decide. Raises HTTPException(422) naming the modules.
+    """
+    found = invasive_modules(modules)
+    if found and scan_request.authorised_to_test is not True:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This scan would run {len(found)} invasive module(s) ({', '.join(found)}), which probe the target "
+                   "for weaknesses. Confirm that you are authorised to test this target (authorised_to_test = true) "
+                   "to start it.",
+        )
+
+
 def _authorisation_record(scan_request: "ScanRequest") -> dict:
     """What the person starting the scan stated about being authorised, kept with the scan (empty when nothing was stated)."""
     if scan_request.authorised_to_test is True:
@@ -312,11 +334,15 @@ def _config_from_scan(sf_config: dict, scanconfig: dict) -> dict:
 
 
 def _needs_fresh_authorisation(scanconfig: dict) -> bool:
-    """True for a scan that was started with the "authorised to test" confirmation (an active-testing profile).
+    """True for a scan that was started with the "authorised to test" confirmation, or that ran an invasive module.
 
-    A statement of authorisation belongs to one start; a rerun must not reuse it silently.
+    A statement of authorisation belongs to one start; a rerun must not reuse it silently. A scan from before every
+    invasive module needed the confirmation is caught by its module list.
     """
-    return str((scanconfig or {}).get("_authorised_to_test", "")).strip().lower() in ("1", "true", "yes", "on")
+    cfg = scanconfig or {}
+    if str(cfg.get("_authorised_to_test", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return True
+    return bool(invasive_modules(str(cfg.get("_modulesenabled") or "").split(",")))
 
 
 def _reliable_modules(sf: SpiderFoot, names: list[str]) -> list[str]:
@@ -1103,6 +1129,8 @@ async def create_scan(
         for storage_mod in ["sfp__stor_db"]:
             if storage_mod not in modules:
                 modules.append(storage_mod)
+
+        _require_authorisation_for_invasive(modules, scan_request)
 
         try:
             svc.create_scan(scan_id, scan_request.name, scan_request.target)

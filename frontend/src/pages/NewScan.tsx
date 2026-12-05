@@ -14,6 +14,7 @@ import {
 import { PageHeader, Tabs, SearchInput, Toast, InfoNote, useDebounce, type ToastType } from '../components/ui';
 import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
+import { getErrorMessage } from '../lib/errors';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
@@ -207,14 +208,30 @@ export default function NewScanPage() {
       setToast({ type: 'success', message: 'Scan started!' });
       setTimeout(() => navigate(`/scans/${r.id}`), 800);
     },
-    onError: () => {
-      setToast({ type: 'error', message: 'Failed to create scan' });
+    onError: (err) => {
+      setToast({ type: 'error', message: getErrorMessage(err, 'Failed to create scan') });
     },
   });
 
-  // A profile that tests the target actively needs the person's confirmation that they are authorised to test it.
-  const profileNeedsAuthorisation = tab === 'profile'
-    && !!profiles.find((pr) => pr.name === selectedProfile)?.requires_authorisation;
+  /* Any scan that would run an invasive module (one that probes the target the way an attacker would) needs the
+   * person's confirmation that they are authorised to test the target, whichever tab chose the modules. The server
+   * checks the same thing from the module types. */
+  const invasiveInScan = useMemo(() => {
+    const isInvasive = (m?: Module) => !!m?.type?.invasive;
+    if (tab === 'usecase' && useCase === 'all') {
+      const out = new Set(leftOut?.modules ?? []);
+      return modules.filter((m) => isInvasive(m) && m.type?.reliability !== 'unreliable' && !out.has(m.name))
+        .map((m) => m.name).sort();
+    }
+    const byName = new Map(modules.map((m) => [m.name, m]));
+    const out = new Set(leftOutHere);
+    return effectiveModules.filter((n) => !out.has(n) && isInvasive(byName.get(n))).sort();
+  }, [tab, useCase, modules, effectiveModules, leftOut, leftOutHere]);
+  const profileNeedsAuthorisation = (tab === 'profile'
+    && !!profiles.find((pr) => pr.name === selectedProfile)?.requires_authorisation) || invasiveInScan.length > 0;
+
+  /* A confirmation is about one target: typing another one clears it. */
+  useEffect(() => { setAuthorisedToTest(false); }, [target]);
 
   const handleSubmit = () => {
     if (!target.trim()) {
@@ -233,7 +250,6 @@ export default function NewScanPage() {
       payload.modules = [...selectedModules];
     } else if (tab === 'profile' && selectedProfile) {
       payload.profile = selectedProfile;
-      if (profileNeedsAuthorisation) payload.authorised_to_test = true;
       if (selectedProfile === 'web-app-test') {
         const headers = requestHeaders.split('\n').map((h) => h.trim()).filter(Boolean);
         if (headers.length > 0) payload.request_headers = headers;
@@ -250,6 +266,7 @@ export default function NewScanPage() {
       if (subjectRegion.trim()) payload.subject_region = subjectRegion.trim();
       if (subjectLabel.trim()) payload.subject_label = subjectLabel.trim();
     }
+    if (profileNeedsAuthorisation) payload.authorised_to_test = true;
     // When useCase === 'all' or no selection, send no modules/type_filter → server uses all modules
     if (stealthLevel !== 'none') {
       payload.stealth_level = stealthLevel;
@@ -364,6 +381,28 @@ export default function NewScanPage() {
           </p>
         )}
       </div>
+
+      {/* Authorisation: shown on every tab when the scan would probe the target for weaknesses */}
+      {profileNeedsAuthorisation && (
+        <label className="card flex items-start gap-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm cursor-pointer" data-testid="authorised-to-test">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={authorisedToTest}
+            onChange={(e) => setAuthorisedToTest(e.target.checked)}
+          />
+          <span className="text-foreground">
+            <strong>I am authorised to test this target.</strong> This scan probes the target for weaknesses (port scans,
+            vulnerability, injection and fuzzing tests). Run it only against systems you own or have written permission
+            to test.
+            {invasiveInScan.length > 0 && (
+              <span className="block text-xs text-dark-400 mt-1">
+                Invasive modules in this scan ({invasiveInScan.length}): {invasiveInScan.map((n) => n.replace('sfp_', '')).join(', ')}
+              </span>
+            )}
+          </span>
+        </label>
+      )}
 
       {/* Launch Button (also in left column) */}
       <div className="card animate-fade-in-up flex items-center justify-between" style={{ animationDelay: '150ms' }}>
@@ -483,20 +522,7 @@ export default function NewScanPage() {
                   ))}
                 </div>
               )}
-              {profileNeedsAuthorisation && (
-                <label className="flex items-start gap-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm cursor-pointer" data-testid="authorised-to-test">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={authorisedToTest}
-                    onChange={(e) => setAuthorisedToTest(e.target.checked)}
-                  />
-                  <span className="text-foreground">
-                    <strong>I am authorised to test this target.</strong> This profile tests the target actively (crawling, fuzzing and probing for weaknesses). Run it only against systems you own or have written permission to test.
-                  </span>
-                </label>
-              )}
-              {profileNeedsAuthorisation && selectedProfile === 'web-app-test' && (
+              {tab === 'profile' && selectedProfile === 'web-app-test' && (
                 <div className="space-y-1" data-testid="request-headers">
                   <label htmlFor="request-headers-input" className="text-sm font-medium text-foreground">
                     Request headers for a logged-in test (optional)
