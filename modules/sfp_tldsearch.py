@@ -44,7 +44,6 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
     meta = {
         'name': "TLD Searcher",
         'summary': "Search all Internet TLDs for domains with the same name as the target (this can be very slow.)",
-        'useCases': ['Footprint'],
     }
 
     # Default options

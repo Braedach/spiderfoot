@@ -46,7 +46,6 @@ class sfp_abuseipdb(SpiderFootAsyncPlugin):
     meta = {
         'name': "AbuseIPDB",
         'summary': "Check if an IP address is malicious according to AbuseIPDB.com blacklist.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.abuseipdb.com",
             'model': "FREE_AUTH_LIMITED",

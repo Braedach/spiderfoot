@@ -44,7 +44,6 @@ class sfp_netlas(SpiderFootAsyncPlugin):
         "summary": "What Netlas's internet-wide scans saw on an IP address or domain: open ports and services, reverse "
                    "DNS, location and network owner. Passive: the data comes from Netlas, the target is not contacted. "
                    "Works without a key at a low rate; a free key raises the limits.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://netlas.io/",
             "model": "FREE_NOAUTH_LIMITED",

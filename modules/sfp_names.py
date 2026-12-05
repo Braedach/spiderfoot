@@ -41,7 +41,6 @@ class sfp_names(SpiderFootAsyncPlugin):
     meta = {
         'name': "Human Name Extractor",
         'summary': "Attempt to identify human names in fetched content.",
-        'useCases': ['Footprint'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

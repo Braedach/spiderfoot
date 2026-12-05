@@ -18,7 +18,7 @@ describe('moduleKind', () => {
     expect(moduleKind(mod({ kind: 'Storage' }))).toBe('storage');
   });
   it('without a type, assumes the module may touch the target', () => {
-    expect(moduleKind(mod(null, { group: ['Passive'] }))).toBe('active');
+    expect(moduleKind(mod(null))).toBe('active');
   });
 });
 

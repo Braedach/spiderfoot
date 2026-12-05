@@ -201,7 +201,6 @@ class sfp_advanced_correlation(SpiderFootAsyncPlugin):
     meta = {
         'name': "Advanced Correlation Engine",
         'summary': "Performs advanced correlation analysis across all collected data to identify relationships and patterns.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "N/A",
             'model': "FREE_NOAUTH_UNLIMITED",

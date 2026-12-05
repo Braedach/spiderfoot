@@ -83,7 +83,6 @@ class sfp_nmap(SpiderFootAsyncPlugin):
     meta = {
         'name': "Nmap Port Scanner",
         'summary': "Run Nmap scans against discovered hosts to identify open ports, running services, and OS fingerprints.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "Nmap",
             'description': "Network exploration tool and security/port scanner.",

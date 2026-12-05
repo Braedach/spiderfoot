@@ -43,7 +43,6 @@ class sfp_adguard_dns(SpiderFootAsyncPlugin):
     meta = {
         'name': "AdGuard DNS",
         'summary': "Check if a host would be blocked by AdGuard DNS.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://adguard.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

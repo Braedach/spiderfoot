@@ -114,6 +114,14 @@ class SpiderFootPluginLogger(logging.Logger):
 # end of logging overrides
 
 
+def _type_dict(mt) -> dict | None:
+    """A module's declared type as plain values (None for a module without one)."""
+    if mt is None:
+        return None
+    from spiderfoot.module_type import type_as_dict
+    return type_as_dict(mt)
+
+
 class SpiderFootPlugin:
     """Base class for SpiderFoot modules/plugins.
 
@@ -583,12 +591,10 @@ class SpiderFootPlugin:
         return {
             'name': self.meta.get('name'),
             'descr': self.meta.get('summary'),
-            'cats': self.meta.get('categories', []),
-            'group': self.meta.get('useCases', []),
-            'labels': self.meta.get('flags', []),
             'provides': self.producedEvents(),
             'consumes': self.watchedEvents(),
             'meta': self.meta,
+            'type': _type_dict(getattr(self, 'module_type', None)),
             'opts': self.opts,
             'optdescs': self.optdescs,
         }

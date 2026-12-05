@@ -44,7 +44,6 @@ class sfp_crt(SpiderFootAsyncPlugin):
     meta = {
         'name': "Certificate Transparency",
         'summary': "Gather hostnames from historical certificates in crt.sh.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://crt.sh/",
             'model': "FREE_NOAUTH_UNLIMITED",

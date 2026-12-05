@@ -50,7 +50,6 @@ class sfp_datalastic(SpiderFootAsyncPlugin):
             "Query Datalastic API for real-time vessel tracking, vessel specs, "
             "port intelligence, ship casualties, ownership and inspections."
         ),
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://datalastic.com/",
             'model': "COMMERCIAL_ONLY",

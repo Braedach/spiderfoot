@@ -41,7 +41,6 @@ class sfp_sslcert(SpiderFootAsyncPlugin):
     meta = {
         'name': "SSL Certificate Analyzer",
         'summary': "Gather information about SSL certificates used by the target's HTTPS sites.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

@@ -47,7 +47,6 @@ class sfp_flickr(SpiderFootAsyncPlugin):
     meta = {
         'name': "Flickr",
         'summary': "Search Flickr for domains, URLs and emails related to the specified domain.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.flickr.com/",
             'model': "FREE_AUTH_UNLIMITED",

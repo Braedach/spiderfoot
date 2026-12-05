@@ -54,7 +54,6 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
     meta = {
         'name': "Tool - Maigret",
         'summary': "Look a username up on up to 5,900 sites with Maigret and report the profiles that exist, with the details those profiles publish.",
-        'useCases': ['Investigate'],
         'toolDetails': {
             'name': "Maigret",
             'description': "Collects a dossier on a person by username from thousands of sites, with false-positive "

@@ -43,7 +43,6 @@ class sfp_subfinder(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - subfinder",
         "summary": "Passive subdomain enumeration using ProjectDiscovery subfinder.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "subfinder",
             "installUrl": "https://github.com/projectdiscovery/subfinder",

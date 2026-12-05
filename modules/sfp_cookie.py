@@ -38,7 +38,6 @@ class sfp_cookie(SpiderFootAsyncPlugin):
     meta = {
         'name': "Cookie Extractor",
         'summary': "Extract Cookies from HTTP headers.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {}

@@ -49,7 +49,6 @@ class sfp_fraudguard(SpiderFootAsyncPlugin):
     meta = {
         'name': "Fraudguard",
         'summary': "Obtain threat information from Fraudguard.io",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://fraudguard.io/",
             'model': "FREE_AUTH_LIMITED",

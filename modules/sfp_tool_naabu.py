@@ -40,7 +40,6 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - Naabu",
         "summary": "High-speed port scanner for discovering open TCP ports.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "naabu",
             "installUrl": "https://github.com/projectdiscovery/naabu",

@@ -9,7 +9,7 @@ import pytest
 
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, ModuleTypeError, Network, Reach, ReachOut, Reliability, Results,
-    Service, Speed, legacy_flags, legacy_meta,
+    Service, Speed, apply_to_meta, traits,
 )
 
 SHODAN_LIKE = dict(
@@ -104,38 +104,41 @@ def test_there_are_the_eleven_categories_and_storage():
     assert len(Category) == 12 and Category.STORAGE.value == "Storage"
 
 
-# ------------------------------------------------------------------------------------------------ the bridge
+# ------------------------------------------------------------------------------------------------ meta and traits
 
 
-def test_the_bridge_produces_the_old_meta_fields():
-    meta = legacy_meta(make(speed=Speed.SLOW), name="Example", summary="Looks things up.",
-                       data_source={"references": ["https://search.example.com/docs"]})
-    assert meta["flags"] == ["apikey", "slow"]
-    assert meta["categories"] == ["Search Engines"]
-    assert meta["useCases"] == ["Footprint", "Investigate", "Passive"]
-    assert meta["dataSource"] == {"references": ["https://search.example.com/docs"],
-                                  "website": "https://search.example.com/", "model": "FREE_AUTH_LIMITED"}
+def test_meta_keeps_only_description_and_fills_the_data_source():
+    meta = apply_to_meta(make(speed=Speed.SLOW), {
+        "name": "Example", "summary": "Looks things up.", "flags": ["apikey"], "useCases": ["Footprint"],
+        "categories": ["DNS"], "group": ["Passive"], "labels": ["slow"],
+        "dataSource": {"references": ["https://search.example.com/docs"]}})
+    assert meta == {"name": "Example", "summary": "Looks things up.",
+                    "dataSource": {"references": ["https://search.example.com/docs"],
+                                   "website": "https://search.example.com/", "model": "FREE_AUTH_LIMITED"}}
 
 
-def test_the_bridge_keeps_given_use_cases_and_data_source_values_exactly():
-    meta = legacy_meta(make(), name="Example", summary="", use_cases=["Investigate"],
-                       data_source={"website": "https://old.example.com/", "model": "FREE_AUTH_UNLIMITED"})
-    assert meta["useCases"] == ["Investigate"]
-    assert meta["dataSource"]["website"] == "https://old.example.com/"
-    assert meta["dataSource"]["model"] == "FREE_AUTH_UNLIMITED"
+def test_a_modules_own_data_source_values_are_kept():
+    meta = apply_to_meta(make(), {"name": "x", "dataSource": {"website": "https://old.example.com/",
+                                                               "model": "FREE_AUTH_UNLIMITED"}})
+    assert meta["dataSource"] == {"website": "https://old.example.com/", "model": "FREE_AUTH_UNLIMITED"}
 
 
-def test_the_bridge_flags_for_a_tool_that_probes_the_target():
+def test_the_traits_of_a_tool_that_probes_the_target():
     mt = make(contacts={Contact.TARGET}, service=None, invasive=True, tool="nmap", key=Key(),
               reliability=Reliability.UNRELIABLE, network=Network.TOR)
-    assert legacy_flags(mt) == ["tool", "errorprone", "invasive", "tor"]
-    meta = legacy_meta(mt, name="Nmap", summary="")
-    assert "Passive" not in meta["useCases"] and "dataSource" not in meta
+    assert traits(mt) == {"active", "invasive", "tool", "unreliable", "tor"}
+    assert "dataSource" not in apply_to_meta(mt, {"name": "Nmap"})
 
 
-def test_the_bridge_refuses_anything_but_a_module_type():
+def test_an_optional_key_is_not_keyed():
+    assert "keyed" in traits(make())
+    assert traits(make(key=Key(KeyNeed.OPTIONAL, ("api_key",)))) >= {"key_optional"}
+    assert "keyed" not in traits(make(key=Key(KeyNeed.OPTIONAL, ("api_key",))))
+
+
+def test_meta_refuses_anything_but_a_module_type():
     with pytest.raises(ModuleTypeError):
-        legacy_meta({"flags": []}, name="x", summary="")
+        apply_to_meta({"flags": []}, {"name": "x"})
 
 
 # ------------------------------------------------------------------------------------------------ every module

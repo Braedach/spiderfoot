@@ -37,7 +37,6 @@ class sfp_email(SpiderFootAsyncPlugin):
     meta = {
         'name': "E-Mail Address Extractor",
         'summary': "Identify e-mail addresses in any obtained data.",
-        'useCases': ['Investigate', 'Footprint'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

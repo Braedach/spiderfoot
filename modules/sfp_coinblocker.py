@@ -39,7 +39,6 @@ class sfp_coinblocker(SpiderFootAsyncPlugin):
     meta = {
         'name': "CoinBlocker Lists",
         'summary': "Check if a domain appears on CoinBlocker lists.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://zerodot1.gitlab.io/CoinBlockerListsWeb/",
             'model': "FREE_NOAUTH_UNLIMITED",

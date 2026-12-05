@@ -49,7 +49,6 @@ class sfp_publicwww(SpiderFootAsyncPlugin):
     meta = {
         'name': "PublicWWW",
         'summary': "Search PublicWWW source code search engine to find sites sharing analytics IDs, code snippets or similar technology.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://publicwww.com/",
             'model': "FREE_AUTH_LIMITED",

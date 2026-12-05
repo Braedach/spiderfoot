@@ -40,7 +40,6 @@ class sfp_fortinet(SpiderFootAsyncPlugin):
     meta = {
         'name': "FortiGuard Antispam",
         'summary': "Check if an IP address is malicious according to FortiGuard Antispam.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.fortiguard.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

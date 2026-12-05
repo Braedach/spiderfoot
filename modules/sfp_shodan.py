@@ -49,7 +49,6 @@ class sfp_shodan(SpiderFootAsyncPlugin):
     meta = {
         'name': "SHODAN",
         'summary': "Obtain information from SHODAN about identified IP addresses.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.shodan.io/",
             'model': "FREE_AUTH_LIMITED",

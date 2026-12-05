@@ -42,7 +42,6 @@ class sfp_dnsbrute(SpiderFootAsyncPlugin):
     meta = {
         'name': "DNS Brute-forcer",
         'summary': "Attempts to identify hostnames through brute-forcing common names and iterations.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

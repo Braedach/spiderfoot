@@ -37,7 +37,6 @@ class sfp_tool_tlsx(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - tlsx",
         "summary": "Fast TLS certificate grabbing, version and cipher analysis.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "tlsx",
             "installUrl": "https://github.com/projectdiscovery/tlsx",

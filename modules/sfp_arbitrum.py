@@ -28,7 +28,6 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
     meta = {
         'name': "Arbitrum Blockchain Monitor",
         'summary': "Monitors Arbitrum blockchain for transactions and emits events.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Etherscan (Arbitrum One)',
             'summary': 'Etherscan API V2 (Arbitrum One) for Arbitrum blockchain monitoring',

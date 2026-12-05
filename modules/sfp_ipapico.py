@@ -45,7 +45,6 @@ class sfp_ipapico(SpiderFootAsyncPlugin):
     meta = {
         'name': "ipapi.co",
         'summary': "Queries ipapi.co to identify geolocation of IP Addresses using ipapi.co API",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ipapi.co/",
             'model': "FREE_AUTH_LIMITED",

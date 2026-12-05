@@ -34,9 +34,7 @@ class ScaffoldConfig:
     summary: str = ""
     description: str = ""
     author: str = "Van1sh  <van1sh@van1shland.io>" 
-    categories: list[str] = field(default_factory=lambda: ["Content Analysis"])
-    flags: list[str] = field(default_factory=list)
-    use_cases: list[str] = field(default_factory=lambda: ["Passive"])
+    category: str = "Content Analysis"        # a module_type.Category value
     watched_events: list[str] = field(default_factory=lambda: ["DOMAIN_NAME"])
     produced_events: list[str] = field(default_factory=lambda: ["RAW_RIR_DATA"])
     data_source_website: str = ""
@@ -168,6 +166,8 @@ class ModuleScaffolder:
         lines.append("from __future__ import annotations")
         lines.append("")
         lines.append(f"from {import_path} import {base_class}")
+        lines.append("from spiderfoot.module_type import (Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach,")
+        lines.append("                                    ReachOut, Reliability, Results, Service, Speed)")
         lines.append("")
         lines.append("")
 
@@ -181,15 +181,34 @@ class ModuleScaffolder:
         lines.append(f'{I}"""')
         lines.append("")
 
-        # Meta
+        # Module type: the classification (docs/modules/classification.md). Check every field before using the module.
+        from spiderfoot.module_type import Category
+        cat = next((c.name for c in Category if c.value == config.category), "CONTENT_ANALYSIS")
+        third_party = bool(config.data_source_website)
+        key = ('Key(KeyNeed.REQUIRED, ("api_key",))' if config.has_api_key else "Key(KeyNeed.NONE)")
+        lines.append(f"{I}module_type = ModuleType(")
+        lines.append(f"{I}{I}category=Category.{cat},")
+        lines.append(f"{I}{I}contacts={{Contact.{'THIRD_PARTY' if third_party else 'NONE'}}},")
+        lines.append(f"{I}{I}reach=Reach.{'PUBLIC' if third_party else 'ANY'},")
+        lines.append(f"{I}{I}invasive=False,")
+        lines.append(f"{I}{I}key={key},")
+        lines.append(f"{I}{I}speed=Speed.NORMAL,")
+        lines.append(f"{I}{I}network=Network.DIRECT,")
+        lines.append(f"{I}{I}reliability=Reliability.NORMAL,")
+        lines.append(f"{I}{I}results=Results.GENERAL,")
+        if third_party:
+            cost = "FREE_WITH_KEY" if config.has_api_key else "FREE"
+            lines.append(f"{I}{I}service=Service({config.display_name!r}, {config.data_source_website!r}, "
+                         f"ReachOut.ONE, Cost.{cost}),")
+        lines.append(f"{I})")
+        lines.append("")
+
+        # Meta (description only)
         ds_model = repr(config.data_source_model)
         ds_website = repr(config.data_source_website) if config.data_source_website else "''"
         lines.append(f"{I}meta = {{")
         lines.append(f'{I}{I}"name": "{config.display_name}",')
         lines.append(f'{I}{I}"summary": "{config.summary or "TODO: Short summary"}",')
-        lines.append(f"{I}{I}\"flags\": {repr(config.flags)},")
-        lines.append(f"{I}{I}\"useCases\": {repr(config.use_cases)},")
-        lines.append(f"{I}{I}\"categories\": {repr(config.categories)},")
         lines.append(f"{I}{I}\"dataSource\": {{")
         lines.append(f"{I}{I}{I}\"website\": {ds_website},")
         lines.append(f"{I}{I}{I}\"model\": {ds_model},")
@@ -528,9 +547,7 @@ class ModuleValidator:
             ('"name":', 20),
             ('"summary":', 20),
             ('"dataSource":', 15),
-            ('"categories":', 10),
-            ('"flags":', 10),
-            ('"useCases":', 10),
+            ("module_type = ModuleType(", 30),
             ('"description":', 15),
         ]
 

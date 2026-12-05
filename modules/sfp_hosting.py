@@ -44,7 +44,6 @@ class sfp_hosting(SpiderFootAsyncPlugin):
     meta = {
         'name': "Hosting Provider Identifier",
         'summary': "Find out if any IP addresses identified fall within known 3rd party hosting ranges, e.g. Amazon, Azure, etc.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

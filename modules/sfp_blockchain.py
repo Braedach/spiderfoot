@@ -42,7 +42,6 @@ class sfp_blockchain(SpiderFootAsyncPlugin):
     meta = {
         'name': "Blockchain",
         'summary': "Queries blockchain.info to find the balance of identified bitcoin wallet addresses.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.blockchain.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

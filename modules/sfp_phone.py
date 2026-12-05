@@ -45,7 +45,6 @@ class sfp_phone(SpiderFootAsyncPlugin):
     meta = {
         'name': "Phone Number Extractor",
         'summary': "Identify phone numbers in scraped webpages, and describe each one from Google's libphonenumber data: whether it is valid, the line type (mobile, landline, VoIP and so on), the region, time zones, the carrier it was originally allocated to, and its standard formats.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

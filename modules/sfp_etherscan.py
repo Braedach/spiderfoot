@@ -45,7 +45,6 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
     meta = {
         'name': "Etherscan",
         'summary': "Queries etherscan.io to find the balance of identified ethereum wallet addresses.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://etherscan.io",
             'model': "FREE_AUTH_UNLIMITED",

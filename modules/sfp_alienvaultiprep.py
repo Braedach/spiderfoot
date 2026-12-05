@@ -42,7 +42,6 @@ class sfp_alienvaultiprep(SpiderFootAsyncPlugin):
     meta = {
         'name': "AlienVault IP Reputation",
         'summary': "Check if an IP or netblock is malicious according to the AlienVault IP Reputation database.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://cybersecurity.att.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

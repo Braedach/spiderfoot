@@ -62,7 +62,6 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
         'summary': "Search several Tor search engines (Tor66, Amnesia, OnionLand, Oniway, Search.gf, Tordex) for the "
                    "scan target, and report the hidden-service pages whose result text mentions it. Opens no hidden-service "
                    "page unless 'verify' is turned on. Needs Settings > Tor on.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://github.com/apurvsinghgautam/robin",
             'model': "FREE_NOAUTH_UNLIMITED",

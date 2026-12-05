@@ -155,7 +155,6 @@ class sfp_document_analyzer(SpiderFootAsyncPlugin):
             "text extraction and IOC/entity discovery.  Results feed into the "
             "normal scan pipeline."
         ),
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://tika.apache.org/",
             "model": "FREE_NOAUTH_UNLIMITED",

@@ -47,7 +47,6 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
     meta = {
         'name': "Maltiverse",
         'summary': "Obtain information about any malicious activities involving IP addresses",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://maltiverse.com",
             'model': "FREE_NOAUTH_UNLIMITED",

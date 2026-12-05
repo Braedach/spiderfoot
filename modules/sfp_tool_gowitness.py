@@ -39,7 +39,6 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - gowitness",
         "summary": "Capture web page screenshots for visual analysis.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "gowitness",
             "installUrl": "https://github.com/sensepost/gowitness",

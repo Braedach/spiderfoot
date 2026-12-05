@@ -41,7 +41,6 @@ class sfp_blocklistde(SpiderFootAsyncPlugin):
     meta = {
         'name': "blocklist.de",
         'summary': "Check if a netblock or IP is malicious according to blocklist.de.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "http://www.blocklist.de/en/index.html",
             'model': "FREE_NOAUTH_UNLIMITED",

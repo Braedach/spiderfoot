@@ -27,9 +27,10 @@ from spiderfoot.api.dependencies import get_api_key
 _MODULES = {
     "sfp_dnsresolve": {"opts": {"timeout": 30, "verify": True},
                        "optdescs": {"timeout": "t", "verify": "v"},
-                       "cats": ["Passive"], "flags": []},
+                       "type": {"category": "DNS", "key": {"need": "none", "options": []}, "traits": ["dns", "passive"]}},
     "sfp_whois": {"opts": {"key": ""}, "optdescs": {"key": "k"},
-                  "cats": ["Footprint"], "flags": ["apikey"]},
+                  "type": {"category": "Public Registries", "key": {"need": "required", "options": ["key"]},
+                           "traits": ["keyed", "passive"]}},
 }
 
 
@@ -143,6 +144,9 @@ class TestMetadata:
     ])
     def test_metadata_endpoints(self, client, path):
         assert client.get(path).status_code == 200
+
+    def test_module_types_are_the_traits_in_use(self, client):
+        assert client.get("/data/module-types").json() == {"module_types": ["dns", "keyed", "passive"]}
 
 
 class TestModuleOptsFreshness:

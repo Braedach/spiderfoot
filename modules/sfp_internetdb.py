@@ -46,7 +46,6 @@ class sfp_internetdb(SpiderFootAsyncPlugin):
     meta = {
         'name': "Shodan InternetDB",
         'summary': "Query Shodan InternetDB for open ports, vulnerabilities, hostnames and CPEs for IP addresses.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://internetdb.shodan.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

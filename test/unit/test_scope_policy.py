@@ -264,9 +264,11 @@ def test_identity_modules_act_only_on_person_scans_by_default():
 
 
 class _FakeModule:
-    def __init__(self, name, flags=None):
+    def __init__(self, name, invasive=False):
         self.__name__ = name
-        self.meta = {"flags": flags or []}
+        self.meta = {}
+        from spiderfoot.module_type import type_of
+        self.module_type = type_of(name) if invasive else None     # the invasive gate reads the declared type
 
 
 class TestScannerGate(TestScannerBase):
@@ -319,7 +321,7 @@ class TestScannerGate(TestScannerBase):
     def test_an_invasive_module_keeps_its_original_gate_in_every_mode(self):
         for mode in ("off", "log", "enforce"):
             scanner = self._scanner("example.com", "INTERNET_NAME", mode)
-            nmap = _FakeModule("sfp_nmap", flags=["invasive"])
+            nmap = _FakeModule("sfp_nmap", invasive=True)
             assert not scanner.shouldDispatchToModule(nmap, SpiderFootEvent("IP_ADDRESS", "198.51.100.9", "sfp_x", None))
 
     def test_the_policy_is_reachable_from_the_target(self):

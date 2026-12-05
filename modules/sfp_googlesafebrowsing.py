@@ -46,7 +46,6 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
     meta = {
         "name": "Google SafeBrowsing",
         "summary": "Check if the URL is included on any of the Safe Browsing lists.",
-        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://developers.google.com/safe-browsing/v4/lookup-api",
             "model": "FREE_AUTH_UNLIMITED",

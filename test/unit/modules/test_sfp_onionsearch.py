@@ -1,5 +1,6 @@
 """Tests for sfp_onionsearch (multi-engine dark-web search)."""
 from __future__ import annotations
+from spiderfoot.module_type import traits
 
 from modules.sfp_onionsearch import DEFAULT_ENGINES, sfp_onionsearch
 from spiderfoot import SpiderFootEvent
@@ -63,7 +64,7 @@ class TestOnionSearch(TestModuleBase):
         assert m.errorState
 
     def test_flagged_tor_and_slow(self):
-        assert {"tor", "slow"} <= set(sfp_onionsearch.meta["flags"])
+        assert {"tor", "slow"} <= set(traits(sfp_onionsearch.module_type))
 
     # -- link extraction
     def test_links_to_the_engines_own_address_are_skipped_and_each_link_once(self):

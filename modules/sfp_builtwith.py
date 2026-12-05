@@ -43,7 +43,6 @@ class sfp_builtwith(SpiderFootAsyncPlugin):
     meta = {
         'name': "BuiltWith",
         'summary': "Query BuiltWith.com's Domain API for information about your target's web technology stack, e-mail addresses and more.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://builtwith.com/",
             'model': "FREE_AUTH_LIMITED",

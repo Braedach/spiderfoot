@@ -50,7 +50,6 @@ class sfp_adsbexchange(SpiderFootAsyncPlugin):
             "Query the ADS-B Exchange API (via RapidAPI) for unfiltered "
             "real-time aircraft positions, including military and FAA-blocked aircraft."
         ),
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.adsbexchange.com/",
             'model': "COMMERCIAL_ONLY",

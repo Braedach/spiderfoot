@@ -37,7 +37,6 @@ class sfp_creditcard(SpiderFootAsyncPlugin):
     meta = {
         'name': "Credit Card Number Extractor",
         'summary': "Identify Credit Card Numbers in any data",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {

@@ -83,7 +83,6 @@ class sfp_similar(SpiderFootAsyncPlugin):
     meta = {
         'name': "Similar Domain Finder",
         'summary': "Search various sources to identify similar looking domain names, for instance squatted domains.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

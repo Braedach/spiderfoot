@@ -46,7 +46,6 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
     meta = {
         "name": "DNSDumpster",
         "summary": "Passive subdomain enumeration using HackerTarget's DNSDumpster",
-        "useCases": ["Investigate", "Footprint"],
         "dataSource": {
             "website": "https://dnsdumpster.com/",
             "model": "FREE_AUTH_LIMITED",

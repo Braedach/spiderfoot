@@ -44,7 +44,6 @@ class sfp_focsec(SpiderFootAsyncPlugin):
     meta = {
         'name': "Focsec",
         'summary': "Look up IP address information from Focsec.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://focsec.com/",
             'model': "FREE_AUTH_LIMITED",

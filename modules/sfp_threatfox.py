@@ -46,7 +46,6 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
     meta = {
         'name': "ThreatFox",
         'summary': "Check if an IP address is malicious according to ThreatFox.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'model': "FREE_AUTH_UNLIMITED",
             'references': [

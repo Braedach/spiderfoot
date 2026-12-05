@@ -177,14 +177,13 @@ class TestSpiderFootPlugin(TestModuleBase):
         expected_dict = {
             'name': "Test Plugin",
             'descr': "A test plugin",
-            'cats': ["cat1"],
-            'group': ["useCase1"],
-            'labels': ["flag1"],
             'provides': [],
             'consumes': ["*"],
             'meta': self.plugin.meta,
             'opts': self.plugin.opts,
-            'optdescs': self.plugin.optdescs,        }
+            'optdescs': self.plugin.optdescs,
+            'type': None,        # the test plugin declares no module_type
+        }
         self.assertEqual(self.plugin.asdict(), expected_dict)
 
     def test_start(self):

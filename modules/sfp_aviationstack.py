@@ -50,7 +50,6 @@ class sfp_aviationstack(SpiderFootAsyncPlugin):
             "Query AviationStack API for real-time and historical flight data, "
             "airline details, airport information and aircraft registrations."
         ),
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://aviationstack.com/",
             'model': "FREE_AUTH_LIMITED",

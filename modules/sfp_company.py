@@ -39,7 +39,6 @@ class sfp_company(SpiderFootAsyncPlugin):
     meta = {
         'name': "Company Name Extractor",
         'summary': "Identify company names in any obtained data.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

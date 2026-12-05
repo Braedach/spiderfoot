@@ -45,7 +45,6 @@ class sfp_fullcontact(SpiderFootAsyncPlugin):
     meta = {
         'name': "FullContact",
         'summary': "Gather domain and e-mail information from FullContact.com API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.fullcontact.com",
             'model': "FREE_AUTH_LIMITED",

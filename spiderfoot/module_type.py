@@ -4,9 +4,9 @@ See docs/modules/classification.md (section 3). Every field has a fixed set of v
 field, a misspelt value or a contradiction (an invasive module that never contacts the target, a third-party module
 with no service) fails when it is built, which is when the module is imported.
 
-While modules move over (plan steps 3 and 4), ``legacy_meta`` produces the old ``meta`` classification fields
-(``categories``, ``flags``, ``useCases``, ``dataSource``) from the type, so code that still reads ``meta`` keeps working.
-Nothing here changes what a scan does.
+Everything that classifies modules reads the type (plan step 6): profiles and New Scan select on its traits, the scope
+guard and the scanner's gates read its contacts and invasive fields, and the API sends it as ``type``. A module's
+``meta`` keeps only description: name, summary, dataSource and toolDetails.
 """
 from __future__ import annotations
 
@@ -208,75 +208,24 @@ class ModuleType:
         return Contact.THIRD_PARTY in self.contacts
 
 
-# Old dataSource pricing model for each cost. The old vocabulary also told limited from unlimited; nothing reads that.
+# The dataSource pricing model shown for each cost (the old vocabulary also told limited from unlimited; nothing reads that).
 _LEGACY_MODEL = {Cost.FREE: "FREE_NOAUTH_UNLIMITED", Cost.FREE_WITH_KEY: "FREE_AUTH_LIMITED",
                  Cost.PAID: "COMMERCIAL_ONLY"}
 
 
-def legacy_flags(mt: ModuleType) -> list[str]:
-    """The old ``flags`` list, in a fixed order."""
-    flags = []
-    if mt.key.need is KeyNeed.REQUIRED:    # a module that works without its optional key is not "keyed"
-        flags.append("apikey")
-    if mt.speed is Speed.SLOW:
-        flags.append("slow")
-    if mt.tool:
-        flags.append("tool")
-    if mt.reliability is Reliability.UNRELIABLE:
-        flags.append("errorprone")
-    if mt.invasive:
-        flags.append("invasive")
-    if mt.network is Network.TOR:
-        flags.append("tor")
-    return flags
-
-
-def legacy_meta(mt: ModuleType, *, name: str, summary: str, use_cases: list[str] | None = None,
-                data_source: dict | None = None) -> dict:
-    """The old ``meta`` dictionary produced from the type: the bridge while readers still use ``meta``.
-
-    ``use_cases`` keeps a module's old use cases exactly until profiles select by field (plan step 6); without it,
-    Footprint and Investigate are given, plus Passive when the module never contacts the target. ``data_source`` carries
-    the descriptive parts of the old ``dataSource`` (references, key instructions, logo); its website and pricing model
-    come from ``service`` unless given.
-    """
-    if not isinstance(mt, ModuleType):
-        raise ModuleTypeError(f"legacy_meta needs a ModuleType; got {mt!r}")
-    if use_cases is None:
-        use_cases = ["Footprint", "Investigate"] + ([] if mt.contacts_target else ["Passive"])
-    meta: dict = {"name": name, "summary": summary, "flags": legacy_flags(mt), "useCases": list(use_cases),
-                  "categories": [mt.category.value]}
-    if mt.service is not None or data_source:
-        ds = dict(data_source or {})
-        if mt.service is not None:
-            ds.setdefault("website", mt.service.website)
-            ds.setdefault("model", _LEGACY_MODEL[mt.service.cost])
-        meta["dataSource"] = ds
-    return meta
-
-
-# Classification fields of the old ``meta`` that the type now produces. ``group`` and ``labels`` were misspellings of
-# ``useCases`` and ``flags`` in a few modules.
-_PRODUCED = ("flags", "categories", "useCases", "group", "labels")
+# Classification fields the old ``meta`` held. The type replaces them; ``apply_to_meta`` removes any that remain.
+_RETIRED = ("flags", "categories", "useCases", "group", "labels")
 
 
 def apply_to_meta(mt: ModuleType, meta: dict | None) -> dict:
-    """A module's ``meta`` with its classification fields produced from its type (plan step 3).
+    """A module's ``meta`` for its type: description only (the classification is the type).
 
-    Descriptive fields (name, summary, dataSource, toolDetails) are kept. ``useCases`` keeps the module's own Footprint
-    and Investigate until profiles select by field (step 6); Passive comes from the type: the module does not contact
-    the target.
+    Removes the old classification fields and fills the data source's website and pricing model from ``service``
+    when the module does not give them.
     """
     if not isinstance(mt, ModuleType):
         raise ModuleTypeError(f"module_type must be a ModuleType; got {mt!r}")
-    meta = dict(meta or {})
-    declared = meta.get("useCases", meta.get("group", [])) or []
-    cases = [c for c in ("Footprint", "Investigate") if c in declared]
-    if mt.category is not Category.STORAGE and not mt.contacts_target:
-        cases.append("Passive")
-    for k in _PRODUCED:
-        meta.pop(k, None)
-    meta.update(flags=legacy_flags(mt), categories=[mt.category.value], useCases=cases)
+    meta = {k: v for k, v in dict(meta or {}).items() if k not in _RETIRED}
     if mt.service is not None:
         ds = dict(meta.get("dataSource") or {})
         ds.setdefault("website", mt.service.website)
@@ -303,25 +252,32 @@ def read_declared_types(modules_dir: str | None = None) -> dict[str, ModuleType]
     A declaration is a ``ModuleType(...)`` call over the enumerations above, so it is evaluated with only those names
     in scope: fast, and free of the modules' own imports. A module without one is left out.
     """
-    import ast
     import os
     folder = modules_dir or _modules_dir()
     types: dict[str, ModuleType] = {}
     for f in sorted(os.listdir(folder)):
         if not (f.startswith("sfp_") and f.endswith(".py")):
             continue
-        name = f[:-3]
         with open(os.path.join(folder, f), encoding="utf-8") as fh:
-            tree = ast.parse(fh.read(), filename=f)
-        for cls in tree.body:
-            if not (isinstance(cls, ast.ClassDef) and cls.name == name):
-                continue
-            for node in cls.body:
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "module_type"
-                                                        for t in node.targets):
-                    code = compile(ast.Expression(node.value), f, "eval")
-                    types[name] = eval(code, {"__builtins__": {}, **_NAMESPACE}, {})  # noqa: S307 (own enums only)
+            mt = type_in_source(fh.read(), f[:-3])
+        if mt is not None:
+            types[f[:-3]] = mt
     return types
+
+
+def type_in_source(source: str, class_name: str) -> ModuleType | None:
+    """The ``module_type`` the class ``class_name`` declares in ``source``, or None (see ``read_declared_types``)."""
+    import ast
+    tree = ast.parse(source, filename=class_name)
+    for cls in tree.body:
+        if not (isinstance(cls, ast.ClassDef) and cls.name == class_name):
+            continue
+        for node in cls.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "module_type"
+                                                    for t in node.targets):
+                code = compile(ast.Expression(node.value), class_name, "eval")
+                return eval(code, {"__builtins__": {}, **_NAMESPACE}, {})  # noqa: S307 (own enums only)
+    return None
 
 
 _TYPES: dict[str, ModuleType] | None = None

@@ -31,8 +31,6 @@ class sfp_apileak(SpiderFootAsyncPlugin):
     meta = {
         'name': "API Key/Secret Leak Detector",
         'summary': "Searches for leaked API keys and secrets on GitHub and paste sites.",
-        'useCases': ['Investigate'],
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'GitHub',
             'summary': 'Searches GitHub and paste sites for API key leaks.',

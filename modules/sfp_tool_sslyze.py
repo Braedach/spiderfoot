@@ -37,7 +37,6 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - SSLyze",
         "summary": "Comprehensive SSL/TLS configuration and vulnerability analysis.",
-        "useCases": ["Investigate"],
         "toolDetails": {
             "binaryName": "sslyze",
             "installUrl": "https://github.com/nabla-c0d3/sslyze",

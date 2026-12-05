@@ -44,7 +44,6 @@ class sfp_gleif(SpiderFootAsyncPlugin):
     meta = {
         'name': "GLEIF",
         'summary': "Look up company information from Global Legal Entity Identifier Foundation (GLEIF).",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://search.gleif.org/",
             'model': "FREE_NOAUTH_LIMITED",

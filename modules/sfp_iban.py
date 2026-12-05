@@ -39,7 +39,6 @@ class sfp_iban(SpiderFootAsyncPlugin):
     meta = {
         'name': "IBAN Number Extractor",
         'summary': "Identify International Bank Account Numbers (IBANs) in any data.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {

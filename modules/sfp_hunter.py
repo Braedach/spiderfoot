@@ -45,7 +45,6 @@ class sfp_hunter(SpiderFootAsyncPlugin):
     meta = {
         'name': "Hunter.io",
         'summary': "Check for e-mail addresses and names on hunter.io.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://hunter.io/",
             'model': "FREE_AUTH_LIMITED",

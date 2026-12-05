@@ -40,7 +40,6 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - Gitleaks",
         "summary": "Detect hardcoded secrets, API keys, and credentials in git repos.",
-        "useCases": ["Investigate"],
         "toolDetails": {
             "binaryName": "gitleaks",
             "installUrl": "https://github.com/gitleaks/gitleaks",

@@ -44,7 +44,6 @@ class sfp_whoisfreaks(SpiderFootAsyncPlugin):
     meta = {
         'name': "WhoisFreaks",
         'summary': "Reverse Whois Lookup by owner email or name or company name",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://whoisfreaks.com/",
             'model': "FREE_AUTH_LIMITED",

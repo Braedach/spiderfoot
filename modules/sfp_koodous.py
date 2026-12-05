@@ -48,7 +48,6 @@ class sfp_koodous(SpiderFootAsyncPlugin):
     meta = {
         'name': "Koodous",
         'summary': "Search Koodous for mobile apps.",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'model': "FREE_AUTH_LIMITED",
             "apiKeyInstructions": [

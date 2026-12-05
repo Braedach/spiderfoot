@@ -47,7 +47,6 @@ class sfp_wikipediaedits(SpiderFootAsyncPlugin):
     meta = {
         'name': "Wikipedia Edits",
         'summary': "Identify edits to Wikipedia articles made from a given IP address or username.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.wikipedia.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -45,7 +45,6 @@ class sfp_ipregistry(SpiderFootAsyncPlugin):
     meta = {
         "name": "ipregistry",
         "summary": "Query the ipregistry.co database for reputation and geo-location.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://ipregistry.co/",
             "model": "FREE_AUTH_LIMITED",

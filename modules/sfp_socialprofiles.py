@@ -72,7 +72,6 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
     meta = {
         'name': "Social Media Profile Finder",
         'summary': "Tries to discover the social media profiles for human names identified.",
-        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://developers.google.com/custom-search",
             'model': "FREE_AUTH_LIMITED",

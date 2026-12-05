@@ -181,7 +181,6 @@ class sfp_cve_by_version(SpiderFootPlugin):
     meta = {
         "name": "CVEs by Software Version",
         "summary": "Look up published CVEs (NVD, OSV) for software versions seen in banners or declared by the owner.",
-        "useCases": ["Investigate", "Footprint"],
         "dataSource": {
             "website": "https://nvd.nist.gov/",
             "model": "FREE_NOAUTH_LIMITED",

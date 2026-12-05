@@ -60,12 +60,15 @@ def _write_module(tmpdir, name, *, watched=None, produced=None,
         f"class {name}({base}):",
         f"    {dq}Test module {name}.{dq}",
         f"    _priority = {priority}",
+        "    from spiderfoot.module_type import (Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach,",
+        "                                        ReachOut, Reliability, Results, Service, Speed)",
+        "    module_type = ModuleType(category=Category.DNS, contacts={Contact.THIRD_PARTY}, reach=Reach.PUBLIC,",
+        "                             invasive=False, key=Key(KeyNeed.REQUIRED, ('key',)), speed=Speed.NORMAL,",
+        "                             network=Network.DIRECT, reliability=Reliability.NORMAL, results=Results.GENERAL,",
+        "                             service=Service('Test', 'https://example.com/', ReachOut.ONE, Cost.FREE_WITH_KEY))",
         f"    meta = {{",
         f'        "name": "{display}",',
         f'        "summary": "Test summary for {name}",',
-        f'        "categories": ["TestCat"],',
-        f'        "flags": ["apikey"],',
-        f'        "useCases": ["Footprint", "Investigate"],',
     ]
     if meta_extras:
         lines.append(f"        {meta_extras}")
@@ -105,8 +108,7 @@ class TestModuleDescriptor(unittest.TestCase):
             watched_events=frozenset(["IP_ADDRESS"]),
             produced_events=frozenset(["TCP_PORT_OPEN"]),
             categories=("DNS",),
-            flags=("apikey",),
-            use_cases=("Footprint",),
+            traits=("keyed", "passive"),
             opts={"key": ""},
             optdescs={"key": "API key"},
             data_source={"model": "FREE_AUTH_LIMITED"},
@@ -126,12 +128,12 @@ class TestModuleDescriptor(unittest.TestCase):
         self.assertFalse(d.is_slow)
 
     def test_invasive_flag(self):
-        d = self._make(flags=("invasive",))
+        d = self._make(traits=("active", "invasive"))
         self.assertTrue(d.is_invasive)
         self.assertFalse(d.requires_apikey)
 
     def test_slow_flag(self):
-        d = self._make(flags=("slow",))
+        d = self._make(traits=("slow",))
         self.assertTrue(d.is_slow)
 
     def test_data_source_model(self):
@@ -191,7 +193,7 @@ class TestModuleRegistryInMemory(unittest.TestCase):
     without touching the filesystem."""
 
     def _make_desc(self, name, *, watched=(), produced=(), categories=(),
-                   flags=(), use_cases=(), priority=3, is_modern=True):
+                   traits=(), priority=3, is_modern=True):
         return ModuleDescriptor(
             name=name,
             display_name=name.upper(),
@@ -200,8 +202,7 @@ class TestModuleRegistryInMemory(unittest.TestCase):
             watched_events=frozenset(watched),
             produced_events=frozenset(produced),
             categories=tuple(categories),
-            flags=tuple(flags),
-            use_cases=tuple(use_cases),
+            traits=tuple(traits),
             opts={},
             optdescs={},
             data_source=None,
@@ -220,30 +221,28 @@ class TestModuleRegistryInMemory(unittest.TestCase):
                 watched=("INTERNET_NAME",),
                 produced=("IP_ADDRESS", "IPV6_ADDRESS"),
                 categories=("DNS",),
-                use_cases=("Footprint", "Passive"),
+                traits=("passive",),
             ),
             self._make_desc(
                 "sfp_ports",
                 watched=("IP_ADDRESS",),
                 produced=("TCP_PORT_OPEN",),
                 categories=("Scanning",),
-                flags=("invasive",),
-                use_cases=("Footprint",),
+                traits=("active", "invasive"),
             ),
             self._make_desc(
                 "sfp_shodan",
                 watched=("IP_ADDRESS", "DOMAIN_NAME"),
                 produced=("TCP_PORT_OPEN", "VULNERABILITY_CVE_CRITICAL"),
                 categories=("Search Engines",),
-                flags=("apikey",),
-                use_cases=("Footprint", "Investigate"),
+                traits=("keyed", "passive"),
             ),
             self._make_desc(
                 "sfp_stor",
                 watched=("*",),
                 produced=(),
                 categories=("Internal",),
-                flags=("slow",),
+                traits=("slow",),
                 priority=0,
             ),
         ]
@@ -341,25 +340,14 @@ class TestModuleRegistryInMemory(unittest.TestCase):
         reg = self._build_registry()
         self.assertEqual(reg.by_category("NonExistent"), [])
 
-    def test_by_flag(self):
+    def test_by_trait(self):
         reg = self._build_registry()
-        self.assertEqual(reg.by_flag("apikey"), ["sfp_shodan"])
+        self.assertEqual(reg.by_trait("keyed"), ["sfp_shodan"])
 
-    def test_by_flag_invasive(self):
+    def test_by_trait_invasive(self):
         reg = self._build_registry()
-        self.assertEqual(reg.by_flag("invasive"), ["sfp_ports"])
-
-    def test_by_usecase(self):
-        reg = self._build_registry()
-        fp = reg.by_usecase("Footprint")
-        self.assertIn("sfp_dns", fp)
-        self.assertIn("sfp_ports", fp)
-        self.assertIn("sfp_shodan", fp)
-
-    def test_by_usecase_all(self):
-        reg = self._build_registry()
-        all_mods = reg.by_usecase("all")
-        self.assertEqual(len(all_mods), 4)
+        self.assertEqual(reg.by_trait("invasive"), ["sfp_ports"])
+        self.assertEqual(reg.by_trait("passive"), ["sfp_dns", "sfp_shodan"])
 
     def test_categories_dict(self):
         reg = self._build_registry()
@@ -367,10 +355,10 @@ class TestModuleRegistryInMemory(unittest.TestCase):
         self.assertEqual(cats["DNS"], 1)
         self.assertEqual(cats["Search Engines"], 1)
 
-    def test_flags_dict(self):
+    def test_traits_dict(self):
         reg = self._build_registry()
-        fl = reg.flags()
-        self.assertEqual(fl["apikey"], 1)
+        fl = reg.traits()
+        self.assertEqual(fl["keyed"], 1)
         self.assertEqual(fl["invasive"], 1)
         self.assertEqual(fl["slow"], 1)
 
@@ -442,7 +430,7 @@ class TestModuleRegistryInMemory(unittest.TestCase):
         entry = d["sfp_dns"]
         self.assertEqual(entry["name"], "SFP_DNS")
         self.assertIn("IP_ADDRESS", entry["provides"])
-        self.assertEqual(entry["cats"], ["DNS"])
+        self.assertFalse({"cats", "labels", "group"} & set(entry))
         self.assertIn("opts", entry)
         self.assertIn("meta", entry)
 
@@ -493,8 +481,8 @@ class TestModuleRegistryDiscovery(unittest.TestCase):
         self.assertIsNotNone(desc)
         self.assertEqual(desc.display_name, "META")
         self.assertIn("Test summary", desc.summary)
-        self.assertEqual(desc.categories, ("TestCat",))
-        self.assertIn("apikey", desc.flags)
+        self.assertEqual(desc.categories, ("DNS",))         # from the declared type
+        self.assertIn("keyed", desc.traits)
         self.assertEqual(desc.opts, {"key": "val"})
 
     def test_discover_event_indices(self):
@@ -791,7 +779,7 @@ class TestModuleRegistryRealModules(unittest.TestCase):
         reg = ModuleRegistry()
         reg.discover(self.modules_dir)
 
-        apikey_mods = reg.by_flag("apikey")
+        apikey_mods = reg.by_trait("keyed")
         self.assertGreater(len(apikey_mods), 10)
 
     def test_real_stats(self):

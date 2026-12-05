@@ -42,7 +42,6 @@ class sfp_stevenblack_hosts(SpiderFootAsyncPlugin):
     meta = {
         'name': "Steven Black Hosts",
         'summary': "Check if a domain is malicious (malware or adware) according to Steven Black Hosts list.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://github.com/StevenBlack/hosts",
             'model': "FREE_NOAUTH_UNLIMITED",

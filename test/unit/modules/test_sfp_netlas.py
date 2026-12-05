@@ -3,6 +3,7 @@
 The module called https://api.netlas.io/v1/search, a host that no longer resolves (checked 2026-12-02). Response shapes
 below follow a live keyless answer for a public address and the vendor's API reference. No network.
 """
+from spiderfoot.module_type import traits
 import json
 
 import pytest
@@ -100,4 +101,4 @@ def test_per_scan_lookup_limit():
 
 def test_options_match_and_no_key_needed():
     assert set(sfp_netlas.opts) == set(sfp_netlas.optdescs)
-    assert "apikey" not in sfp_netlas.meta["flags"]
+    assert "keyed" not in traits(sfp_netlas.module_type)

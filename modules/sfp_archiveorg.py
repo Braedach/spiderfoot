@@ -47,7 +47,6 @@ class sfp_archiveorg(SpiderFootAsyncPlugin):
     meta = {
         'name': "Archive.org",
         'summary': "Identifies historic versions of interesting files/pages from the Wayback Machine.",
-        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://archive.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

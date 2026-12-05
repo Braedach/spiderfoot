@@ -64,7 +64,6 @@ class sfp_ipinfo_modern(SpiderFootAsyncPlugin):
         'name': "IPInfo.io (Modern)",
         'summary': "Identifies the physical location of IP addresses "
                    "using ipinfo.io — modernized with service layer.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ipinfo.io",
             'model': "FREE_AUTH_LIMITED",

@@ -39,7 +39,6 @@ class sfp_cybercrimetracker(SpiderFootAsyncPlugin):
     meta = {
         'name': "CyberCrime-Tracker.net",
         'summary': "Check if a host/domain or IP address is malicious according to CyberCrime-Tracker.net.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://cybercrime-tracker.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

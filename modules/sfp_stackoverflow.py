@@ -47,7 +47,6 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
     meta = {
         'name': "StackOverflow",
         'summary': "Search StackOverflow for any mentions of a target domain. Returns potentially related information.",
-        'useCases': [],
         'dataSource': {
             'website': "https://www.stackexchange.com",
             'model': "FREE_NOAUTH_LIMITED",

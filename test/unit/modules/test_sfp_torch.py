@@ -1,4 +1,5 @@
 from __future__ import annotations
+from spiderfoot.module_type import traits
 
 """Tests for sfp_torch module."""
 
@@ -107,7 +108,7 @@ class TestTorchBehaviour(TestModuleBase):
         assert sfp_torch._query("HUMAN_NAME", 'Pat "The" Example') == '"Pat The Example"'
 
     def test_the_module_is_no_longer_flagged_errorprone(self):
-        assert "errorprone" not in sfp_torch.meta["flags"] and "tor" in sfp_torch.meta["flags"]
+        assert "unreliable" not in traits(sfp_torch.module_type) and "tor" in traits(sfp_torch.module_type)
 
     def test_result_links_become_darknet_mentions(self):
         hit1, hit2 = "http://" + "b" * 56 + ".onion/x", "http://" + "c" * 56 + ".onion/"

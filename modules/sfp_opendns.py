@@ -45,7 +45,6 @@ class sfp_opendns(SpiderFootAsyncPlugin):
     meta = {
         'name': "OpenDNS",
         'summary': "Check if a host would be blocked by OpenDNS.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.opendns.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

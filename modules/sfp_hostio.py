@@ -44,7 +44,6 @@ class sfp_hostio(SpiderFootAsyncPlugin):
     meta = {
         "name": "Host.io",
         "summary": "Obtain information about domain names from host.io.",
-        "useCases": [],
         "dataSource": {
             "website": "https://host.io",
             "model": "FREE_AUTH_LIMITED",

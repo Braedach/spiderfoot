@@ -94,7 +94,8 @@ class ModuleManager:
                             if hasattr(mod_class, '__doc__'):
                                 sf_modules[module_name] = {
                                     'descr': mod_class.__doc__ or 'No description',
-                                    'group': getattr(mod_class, 'group', 'Unknown'),
+                                    'category': getattr(getattr(mod_class, 'module_type', None), 'category',
+                                                        None),
                                     'module': module,
                                     'class': mod_class
                                 }
@@ -197,17 +198,17 @@ class ModuleManager:
 
     def get_modules_by_group(self, group: str) -> list[str]:
         """
-        Get modules by group.
+        Get modules by category (the category of their declared type).
 
         Args:
-            group: Group name to filter by
+            group: Category name to filter by (for example "DNS")
 
         Returns:
-            List of module names in the specified group
+            List of module names in that category
         """
         return [
             name for name, info in self.modules.items()
-            if info.get('group', '').lower() == group.lower()
+            if getattr(info.get('category'), 'value', '').lower() == group.lower()
         ]
 
     def get_modules_by_usecase(self, usecase: str) -> list[str]:
@@ -220,24 +221,12 @@ class ModuleManager:
         Returns:
             List of module names matching the use case
         """
-        if usecase.lower() == 'all':
+        # Read from the module type: Passive is the passive trait; Footprint, Investigate and All (every module had
+        # Footprint or Investigate or both) are every module.
+        if usecase.lower() != 'passive':
             return self.list_modules()
-
-        # Capitalize first letter for matching
-        usecase_formatted = usecase[0].upper() + usecase[1:].lower()
-
-        matching_modules = []
-        for name, info in self.modules.items():
-            groups = info.get('group', '')
-            if isinstance(groups, str):
-                groups = [groups]
-            elif not isinstance(groups, list):
-                groups = []
-
-            if usecase_formatted in groups:
-                matching_modules.append(name)
-
-        return matching_modules
+        from spiderfoot.scan.scan_profile import module_traits
+        return [name for name in self.list_modules() if 'passive' in module_traits(name)]
 
     def validate_modules(self, module_list: list[str]) -> list[str]:
         """

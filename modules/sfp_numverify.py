@@ -47,7 +47,6 @@ class sfp_numverify(SpiderFootAsyncPlugin):
     meta = {
         'name': "numverify",
         'summary': "Lookup phone number location and carrier information from numverify.com.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "http://numverify.com/",
             'model': "FREE_AUTH_LIMITED",

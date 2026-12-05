@@ -55,7 +55,6 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - ffuf",
         "summary": "Fast web fuzzer for directory, file, and parameter discovery.",
-        "useCases": ["Footprint", "Investigate"],
         "toolDetails": {
             "binaryName": "ffuf",
             "installUrl": "https://github.com/ffuf/ffuf",

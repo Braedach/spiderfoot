@@ -44,7 +44,6 @@ class sfp_tool_wafw00f(SpiderFootAsyncPlugin):
     meta = {
         'name': "Tool - WAFW00F",
         'summary': "Identify what web application firewall (WAF) is in use on the specified website.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "WAFW00F",
             'description': "WAFW00F allows one to identify and fingerprint Web Application Firewall (WAF) products protecting a website.",

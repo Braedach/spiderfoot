@@ -205,13 +205,11 @@ async def get_modules(api_key: str = optional_auth_dep) -> dict[str, Any]:
             module_config = config.get_config()['__modules__'][mod]
             module_info = {
                 "name": mod,
-                "category": module_config.get('cats', ['Unknown'])[0] if module_config.get('cats') else 'Unknown',
+                "category": (module_config.get('type') or {}).get('category') or 'Unknown',
                 "description": module_config.get('descr', 'No description'),
-                "flags": module_config.get('labels', []),
                 "dependencies": module_config.get('deps', []),
                 "provides": module_config.get('provides', []),
                 "consumes": module_config.get('consumes', []),
-                "group": module_config.get('group', []),
                 "type": module_config.get('type'),
             }
             modules_list.append(module_info)

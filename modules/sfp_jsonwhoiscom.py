@@ -47,7 +47,6 @@ class sfp_jsonwhoiscom(SpiderFootAsyncPlugin):
     meta = {
         'name': "JsonWHOIS.com",
         'summary': "Search JsonWHOIS.com for WHOIS records associated with a domain.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://jsonwhois.com",
             'model': "FREE_AUTH_LIMITED",

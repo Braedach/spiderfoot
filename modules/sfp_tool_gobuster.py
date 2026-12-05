@@ -50,7 +50,6 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tools - Gobuster",
         "summary": "Identify web paths on target websites using the Gobuster tool.",
-        "useCases": ["Footprint", "Investigate"],
         "toolDetails": {
             "name": "Gobuster",
             "description": "Gobuster is a tool used to brute-force URIs (directories and files) "

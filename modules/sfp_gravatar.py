@@ -46,7 +46,6 @@ class sfp_gravatar(SpiderFootAsyncPlugin):
     meta = {
         'name': "Gravatar",
         'summary': "Retrieve user information from Gravatar API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://secure.gravatar.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

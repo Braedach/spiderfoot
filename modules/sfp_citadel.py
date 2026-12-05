@@ -45,7 +45,6 @@ class sfp_citadel(SpiderFootAsyncPlugin):
     meta = {
         'name': "Leak-Lookup",
         'summary': "Searches Leak-Lookup.com's database of breaches.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://leak-lookup.com/",
             'model': "FREE_AUTH_UNLIMITED",

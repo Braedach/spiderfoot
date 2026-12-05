@@ -282,14 +282,11 @@ class SpiderFootHelpers():
                         modules[module_name] = {
                             'name': getattr(mod_class, 'meta', {}).get('name', module_name),
                             'descr': getattr(mod_class, '__doc__', ''),
-                            'cats': getattr(mod_class, 'meta', {}).get('categories', []),
-                            'labels': getattr(mod_class, 'meta', {}).get('flags', []),
                             'provides': provides,
                             'consumes': consumes,
                             'opts': getattr(mod_class, 'opts', {}),
                             'optdescs': getattr(mod_class, 'optdescs', {}),
                             'meta': getattr(mod_class, 'meta', {}),
-                            'group': getattr(mod_class, 'meta', {}).get('useCases', []),
                         }
                         declared = getattr(mod_class, 'module_type', None)
                         if declared is not None:

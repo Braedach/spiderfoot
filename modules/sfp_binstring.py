@@ -38,7 +38,6 @@ class sfp_binstring(SpiderFootAsyncPlugin):
     meta = {
         'name': "Binary String Extractor",
         'summary': "Attempt to identify strings in binary content.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

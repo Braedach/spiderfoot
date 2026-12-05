@@ -55,7 +55,6 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - Nikto",
         "summary": "Web server vulnerability scanner for misconfigurations and CVEs.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "nikto",
             "installUrl": "https://github.com/sullo/nikto",

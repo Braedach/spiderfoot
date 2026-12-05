@@ -43,7 +43,6 @@ class sfp_ahmia(SpiderFootAsyncPlugin):
     meta = {
         'name': "Ahmia",
         'summary': "Search Tor 'Ahmia' search engine for mentions of the target.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ahmia.fi/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -44,7 +44,6 @@ class sfp_azureblobstorage(SpiderFootAsyncPlugin):
     meta = {
         "name": "Azure Blob Finder",
         "summary": "Search for potential Azure blobs associated with the target and attempt to list their contents.",
-        "useCases": ["Footprint"],
         "dataSource": {
             "website": "https://azure.microsoft.com/en-in/services/storage/blobs/",
             "model": "FREE_NOAUTH_UNLIMITED",

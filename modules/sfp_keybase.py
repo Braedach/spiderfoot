@@ -47,7 +47,6 @@ class sfp_keybase(SpiderFootAsyncPlugin):
     meta = {
         'name': "Keybase",
         'summary': "Obtain additional information about domain names and identified usernames.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://keybase.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

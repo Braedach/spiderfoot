@@ -36,7 +36,6 @@ class sfp_telegram(SpiderFootAsyncPlugin):
     meta = {
         'name': "Telegram Channel Monitor",
         'summary': "Monitors specified Telegram channels for new messages and emits events.",
-        'useCases': ['Investigate'],
         "dataSource": {
             "website": "https://telegram.org/",
             "model": "FREE_AUTH_LIMITED",  # needs an API ID and hash from my.telegram.org, and channels to watch

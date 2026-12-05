@@ -44,7 +44,6 @@ class sfp_voipbl(SpiderFootAsyncPlugin):
     meta = {
         'name': "VoIP Blacklist (VoIPBL)",
         'summary': "Check if an IP address or netblock is malicious according to VoIP Blacklist (VoIPBL).",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://voipbl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

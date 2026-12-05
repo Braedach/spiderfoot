@@ -53,7 +53,6 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - Arjun",
         "summary": "Discover hidden HTTP parameters in web applications.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "arjun",
             "installUrl": "https://github.com/s0md3v/Arjun",

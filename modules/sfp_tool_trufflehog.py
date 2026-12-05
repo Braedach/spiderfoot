@@ -49,7 +49,6 @@ class sfp_tool_trufflehog(SpiderFootAsyncPlugin):
     meta = {
         'name': "Tool - TruffleHog",
         'summary': "Searches through git repositories for high entropy strings and secrets, digging deep into commit history.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "TruffleHog",
             'description': "TruffleHog searches through git repositories for secrets, "

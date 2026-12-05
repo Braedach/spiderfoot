@@ -44,7 +44,6 @@ class sfp_tool_snallygaster(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - snallygaster",
         "summary": "Finds file leaks and other security problems on HTTP servers.",
-        "useCases": ["Footprint", "Investigate"],
         "toolDetails": {
             "name": "snallygaster",
             "description": "snallygaster is a tool that looks for files accessible on "

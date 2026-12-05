@@ -47,7 +47,6 @@ class sfp_mastodon(SpiderFootAsyncPlugin):
         'name': "Mastodon",
         'summary': "Look for each username found in the scan on a list of Mastodon servers, and report the "
                    "profile (display name, when it was created, followers, bio).",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://joinmastodon.org/",
             'model': "FREE_NOAUTH_LIMITED",

@@ -410,16 +410,11 @@ async def validate_module_config(
                         "actual": type(value).__name__,
                     })
 
-        # Check for API key requirements
-        flags = mod_meta.get("flags", [])
-        if isinstance(flags, list) and "apikey" in flags:
-            # Module requires an API key — check if any string option
-            # with "api" in the name has a value set
-            has_api_key = False
-            for key, value in effective.items():
-                if "api" in key.lower() and "key" in key.lower() and value:
-                    has_api_key = True
-                    break
+        # Check for API key requirements: the key options the module's type declares
+        from spiderfoot.scan.scan_profile import module_key
+        need, key_opts = module_key(module_name, mod_meta)
+        if need == "required":
+            has_api_key = bool(key_opts) and all(str(effective.get(k) or "").strip() for k in key_opts)
             if not has_api_key:
                 warnings.append({
                     "field": "api_key",
@@ -467,13 +462,8 @@ async def list_module_categories(api_key: str = optional_auth_dep) -> dict:
         HTTPException: On error.
     """
     try:
-        config = get_app_config()
-        modules = config.get_config().get("__modules__", {})
-        categories = set()
-        for mod in modules.values():
-            for cat in mod.get("categories", []):
-                categories.add(cat)
-        return {"module_categories": sorted(categories)}
+        from spiderfoot.module_type import Category
+        return {"module_categories": sorted(c.value for c in Category)}
     except Exception as e:
         raise HTTPException(status_code=500, detail="Failed to list module categories") from e
 
@@ -481,7 +471,7 @@ async def list_module_categories(api_key: str = optional_auth_dep) -> dict:
 @router.get("/data/module-types")
 async def list_module_types(api_key: str = optional_auth_dep) -> dict:
     """
-    List all module types (e.g., passive, active).
+    List the module traits in use (e.g. passive, active, keyed), read from each module's declared type.
 
     Args:
         api_key (str): API key for authentication.
@@ -498,8 +488,8 @@ async def list_module_types(api_key: str = optional_auth_dep) -> dict:
         types = set()
         for mod in modules.values():
             mtype = mod.get("type")
-            if mtype:
-                types.add(mtype)
+            if isinstance(mtype, dict):
+                types.update(str(t) for t in mtype.get("traits") or ())
         return {"module_types": sorted(types)}
     except Exception as e:
         raise HTTPException(status_code=500, detail="Failed to list module types") from e

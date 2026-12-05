@@ -31,8 +31,6 @@ class sfp_4chan(SpiderFootAsyncPlugin):
     meta = {
         'name': "4chan Monitor",
         'summary': "Monitors 4chan boards for new posts and emits events.",
-        'useCases': ['Investigate'],
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': '4chan',
             'summary': '4chan JSON API for board monitoring',

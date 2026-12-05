@@ -43,7 +43,6 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
     meta = {
         'name': "Deepinfo",
         'summary': "Obtain Passive DNS and other information from Deepinfo",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://deepinfo.com/",
             'model': "COMMERCIAL_ONLY",

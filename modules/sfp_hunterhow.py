@@ -49,7 +49,6 @@ class sfp_hunterhow(SpiderFootAsyncPlugin):
     meta = {
         'name': "Hunter.how",
         'summary': "Search Hunter.how for open ports, banners, domains and geolocation data.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://hunter.how/",
             'model': "FREE_AUTH_LIMITED",

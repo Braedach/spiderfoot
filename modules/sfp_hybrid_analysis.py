@@ -46,7 +46,6 @@ class sfp_hybrid_analysis(SpiderFootAsyncPlugin):
     meta = {
         'name': "Hybrid Analysis",
         'summary': "Search Hybrid Analysis for domains and URLs related to the target.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.hybrid-analysis.com",
             'model': "FREE_AUTH_UNLIMITED",

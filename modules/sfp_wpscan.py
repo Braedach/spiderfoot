@@ -48,7 +48,6 @@ class sfp_wpscan(SpiderFootAsyncPlugin):
     meta = {
         'name': "WPScan",
         'summary': "Query the WPScan WordPress Vulnerability Database API for known CVEs in WordPress core, plugins and themes.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://wpscan.com/",
             'model': "FREE_AUTH_LIMITED",

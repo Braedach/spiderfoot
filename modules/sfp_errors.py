@@ -52,7 +52,6 @@ class sfp_errors(SpiderFootAsyncPlugin):
     meta = {
         'name': "Error String Extractor",
         'summary': "Identify common error messages in content like SQL errors, etc.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

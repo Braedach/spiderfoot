@@ -66,7 +66,6 @@ class sfp_tron(SpiderFootAsyncPlugin):
         'name': "TRON",
         'summary': "Find TRON addresses in scraped web pages and look each one up on TronGrid (balance, when it was "
                    "created, tokens held).",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.trongrid.io/",
             'model': "FREE_NOAUTH_LIMITED",

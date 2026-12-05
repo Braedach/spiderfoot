@@ -50,7 +50,6 @@ class sfp_whois(SpiderFootAsyncPlugin):
     meta = {
         'name': "Whois",
         'summary': "Perform a WHOIS look-up on domain names (RDAP first, port-43 WHOIS as a fallback) and owned netblocks.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": "https://www.iana.org/whois",
             "model": "FREE_NOAUTH_LIMITED",

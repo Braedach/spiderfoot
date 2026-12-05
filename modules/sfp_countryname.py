@@ -42,7 +42,6 @@ class sfp_countryname(SpiderFootAsyncPlugin):
     meta = {
         'name': "Country Name Extractor",
         'summary': "Identify country names in any obtained data.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

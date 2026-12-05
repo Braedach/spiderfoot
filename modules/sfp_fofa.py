@@ -46,7 +46,6 @@ class sfp_fofa(SpiderFootAsyncPlugin):
     meta = {
         'name': "Fofa",
         'summary': "Look up domain, IP address, and other information from Fofa.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://fofa.info/",
             'model': "FREE_AUTH_LIMITED",

@@ -45,7 +45,6 @@ class sfp_torch(SpiderFootAsyncPlugin):
     meta = {
         'name': "TORCH",
         'summary': "Search Tor 'TORCH' search engine for mentions of the target domain.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://torchsearch.wordpress.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

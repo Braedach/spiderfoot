@@ -46,7 +46,6 @@ class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
     meta = {
         'name': "Grayhat Warfare",
         'summary': "Find bucket names matching the keyword extracted from a domain from Grayhat API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://buckets.grayhatwarfare.com/",
             'model': "FREE_AUTH_LIMITED",

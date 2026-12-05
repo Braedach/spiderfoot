@@ -46,7 +46,6 @@ class sfp_tool_onesixtyone(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - onesixtyone",
         "summary": "Fast scanner to find publicly exposed SNMP services.",
-        "useCases": ["Footprint", "Investigate"],
         "toolDetails": {
             "name": "onesixtyone",
             "description": "onesixtyone is a fast scanner for finding publicly exposed SNMP services.",

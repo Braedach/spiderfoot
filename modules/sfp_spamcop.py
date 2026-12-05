@@ -45,7 +45,6 @@ class sfp_spamcop(SpiderFootAsyncPlugin):
     meta = {
         'name': "SpamCop",
         'summary': "Check if a netblock or IP address is in the SpamCop database.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.spamcop.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

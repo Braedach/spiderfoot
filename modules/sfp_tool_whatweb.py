@@ -46,7 +46,6 @@ class sfp_tool_whatweb(SpiderFootAsyncPlugin):
     meta = {
         'name': "Tool - WhatWeb",
         'summary': "Identify what software is in use on the specified website.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "WhatWeb",
             'description': "WhatWeb identifies websites. Its goal is to answer the question, \"What is that Website?\". "

@@ -52,7 +52,6 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
     meta = {
         'name': "Nuclei Scanner",
         'summary': "Run ProjectDiscovery Nuclei templates against discovered targets to find vulnerabilities, misconfigurations, and exposed services.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "Nuclei",
             'description': "Fast and customisable vulnerability scanner based on simple YAML-based templates.",

@@ -44,7 +44,6 @@ class sfp_urlscan(SpiderFootAsyncPlugin):
     meta = {
         'name': "URLScan.io",
         'summary': "Search URLScan.io cache for domain information.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://urlscan.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

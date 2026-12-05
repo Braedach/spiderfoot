@@ -45,7 +45,6 @@ class sfp_yandexdns(SpiderFootAsyncPlugin):
     meta = {
         'name': "Yandex DNS",
         'summary': "Check if a host would be blocked by Yandex DNS.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://yandex.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

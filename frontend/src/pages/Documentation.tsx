@@ -72,7 +72,7 @@ export default function DocumentationPage() {
       matchesKind(m) &&
       (m.name.toLowerCase().includes(q) ||
         (m.descr ?? m.description ?? '').toLowerCase().includes(q) ||
-        (m.cats ?? []).some((c) => c.toLowerCase().includes(q))),
+        (m.type?.category ?? m.category ?? '').toLowerCase().includes(q)),
   );
 
   return (
@@ -177,9 +177,9 @@ export default function DocumentationPage() {
                 {moduleTraits(mod).some((t) => t.key === 'tool') && (
                   <Wrench className="h-3.5 w-3.5 text-dark-400 flex-shrink-0" aria-label="External tool" />
                 )}
-                {mod.cats?.length ? (
+                {(mod.type?.category ?? mod.category) ? (
                   <span className="px-2 py-0.5 text-[10px] bg-dark-700 text-dark-300 rounded-full flex-shrink-0">
-                    {mod.cats[0]}
+                    {mod.type?.category ?? mod.category}
                   </span>
                 ) : null}
                 <KindBadge kind={moduleKind(mod)} />
@@ -212,9 +212,9 @@ export default function DocumentationPage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2 mt-2">
                   <KindBadge kind={moduleKind(selectedModule)} large />
-                  {selectedModule.cats?.length ? (
+                  {(selectedModule.type?.category ?? selectedModule.category) ? (
                     <span className="px-3 py-1 text-xs bg-spider-600/20 text-spider-400 rounded-full">
-                      {selectedModule.cats.join(', ')}
+                      {selectedModule.type?.category ?? selectedModule.category}
                     </span>
                   ) : null}
                 </div>

@@ -46,7 +46,6 @@ class sfp_rapiddns(SpiderFootAsyncPlugin):
     meta = {
         'name': "RapidDNS",
         'summary': "Query RapidDNS.io for subdomain enumeration and reverse IP lookups, backed by 8.5 billion DNS records.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://rapiddns.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

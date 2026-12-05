@@ -1,4 +1,5 @@
 """sfp_tool_sqlmap: detection only, one run per endpoint, a command line that event data cannot change."""
+from spiderfoot.module_type import traits
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -140,7 +141,7 @@ def test_it_is_an_active_invasive_module_and_registered_everywhere_that_matters(
     ACTIVE_MODULES = active_modules()
     from spiderfoot.scan.scan_profile import get_profile_manager
     from spiderfoot.agents.report_digest import APPLICATION_TEST_MODULES
-    assert "invasive" in sfp_tool_sqlmap.meta["flags"]
+    assert "invasive" in traits(sfp_tool_sqlmap.module_type)
     assert "sfp_tool_sqlmap" in ACTIVE_MODULES
     assert "sfp_tool_sqlmap" in APPLICATION_TEST_MODULES
     web = next(p for p in get_profile_manager().list_profiles() if getattr(p, "name", None) == "web-app-test"

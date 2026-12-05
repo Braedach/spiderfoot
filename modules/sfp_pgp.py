@@ -43,7 +43,6 @@ class sfp_pgp(SpiderFootAsyncPlugin):
     meta = {
         'name': "PGP Key Servers",
         'summary': "Look up domains and e-mail addresses in PGP public key servers.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": "https://keys.openpgp.org/",
             "model": "FREE_NOAUTH_UNLIMITED",

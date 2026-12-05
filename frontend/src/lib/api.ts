@@ -441,13 +441,10 @@ export interface Module {
   name: string;
   descr?: string;
   description?: string;
-  cats?: string[];
+  /** Some listings give the category on its own; it is always the type's category. */
   category?: string;
-  labels?: string[];
-  flags?: string[];
   provides?: string[];
   consumes?: string[];
-  group?: string[];
   opts?: Record<string, unknown>;
   optdescs?: Record<string, string>;
   meta?: Record<string, unknown>;

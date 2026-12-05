@@ -71,7 +71,6 @@ class sfp_spider(SpiderFootAsyncPlugin):
     meta = {
         'name': "Web Spider",
         'summary': "Spidering of web-pages to extract content for searching.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

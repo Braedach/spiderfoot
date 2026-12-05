@@ -47,7 +47,6 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
         'name': "Dehashed",
         'summary': "Breach records (email, password, hash, username, phone, address) from the DeHashed API v2. Needs a "
                    "DeHashed search subscription AND API credits; each request uses credits, so a per-scan limit applies.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.dehashed.com/",
             'model': "COMMERCIAL_ONLY",

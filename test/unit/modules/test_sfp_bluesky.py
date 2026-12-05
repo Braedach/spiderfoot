@@ -17,7 +17,7 @@ def plugin():
 
 def test_meta(plugin):
     assert 'name' in plugin.meta
-    assert isinstance(plugin.meta['categories'], list)
+    assert plugin.module_type.category is not None
 
 def test_opts(plugin):
     for opt in [

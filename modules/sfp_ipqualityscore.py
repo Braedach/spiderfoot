@@ -45,7 +45,6 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
     meta = {
         "name": "IPQualityScore",
         "summary": "Determine if target is malicious using IPQualityScore API",
-        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://www.ipqualityscore.com/",
             "model": "FREE_AUTH_LIMITED",

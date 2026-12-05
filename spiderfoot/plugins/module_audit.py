@@ -55,20 +55,13 @@ class MetaCompleteness(Enum):
 
 # ── Standard categories and flags ─────────────────────────────────────
 
-STANDARD_CATEGORIES = frozenset({
-    "Content Analysis", "Crawling and Scanning", "DNS",
-    "Leaks, Dumps and Breaches", "Passive DNS", "Public Registries",
-    "Real World", "Reputation Systems", "Search Engines",
-    "Secondary Networks", "Social Media",
-})
+# A module's category and traits come from its declared type (spiderfoot/module_type.py); the type is checked when it is
+# built, so a module that declares one cannot hold a non-standard value. ``categories`` and ``flags`` below are the
+# type's category and traits.
+from spiderfoot.module_type import TRAITS, Category, ModuleType, traits as _type_traits
 
-STANDARD_FLAGS = frozenset({
-    "apikey", "errorprone", "invasive", "slow", "tool",
-})
-
-STANDARD_USE_CASES = frozenset({
-    "Footprint", "Investigate", "Passive",
-})
+STANDARD_CATEGORIES = frozenset(c.value for c in Category)
+STANDARD_FLAGS = frozenset(TRAITS)
 
 
 # ── Data Classes ─────────────────────────────────────────────────────
@@ -93,7 +86,7 @@ class ModuleInfo:
     has_data_source: bool = False
     categories: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
-    use_cases: list[str] = field(default_factory=list)
+    has_module_type: bool = False
     non_standard_categories: list[str] = field(default_factory=list)
     non_standard_flags: list[str] = field(default_factory=list)
     line_count: int = 0
@@ -290,8 +283,8 @@ class ModuleSourceAnalyzer:
         return info
 
     def _extract_meta_fields(self, content: str, info: ModuleInfo) -> ModuleInfo:
-        """Extract meta dict fields from source code."""
-        required_fields = ["name", "summary", "flags", "useCases", "categories"]
+        """Extract meta dict fields from source code, and the module's declared type."""
+        required_fields = ["name", "summary"]
         optional_fields = ["dataSource", "descr"]
 
         for fld in required_fields:
@@ -308,10 +301,12 @@ class ModuleSourceAnalyzer:
                 if fld == "dataSource":
                     info.has_data_source = True
 
-        # Extract categories, flags, useCases values
-        info.categories = self._extract_list_values(content, "categories")
-        info.flags = self._extract_list_values(content, "flags")
-        info.use_cases = self._extract_list_values(content, "useCases")
+        # The category and traits of the declared type
+        from spiderfoot.module_type import ModuleTypeError, type_in_source
+        try:
+            ModuleContractAuditor._take_type(type_in_source(content, info.name), info)
+        except (SyntaxError, NameError, ModuleTypeError, TypeError) as e:
+            info.contract_errors.append(f"Invalid module_type: {e}")
 
         # Check for non-standard values
         for cat in info.categories:
@@ -325,9 +320,9 @@ class ModuleSourceAnalyzer:
         required_present = sum(1 for f in required_fields if f in info.meta_fields_present)
         if not info.has_meta:
             info.meta_completeness = MetaCompleteness.MISSING
-        elif required_present == len(required_fields):
+        elif required_present == len(required_fields) and info.has_module_type:
             info.meta_completeness = MetaCompleteness.COMPLETE
-        elif required_present >= 3:
+        elif required_present == len(required_fields):
             info.meta_completeness = MetaCompleteness.PARTIAL
         else:
             info.meta_completeness = MetaCompleteness.MINIMAL
@@ -425,6 +420,8 @@ class ModuleContractAuditor:
             info.contract_valid = False
             info.contract_errors.append(f"Contract validation error: {e}")
 
+        self._take_type(getattr(module_class, "module_type", None), info)
+
         # Meta inspection
         meta = getattr(module_class, "meta", None)
         if meta and isinstance(meta, dict):
@@ -448,9 +445,17 @@ class ModuleContractAuditor:
 
         return info
 
+    @staticmethod
+    def _take_type(mt: ModuleType | None, info: ModuleInfo) -> None:
+        """Fill the category and traits from a declared type."""
+        if isinstance(mt, ModuleType):
+            info.has_module_type = True
+            info.categories = [mt.category.value]
+            info.flags = sorted(_type_traits(mt))
+
     def _inspect_meta(self, meta: dict, info: ModuleInfo) -> None:
         """Inspect a meta dict for completeness."""
-        required_fields = ["name", "summary", "flags", "useCases", "categories"]
+        required_fields = ["name", "summary"]
         optional_fields = ["dataSource", "descr"]
 
         for fld in required_fields:
@@ -465,9 +470,6 @@ class ModuleContractAuditor:
                 if fld == "dataSource":
                     info.has_data_source = True
 
-        info.categories = meta.get("categories", [])
-        info.flags = meta.get("flags", [])
-        info.use_cases = meta.get("useCases", [])
 
         for cat in info.categories:
             if cat not in STANDARD_CATEGORIES:
@@ -477,9 +479,9 @@ class ModuleContractAuditor:
                 info.non_standard_flags.append(flag)
 
         required_present = sum(1 for f in required_fields if f in info.meta_fields_present)
-        if required_present == len(required_fields):
+        if required_present == len(required_fields) and info.has_module_type:
             info.meta_completeness = MetaCompleteness.COMPLETE
-        elif required_present >= 3:
+        elif required_present == len(required_fields):
             info.meta_completeness = MetaCompleteness.PARTIAL
         else:
             info.meta_completeness = MetaCompleteness.MINIMAL
@@ -636,7 +638,7 @@ class MetadataAuditor:
     This is Cycles 201-220: metadata quality assurance.
     """
 
-    REQUIRED_META_FIELDS = ["name", "summary", "flags", "useCases", "categories"]
+    REQUIRED_META_FIELDS = ["name", "summary"]
     RECOMMENDED_META_FIELDS = ["dataSource"]
     DATASOURCE_FIELDS = ["website", "model", "references"]
 
@@ -657,12 +659,18 @@ class MetadataAuditor:
             issues.append("Missing meta dict entirely")
             return {"score": 0, "issues": issues, "suggestions": ["Add meta dict"]}
 
-        # Required fields present (10 points each, 50 total)
+        # Required fields present (10 points each, 20 total)
         for fld in self.REQUIRED_META_FIELDS:
             if fld in info.meta_fields_present:
                 score += 10
             else:
                 issues.append(f"Missing required meta field: {fld}")
+
+        # Declares its module type (35 points): the classification every reader uses
+        if info.has_module_type:
+            score += 35
+        else:
+            issues.append("Missing module_type (see docs/modules/classification.md)")
 
         # Has dataSource (10 points)
         if info.has_data_source:
@@ -687,17 +695,6 @@ class MetadataAuditor:
                 f"Non-standard flags: {info.non_standard_flags}. "
                 f"Standard: {sorted(STANDARD_FLAGS)}"
             )
-
-        # Use cases present and standard (5 points)
-        if info.use_cases:
-            valid = all(uc in STANDARD_USE_CASES for uc in info.use_cases)
-            if valid:
-                score += 5
-            else:
-                non_std = [uc for uc in info.use_cases if uc not in STANDARD_USE_CASES]
-                suggestions.append(f"Non-standard use cases: {non_std}")
-        else:
-            suggestions.append("Add useCases (Footprint, Investigate, Passive)")
 
         # Has opts and optdescs (5 points)
         if info.has_opts and info.has_optdescs:
@@ -763,10 +760,8 @@ class ModuleDocGenerator:
 
         if info.categories:
             lines.append(f"**Categories:** {', '.join(info.categories)}\n")
-        if info.use_cases:
-            lines.append(f"**Use Cases:** {', '.join(info.use_cases)}\n")
         if info.flags:
-            lines.append(f"**Flags:** {', '.join(info.flags)}\n")
+            lines.append(f"**Traits:** {', '.join(info.flags)}\n")
 
         lines.append(f"**Base Class:** {info.base_class}")
         lines.append(f"**Async handleEvent:** {'Yes' if info.has_async_handle_event else 'No'}\n")

@@ -43,7 +43,6 @@ class sfp_isc(SpiderFootAsyncPlugin):
     meta = {
         'name': "Internet Storm Center",
         'summary': "Check if an IP address is malicious according to SANS ISC.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://isc.sans.edu",
             'model': "FREE_NOAUTH_UNLIMITED",

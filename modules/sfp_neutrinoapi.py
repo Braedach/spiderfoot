@@ -46,7 +46,6 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
     meta = {
         'name': "NeutrinoAPI",
         'summary': "Search NeutrinoAPI for phone location information, IP address information, and host reputation.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.neutrinoapi.com/",
             'model': "FREE_AUTH_LIMITED",

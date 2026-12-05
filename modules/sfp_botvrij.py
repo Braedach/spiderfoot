@@ -39,7 +39,6 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
     meta = {
         'name': "botvrij.eu",
         'summary': "Check if a domain is malicious according to botvrij.eu.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://botvrij.eu/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -47,7 +47,6 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
     meta = {
         'name': "Spamhaus Zen",
         'summary': "Check if a netblock or IP address is in the Spamhaus Zen database.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.spamhaus.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

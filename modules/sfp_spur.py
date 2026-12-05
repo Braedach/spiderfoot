@@ -48,7 +48,6 @@ class sfp_spur(SpiderFootAsyncPlugin):
     meta = {
         'name': "spur.us",
         'summary': "Obtain information about any malicious activities involving IP addresses found",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://spur.us/",
             'model': "COMMERCIAL_ONLY",

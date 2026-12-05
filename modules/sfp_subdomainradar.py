@@ -47,7 +47,6 @@ class sfp_subdomainradar(SpiderFootAsyncPlugin):
     meta = {
         'name': "SubDomainRadar",
         'summary': "Query SubDomainRadar API for comprehensive subdomain enumeration aggregating multiple passive and active sources.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://subdomainradar.io/",
             'model': "FREE_AUTH_LIMITED",

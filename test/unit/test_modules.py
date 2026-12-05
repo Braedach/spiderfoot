@@ -24,46 +24,31 @@ class TestSpiderFootModuleLoading(TestModuleBase):
             os.path.abspath(__file__)) + '/../../modules/'
         return SpiderFootHelpers.loadModulesAsDict(mod_dir, ['sfp_shodan'])
 
-    def test_module_use_cases_are_valid(self):
+    def test_every_module_carries_its_type(self):
         sf = SpiderFoot(self.default_options)
-        valid_use_cases = ["Footprint", "Passive", "Investigate"]
-
         sfModules = self.load_modules(sf)
-        for module in sfModules:
-            m = sfModules[module]
+        for module, m in sfModules.items():
+            if module == "sfp_example":
+                continue
+            self.assertIsInstance(m.get('type'), dict, module)
+            self.assertFalse({'cats', 'labels', 'group'} & set(m), module)
 
-            for group in m.get('group'):
-                self.assertIn(group, valid_use_cases)
-
-    def test_module_labels_are_valid(self):
+    def test_module_traits_are_valid(self):
+        from spiderfoot.module_type import TRAITS
         sf = SpiderFoot(self.default_options)
-        valid_labels = ["errorprone", "tor",
-                        "slow", "invasive", "apikey", "tool", "enterprise", "ai", "ml", "security", "production", "external", "experimental", "interactive", "deprecated"]
-
         sfModules = self.load_modules(sf)
-        for module in sfModules:
-            m = sfModules[module]
-
-            for label in m.get('labels'):
-                self.assertIn(label, valid_labels)
+        for module, m in sfModules.items():
+            for trait in (m.get('type') or {}).get('traits', []):
+                self.assertIn(trait, TRAITS, module)
 
     def test_module_categories_are_valid(self):
         sf = SpiderFoot(self.default_options)
         from spiderfoot.module_type import Category
         valid_categories = [c.value for c in Category]
-
         sfModules = self.load_modules(sf)
-        for module in sfModules:
-            m = sfModules[module]
-
-            self.assertIsInstance(m.get('cats'), list)
-            self.assertTrue(len(m.get('cats')) <= 1)
-
-            if module in ["sfp__stor_db", "sfp__stor_stdout"]:
-                continue
-
-            for cat in m.get('cats', list()):
-                self.assertIn(cat, valid_categories)
+        for module, m in sfModules.items():
+            if m.get('type'):
+                self.assertIn(m['type']['category'], valid_categories, module)
 
     def test_module_model_is_valid(self):
         sf = SpiderFoot(self.default_options)
@@ -106,7 +91,7 @@ class TestSpiderFootModuleLoading(TestModuleBase):
 
             meta = m.get('meta')
 
-            if 'apikey' in m.get('labels'):
+            if ((m.get('type') or {}).get('key') or {}).get('need') == 'required':
                 self.assertIn('dataSource', meta)
                 self.assertIsInstance(
                     meta.get('dataSource').get('apiKeyInstructions'), list)
@@ -171,43 +156,24 @@ class TestSpiderFootModuleLoading(TestModuleBase):
                     self.assertTrue(
                         label, f"Module {module} option {opt} has empty label")
 
-    def test_modules_with_api_key_options_have_apikey_label(self):
+    def test_modules_with_api_key_options_declare_a_key(self):
         sf = SpiderFoot(self.default_options)
         sfModules = self.load_modules(sf)
-        
-        # Modules that are exceptions (storage modules, etc.)
-        exceptions = [
-            "sfp__stor_db",             # Storage module
-            "sfp__stor_stdout"          # Storage module
-        ]
-        
-        for module in sfModules:
-            m = sfModules[module]
-
-            opts = m.get('opts', {})
-            labels = m.get('labels', [])
-            
-            # Skip exception modules
-            if module in exceptions:
+        for module, m in sfModules.items():
+            key = (m.get('type') or {}).get('key')
+            if key is None:
                 continue
-            
-            # A module whose key is optional (it works without one, at a lower rate) is not labelled "apikey", which would
-            # keep it out of keyless scans: its data source model says so (FREE_NOAUTH_*), as for sfp_netlas
-            model = str(((m.get('meta') or {}).get('dataSource') or {}).get('model', ''))
-            if model.startswith("FREE_NOAUTH"):
-                continue
-            for opt in opts:
+            for opt in m.get('opts', {}):
                 if "api_key" in opt.lower():
-                    self.assertIn("apikey", labels, f"Module {module} has api_key option but no apikey label")
+                    self.assertNotEqual(key['need'], 'none', f"Module {module} has an api_key option but declares no key")
 
-    def test_modules_with_invasive_flag_are_not_in_passive_use_case(self):
+    def test_invasive_modules_are_not_passive(self):
         sf = SpiderFoot(self.default_options)
         sfModules = self.load_modules(sf)
-        for module in sfModules:
-            m = sfModules[module]
-
-            if "Passive" in m.get('group'):
-                self.assertNotIn("invasive", m.get('labels', list()))
+        for module, m in sfModules.items():
+            traits = set((m.get('type') or {}).get('traits', []))
+            if "invasive" in traits:
+                self.assertNotIn("passive", traits, module)
 
     def test_module_watched_events_are_valid(self):
         sf = SpiderFoot(self.default_options)

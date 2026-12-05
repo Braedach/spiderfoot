@@ -46,7 +46,6 @@ class sfp_mnemonic(SpiderFootAsyncPlugin):
     meta = {
         'name': "Mnemonic PassiveDNS",
         'summary': "Obtain Passive DNS information from PassiveDNS.mnemonic.no.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.mnemonic.no",
             'model': "FREE_NOAUTH_UNLIMITED",

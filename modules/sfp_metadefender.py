@@ -46,7 +46,6 @@ class sfp_metadefender(SpiderFootAsyncPlugin):
     meta = {
         'name': "MetaDefender",
         'summary': "Search MetaDefender API for IP address and domain IP reputation.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://metadefender.opswat.com/",
             'model': "FREE_AUTH_LIMITED",

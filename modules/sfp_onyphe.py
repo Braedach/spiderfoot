@@ -48,7 +48,6 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
     meta = {
         "name": "Onyphe",
         "summary": "Check Onyphe data (threat list, geo-location, pastries, vulnerabilities)  about a given IP.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://www.onyphe.io",
             "model": "FREE_AUTH_LIMITED",

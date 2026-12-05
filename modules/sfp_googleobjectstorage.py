@@ -46,7 +46,6 @@ class sfp_googleobjectstorage(SpiderFootAsyncPlugin):
     meta = {
         "name": "Google Object Storage Finder",
         "summary": "Search for potential Google Object Storage buckets associated with the target and attempt to list their contents.",
-        "useCases": ["Footprint"],
         "dataSource": {
             "website": "https://cloud.google.com/storage",
             "model": "FREE_NOAUTH_UNLIMITED",

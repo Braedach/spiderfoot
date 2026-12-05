@@ -42,7 +42,6 @@ class sfp_debounce(SpiderFootAsyncPlugin):
     meta = {
         'name': "Debounce",
         'summary': "Check whether an email is disposable",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://debounce.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

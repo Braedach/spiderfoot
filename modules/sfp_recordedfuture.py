@@ -47,7 +47,6 @@ class sfp_recordedfuture(SpiderFootAsyncPlugin):
     meta = {
         'name': "Recorded Future",
         'summary': "Obtain vulnerability information from Recorded Future's Vulnerability Database API.",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://www.recordedfuture.com/",
             'model': "COMMERCIAL_ONLY",

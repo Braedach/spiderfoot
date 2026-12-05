@@ -45,7 +45,6 @@ class sfp_reversewhois(SpiderFootAsyncPlugin):
     meta = {
         "name": "ReverseWhois",
         "summary": "Reverse Whois lookups using reversewhois.io.",
-        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://www.reversewhois.io/",
             "model": "FREE_NOAUTH_UNLIMITED",

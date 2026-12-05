@@ -51,7 +51,6 @@ class sfp_xforce(SpiderFootAsyncPlugin):
     meta = {
         'name': "XForce Exchange",
         'summary': "Obtain IP reputation and passive DNS information from IBM X-Force Exchange.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://exchange.xforce.ibmcloud.com/",
             'model': "FREE_AUTH_LIMITED",

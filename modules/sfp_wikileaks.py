@@ -44,7 +44,6 @@ class sfp_wikileaks(SpiderFootAsyncPlugin):
     meta = {
         'name': "Wikileaks",
         'summary': "Search Wikileaks for mentions of domain names and e-mail addresses.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://wikileaks.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -40,7 +40,6 @@ class sfp_junkfiles(SpiderFootAsyncPlugin):
     meta = {
         'name': "Junk File Finder",
         'summary': "Looks for old/temporary and other similar files.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

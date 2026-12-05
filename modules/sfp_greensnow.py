@@ -43,7 +43,6 @@ class sfp_greensnow(SpiderFootAsyncPlugin):
     meta = {
         'name': "Greensnow",
         'summary': "Check if a netblock or IP address is malicious according to greensnow.co.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://greensnow.co/",
             'model': "FREE_NOAUTH_UNLIMITED",

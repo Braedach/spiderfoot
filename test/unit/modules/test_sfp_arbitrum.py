@@ -18,7 +18,7 @@ class TestSfpArbitrum(TestModuleBase):
     def test_meta(self):
         self.assertIn('name', self.plugin.meta)
         self.assertIn('dataSource', self.plugin.meta)
-        self.assertIsInstance(self.plugin.meta['categories'], list)
+        self.assertIsNotNone(self.plugin.module_type.category)
 
     def test_opts(self):
         for opt in [

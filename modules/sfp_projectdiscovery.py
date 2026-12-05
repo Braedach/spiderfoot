@@ -44,7 +44,6 @@ class sfp_projectdiscovery(SpiderFootAsyncPlugin):
     meta = {
         "name": "ProjectDiscovery Chaos",
         "summary": "Search for hosts/subdomains using chaos.projectdiscovery.io",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://chaos.projectdiscovery.io",
             "model": "PRIVATE_ONLY",

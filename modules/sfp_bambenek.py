@@ -40,7 +40,6 @@ class sfp_bambenek(SpiderFootAsyncPlugin):
     meta = {
         "name": "Bambenek Consulting",
         "summary": "Check if a host/domain or IP appears in Bambenek Consulting feeds.",
-        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://www.bambenekconsulting.com/",
             "model": "FREE_NOAUTH_UNLIMITED",

@@ -46,11 +46,11 @@ describe('Modules', () => {
 
 describe('Modules: API Key Exists', () => {
   const mods = [
-    { name: 'sfp_abusech', descr: 'abuse', cats: ['Reputation Systems'], opts: { api_key: 'SET' },
-      type: { key: { need: 'required', options: ['api_key'] } } },
-    { name: 'sfp_hunter', descr: 'hunter', cats: ['Reputation Systems'], opts: { api_key: '' },
-      type: { key: { need: 'required', options: ['api_key'] } } },
-    { name: 'sfp_dnsresolve', descr: 'dns', cats: ['DNS'], opts: { cacheperiod: 18 } },
+    { name: 'sfp_abusech', descr: 'abuse', opts: { api_key: 'SET' },
+      type: { category: 'Reputation Systems', key: { need: 'required', options: ['api_key'] } } },
+    { name: 'sfp_hunter', descr: 'hunter', opts: { api_key: '' },
+      type: { category: 'Reputation Systems', key: { need: 'required', options: ['api_key'] } } },
+    { name: 'sfp_dnsresolve', descr: 'dns', opts: { cacheperiod: 18 }, type: { category: 'DNS', key: { need: 'none', options: [] } } },
   ];
 
   it('shows a badge, a count and a filter for modules whose key is set', async () => {

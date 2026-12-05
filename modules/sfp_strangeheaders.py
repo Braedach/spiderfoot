@@ -105,7 +105,6 @@ class sfp_strangeheaders(SpiderFootAsyncPlugin):
     meta = {
         'name': "Strange Header Identifier",
         'summary': "Obtain non-standard HTTP headers returned by web servers.",
-        'useCases': ['Footprint'],
     }
 
     opts = {}

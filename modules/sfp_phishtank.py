@@ -41,7 +41,6 @@ class sfp_phishtank(SpiderFootAsyncPlugin):
     meta = {
         'name': "PhishTank",
         'summary': "Check if a host/domain is malicious according to PhishTank.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://phishtank.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

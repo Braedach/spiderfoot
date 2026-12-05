@@ -36,7 +36,7 @@ export default function ModulesPage() {
   // that endpoint reliably returns an empty list live (confirmed 2026-10-25)
   // despite every module carrying real category data.
   const moduleCategory = (m: Module) =>
-    m.type?.category || (Array.isArray(m.cats) && m.cats[0]) || m.category || 'Other';
+    m.type?.category || m.category || 'Other';
   const categories = useMemo(
     () => [...new Set(modules.map(moduleCategory))],
     [modules],
@@ -51,8 +51,7 @@ export default function ModulesPage() {
         (m) =>
           m.name?.toLowerCase().includes(q) ||
           (m.descr || m.description || '').toLowerCase().includes(q) ||
-          (Array.isArray(m.group) ? m.group.join(' ') : (m.group || '')).toLowerCase().includes(q) ||
-          (Array.isArray(m.cats) ? m.cats.join(' ') : '').toLowerCase().includes(q),
+          (m.type?.category ?? m.category ?? '').toLowerCase().includes(q),
       );
     }
     if (filter === 'needs_credential') list = list.filter((m) => moduleHasCredential(m));
