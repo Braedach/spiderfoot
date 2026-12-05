@@ -14,6 +14,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (botscout, cve_by_version, netlas, spamhaus, stackoverflow, tiktok_osint) as well: 105 instead of 99. The Needs API
   Key and Key Missing filters leave them out too. Their key box is unchanged.
 
+## Unreleased (v6.2.0-bd.1-rc.2): System Health tidy
+
+- **Tor reads like every other service.** The System Health panel showed Tor as "working" or "not working"; it now
+  says healthy, degraded, down or n/a like the rest (the detail is still in the hover text).
+- **The status and latency columns line up.** Each has a fixed width, right-aligned; latency from 10 ms up is shown in
+  whole milliseconds.
+
 ## Unreleased (v6.2.0-bd.1-rc.1): unused settings hidden
 
 - **Settings no longer shows MinIO, Elasticsearch or Vector.dev options.** None of those services is part of the stack and

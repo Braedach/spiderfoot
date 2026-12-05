@@ -10,6 +10,18 @@ const COMPONENT_LABELS: Record<string, string> = {
   tor: 'Tor',
 };
 
+/** One word for a component's status, the same for every component (Tor included): healthy, degraded, down or n/a. */
+export function componentStatusLabel(status: string | undefined): string {
+  if (status === 'up') return 'healthy';
+  if (status === 'degraded' || status === 'down') return status;
+  return 'n/a';
+}
+
+/** Latency as the panel shows it: whole milliseconds from 10 ms up, two decimals below. */
+export function formatLatency(ms: number): string {
+  return ms >= 10 ? `${Math.round(ms)}ms` : `${ms.toFixed(2)}ms`;
+}
+
 export function componentLabel(name: string): string {
   const label = COMPONENT_LABELS[name] ?? name.replace(/_/g, ' ');
   return label.charAt(0).toUpperCase() + label.slice(1);
