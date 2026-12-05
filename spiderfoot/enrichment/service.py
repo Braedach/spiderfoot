@@ -96,7 +96,6 @@ async def upload_document(
         file.content_type or "",
         scan_id,
         target,
-        True,  # store in MinIO
     )
 
     _update_metrics(result)
@@ -121,7 +120,6 @@ async def process_text(request: TextProcessRequest):
         request.content_type,
         request.scan_id,
         request.target,
-        True,
     )
 
     _update_metrics(result)
@@ -147,7 +145,6 @@ async def batch_process(request: BatchProcessRequest):
             item.content_type,
             item.scan_id,
             item.target,
-            True,
         )
         _update_metrics(result)
         _results[result.document_id] = result.to_dict()

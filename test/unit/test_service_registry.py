@@ -18,7 +18,6 @@ from spiderfoot.service_registry import (
     SERVICE_CACHE,
     SERVICE_DATA,
     SERVICE_EVENT_BUS,
-    SERVICE_VECTOR,
 )
 
 
@@ -252,7 +251,6 @@ class TestInitializeServices(unittest.TestCase):
         self.assertTrue(registry.has(SERVICE_HTTP))
         self.assertTrue(registry.has(SERVICE_DNS))
         self.assertTrue(registry.has(SERVICE_CACHE))
-        self.assertTrue(registry.has(SERVICE_VECTOR))
     
     def test_http_service_lazy_creation(self):
         sf_config = {}

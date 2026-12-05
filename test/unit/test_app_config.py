@@ -30,7 +30,6 @@ from spiderfoot.config.app_config import (
     ProxyType,
     RedisConfig,
     ValidationError,
-    VectorConfig,
     WebConfig,
     WorkerConfig,
     WorkerStrategy,
@@ -126,11 +125,6 @@ class TestSectionDefaults:
         assert e.backend == "memory"
         assert e.redis_url == ""
         assert e.nats_url == ""
-
-    def test_vector_defaults(self):
-        v = VectorConfig()
-        assert v.enabled is False
-        assert v.endpoint == ""
 
     def test_worker_defaults(self):
         w = WorkerConfig()
@@ -388,16 +382,6 @@ class TestEnvOverrides:
             cfg.apply_env_overrides()
         assert cfg.eventbus.backend == "nats"
         assert cfg.eventbus.nats_url == "nats://localhost:4222"
-
-    def test_env_vector_settings(self):
-        cfg = AppConfig()
-        with patch.dict(os.environ, {
-            "SF_VECTOR_ENABLED": "yes",
-            "SF_VECTOR_ENDPOINT": "http://vector:8686",
-        }):
-            cfg.apply_env_overrides()
-        assert cfg.vector.enabled is True
-        assert cfg.vector.endpoint == "http://vector:8686"
 
     def test_env_worker_settings(self):
         cfg = AppConfig()

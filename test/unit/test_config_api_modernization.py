@@ -565,7 +565,7 @@ class TestConfigEndpoints:
         assert 'api' in data['sections']
         assert 'cache' in data['sections']
         assert 'eventbus' in data['sections']
-        assert 'vector' in data['sections']
+        assert 'vector' not in data['sections']          # Vector.dev removed in 6.2.1
         assert 'worker' in data['sections']
         assert 'redis' in data['sections']
         assert 'elasticsearch' in data['sections']

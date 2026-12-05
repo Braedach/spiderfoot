@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/docker/Dockerfile.base
-# Version: 1.0.0
+# Version: 1.1.0
 # Created: 2026-10-23
 #
 # Fork-owned replacement for upstream's docker/Dockerfile.base. The entrypoint
@@ -38,6 +38,11 @@
 #
 # Build (from the repository root):
 #   docker build -f deploy/docker/Dockerfile.base -t spiderfoot-base:test .
+#
+# Changelog:
+#   1.1.0 (2026-12-06) - config/ is no longer copied: it held only the Vector.dev
+#     configuration, removed with the Vector.dev code in 6.2.1.
+#   1.0.0 (2026-10-23) - Initial version.
 # =============================================================================
 
 # -- Stage 1: install the locked Python dependencies --------------------------
@@ -108,7 +113,6 @@ COPY --chown=spiderfoot:spiderfoot sfapi.py     sfapi.py
 COPY --chown=spiderfoot:spiderfoot VERSION      VERSION
 COPY --chown=spiderfoot:spiderfoot setup.py     setup.py
 COPY --chown=spiderfoot:spiderfoot setup.cfg    setup.cfg
-COPY --chown=spiderfoot:spiderfoot config/      config/
 
 # Copy entrypoint
 COPY --chown=root:root deploy/docker/docker-entrypoint.sh /usr/local/bin/

@@ -62,13 +62,13 @@ class SpiderFoot:
         # present self-signed, expired, or otherwise invalid certificates
         # and we still need to connect to inspect them.
         # IMPORTANT: Do NOT use this context for internal service calls
-        # (LiteLLM, MinIO, Qdrant, PostgreSQL, Redis).  Use
+        # (LiteLLM, Qdrant, PostgreSQL, Redis).  Use
         # _internal_ssl_context instead.
         self._scan_ssl_context = ssl.create_default_context()
         self._scan_ssl_context.check_hostname = False
         self._scan_ssl_context.verify_mode = ssl.CERT_NONE
 
-        # SSL context for INTERNAL service calls (LiteLLM, MinIO, Qdrant,
+        # SSL context for INTERNAL service calls (LiteLLM, Qdrant,
         # etc.) — uses default system CA bundle and enforces verification.
         self._internal_ssl_context = ssl.create_default_context()
 

@@ -246,7 +246,7 @@ def get_internal_http_client(
 ) -> "httpx.Client":
     """Return a process-scoped ``httpx.Client`` with connection pooling.
 
-    Intended for **internal service calls** (Redis, MinIO, Keycloak, etc.)
+    Intended for **internal service calls** (Redis, Qdrant, Ollama, etc.)
     — NOT for scan-time URL fetching which still uses ``requests`` for
     module compatibility.
 

@@ -69,8 +69,6 @@ celery_app.conf.task_default_routing_key = "default"
 # ---------------------------------------------------------------------------
 celery_app.conf.task_routes = {
     "spiderfoot.tasks.scan.*":    {"queue": "scan"},
-    "spiderfoot.tasks.report.*":  {"queue": "report"},
-    "spiderfoot.tasks.export.*":  {"queue": "export"},
     "spiderfoot.tasks.agents.*":  {"queue": "agents"},
     "spiderfoot.tasks.monitor.*": {"queue": "monitor"},
 }
@@ -159,8 +157,6 @@ celery_app.conf.beat_schedule = {
 # ---------------------------------------------------------------------------
 celery_app.conf.include = [
     "spiderfoot.tasks.scan",
-    "spiderfoot.tasks.report",
-    "spiderfoot.tasks.export",
     "spiderfoot.tasks.agents",
     "spiderfoot.tasks.monitor",
     "spiderfoot.tasks.maintenance",

@@ -88,8 +88,8 @@ export const GLOBAL_GROUPS: Record<string, GroupMeta> = {
   websearch: { tab: 'system', label: 'Web Search', description: 'Lets the person, email and phone searches look for mentions on the web through YOUR OWN SearXNG server. Off, with no address, by default: nothing is sent until you enter one. How fast the search engines behind SearXNG may be queried is decided by the SearXNG server (its own rate limiter and engine settings); the two limits here only cap what SpiderFoot sends. The server must answer JSON (enable the json format in its settings.yml).', order: 4.6 },
   database: { tab: 'data', label: 'Database', description: 'PostgreSQL connection used for scan data storage.', order: 5 },
   cache_queue: { tab: 'data', label: 'Cache & Queue', description: 'Redis-backed caching, the event bus, and background worker concurrency.', order: 6 },
-  // Options for services this stack does not run (MinIO, Elasticsearch, Vector.dev). They had no effect, so they are not
-  // shown; the code behind them is removed in a later release.
+  // Options for services this stack does not run (MinIO, Elasticsearch, Vector.dev). The MinIO and Vector.dev code is
+  // removed; these entries keep values saved by an older install out of Settings.
   unused: { tab: 'system', label: 'Not used', description: 'Options for services this stack does not run.', order: 98, hideFromSettingsSidebar: true },
   web_api: { tab: 'system', label: 'Web & API', description: 'Listener host/port and logging for the web UI and REST API.', order: 9 },
   core: { tab: 'system', label: 'Core', description: 'General scan engine behaviour.', order: 10 },

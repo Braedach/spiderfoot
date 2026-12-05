@@ -87,7 +87,7 @@ tail -f build-rcN.log                              # healthy run ends: Scan gate
 
 Run it in a login shell on a dedicated build host. If the gate fails, nothing is pushed: fix the cause in a pull
 request and cut the **next** rc, never change a published tag. A brand-new image name is created private on GHCR; set it
-to public once. Keep the inherited GitHub Actions publish workflows disabled.
+to public once.
 
 ## Release process
 

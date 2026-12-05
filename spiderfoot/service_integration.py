@@ -114,7 +114,6 @@ def wire_scan_services(scanner: Any, scan_id: str) -> None:
     try:
         _wire_scan_metrics(scan_id)
         _wire_scan_eventbus(scan_id)
-        _wire_scan_vector(scan_id)
         _wire_scan_event_bridge(scanner, scan_id)
         _wire_module_loader(scanner)
         _wire_repository_factory(scanner)
@@ -200,23 +199,9 @@ def complete_scan_services(scan_id: str, status: str = "FINISHED",
     except Exception as e:
         log.warning("Failed to publish scan completion event for %s: %s", scan_id, e)
 
-    try:
-        from spiderfoot.service_registry import get_registry, SERVICE_VECTOR
-        registry = get_registry()
-        if registry.has(SERVICE_VECTOR):
-            vector = registry.get(SERVICE_VECTOR)
-            vector.scan_status(scan_id, status, {
-                "duration": duration,
-            })
-    except ImportError:
-        log.debug("Vector sink not available — scan completion status not sent")
-    except Exception as e:
-        log.debug("Vector.dev completion status send failed for %s: %s", scan_id, e)
-
     # Auto-index scan events into Qdrant for RAG/Rerank correlations
     if status == "FINISHED":
         _index_scan_events_to_qdrant(scan_id)
-        _archive_scan_summary_to_minio(scan_id, duration)
 
 
 # ---------------------------------------------------------------------------
@@ -400,20 +385,6 @@ def _wire_scan_eventbus(scan_id: str) -> None:
         log.warning("Failed to publish scan.started event for %s: %s", scan_id, e)
 
 
-def _wire_scan_vector(scan_id: str) -> None:
-    """Send scan start event to Vector.dev."""
-    try:
-        from spiderfoot.service_registry import get_registry, SERVICE_VECTOR
-        registry = get_registry()
-        if registry.has(SERVICE_VECTOR):
-            vector = registry.get(SERVICE_VECTOR)
-            vector.scan_status(scan_id, "STARTED", {})
-    except ImportError:
-        log.debug("Vector sink not available — scan start event not sent")
-    except Exception as e:
-        log.debug("Vector.dev scan status send failed for %s: %s", scan_id, e)
-
-
 def _inject_legacy_metrics(module) -> None:
     """Wrap a legacy module's handleEvent with metrics instrumentation.
 
@@ -509,54 +480,6 @@ def _wire_repository_factory(scanner) -> None:
         log.debug("RepositoryFactory attached to scanner")
     except Exception as e:
         log.debug("RepositoryFactory not available: %s", e)
-
-
-# ---------------------------------------------------------------------------
-# MinIO scan summary archival at scan completion
-# ---------------------------------------------------------------------------
-
-def _archive_scan_summary_to_minio(scan_id: str, duration: float = 0.0) -> None:
-    """Archive a JSON summary of the completed scan to MinIO."""
-    import os
-    # Only when MinIO is configured. It used to be on by default and fell back to localhost:9000, which this stack does not
-    # run, so every scan end spent about 6 seconds retrying a connection that could never succeed.
-    enabled = os.environ.get("SF_MINIO_ENABLED", "true").lower()
-    if enabled not in ("1", "true", "yes") or not os.environ.get("SF_MINIO_ENDPOINT", "").strip():
-        return
-
-    try:
-        import json
-        from spiderfoot.storage.minio_manager import get_storage_manager
-        from spiderfoot.db import SpiderFootDb
-
-        dbh = SpiderFootDb(SpiderFootDb.build_config_from_env())
-        scan_info = dbh.scanInstanceGet(scan_id)
-        result_count = len(dbh.scanResultEvent(scan_id) or [])
-        dbh.close()
-
-        summary = {
-            "scan_id": scan_id,
-            "name": scan_info[0] if scan_info else "",
-            "target": scan_info[1] if scan_info and len(scan_info) > 1 else "",
-            "status": "FINISHED",
-            "duration_seconds": duration,
-            "result_count": result_count,
-            "timestamp": time.time(),
-        }
-
-        mgr = get_storage_manager()
-        mgr.put_artefact(
-            scan_id,
-            "scan_summary.json",
-            json.dumps(summary, indent=2).encode("utf-8"),
-            content_type="application/json",
-        )
-        log.info("Archived scan summary to MinIO for scan %s", scan_id)
-
-    except ImportError:
-        log.debug("MinIO storage not available — scan summary archival skipped")
-    except Exception as e:
-        log.debug("Failed to archive scan summary to MinIO for %s: %s", scan_id, e)
 
 
 # ---------------------------------------------------------------------------

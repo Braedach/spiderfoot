@@ -1,7 +1,7 @@
 """
 Lightweight OpenTelemetry tracing integration for SpiderFoot services.
 
-Sends traces to Vector.dev (OTLP endpoint) which forwards to Jaeger.
+Sends traces to an OTLP endpoint (SF_OTEL_ENDPOINT) when the OpenTelemetry SDK is installed; otherwise a no-op.
 Falls back to a no-op tracer when opentelemetry-sdk is not installed.
 
 Usage:
@@ -20,8 +20,8 @@ from typing import Any, Dict, Optional
 
 logger = logging.getLogger("sf.tracing")
 
-# OTLP endpoint — defaults to Vector.dev in Docker
-OTEL_ENDPOINT = os.environ.get("SF_OTEL_ENDPOINT", "http://vector:4317")
+# OTLP endpoint. Empty (the default): tracing stays off. The stack ships no collector (the Vector.dev one was upstream's).
+OTEL_ENDPOINT = os.environ.get("SF_OTEL_ENDPOINT", "")
 SERVICE_NAME = os.environ.get("SF_SERVICE_NAME", "spiderfoot")
 
 _tracer_provider = None
@@ -36,6 +36,9 @@ def _try_init_otel():
         return _tracer_provider is not None
 
     _initialized = True
+
+    if not OTEL_ENDPOINT:
+        return False
 
     try:
         from opentelemetry import trace

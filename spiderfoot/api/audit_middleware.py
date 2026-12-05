@@ -7,7 +7,7 @@ debugging, and usage analytics.
 
 Logs are emitted at INFO level in structured JSON format via the
 standard ``spiderfoot.api.audit`` log, allowing them to be routed
-to Vector.dev / Elasticsearch / file via existing log infrastructure.
+to the application log (stdout and files) via the existing log infrastructure.
 
 Usage:
     from spiderfoot.api.audit_middleware import install_audit_logging

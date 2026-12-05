@@ -231,10 +231,8 @@ rotate it.
 **One-time GitHub setup:**
 - A brand-new image name is created **private** on GHCR; flip it to Public
   once in the package settings. The 5 names above already exist.
-- Keep the inherited GitHub Actions publish workflows (`docker.yml`,
-  `release.yml`) **disabled** in the fork's Actions settings. `publish.sh` is
-  the only supported publisher; a tag push would otherwise trigger upstream's
-  own publish jobs.
+- `publish.sh` is the only publisher. Upstream's GitHub Actions publish
+  workflows (`docker.yml`, `release.yml` and others) were removed in 6.2.1.
 
 ## Supply-chain policy
 

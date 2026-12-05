@@ -759,7 +759,6 @@ async def get_config_summary(api_key: str = optional_auth_dep) -> dict[str, Any]
                     "ttl": ac.cache.ttl,
                 },
                 "eventbus": {"backend": ac.eventbus.backend},
-                "vector": {"enabled": ac.vector.enabled},
                 "worker": {
                     "max_workers": ac.worker.max_workers,
                     "strategy": ac.worker.strategy,

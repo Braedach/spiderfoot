@@ -8,7 +8,7 @@ appears in every log line emitted during that request's lifecycle.
 
 Integration points:
   - ``StructuredFormatter`` reads ``get_request_id()`` automatically
-  - Vector.dev / Loki can group logs by ``request_id``
+  - a log collector can group logs by ``request_id``
   - Downstream services can propagate the header for distributed tracing
 
 Usage::

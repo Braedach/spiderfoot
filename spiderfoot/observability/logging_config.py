@@ -1,8 +1,8 @@
 """
 Unified logging configuration for SpiderFoot.
 
-Consolidates the three coexisting logging systems (database handler,
-structured JSON formatter, and Vector.dev sink) into a single
+Consolidates the logging systems (database handler
+and structured JSON formatter) into a single
 canonical configuration entry point.
 
 The canonical logging pipeline is:
@@ -13,7 +13,7 @@ The canonical logging pipeline is:
     logging.getLogger("spiderfoot.*")
         │
         ├──► StructuredLogHandler (JSON to stdout)
-        │        └──► Vector.dev / Loki / Elasticsearch
+        │        └──► any log collector that reads container output
         │
         ├──► FileHandler (debug.log, errors.log)
         │
@@ -127,7 +127,6 @@ def configure_logging(
     force_text: bool = False,
     log_dir: str | None = None,
     enable_db_handler: bool = False,
-    enable_vector: bool = False,
 ) -> logging.Logger:
     """Configure the canonical SpiderFoot logging pipeline.
 
@@ -136,7 +135,7 @@ def configure_logging(
     has been reset.
 
     The default pipeline writes **structured JSON to stdout** (suitable
-    for Vector.dev ingestion) plus rotating text files for debug / error
+    for a log collector) plus rotating text files for debug / error
     logs.  Set ``force_text=True`` for human-readable console output
     during development.
 
@@ -144,7 +143,7 @@ def configure_logging(
         config: SpiderFoot configuration dict. Relevant keys:
             ``_debug`` (bool), ``_production`` (bool),
             ``__logging`` (bool), ``__version__`` (str),
-            ``_vector_enabled`` (bool), ``_log_dir`` (str).
+            ``_log_dir`` (str).
         force_json: Explicitly enable JSON output (default: auto-detect
             based on ``_production`` flag or ``SF_LOG_FORMAT=json`` env).
         force_text: Force plain-text console output (overrides JSON).
@@ -152,7 +151,6 @@ def configure_logging(
             ``config['_log_dir']`` or ``logs/``.
         enable_db_handler: **DEPRECATED** — opt-in to the legacy database
             log handler.  Will be removed in a future version.
-        enable_vector: Forward logs to Vector.dev via the VectorLogHandler.
 
     Returns:
         The root ``spiderfoot`` logger.
@@ -221,16 +219,11 @@ def configure_logging(
     if resolved_log_dir:
         _add_file_handlers(root, resolved_log_dir, debug)
 
-    # ── Vector.dev handler (opt-in) ──────────────────────────────────
-    vector_enabled = enable_vector or config.get("_vector_enabled", False)
-    if vector_enabled:
-        _add_vector_handler(root, config)
-
     # ── DEPRECATED: database log handler ──────────────────────────────
     if enable_db_handler:
         warnings.warn(
             "database log handler is deprecated. "
-            "Use structured JSON logging with Vector.dev instead.",
+            "Use structured JSON logging instead.",
             DeprecationWarning,
             stacklevel=2,
         )
@@ -243,7 +236,6 @@ def configure_logging(
         extra={
             "log_format": "json" if use_json else "text",
             "log_level": logging.getLevelName(level),
-            "vector_enabled": vector_enabled,
             "db_handler_enabled": enable_db_handler,
         },
     )
@@ -329,23 +321,6 @@ def _add_file_handlers(
         logger.addHandler(error_handler)
     except OSError:
         pass  # File logging not available (read-only filesystem, etc.)
-
-
-def _add_vector_handler(logger: logging.Logger, config: dict) -> None:
-    """Add the Vector.dev log forwarding handler."""
-    try:
-        from spiderfoot.observability.vector_sink import VectorConfig, VectorLogHandler, VectorSink
-
-        vec_config = VectorConfig.from_sf_config(config)
-        vec_config.enabled = True  # Explicitly enabled at this point
-        sink = VectorSink(vec_config)
-        sink.start()
-
-        handler = VectorLogHandler(sink)
-        handler.setLevel(logging.DEBUG)
-        logger.addHandler(handler)
-    except Exception as e:
-        logger.warning(f"Failed to initialize Vector.dev handler: {e}")
 
 
 def _add_db_handler(

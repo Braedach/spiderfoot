@@ -3,6 +3,28 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): upstream leftovers, MinIO and Vector.dev removed
+
+Nothing that this stack builds, runs or shows is removed. Git history keeps all of it.
+
+- **Folders and files nothing built or ran:** `docker/` (upstream's compose set, build script and Dockerfiles; every
+  image is built from `deploy/docker/`), `helm/`, `packaging/` (deb, rpm, snap, Homebrew), `infra/` (Traefik, Grafana,
+  Loki, Prometheus, Jaeger, LiteLLM), `proto/`, the root `docker-compose.yml`, `.env.example`, `generate-certificate`
+  and `MANIFEST.in`, the five disabled workflows (build-artifacts, deploy, docker, helm, release) and 23 one-off
+  upstream scripts. Kept in `scripts/`: `run-tests.sh`, `audit-deps.sh`, `endpoint_audit.py`, `validate_modules.py`,
+  `migrate_module.py` and `find_bare_opens.py`.
+- **MinIO:** the storage package, the `/api/storage` routes, the scan-end summary archive, the enrichment and
+  user-report uploads, the MinIO settings, and `minio` with the three packages only it needed (argon2-cffi and its
+  bindings, pycryptodome) in the lock. **`POST /api/reports/pdf` and `POST /api/reports/export` are removed**: the
+  interface never called them, and with the stack's worker they uploaded to MinIO and returned a dead `minio://` link.
+  Reports and exports in the interface use the direct download routes, which are unchanged.
+- **Vector.dev:** the log sink, its bootstrap and log handler, the scan start and end status messages, the settings,
+  and `config/vector.toml` (the base image no longer copies `config/`). Qdrant and the vector correlation settings
+  (`SF_VECTOR_CORRELATION_ENABLED` and the like) are a different thing and stay.
+- **Tracing** is off unless `SF_OTEL_ENDPOINT` is set (it pointed at the Vector.dev collector, which the stack never
+  had). The image has no OpenTelemetry SDK, so nothing changes in use.
+- Settings saved by an older install for MinIO or Vector.dev are ignored and stay hidden in Settings.
+
 ## Unreleased (6.2.1): workspace targets and export
 
 - Version **6.2.1**: every build after the 6.2.0 release is 6.2.1 or later (`VERSION`, `frontend/package.json`, the
