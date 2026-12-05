@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.2): internal scan of a domain
+
+- **An Internal scan of a domain reaches its internal names.** A name under the domain that resolves to a private
+  address was still refused by the scope guard, although the scan was marked Internal (IP and range targets were not
+  affected). External scans refuse those names as before.
+
 ## Unreleased (v6.2.0-bd.1-rc.2): leftover API clients
 
 - **Removed the interface's clients for distributed scans and the module marketplace.** Both features were removed in

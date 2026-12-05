@@ -31,7 +31,7 @@ command line, or before the choice existed) is internal when its target is a pri
 | | External | Internal |
 |---|---|---|
 | Private addresses | never contacted | contacted when they are the target's |
-| A name that resolves to a private address on this network (split-horizon DNS) | refused | kept for an IP or range target (see "Known gaps" for a domain target) |
+| A name that resolves to a private address on this network (split-horizon DNS) | refused | kept |
 | A name only this network knows (the public DNS has no address for it) | refused | kept |
 | Modules left out at scan start (rule 2) | `reach: internal` modules | `reach: public` modules |
 | Online check under the target box | the public DNS | this network's DNS |
@@ -91,8 +91,6 @@ process, and each scan runs in its own worker process, so two scans never share 
 
 ## Known gaps
 
-- **Internal scan of a domain target:** a name under the domain that resolves to a private address is still refused,
-  although the scan is marked Internal. IP and range targets are not affected.
 - Modules that run a tool over a batch of hosts do not re-check each host when writing the tool's input file; they
   rely on the dispatch gate.
 

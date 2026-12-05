@@ -388,7 +388,8 @@ class ScopePolicy:
                 return Decision(False, "name is known only on this network (the public DNS has no address for it)")
             return Decision(True, "resolves to the authorised address now")
         if self.target.matches(host, includeParents=True, includeChildren=True):
-            if self._private_answer(host):
+            # an Internal scan of a domain is meant to reach the names that resolve to the internal network
+            if not self.internal and self._private_answer(host):
                 return Decision(False, "name resolves to a private address on this network (split-horizon DNS)")
             if not self.internal and self._only_on_this_network(host):
                 return Decision(False, "name is known only on this network (the public DNS has no address for it)")
