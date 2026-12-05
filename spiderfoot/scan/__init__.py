@@ -161,7 +161,6 @@ from .concurrency import (
     ModulePreloader,
     ModulePriorityScheduler,
     ModuleTimeoutEnforcer,
-    ScanSplitter,
     WorkStealingScheduler,
     WorkerAutoScaler,
 )
@@ -275,7 +274,6 @@ __all__ = [
     "ModulePreloader",
     "ModulePriorityScheduler",
     "ModuleTimeoutEnforcer",
-    "ScanSplitter",
     "WorkStealingScheduler",
     "WorkerAutoScaler",
     # Scanner

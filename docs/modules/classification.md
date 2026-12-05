@@ -64,9 +64,9 @@ Also: `targetType` (1 module) and `title` (1) are leftovers. Two modules (`sfp_d
 | 15 | **A query since step 4.** Record modules (`agents/report_digest.py`) | 13 | results that are records about the person searched | AI report | 0 |
 | 16 | **Queries since step 4.** Hit scoring (`agents/hit_scoring.py`) | 5 + 1 + 3 | identifier checks, phone checks, record modules (confidence of a match) | AI report | 0 |
 | 17 | **Deleted in step 2.** "Problematic modules" (`helpers.py`) | 14 | modules patched for the tests each time `helpers` is imported, in production too | always | 1 |
-| 18 | Distributed scan groups (`scan/distributed.py`) | 34 | dns, web, osint, email, vuln, social | API route only; no page uses it | 10 |
-| 19 | Concurrency categories (`scan/concurrency.py`) | 23 | passive_dns, active_scan, osint, threat_intel, identity | loaded by the service registry | 5 |
-| 20 | Plugin marketplace (`plugins/marketplace.py`) | 10 | marketplace entries | API route only; no page uses it | 5 |
+| 18 | **Deleted in step 6** (with its API). Distributed scan groups (`scan/distributed.py`) | 34 | dns, web, osint, email, vuln, social | API route only; no page uses it | 10 |
+| 19 | **Deleted in step 6** (the scan splitter; the scheduler stays). Concurrency categories (`scan/concurrency.py`) | 23 | passive_dns, active_scan, osint, threat_intel, identity | loaded by the service registry | 5 |
+| 20 | **Deleted in step 6** (with its API). Plugin marketplace (`plugins/marketplace.py`) | 10 | marketplace entries | API route only; no page uses it | 5 |
 | 21 | **Deleted in step 2.** Scan templates (`scan/scan_templates.py`) | 20 | template categories | never used | 2 |
 | 22 | **Deleted in step 2.** Research planning and risk scoring (`research/`) | 8 + 8 | objectives; entity to module | never used | 5 + 5 |
 | 23 | **Deleted in step 2.** Stealth profiles (`recon/stealth_scan_engine.py`) | 12 | per-module stealth settings | never used | 1 |

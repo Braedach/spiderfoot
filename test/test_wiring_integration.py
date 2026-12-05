@@ -70,7 +70,6 @@ import pytest
     ("spiderfoot.scan", "WorkStealingScheduler"),
     ("spiderfoot.scan", "BackpressureController"),
     ("spiderfoot.scan", "EventDeduplicator"),
-    ("spiderfoot.scan", "ScanSplitter"),
     # api
     ("spiderfoot.api", "APIChangelog"),
     ("spiderfoot.api", "OpenAPIGenerator"),
