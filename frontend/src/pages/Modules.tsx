@@ -11,7 +11,7 @@ import {
 } from '../components/ui';
 import ModuleOptionsEditor from '../components/ModuleOptionsEditor';
 import ApiKeyTransfer from '../components/ApiKeyTransfer';
-import { moduleHasCredential, moduleCredentialStatus } from '../lib/settingsMeta';
+import { moduleNeedsKey, moduleCredentialStatus } from '../lib/settingsMeta';
 import { KIND_TEXT, REACH_TEXT, moduleKind, moduleSource } from '../lib/moduleKind';
 
 type FilterKey = 'all' | 'needs_credential' | 'credential_missing' | 'key_exists';
@@ -54,8 +54,9 @@ export default function ModulesPage() {
           (m.type?.category ?? m.category ?? '').toLowerCase().includes(q),
       );
     }
-    if (filter === 'needs_credential') list = list.filter((m) => moduleHasCredential(m));
-    if (filter === 'credential_missing') list = list.filter((m) => moduleCredentialStatus(m) === 'missing');
+    // a key the module can run without is not needed, so it is not missing either
+    if (filter === 'needs_credential') list = list.filter((m) => moduleNeedsKey(m));
+    if (filter === 'credential_missing') list = list.filter((m) => moduleNeedsKey(m) && moduleCredentialStatus(m) === 'missing');
     if (filter === 'key_exists') list = list.filter((m) => moduleCredentialStatus(m) === 'configured');
     return list;
   }, [modules, search, filter]);
@@ -72,7 +73,7 @@ export default function ModulesPage() {
   }, [filteredModules]);
 
   const needsCredentialCount = useMemo(
-    () => modules.filter((m) => moduleHasCredential(m)).length,
+    () => modules.filter((m) => moduleNeedsKey(m)).length,
     [modules],
   );
   const keyExistsCount = useMemo(

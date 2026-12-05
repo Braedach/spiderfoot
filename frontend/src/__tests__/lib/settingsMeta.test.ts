@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Module } from '../../lib/api';
-import { isCredentialOption, moduleCredentialStatus, moduleHasCredential } from '../../lib/settingsMeta';
+import { isCredentialOption, moduleCredentialStatus, moduleHasCredential, moduleNeedsKey } from '../../lib/settingsMeta';
 
 describe('credential options get a masked key box on the Modules page', () => {
   it.each(['api_key', 'dqs_key', 'apikey', 'token', 'client_secret', 'password'])('%s is a credential', (k) => {
@@ -15,6 +15,9 @@ describe('credential options get a masked key box on the Modules page', () => {
     expect(moduleHasCredential(typed('optional', ['dqs_key']))).toBe(true);
     expect(moduleHasCredential(typed('none', []))).toBe(false);
     expect(moduleHasCredential(undefined)).toBe(false);
+    expect(moduleNeedsKey(typed('required', ['api_key']))).toBe(true);
+    expect(moduleNeedsKey(typed('optional', ['dqs_key']))).toBe(false);   // runs without one
+    expect(moduleNeedsKey(undefined)).toBe(false);
     const m = typed('required', ['api_key']);
     expect(moduleCredentialStatus({ ...m, opts: { api_key: '', password_like: 'x' } })).toBe('missing');
     expect(moduleCredentialStatus({ ...m, opts: { api_key: 'k' } })).toBe('configured');
