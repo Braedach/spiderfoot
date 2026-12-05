@@ -13,6 +13,9 @@
 |---|---|
 | a container is not healthy after the first start | usually a folder permission from [Install, step 2](install.md#2-create-the-data-folders): check the owner of the folder in its log |
 | a blank page after an upgrade | the browser kept the previous version: reload the page |
+| **Launch Scan** asks you to confirm you are authorised | the scan would run an invasive module (a port scanner or a web test). Tick the box if you are authorised to test the target; otherwise choose a profile without invasive modules, such as Passive Only |
+| New Scan says some modules were left out | the scope: an internal scan leaves out modules that only ask public services, an external scan leaves out internal-only ones. Check External or Internal is right for the target |
+| the scan log says deliveries were withheld | a private address or internal name was not sent to an outside service: expected, nothing to do |
 | a scan stays **Queued** | two scans run at a time; it starts when one finishes. If none is running, check that the scan workers are up (`COMPOSE_PROFILES=scan`) |
 | a scan was marked **failed** with "no heartbeat" | its worker process stopped (often out of memory). The scan's results so far are kept; run it again |
 | the scan stopped at the start, saying the DNS server cannot be reached | sf-dns, or the DNS server in Settings, did not answer. There is no silent fallback to another DNS server: fix the address (Settings > Network) or the network |

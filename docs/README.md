@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| [How modules are classified](modules/classification.md) | the fields every module declares, what reads them, and the plan for public/internal reach |
+| [How modules are classified](modules/classification.md) | the module type every module declares, what reads it, and how it was introduced |
 
 ## How it works
 

@@ -1,23 +1,30 @@
 # SpiderFoot (braedach)
 
 A self-hosted OSINT and reconnaissance platform: give it a domain, an IP address or range, an email address, a phone
-number, a person's name or an ASN, and it gathers what can be found about it from about 268 modules and 28 external
-tools, then shows the results, a graph and an optional AI-written report.
+number, a person's name or an ASN, and it gathers what can be found about it from 266 modules (32 of them run external
+tools such as nmap, nuclei and testssl.sh), then shows the results, a graph, a map and an optional AI-written report.
 
 This is an independent continuation of SpiderFoot. SpiderFoot was created by Steve Micallef
-([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot)) verson 4.0; poppopjmp ([poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoot)) 
- version 6.1, turned it into the microservices version this project started from (6.1.0). 
-The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
+([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot)), up to version 4.0. poppopjmp
+([poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoot)) turned it into the microservices version 6.1, which
+this project started from (6.1.0). The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
 
 **Status:** release candidates only, tested with live scans before any public release. The first public release will
 be **6.2.0**. See the [changelog](CHANGELOG.md) for what each build changed, and [`UPGRADING.md`](UPGRADING.md) before
 moving between builds.
 
-Version 6.2.0 when released as had an extensive rewrite due to the age of the code, API evolution of services, the 
-loss of some of the services that fed particular modules, and massive interface rewrites.  It is ongoing work but we are getting close.
+Version 6.2.0 is an extensive rewrite: the code had aged, the services' APIs had moved on, some services that fed
+particular modules have gone, and much of the interface has been rewritten. It is ongoing work, but close.
 
 ## What it does well
 
+- **Every module says what it is.** Each module declares one **module type**: its category, whom it contacts, which
+  networks it may reach, whether it is invasive, its key, speed and service. Scan selection, the scope rules and the
+  pages all read it ([how modules are classified](docs/modules/classification.md)).
+- **You choose the scope.** New Scan asks whether a scan is **External** (the default) or **Internal**. The scope
+  decides which DNS answers, which modules run, and what the scope guard allows; a rerun keeps it.
+- **Private data stays private.** A private address or an internal name is never sent to an outside service, in any
+  scan.
 - **Stays in scope.** Active modules (port scanners, crawlers, web tests) are checked against the target before they
   run and on every request. Shared CDN edges are recognised, so a scan does not wander onto other people's servers.
 - **One DNS policy for every lookup.** A stack DNS server (sf-dns) sends every lookup a scan and its tools make to the
@@ -26,8 +33,10 @@ loss of some of the services that fed particular modules, and massive interface 
   left running. Slow modules are bounded, and the scan page shows what is still working.
 - **Honest results.** A module that cannot do its job (a refused key, a used-up quota, an unreachable service) says so
   in the scan log instead of returning nothing quietly. The **Test key** button checks a key before you scan.
-- **Active testing for authorised targets only.** The Web Application Test, Network Service Test and Vulnerability
-  Assessment profiles need an "I am authorised to test this" statement. They detect; they do not exploit.
+- **Active testing for authorised targets only.** Any scan that would run an invasive module (port scanners, web
+  vulnerability tests) asks for an "I am authorised to test this" statement on New Scan, and a rerun asks again. The
+  Web Application Test, Network Service Test and Vulnerability Assessment profiles always ask. They detect; they do
+  not exploit.
 - **Secure by default.** Two-factor sign-in, roles enforced on the server, and saved keys and passwords never
   shown again, in the interface or the API.
 - **Reproducible, scanned builds.** Pinned base images, hash-locked Python, and a Trivy and Grype gate that blocks a

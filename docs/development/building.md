@@ -28,6 +28,6 @@ candidate.
 
 ## Writing or changing a module
 
-See [CONTRIBUTING.md](../../CONTRIBUTING.md). In short: a module that needs a key must have a key test
-(`testApiKey`), must say in the scan log when it could not check something, and must have unit tests that do not touch
-the network.
+See [CONTRIBUTING.md](../../CONTRIBUTING.md). In short: every module declares its module type; a module that needs a
+key must have a key test (`testApiKey`); every module must say in the scan log when it could not check something, and
+must have unit tests that do not touch the network.

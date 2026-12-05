@@ -5,10 +5,31 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## Upgrading to the first 6.2.0 release candidate (from rc.66 or earlier)
+## Upgrading to 6.2.0 rc.1 (from 6.2.0 rc.67)
 
-The version is now **6.2.0**, and release candidates are tagged `v6.2.0-bd.1-rc.N` (the counter carries on). Set
-`SPIDERFOOT_TAG` to the new tag.
+No stack-file, database or environment change: set `SPIDERFOOT_TAG=v6.2.0-bd.1-rc.1`, then `pull` and `up -d`. Reload
+the interface afterwards (the browser keeps the previous version). What changes in use:
+
+- **Every module declares a module type**, and module selection reads it ([how modules are classified](docs/modules/classification.md)).
+- **New Scan asks External or Internal.** External is the default; choose Internal for a target on your own network.
+  Reruns and clones keep the choice. A scan stored before rc.1 counts as internal when its target is a private address
+  or range.
+- **Authorisation for invasive modules.** Any scan that would run an invasive module asks for the authorisation
+  statement on New Scan, so a Domain or IP search now asks every time. A rerun asks again.
+- **Profiles changed.** Full Footprint and Investigation Mode take every module less their exclusions (Full Footprint
+  runs about 84 more modules than before, mostly reputation lookups); Passive Only gains nine modules that only ask
+  outside services or DNS. Profiles you saved yourself are read in automatically.
+- **Private data stays private.** A private address or internal name is never sent to an outside service; withheld
+  deliveries are counted in the scan log.
+- **Removed:** distributed scans, the module marketplace, the scan splitter, `sfp__ai_threat_intel`, the Services menu,
+  and the MinIO, Elasticsearch and Vector.dev settings and health checks.
+- **API:** module entries carry `type` instead of `cats`, `labels`, `group` and `flags`; `/data/module-types` lists the
+  module traits in use.
+
+## Upgrading to 6.2.0 from a 6.1.0 build (rc.66 or earlier)
+
+The version is now **6.2.0**, and release candidates are tagged `v6.2.0-bd.1-rc.N`. Set `SPIDERFOOT_TAG` to the new
+tag. Then read the section above as well.
 
 **Take the stack file from the new tag and redeploy** (`sf-agents` now runs as user `1000:1000`; without the new file it
 keeps running as root and logs permission warnings for the model cache). No database change. Then:

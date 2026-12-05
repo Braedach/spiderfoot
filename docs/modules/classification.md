@@ -1,19 +1,20 @@
 # How modules are classified
 
 Scans, profiles, the scope guard, the AI scan planner, the AI report and the Documentation page all decide things
-about modules: which to run, which may touch the target, how to weigh their results. Today they do it from many
-separate classifications that overlap and drift apart. This page lists every one of them (section 1), what is wrong
-(section 2), the **module type** that replaces them (section 3) and the plan (section 5).
+about modules: which to run, which may touch the target, how to weigh their results. Before 6.2.0 they did it from many
+separate classifications that overlapped and drifted apart. This page lists every one of them (section 1), what was
+wrong (section 2), the **module type** that replaced them (section 3) and how it was introduced (section 6).
+**Declaring a new module: section 8.**
 
 This is rather chaotic and not helpful
 
-Status (5 December 2026): **sections 1 and 2 describe the code on 4 December. Sections 3 to 5 are the agreed plan;
-section 6 records the owner's decisions.** Steps 2 and 3 are done: the type is defined in `spiderfoot/module_type.py`, the
-unused code and dead names are gone, and every module declares its type (approved by the owner on 5 December with all
-the recommendations of [classification-review.md](classification-review.md)). Step 4 is done: the code reads the types,
-not hand-kept lists. Step 5 is done: modules that ask outside services are never given private data. Step 6 remains. None of this goes into a 6.2.0 build.
+Status: **done, in 6.2.0** (steps 1 to 6, 5 December 2026). Every module declares its type in
+`spiderfoot/module_type.py` terms, and every reader (selection, profiles, the scope rules, the planner, the reports, the
+API and the pages) uses it; the old `meta` fields and the hand-kept lists are gone. Sections 1 and 2 describe the code
+as it was on 4 December, before the change; section 7 records the owner's decisions; the review of every module's type
+is in [classification-review.md](classification-review.md).
 
-## Summary
+## Summary (the code before 6.2.0)
 
 - Each module declares **6 kinds of information** in a loose `meta` dictionary of strings, some of it inconsistently.
 - **4 more** classifications are worked out from that at run time, one of them by guessing from option names.

@@ -1,7 +1,22 @@
 # Inside and outside: plan for testing a network from both views
 
-Status: **proposed**, second version (2026-12-02), with the owner's three decisions recorded below. The first version was rejected because it threw intelligence away. Nothing
-here is built.
+Status: **partly built** (6.2.0). Second version of the plan (2026-12-02), with the owner's three decisions recorded
+below; the first version was rejected because it threw intelligence away.
+
+**Built in 6.2.0:**
+
+- **The scope is the person's choice**, not detected: New Scan offers **External** (the default) and **Internal**
+  (owner's decision, 2026-12-05: most scans are external, and detection guessed wrong for host names). The choice is
+  stored with the scan, and a rerun or clone keeps it.
+- **No private data to outside services**, in every scan: a private address or internal name is never sent to a module
+  that asks an outside service; the withheld deliveries are counted in the scan log ("Skipped only where nothing can come
+  back", below).
+- **Modules that do not fit the scope are left out** at scan start, and New Scan lists them.
+- **Authorisation**: any scan that would run an invasive module needs the statement on New Scan; a rerun asks again.
+- nmap scans an internal range itself and reports the live hosts, which the other tools then follow.
+
+**Not built yet:** the outside vantage point (Mode 2), labelling every active result with the view it came from, the
+comparison report, and the /16 range cap (nmap's `max_netblock` option still defaults to /24).
 
 ## The aim
 
@@ -13,7 +28,7 @@ An end user wants to find the holes in their own network from both sides:
 
 Both views keep the full intelligence the scanner can gather. Nothing is dropped; things are labelled.
 
-## What happens today (read from the code, not run)
+## What happened before 6.2.0 (read from the code, 2026-12-02)
 
 - A private address or range (`192.168/16`, `10/8`, `172.16/12`, `100.64/10`, IPv6 ULA) is accepted as a target, but nothing
   marks it as internal, there is no authorisation step and no warning.
@@ -29,7 +44,7 @@ Both views keep the full intelligence the scanner can gather. Nothing is dropped
 
 ## Mode 1: Internal (inside out)
 
-- **Detected automatically** on New Scan when the target is a private address or range; the page says so.
+- **Chosen on New Scan** (Internal), not detected automatically (see the status above).
 - **Full active coverage**, read-only, built on the Network Service Test profile: ports and versions (`nmap`, `naabu`),
   NetBIOS, SNMP (including a read-only check of the default community strings `public` and `private`, owner's decision),
   TLS (`tlsx`, `sslscan`, `sslyze`, `testssl.sh`), web (`httpx`, `whatweb`, `wafw00f`, `nikto`, `nuclei`

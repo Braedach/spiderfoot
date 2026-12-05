@@ -1,5 +1,8 @@
 # SpiderFoot CLI (Go)
 
+> **Inherited, not maintained.** This command-line client came from the upstream project and is not built, tested or released by
+> this fork. The supported deployment is the Compose stack in [`deploy/`](../deploy/README.md).
+
 Cross-platform command-line client for the SpiderFoot REST API. Compiles to a single static binary for Linux, macOS, and Windows.
 
 ## Quick Start

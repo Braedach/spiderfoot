@@ -11,9 +11,9 @@ Unit and integration tests require test dependencies to be installed:
 pip3 install -r test/requirements.txt
 ```
 
-To run the tests locally, run `./test/run` from the SpiderFoot root directory.
-
-These tests are run on all pull requests automatically.
+To run the unit suite against the production dependency set, run `scripts/run-tests.sh` from the repository root (it
+builds a test image once and runs pytest in Docker). See [Testing](../docs/development/testing.md) for the details
+and the known gaps.
 
 Module integration tests are excluded.
 
