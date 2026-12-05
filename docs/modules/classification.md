@@ -11,7 +11,7 @@ Status (5 December 2026): **sections 1 and 2 describe the code on 4 December. Se
 section 6 records the owner's decisions.** Steps 2 and 3 are done: the type is defined in `spiderfoot/module_type.py`, the
 unused code and dead names are gone, and every module declares its type (approved by the owner on 5 December with all
 the recommendations of [classification-review.md](classification-review.md)). Step 4 is done: the code reads the types,
-not hand-kept lists. Steps 5 and 6 remain. None of this goes into a 6.2.0 build.
+not hand-kept lists. Step 5 is done: modules that ask outside services are never given private data. Step 6 remains. None of this goes into a 6.2.0 build.
 
 ## Summary
 
@@ -164,8 +164,9 @@ code that reads `meta` keeps working unchanged until each reader is moved to the
 
 ### Rules built on the type
 
-1. **No private data to outside services.** A module whose `contacts` include `third_party` is not given a private or
-   reserved address, an internal range, or an internal host name, in any scan. The check runs when the event is
+1. **No private data to outside services** (built in step 5). A module whose `contacts` include `third_party` is not
+   given a private or reserved address, a range that includes one, an internal host name (no dot, or ending `.lan`,
+   `.local`, `.internal` and the like) or one of this network's own service hosts, in any scan. The check runs when the event is
    delivered, so it also covers a public scan that finds a private address (a DNS record pointing at `10.20.30.40`).
    The scan log counts what was not sent. "Internal" uses the scope guard's definition
    ([scope-guard.md](../design/scope-guard.md)).
@@ -225,7 +226,7 @@ and after). Nothing changes what a scan does until step 4.
 | 2 | **The type and its guard rails.** Define `ModuleType` and its enumerations, with the bridge that produces today's `meta` from it. Tests: the type rejects bad fields and values; every module name in `spiderfoot/` exists. Clean up: delete the unused code and lists (21, 22, 23) and the dead names (24); move the test patching (17) into the tests; stop reporting "modern or legacy" in the API. **Done (5 December).** | no |
 | 3 | **Every module declares its type** (section 4; the review table, [classification-review.md](classification-review.md), is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. **Done (5 December)**, with the approved differences below. | profiles only, as approved |
 | 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. **Done (5 December)**: the scope guard, the AI report and the key status read the declared types (`module_type.declared_types()`, read from the module sources once per process); the Modules and Documentation pages show Kind, Reach, service and cost from the type. | only the scope guard now also covers the 7 modules added in the review (decisions D and I) |
-| 5 | **Rule 1**, no private data to outside services, next to the scope guard. | yes: fewer third-party lookups in scans that meet private data |
+| 5 | **Rule 1**, no private data to outside services, next to the scope guard. **Done (5 December):** checked at every delivery (`scope_policy.private_data`, called from the scanner's dispatch gate) in every scan, whatever the scope guard's settings; the scan log counts what was withheld per module and reason. Replayed on the rc.67 reference scans: the internal `/24` scan withholds 8,182 deliveries to 8 outside services (and with them the 7,388 "co-hosted sites" RapidDNS returned for private addresses); the domain, email, phone and name scans withhold none. | yes: fewer third-party lookups in scans that meet private data |
 | 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). | yes: module selection |
 
 **Step 3's approved differences.** The active, identity and report lists equal their queries except for the
