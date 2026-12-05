@@ -1664,62 +1664,6 @@ export const authApi = {
     api.delete(`/api/auth/sso/providers/${id}`, { signal }).then((r) => r.data),
 };
 
-/* ── Distributed Scan API ──────────────────────────────────── */
-
-export const distributedApi = {
-  workers: (signal?: AbortSignal) =>
-    api.get('/api/distributed/workers', { signal }).then((r) => r.data),
-
-  worker: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/distributed/workers/${id}`, { signal }).then((r) => r.data),
-
-  registerWorker: (data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post('/api/distributed/workers', data, { signal }).then((r) => r.data),
-
-  removeWorker: (id: string, signal?: AbortSignal) =>
-    api.delete(`/api/distributed/workers/${id}`, { signal }).then((r) => r.data),
-
-  drainWorker: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/distributed/workers/${id}/drain`, null, { signal }).then((r) => r.data),
-
-  heartbeat: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post(`/api/distributed/workers/${id}/heartbeat`, data, { signal }).then((r) => r.data),
-
-  scans: (signal?: AbortSignal) =>
-    api.get('/api/distributed/scans', { signal }).then((r) => r.data),
-
-  poolStats: (signal?: AbortSignal) =>
-    api.get('/api/distributed/pool/stats', { signal }).then((r) => r.data),
-
-  strategies: (signal?: AbortSignal) =>
-    api.get('/api/distributed/strategies', { signal }).then((r) => r.data),
-};
-
-/* ── Marketplace API ───────────────────────────────────────── */
-
-export const marketplaceApi = {
-  plugins: (params?: { page?: number; page_size?: number; category?: string; search?: string }, signal?: AbortSignal) =>
-    api.get('/api/marketplace/plugins', { params, signal }).then((r) => r.data),
-
-  featured: (signal?: AbortSignal) =>
-    api.get('/api/marketplace/plugins/featured', { signal }).then((r) => r.data),
-
-  plugin: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/marketplace/plugins/${id}`, { signal }).then((r) => r.data),
-
-  install: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/marketplace/plugins/${id}/install`, null, { signal }).then((r) => r.data),
-
-  uninstall: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/marketplace/plugins/${id}/uninstall`, null, { signal }).then((r) => r.data),
-
-  categories: (signal?: AbortSignal) =>
-    api.get('/api/marketplace/categories', { signal }).then((r) => r.data),
-
-  stats: (signal?: AbortSignal) =>
-    api.get('/api/marketplace/stats', { signal }).then((r) => r.data),
-};
-
 /* ── Frontend Data API (aggregated dashboard endpoints) ────── */
 
 export const frontendDataApi = {

@@ -9,6 +9,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   address was still refused by the scope guard, although the scan was marked Internal (IP and range targets were not
   affected). External scans refuse those names as before.
 
+## Unreleased (v6.2.0-bd.1-rc.2): leftover API clients
+
+- **Removed the interface's clients for distributed scans and the module marketplace.** Both features were removed in
+  rc.1 and nothing in the interface called them. No visible change.
+
 ## Unreleased (v6.2.0-bd.1-rc.2): profile descriptions
 
 - **Profile descriptions say what the profiles run.** Full Footprint, Investigation Mode, Infrastructure Analysis and
