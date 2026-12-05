@@ -5,12 +5,16 @@ number, a person's name or an ASN, and it gathers what can be found about it fro
 tools, then shows the results, a graph and an optional AI-written report.
 
 This is an independent continuation of SpiderFoot. SpiderFoot was created by Steve Micallef
-([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot)); poppopjmp turned it into the microservices version
-this project started from (6.1.0). The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
+([smicallef/spiderfoot](https://github.com/smicallef/spiderfoot)) verson 4.0; poppopjmp ([poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoot)) 
+ version 6.1, turned it into the microservices version this project started from (6.1.0). 
+The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
 
 **Status:** release candidates only, tested with live scans before any public release. The first public release will
 be **6.2.0**. See the [changelog](CHANGELOG.md) for what each build changed, and [`UPGRADING.md`](UPGRADING.md) before
 moving between builds.
+
+Version 6.2.0 when released as had an extensive rewrite due to the age of the code, API evolution of services, the 
+loss of some of the services that fed particular modules, and massive interface rewrites.  It is ongoing work but we are getting close.
 
 ## What it does well
 
