@@ -227,6 +227,18 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             return True
         return os.environ.get('NMAP_PRIVILEGED', '').strip().lower() not in ('', '0', 'false', 'no')
 
+    @staticmethod
+    def _network_and_broadcast(cidr: str) -> list[str]:
+        """The network and broadcast addresses of an IPv4 block of /30 or larger; none for /31, /32 or IPv6."""
+        import ipaddress
+        try:
+            net = ipaddress.ip_network(cidr, strict=False)
+        except ValueError:
+            return []
+        if net.version != 4 or net.prefixlen > 30:
+            return []
+        return [str(net.network_address), str(net.broadcast_address)]
+
     def _build_nmap_cmd(self, target: str, netblock: bool = False) -> list[str]:
         """Build nmap command-line arguments."""
         nmap_path = self.opts.get('nmap_path', 'nmap')
@@ -285,6 +297,11 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         if netblock:
             # find the live hosts first; a netblock is mostly empty addresses
             cmd.extend([f'-PS{self.DISCOVERY_PORTS}', '-PA80,443'])
+            # the network and broadcast addresses are not hosts: a device that answers for every address (a gateway
+            # intercepting DNS) made them look live, and the other tools then probed them and timed out
+            not_hosts = self._network_and_broadcast(target)
+            if not_hosts:
+                cmd.extend(['--exclude', ','.join(not_hosts)])
         else:
             # No ping (we already know host is up)
             cmd.append('-Pn')
