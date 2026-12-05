@@ -7,6 +7,8 @@ a database.
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -73,6 +75,15 @@ class _FakeWorkspace:
     def get_targets(self):
         return self._targets
 
+    def find_target(self, value):
+        key = str(value).strip().strip('"').casefold()
+        return next(({"target_id": t["id"], **t} for t in self._targets
+                     if str(t["value"]).strip().strip('"').casefold() == key), None)
+
+    def export_data(self):
+        return {"scans": [{"scan_id": s, "name": f"scan {s}"} for s in self._scans],
+                "scan_results": {s: [{"data": "www.example.com", "type": "INTERNET_NAME"}] for s in self._scans}}
+
     def add_target(self, value, target_type, metadata=None):
         type(self)._target_counter += 1
         tid = f"tgt-{type(self)._target_counter}"
@@ -97,6 +108,8 @@ class _FakeWorkspace:
         return present
 
     def import_single_scan(self, scan_id):
+        if scan_id.startswith("gone"):
+            raise LookupError(scan_id)
         if scan_id in self._scans:
             return False
         self._scans.append(scan_id)
@@ -275,3 +288,45 @@ class TestNotFoundStatusPreserved:
         # Scan never linked -> remove_scan returns falsy -> 404, not 500.
         resp = client.delete(f"/workspaces/{wid}/scans/never-linked")
         assert resp.status_code == 404
+
+
+class TestDuplicateTargetAndExport:
+    """The two faults found with the Leon workspace (6 Dec 2026)."""
+
+    def test_same_name_quoted_or_not_is_one_target(self, client):
+        wid = _create(client).json()["workspace_id"]
+        first = client.post(f"/workspaces/{wid}/targets", json={"target": "Pat Example", "target_type": "HUMAN_NAME"})
+        again = client.post(f"/workspaces/{wid}/targets",
+                            json={"target": '"Pat Example"', "target_type": "HUMAN_NAME"})
+        assert first.status_code == again.status_code == 201
+        assert again.json() == {"target_id": first.json()["target_id"], "message": "Target already in workspace"}
+        assert len(_FakeWorkspace._store[wid]["targets"]) == 1
+
+    def test_export_carries_scans_and_results(self, client):
+        wid = _create(client).json()["workspace_id"]
+        client.post(f"/workspaces/{wid}/scans/scan-1")
+        out = client.get(f"/workspaces/{wid}/export").json()
+        assert out["format"] == 2
+        assert [s["scan_id"] for s in out["scans"]] == ["scan-1"]
+        assert out["scan_results"]["scan-1"][0]["data"] == "www.example.com"
+
+    def test_import_links_the_scans_it_can(self, client):
+        wid = _create(client).json()["workspace_id"]
+        client.post(f"/workspaces/{wid}/scans/scan-1")
+        exported = client.get(f"/workspaces/{wid}/export").json()
+        exported["scans"].append({"scan_id": "gone-2"})          # deleted since the export
+        resp = client.post("/workspaces/import", files={"file": ("w.json", json.dumps(exported), "application/json")})
+        assert resp.status_code == 201
+        body = resp.json()
+        assert (body["scans_linked"], body["scans_missing"]) == (["scan-1"], ["gone-2"])
+        assert _FakeWorkspace._store[body["workspace_id"]]["scans"] == ["scan-1"]
+
+    def test_import_of_an_old_export_has_no_scans(self, client):
+        old = {"name": "old", "targets": [{"value": "example.com", "type": "INTERNET_NAME"}]}
+        resp = client.post("/workspaces/import", files={"file": ("w.json", json.dumps(old), "application/json")})
+        assert resp.status_code == 201 and resp.json()["scans_linked"] == []
+
+    def test_import_refuses_a_bad_scan_id(self, client):
+        bad = {"name": "bad", "scans": [{"scan_id": "x" * 65}]}
+        resp = client.post("/workspaces/import", files={"file": ("w.json", json.dumps(bad), "application/json")})
+        assert resp.status_code == 400

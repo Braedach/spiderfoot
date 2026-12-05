@@ -18,6 +18,13 @@ It holds:
 **Where the data lives:** in the database (`tbl_workspaces`, created with the schema), so workspaces survive a
 redeploy and are in the database backup. An export is a download from the API, not a file on the server.
 
+**Targets** are matched ignoring quote marks and case, so `"Pat Example"` (how a name scan stores its target) and
+`Pat Example` are one target; adding a target the workspace already has returns the existing one.
+
+**Export** is a JSON download of the details, targets and scans, with each scan's results. **Import** creates a new
+workspace with those targets and links each scan that exists in this install's database; scans that do not are listed
+in `scans_missing`, because a scan's results cannot be imported. A **clone** copies the targets, not the scans.
+
 ## API
 
 Every route needs a signed-in user or an access token, like the rest of the API (`/api/docs` lists the fields).
