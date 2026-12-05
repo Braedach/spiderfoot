@@ -5,6 +5,19 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## Version and tags
+
+The first public release is **6.2.0**, tag `v6.2.0-bd.1`, which also moves `:latest`. Later builds are release
+candidates of the next version, tagged `v6.2.1-bd.1-rc.N` and up; only a release moves `:latest`.
+
+## Upgrading to 6.2.0 (`v6.2.0-bd.1`)
+
+- **From 6.2.0 rc.1 or rc.2:** no stack-file, database or environment change. Set `SPIDERFOOT_TAG=v6.2.0-bd.1`, then
+  `pull` and `up -d`, and reload the interface. The release is built from the rc.2 commit; only the version shown
+  changes.
+- **From 6.2.0 rc.67:** read the rc.1 section below, then set the tag as above.
+- **From a 6.1.0 build:** read every section below, newest first, starting with "from a 6.1.0 build".
+
 ## Upgrading to 6.2.0 rc.1 (from 6.2.0 rc.67)
 
 No stack-file, database or environment change: set `SPIDERFOOT_TAG=v6.2.0-bd.1-rc.1`, then `pull` and `up -d`. Reload
@@ -28,8 +41,8 @@ the interface afterwards (the browser keeps the previous version). What changes 
 
 ## Upgrading to 6.2.0 from a 6.1.0 build (rc.66 or earlier)
 
-The version is now **6.2.0**, and release candidates are tagged `v6.2.0-bd.1-rc.N`. Set `SPIDERFOOT_TAG` to the new
-tag. Then read the section above as well.
+The version is now **6.2.0** (release `v6.2.0-bd.1`). Set `SPIDERFOOT_TAG` to the new tag. Then read the section above
+as well.
 
 **Take the stack file from the new tag and redeploy** (`sf-agents` now runs as user `1000:1000`; without the new file it
 keeps running as root and logs permission warnings for the model cache). No database change. Then:
