@@ -21,7 +21,7 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | AI report | `results` marks identifier checks and records about the person searched |
 | Modules and Documentation pages, API | kind, category, reach, service and cost; `/data/module-types` lists the traits in use |
 
-## 2. The modules in rc.1
+## 2. The modules in 6.2.0
 
 266 modules: 263 scan modules and 3 storage modules (`sfp__stor_*`).
 

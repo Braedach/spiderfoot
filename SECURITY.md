@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Until the first public release (6.2.0), only the newest release candidate gets fixes. After it, fixes go to the newest
-release.
+The newest release (6.2.0, tag `v6.2.0-bd.1`) is supported. Fixes are made in release candidates of the next version
+(6.2.1 and up) and released once tested.
 
 ## Reporting a vulnerability
 
@@ -16,7 +16,7 @@ Include what you can of:
 - the component (module, API route, service) and the build (shown in the interface) or commit;
 - the steps to reproduce it, and its impact.
 
-You will get an answer within a week. Fixes are released in the next release candidate and described in the
+You will get an answer within a week. Fixes go into the next release candidate and are described in the
 [CHANGELOG](CHANGELOG.md); you are credited unless you prefer not to be.
 
 ## Scope
