@@ -485,8 +485,9 @@ class ProfileManager:
             name="full-footprint",
             display_name="Full Footprint",
             description=(
-                "Comprehensive active footprinting using all available "
-                "modules including invasive ones. Excludes Tor modules."
+                "Every module except the Tor and unreliable ones and the two attack tools (sqlmap, dalfox). It "
+                "includes the invasive port and web scanners, so it asks for authorisation. Modules that need an API "
+                "key join once their key is saved."
             ),
             category=ProfileCategory.RECONNAISSANCE,
             select_all=True,
@@ -504,8 +505,8 @@ class ProfileManager:
             name="passive-only",
             display_name="Passive Only",
             description=(
-                "Strictly passive modules — no direct interaction with "
-                "the target. Safe for stealth reconnaissance."
+                "Modules that never connect to the target: outside services, DNS lookups through the stack's DNS "
+                "server, and analysis of what was found. No external tools and nothing invasive."
             ),
             category=ProfileCategory.RECONNAISSANCE,
             include_traits=["passive"],
@@ -700,8 +701,8 @@ class ProfileManager:
             name="infrastructure",
             display_name="Infrastructure Analysis",
             description=(
-                "Focus on DNS, ports, hosting, SSL certificates, "
-                "and network infrastructure mapping."
+                "The DNS and passive DNS modules: names, records, resolution history and the hosts and providers "
+                "they point at. It does not scan ports or read certificates; use Network Service Test for those."
             ),
             category=ProfileCategory.INFRASTRUCTURE,
             include_categories=["DNS", "Passive DNS"],
@@ -754,8 +755,8 @@ class ProfileManager:
             name="investigate",
             display_name="Investigation Mode",
             description=(
-                "Targeted investigation — all Investigate-tagged "
-                "modules for deep analysis of specific entities."
+                "Every module except the unreliable ones, including the Tor and dark-web searches and every invasive "
+                "tool, so it asks for authorisation. Modules that need an API key join once their key is saved."
             ),
             category=ProfileCategory.RECONNAISSANCE,
             select_all=True,
