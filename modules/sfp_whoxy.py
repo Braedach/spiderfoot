@@ -45,7 +45,6 @@ class sfp_whoxy(SpiderFootAsyncPlugin):
     meta = {
         'name': "Whoxy",
         'summary': "Reverse Whois lookups using Whoxy.com.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.whoxy.com/",
             'model': "COMMERCIAL_ONLY",

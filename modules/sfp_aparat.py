@@ -26,8 +26,6 @@ class sfp_aparat(SpiderFootAsyncPlugin):
     meta = {
         'name': "Aparat Monitor",
         'summary': "Monitors Aparat for new videos and emits events.",
-        'useCases': ['Investigate'],
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Aparat',
             'summary': 'Aparat API for video monitoring',

@@ -46,7 +46,6 @@ class sfp_s3bucket(SpiderFootAsyncPlugin):
     meta = {
         "name": "Amazon S3 Bucket Finder",
         "summary": "Search for potential Amazon S3 buckets associated with the target and attempt to list their contents.",
-        "useCases": ["Footprint"],
         "dataSource": {
             "website": "https://aws.amazon.com/s3/",
             "model": "FREE_NOAUTH_UNLIMITED",

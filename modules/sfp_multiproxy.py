@@ -44,7 +44,6 @@ class sfp_multiproxy(SpiderFootAsyncPlugin):
     meta = {
         'name': "multiproxy.org Open Proxies",
         'summary': "Check if an IP address is an open proxy according to multiproxy.org open proxy list.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://multiproxy.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

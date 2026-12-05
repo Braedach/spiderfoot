@@ -46,7 +46,6 @@ class sfp_ripe(SpiderFootAsyncPlugin):
     meta = {
         'name': "RIPE",
         'summary': "Queries the RIPE registry (includes ARIN data) to identify netblocks and other info.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.ripe.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -46,7 +46,6 @@ class sfp_honeypot(SpiderFootAsyncPlugin):
     meta = {
         'name': "Project Honey Pot",
         'summary': "Query the Project Honey Pot database for IP addresses.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.projecthoneypot.org/",
             'model': "FREE_AUTH_UNLIMITED",

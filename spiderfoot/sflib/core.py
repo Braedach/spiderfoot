@@ -629,12 +629,13 @@ class SpiderFoot:
                     'provides': provides,
                     'consumes': consumes,
                     'meta': meta,
-                    'cats': meta.get('categories', []),
-                    'group': meta.get('useCases', []),
-                    'labels': meta.get('flags', []),
                     'descr': meta.get('summary', ''),
                     'dataSource': meta.get('dataSource', {}),
                 }
+                declared = getattr(mod_class, 'module_type', None)
+                if declared is not None:
+                    from spiderfoot.module_type import type_as_dict
+                    modules_dict[mod_name]['type'] = type_as_dict(declared)
                 loaded += 1
                 self.debug(f"Loaded module: {mod_name} "
                            f"(provides={len(provides)}, consumes={len(consumes)})")

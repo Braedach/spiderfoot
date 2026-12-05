@@ -42,7 +42,6 @@ class sfp_cinsscore(SpiderFootAsyncPlugin):
     meta = {
         'name': "CINS Army List",
         'summary': "Check if a netblock or IP address is malicious according to Collective Intelligence Network Security (CINS) Army list.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://cinsscore.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

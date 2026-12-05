@@ -46,7 +46,6 @@ class sfp_abstractapi(SpiderFootAsyncPlugin):
     meta = {
         "name": "AbstractAPI",
         "summary": "Look up domain, phone and IP address information from AbstractAPI.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://app.abstractapi.com/",
             "model": "FREE_AUTH_LIMITED",

@@ -62,7 +62,6 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
         'summary': "Check whether a phone number is registered on Microsoft, Amazon, Instagram, Zoho and Facebook, using "
                    "phonsint. The sites' own account-lookup pages say yes or no; some also say "
                    "who the account belongs to.",
-        'useCases': ['Investigate'],
         'toolDetails': {
             'name': "phonsint",
             'description': "Phone number OSINT: asks sites' own sign-in or account-recovery lookup pages whether a number "

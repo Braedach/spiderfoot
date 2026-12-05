@@ -41,7 +41,6 @@ class sfp_vxvault(SpiderFootAsyncPlugin):
     meta = {
         'name': "VXVault.net",
         'summary': "Check if a domain or IP address is malicious according to VXVault.net.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "http://vxvault.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -45,7 +45,6 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
     meta = {
         'name': "Subdomain Takeover Checker",
         'summary': "Check if affiliated subdomains are vulnerable to takeover.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": "https://github.com/EdOverflow/can-i-take-over-xyz",
             "model": "FREE_NOAUTH_UNLIMITED",

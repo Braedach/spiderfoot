@@ -42,7 +42,6 @@ class sfp_commoncrawl(SpiderFootAsyncPlugin):
     meta = {
         'name': "CommonCrawl",
         'summary': "Searches for URLs found through CommonCrawl.org.",
-        'useCases': ['Footprint'],
         'dataSource': {
             'website': "http://commoncrawl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

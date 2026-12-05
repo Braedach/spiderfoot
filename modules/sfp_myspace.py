@@ -42,7 +42,6 @@ class sfp_myspace(SpiderFootAsyncPlugin):
     meta = {
         'name': "MySpace",
         'summary': "Gather username and location from MySpace.com profiles.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://myspace.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

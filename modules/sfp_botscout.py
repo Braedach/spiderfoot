@@ -44,7 +44,6 @@ class sfp_botscout(SpiderFootAsyncPlugin):
     meta = {
         'name': "BotScout",
         'summary': "Searches BotScout.com's database of spam-bot IP addresses and e-mail addresses.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://botscout.com/",
             'model': "FREE_NOAUTH_LIMITED",

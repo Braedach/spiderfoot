@@ -48,7 +48,6 @@ class sfp_networksdb(SpiderFootAsyncPlugin):
     meta = {
         'name': "NetworksDB",
         'summary': "Search NetworksDB.io API for IP address and domain information.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://networksdb.io/",
             'model': "FREE_AUTH_LIMITED",

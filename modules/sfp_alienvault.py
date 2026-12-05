@@ -48,7 +48,6 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
     meta = {
         'name': "AlienVault OTX",
         'summary': "Obtain information from AlienVault Open Threat Exchange (OTX)",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://otx.alienvault.com/",
             'model': "FREE_AUTH_LIMITED",

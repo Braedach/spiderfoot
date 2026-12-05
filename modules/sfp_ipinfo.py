@@ -46,7 +46,6 @@ class sfp_ipinfo(SpiderFootAsyncPlugin):
     meta = {
         'name': "IPInfo.io",
         'summary': "Identifies the physical location of IP addresses identified using ipinfo.io.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ipinfo.io",
             'model': "FREE_AUTH_LIMITED",

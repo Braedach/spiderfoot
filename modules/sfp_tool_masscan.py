@@ -38,7 +38,6 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - Masscan",
         "summary": "Ultra-fast mass port scanner for IP addresses and network blocks.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "masscan",
             "installUrl": "https://github.com/robertdavidgraham/masscan",

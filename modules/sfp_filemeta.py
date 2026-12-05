@@ -48,7 +48,6 @@ class sfp_filemeta(SpiderFootAsyncPlugin):
     meta = {
         'name': "File Metadata Extractor",
         'summary': "Extracts meta data from documents and images.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

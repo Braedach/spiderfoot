@@ -46,7 +46,6 @@ class sfp_circllu(SpiderFootAsyncPlugin):
     meta = {    
         'name': "CIRCL.LU",
         'summary': "Obtain information from CIRCL.LU's Passive DNS and Passive SSL databases.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.circl.lu/",
             'model': "FREE_AUTH_UNLIMITED",

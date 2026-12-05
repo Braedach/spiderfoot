@@ -46,7 +46,6 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
     meta = {
         'name': "Social Links",
         'summary': "Queries SocialLinks.io to gather intelligence from social media platforms and dark web.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://sociallinks.io/",
             'model': "COMMERCIAL_ONLY",

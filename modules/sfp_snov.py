@@ -47,7 +47,6 @@ class sfp_snov(SpiderFootAsyncPlugin):
     meta = {
         'name': "Snov",
         'summary': "Gather available email IDs from identified domains",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://snov.io/",
             'model': "FREE_AUTH_LIMITED",

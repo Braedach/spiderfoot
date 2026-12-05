@@ -56,7 +56,6 @@ class sfp_tiktok_osint(SpiderFootAsyncPlugin):
     meta = {
         'name': "TikTok OSINT Intelligence",
         'summary': "Gather intelligence from TikTok including user profiles, content analysis, and network mapping.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.tiktok.com",
             'model': "FREE_NOAUTH_LIMITED",

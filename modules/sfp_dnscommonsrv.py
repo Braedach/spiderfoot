@@ -38,7 +38,6 @@ class sfp_dnscommonsrv(SpiderFootAsyncPlugin):
     meta = {
         'name': "DNS Common SRV",
         'summary': "Attempts to identify hostnames through brute-forcing common DNS SRV records.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {}

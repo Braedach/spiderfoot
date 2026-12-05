@@ -47,7 +47,6 @@ class sfp_openstreetmap(SpiderFootAsyncPlugin):
     meta = {
         'name': "OpenStreetMap",
         'summary': "Retrieves latitude/longitude coordinates for physical addresses from OpenStreetMap API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.openstreetmap.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

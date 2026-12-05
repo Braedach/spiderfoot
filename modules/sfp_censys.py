@@ -49,7 +49,6 @@ class sfp_censys(SpiderFootAsyncPlugin):
     meta = {
         'name': "Censys",
         'summary': "Obtain host information from Censys.io.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://censys.io/",
             'model': "FREE_AUTH_LIMITED",

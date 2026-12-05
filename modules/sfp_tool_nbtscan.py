@@ -46,7 +46,6 @@ class sfp_tool_nbtscan(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - nbtscan",
         "summary": "Scans for open NETBIOS nameservers on your target's network.",
-        "useCases": ["Footprint", "Investigate"],
         "toolDetails": {
                 "name": "nbtscan",
                 "description": "nbtscan is a tool that scans for open NETBIOS nameservers "

@@ -47,7 +47,6 @@ class sfp_bevigil(SpiderFootAsyncPlugin):
     meta = {
         'name': "BeVigil",
         'summary': "Query BeVigil OSINT API for subdomains, URLs, S3 buckets and mobile app packages discovered from mobile app analysis.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://bevigil.com/osint-api",
             'model': "FREE_AUTH_LIMITED",

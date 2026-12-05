@@ -46,7 +46,6 @@ class sfp_ipstack(SpiderFootAsyncPlugin):
     meta = {
         'name': "ipstack",
         'summary': "Identifies the physical location of IP addresses identified using ipstack.com.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ipstack.com/",
             'model': "FREE_AUTH_LIMITED",

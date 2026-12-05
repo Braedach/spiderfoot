@@ -41,7 +41,6 @@ class sfp_bitcoin(SpiderFootAsyncPlugin):
     meta = {
         'name': "Bitcoin Finder",
         'summary': "Identify bitcoin addresses in scraped webpages.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

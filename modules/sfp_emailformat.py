@@ -44,7 +44,6 @@ class sfp_emailformat(SpiderFootAsyncPlugin):
     meta = {
         'name': "EmailFormat",
         'summary': "Look up e-mail addresses on email-format.com.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.email-format.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

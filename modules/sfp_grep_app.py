@@ -47,7 +47,6 @@ class sfp_grep_app(SpiderFootAsyncPlugin):
     meta = {
         'name': "grep.app",
         'summary': "Search grep.app API for links and emails related to the specified domain.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://grep.app/",
             'model': "FREE_NOAUTH_UNLIMITED",

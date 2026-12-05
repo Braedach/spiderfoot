@@ -50,7 +50,6 @@ class sfp_greynoise(SpiderFootAsyncPlugin):
     meta = {
         "name": "GreyNoise",
         "summary": "Obtain IP enrichment data from GreyNoise",
-        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://greynoise.io/",
             "model": "FREE_AUTH_LIMITED",

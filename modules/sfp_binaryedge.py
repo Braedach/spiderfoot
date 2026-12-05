@@ -47,7 +47,6 @@ class sfp_binaryedge(SpiderFootAsyncPlugin):
     meta = {
         'name': "BinaryEdge",
         'summary': "Obtain information from BinaryEdge.io Internet scanning systems, including breaches, vulnerabilities, torrents and passive DNS.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.binaryedge.io/",
             'model': "FREE_AUTH_LIMITED",

@@ -43,7 +43,6 @@ class sfp_googlesearch(SpiderFootAsyncPlugin):
     meta = {
         'name': "Google",
         'summary': "Obtain information from the Google Custom Search API to identify sub-domains and links.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://developers.google.com/custom-search",
             'model': "FREE_AUTH_LIMITED",

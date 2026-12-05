@@ -53,7 +53,6 @@ class sfp_webframework(SpiderFootAsyncPlugin):
     meta = {
         'name': "Web Framework Identifier",
         'summary': "Identify the usage of popular web frameworks like jQuery, YUI and others.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

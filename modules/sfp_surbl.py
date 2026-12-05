@@ -44,7 +44,6 @@ class sfp_surbl(SpiderFootAsyncPlugin):
     meta = {
         'name': "SURBL",
         'summary': "Check if a netblock, IP address or domain is in the SURBL blacklist.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "http://www.surbl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",  # 250,000 messages per day

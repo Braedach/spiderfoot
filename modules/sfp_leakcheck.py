@@ -45,7 +45,6 @@ class sfp_leakcheck(SpiderFootAsyncPlugin):
     meta = {
         "name": "LeakCheck.io",
         "summary": "Gather breach data from LeakCheck API.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://leakcheck.io/",
             "model": "COMMERCIAL_ONLY",

@@ -48,7 +48,6 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
     meta = {
         'name': "WhoisXML API",
         'summary': "Query WhoisXML API for WHOIS records, subdomain discovery, IP geolocation and domain reputation.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.whoisxmlapi.com/",
             'model': "FREE_AUTH_LIMITED",

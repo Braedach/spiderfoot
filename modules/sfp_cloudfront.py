@@ -38,7 +38,6 @@ class sfp_cloudfront(SpiderFootAsyncPlugin):
     meta = {
         "name": "Amazon CloudFront Detector",
         "summary": "Identify domains using Amazon CloudFront CDN.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://aws.amazon.com/cloudfront/",
             "model": "FREE_NOAUTH_UNLIMITED",

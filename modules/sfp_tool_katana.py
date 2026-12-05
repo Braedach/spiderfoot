@@ -40,7 +40,6 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - katana",
         "summary": "Next-generation web crawler with headless browser support.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "katana",
             "installUrl": "https://github.com/projectdiscovery/katana",

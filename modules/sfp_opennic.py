@@ -45,7 +45,6 @@ class sfp_opennic(SpiderFootAsyncPlugin):
     meta = {
         'name': "OpenNIC DNS",
         'summary': "Resolves host names in the OpenNIC alternative DNS system.",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://www.opennic.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

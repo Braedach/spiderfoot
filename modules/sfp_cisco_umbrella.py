@@ -44,7 +44,6 @@ class sfp_cisco_umbrella(SpiderFootAsyncPlugin):
     meta = {
         "name": "Cisco Umbrella Investigate",
         "summary": "Query Cisco Umbrella Investigate API for domain information.",
-        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://umbrella.cisco.com/products/investigate",
             "model": "FREE_AUTH_LIMITED",

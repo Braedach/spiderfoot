@@ -46,7 +46,6 @@ class sfp_nameapi(SpiderFootAsyncPlugin):
     meta = {
         'name': "NameAPI",
         'summary': "Check whether an email is disposable",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.nameapi.org/",
             'model': "FREE_AUTH_LIMITED",

@@ -46,7 +46,6 @@ class sfp_pastebin(SpiderFootAsyncPlugin):
     meta = {
         'name': "PasteBin",
         'summary': "PasteBin search (via Google Search API) to identify related content.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://pastebin.com/",
             'model': "FREE_AUTH_LIMITED",

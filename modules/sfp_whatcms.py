@@ -47,7 +47,6 @@ class sfp_whatcms(SpiderFootAsyncPlugin):
     meta = {
         'name': "WhatCMS",
         'summary': "Check web technology using WhatCMS.org API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://whatcms.org/",
             'model': "FREE_AUTH_LIMITED",

@@ -53,7 +53,6 @@ class sfp_searxng(SpiderFootAsyncPlugin):
         'summary': "Search the web, in quotes, for a person's name, email address, phone number or username through "
                    "your own SearXNG server (Settings > Web Search), and report the pages that come back, each marked "
                    "with whether the searched term really appears in it.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://docs.searxng.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

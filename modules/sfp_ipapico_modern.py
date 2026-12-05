@@ -75,7 +75,6 @@ class sfp_ipapico_modern(SpiderFootAsyncPlugin):
         'name': "ipapi.co (Modern)",
         'summary': "Queries ipapi.co to identify geolocation of IP Addresses "
                    "using ipapi.co API — modernized with service layer.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ipapi.co/",
             'model': "FREE_AUTH_LIMITED",

@@ -41,7 +41,6 @@ class sfp_intfiles(SpiderFootAsyncPlugin):
     meta = {
         'name': "Interesting File Finder",
         'summary': "Identifies files of interest linked from the target's website, e.g. office documents and zip files, and checks that the server really serves each one before reporting it.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

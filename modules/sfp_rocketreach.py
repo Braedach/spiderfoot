@@ -46,7 +46,6 @@ class sfp_rocketreach(SpiderFootAsyncPlugin):
     meta = {
         "name": "RocketReach (Official API)",
         "summary": "Look up contact information from RocketReach using the official API.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://rocketreach.co/",
             "model": "FREE_AUTH_LIMITED",

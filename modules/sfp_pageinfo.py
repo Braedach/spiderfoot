@@ -53,7 +53,6 @@ class sfp_pageinfo(SpiderFootAsyncPlugin):
     meta = {
         'name': "Page Information",
         'summary': "Obtain information about web pages (do they take passwords, do they contain forms, etc.)",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

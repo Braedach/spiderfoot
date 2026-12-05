@@ -161,15 +161,16 @@ class ScanManager:
             modlist = [mod for mod in modules if mod]  # Filter out empty strings
 
         # Module selection by use case
+        # The old use cases, read from the module type: Passive is the passive trait; Footprint, Investigate and All
+        # (every module had Footprint or Investigate or both) select every module.
         if usecase:
-            usecase_formatted = usecase[0].upper() + usecase[1:].lower()
+            from spiderfoot.scan.scan_profile import module_traits
+            passive_only = usecase.lower() == 'passive'
             for mod_name, mod_info in sf_modules.items():
-                groups = mod_info.get('group', '')
-                if isinstance(groups, str):
-                    groups = [groups]
-                if usecase_formatted == 'All' or usecase_formatted in groups:
-                    if mod_name not in modlist:
-                        modlist.append(mod_name)
+                if passive_only and 'passive' not in module_traits(mod_name, mod_info):
+                    continue
+                if mod_name not in modlist:
+                    modlist.append(mod_name)
 
         # Apply strict mode filtering
         if strict_mode and event_types:

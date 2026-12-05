@@ -44,7 +44,6 @@ class sfp_emailrep(SpiderFootAsyncPlugin):
     meta = {
         'name': "EmailRep",
         'summary': "Search EmailRep.io for email address reputation.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://emailrep.io/",
             'model': "FREE_AUTH_LIMITED",

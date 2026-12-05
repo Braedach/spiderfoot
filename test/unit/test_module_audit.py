@@ -18,6 +18,7 @@ import shutil
 
 import pytest
 
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 from spiderfoot.plugins.module_audit import (
     AsyncExecutionVerifier,
     AuditReport,
@@ -34,7 +35,6 @@ from spiderfoot.plugins.module_audit import (
     ModuleSourceAnalyzer,
     STANDARD_CATEGORIES,
     STANDARD_FLAGS,
-    STANDARD_USE_CASES,
 )
 
 
@@ -51,13 +51,16 @@ def tmp_modules_dir(tmp_path):
     (mod_dir / "sfp_dns_test.py").write_text(textwrap.dedent("""\
         from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
+        from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
+
         class sfp_dns_test(SpiderFootAsyncPlugin):
+            module_type = ModuleType(
+                category=Category.DNS, contacts={Contact.NONE}, reach=Reach.ANY, invasive=False, key=Key(),
+                speed=Speed.FAST, network=Network.DIRECT, reliability=Reliability.NORMAL, results=Results.GENERAL,
+            )
             meta = {
                 'name': 'DNS Test',
                 'summary': 'Test DNS module.',
-                'flags': [],
-                'useCases': ['Footprint', 'Investigate'],
-                'categories': ['DNS'],
                 'dataSource': {
                     'website': 'https://example.com',
                     'model': 'FREE_NOAUTH_UNLIMITED',
@@ -80,13 +83,16 @@ def tmp_modules_dir(tmp_path):
     (mod_dir / "sfp__stor_test.py").write_text(textwrap.dedent("""\
         from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
 
+        from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
+
         class sfp__stor_test(SpiderFootModernPlugin):
+            module_type = ModuleType(
+                category=Category.STORAGE, contacts={Contact.NONE}, reach=Reach.ANY, invasive=False, key=Key(),
+                speed=Speed.FAST, network=Network.DIRECT, reliability=Reliability.NORMAL, results=Results.GENERAL,
+            )
             meta = {
                 'name': 'Storage Test',
                 'summary': 'Test storage module.',
-                'flags': [],
-                'useCases': ['Footprint'],
-                'categories': ['Storage'],
             }
             opts = {}
             optdescs = {}
@@ -148,13 +154,16 @@ def tmp_modules_dir(tmp_path):
     (mod_dir / "sfp_producer.py").write_text(textwrap.dedent("""\
         from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
+        from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
+
         class sfp_producer(SpiderFootAsyncPlugin):
+            module_type = ModuleType(
+                category=Category.SEARCH_ENGINES, contacts={Contact.NONE}, reach=Reach.ANY, invasive=False, key=Key(),
+                speed=Speed.SLOW, network=Network.DIRECT, reliability=Reliability.NORMAL, results=Results.GENERAL,
+            )
             meta = {
                 'name': 'Producer',
                 'summary': 'Produces domain names.',
-                'flags': ['slow'],
-                'useCases': ['Footprint'],
-                'categories': ['Search Engines'],
             }
             opts = {}
             optdescs = {}
@@ -191,7 +200,7 @@ def sample_module_infos():
         has_data_source=True,
         categories=["DNS"],
         flags=[],
-        use_cases=["Footprint", "Investigate"],
+        has_module_type=True,
     )
 
     shodan = ModuleInfo(
@@ -210,7 +219,7 @@ def sample_module_infos():
         has_data_source=True,
         categories=["Search Engines"],
         flags=["apikey"],
-        use_cases=["Footprint", "Investigate", "Passive"],
+        has_module_type=True,
     )
 
     legacy = ModuleInfo(
@@ -258,13 +267,9 @@ class TestStandardSets:
     def test_standard_categories_contains_dns(self):
         assert "DNS" in STANDARD_CATEGORIES
 
-    def test_standard_flags_contains_apikey(self):
-        assert "apikey" in STANDARD_FLAGS
-
-    def test_standard_use_cases(self):
-        assert "Footprint" in STANDARD_USE_CASES
-        assert "Investigate" in STANDARD_USE_CASES
-        assert "Passive" in STANDARD_USE_CASES
+    def test_standard_flags_are_the_type_traits(self):
+        assert {"keyed", "invasive", "passive"} <= STANDARD_FLAGS
+        assert "apikey" not in STANDARD_FLAGS
 
 
 # ── Test ModuleInfo ──────────────────────────────────────────────────
@@ -396,7 +401,7 @@ class TestModuleSourceAnalyzer:
         assert info.meta_completeness == MetaCompleteness.COMPLETE
         assert "name" in info.meta_fields_present
         assert "summary" in info.meta_fields_present
-        assert "categories" in info.meta_fields_present
+        assert info.has_module_type is True
         assert info.has_data_source is True
 
     def test_analyze_minimal_meta(self, tmp_modules_dir):
@@ -407,7 +412,8 @@ class TestModuleSourceAnalyzer:
     def test_analyze_partial_meta(self, tmp_modules_dir):
         analyzer = ModuleSourceAnalyzer()
         info = analyzer.analyze_file(os.path.join(tmp_modules_dir, "sfp_legacy.py"))
-        # Legacy has name + summary but missing flags, useCases, categories
+        # Legacy has name + summary but declares no module_type
+        assert info.has_module_type is False
         assert info.meta_completeness in (MetaCompleteness.MINIMAL, MetaCompleteness.PARTIAL)
 
     def test_extract_categories(self, tmp_modules_dir):
@@ -420,11 +426,10 @@ class TestModuleSourceAnalyzer:
         info = analyzer.analyze_file(os.path.join(tmp_modules_dir, "sfp_producer.py"))
         assert "slow" in info.flags
 
-    def test_extract_use_cases(self, tmp_modules_dir):
+    def test_traits_come_from_the_type(self, tmp_modules_dir):
         analyzer = ModuleSourceAnalyzer()
         info = analyzer.analyze_file(os.path.join(tmp_modules_dir, "sfp_dns_test.py"))
-        assert "Footprint" in info.use_cases
-        assert "Investigate" in info.use_cases
+        assert "passive" in info.flags and "slow" not in info.flags
 
     def test_analyze_directory(self, tmp_modules_dir):
         analyzer = ModuleSourceAnalyzer()
@@ -444,11 +449,16 @@ class TestModuleSourceAnalyzer:
         info = analyzer.analyze_file("/nonexistent/sfp_test.py")
         assert len(info.contract_errors) > 0
 
-    def test_non_standard_category_detection(self, tmp_modules_dir):
+    def test_storage_category_comes_from_the_type(self, tmp_modules_dir):
         analyzer = ModuleSourceAnalyzer()
         info = analyzer.analyze_file(os.path.join(tmp_modules_dir, "sfp__stor_test.py"))
-        # "Storage" is not in STANDARD_CATEGORIES
-        assert "Storage" in info.non_standard_categories
+        assert info.categories == ["Storage"] and "storage" in info.flags
+        assert info.non_standard_categories == []
+
+    def test_untyped_module_has_no_categories(self, tmp_modules_dir):
+        analyzer = ModuleSourceAnalyzer()
+        info = analyzer.analyze_file(os.path.join(tmp_modules_dir, "sfp_legacy.py"))
+        assert info.has_module_type is False and info.categories == []
 
     def test_opts_detection(self, tmp_modules_dir):
         analyzer = ModuleSourceAnalyzer()
@@ -594,7 +604,7 @@ class TestMetadataAuditor:
             has_data_source=True,
             categories=["DNS"],
             flags=[],
-            use_cases=["Footprint"],
+            has_module_type=True,
             has_opts=True,
             has_optdescs=True,
         )
@@ -616,15 +626,16 @@ class TestMetadataAuditor:
             file_path="/test.py",
             has_meta=True,
             meta_completeness=MetaCompleteness.PARTIAL,
-            meta_fields_present=["name", "summary", "flags"],
-            meta_fields_missing=["useCases", "categories"],
+            meta_fields_present=["name"],
+            meta_fields_missing=["summary"],
             categories=[],
             flags=[],
-            use_cases=[],
+            has_module_type=False,
         )
         result = auditor.audit_module(info)
         assert 0 < result["score"] < 100
         assert any("Missing required" in i for i in result["issues"])
+        assert any("Missing module_type" in i for i in result["issues"])
 
     def test_audit_non_standard_categories(self):
         auditor = MetadataAuditor()
@@ -636,7 +647,7 @@ class TestMetadataAuditor:
             categories=["Custom Category"],
             non_standard_categories=["Custom Category"],
             flags=[],
-            use_cases=["Footprint"],
+            has_module_type=True,
         )
         result = auditor.audit_module(info)
         assert any("Non-standard categories" in s for s in result["suggestions"])
@@ -659,7 +670,7 @@ class TestMetadataAuditor:
             has_data_source=False,
             categories=["DNS"],
             flags=[],
-            use_cases=["Footprint"],
+            has_module_type=True,
         )
         result = auditor.audit_module(info)
         assert any("dataSource" in s for s in result["suggestions"])
@@ -679,7 +690,7 @@ class TestModuleDocGenerator:
             base_class="SpiderFootAsyncPlugin",
             has_async_handle_event=True,
             categories=["DNS"],
-            use_cases=["Footprint"],
+            has_module_type=True,
             flags=["slow"],
             watched_events=["DOMAIN_NAME"],
             produced_events=["IP_ADDRESS"],
@@ -687,7 +698,7 @@ class TestModuleDocGenerator:
         doc = gen.generate_module_doc(info)
         assert "## sfp_dns" in doc
         assert "DNS" in doc
-        assert "Footprint" in doc
+        assert "**Traits:** slow" in doc
         assert "DOMAIN_NAME" in doc
         assert "IP_ADDRESS" in doc
 
@@ -767,10 +778,11 @@ class TestModuleContractAuditor:
             meta = {
                 "name": "Test Module",
                 "summary": "A test module.",
-                "flags": [],
-                "useCases": ["Footprint"],
-                "categories": ["DNS"],
             }
+            module_type = ModuleType(
+                category=Category.DNS, contacts={Contact.NONE}, reach=Reach.ANY, invasive=False, key=Key(),
+                speed=Speed.FAST, network=Network.DIRECT, reliability=Reliability.NORMAL, results=Results.GENERAL,
+            )
             opts = {"opt1": True}
             optdescs = {"opt1": "An option."}
             errorState = False
@@ -853,18 +865,13 @@ class TestModuleContractAuditor:
         info = auditor.validate_module_class(AsyncModule)
         assert info.has_async_handle_event is True
 
-    def test_inspect_non_standard_flags(self):
+    def test_retired_meta_flags_are_ignored(self):
         auditor = ModuleContractAuditor()
         info = ModuleInfo(name="test", file_path="/test.py")
-        meta = {
-            "name": "Test",
-            "summary": "s",
-            "flags": ["custom_flag"],
-            "useCases": ["Footprint"],
-            "categories": ["DNS"],
-        }
+        meta = {"name": "Test", "summary": "s", "flags": ["custom_flag"], "categories": ["DNS"]}
         auditor._inspect_meta(meta, info)
-        assert "custom_flag" in info.non_standard_flags
+        assert info.flags == [] and info.categories == [] and info.non_standard_flags == []
+        assert info.meta_completeness == MetaCompleteness.PARTIAL      # no module_type
 
     def test_event_extraction(self):
         class ModWithEvents:
@@ -969,11 +976,11 @@ class TestModuleAuditRunner:
         # sfp__stor_test should NOT be flagged (starts with sfp__stor)
         assert "sfp__stor_test" not in report.modules_without_data_source
 
-    def test_non_standard_categories_in_report(self, tmp_modules_dir):
+    def test_typed_modules_have_no_non_standard_categories(self, tmp_modules_dir):
         runner = ModuleAuditRunner(modules_dir=tmp_modules_dir)
         report = runner.run_source_audit()
-        # sfp__stor_test has "Storage" which is non-standard
-        assert "sfp__stor_test" in report.modules_with_non_standard_categories
+        # every category comes from the Category enum, so none can be non-standard
+        assert report.modules_with_non_standard_categories == []
 
 
 # ── Test EventEdge ───────────────────────────────────────────────────

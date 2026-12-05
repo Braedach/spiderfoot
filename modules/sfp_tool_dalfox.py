@@ -39,7 +39,6 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - Dalfox",
         "summary": "Detect reflected and stored XSS vulnerabilities in web parameters.",
-        "useCases": ["Investigate"],
         "toolDetails": {
             "binaryName": "dalfox",
             "installUrl": "https://github.com/hahwul/dalfox",

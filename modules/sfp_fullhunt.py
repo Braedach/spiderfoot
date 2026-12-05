@@ -43,7 +43,6 @@ class sfp_fullhunt(SpiderFootAsyncPlugin):
     meta = {
         'name': "FullHunt",
         'summary': "Identify domain attack surface using FullHunt API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://fullhunt.io/",
             'model': "FREE_AUTH_LIMITED",

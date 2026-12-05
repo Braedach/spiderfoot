@@ -44,7 +44,6 @@ class sfp_bitcoinwhoswho(SpiderFootAsyncPlugin):
     meta = {
         'name': "Bitcoin Who's Who",
         'summary': "Check for Bitcoin addresses against the Bitcoin Who's Who database of suspect/malicious addresses.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://bitcoinwhoswho.com/",
             'model': "FREE_AUTH_LIMITED",

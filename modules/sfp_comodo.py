@@ -43,7 +43,6 @@ class sfp_comodo(SpiderFootAsyncPlugin):
     meta = {
         'name': "Comodo Secure DNS",
         'summary': "Check if a host would be blocked by Comodo Secure DNS.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.comodo.com/secure-dns/",
             'model': "FREE_NOAUTH_LIMITED",

@@ -45,7 +45,6 @@ class sfp_uceprotect(SpiderFootAsyncPlugin):
     meta = {
         'name': "UCEPROTECT",
         'summary': "Check if a netblock or IP address is in the UCEPROTECT database.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "http://www.uceprotect.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

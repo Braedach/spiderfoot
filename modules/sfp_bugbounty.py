@@ -47,7 +47,6 @@ class sfp_bugbounty(SpiderFootAsyncPlugin):
     meta = {
         'name': "Bug Bounty Scope Importer",
         'summary': "Import in-scope targets from bug bounty platforms (HackerOne, Bugcrowd, Intigriti) to validate scan scope.",
-        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://www.hackerone.com/",
             'model': "FREE_AUTH_LIMITED",

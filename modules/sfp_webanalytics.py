@@ -42,7 +42,6 @@ class sfp_webanalytics(SpiderFootAsyncPlugin):
     meta = {
         'name': "Web Analytics Extractor",
         'summary': "Identify web analytics IDs in scraped webpages and DNS TXT records.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

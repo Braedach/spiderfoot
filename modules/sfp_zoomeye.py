@@ -46,7 +46,6 @@ class sfp_zoomeye(SpiderFootAsyncPlugin):
     meta = {
         "name": "ZoomEye",
         "summary": "Look up domain, IP address, and other information from ZoomEye.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://www.zoomeye.org/",
             "model": "FREE_AUTH_LIMITED",

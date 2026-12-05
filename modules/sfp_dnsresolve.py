@@ -42,7 +42,6 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
     meta = {
         "name": "DNS Resolver",
         "summary": "Resolves hosts and IP addresses identified, also extracted from raw content.",
-        "useCases": ["Footprint", "Investigate"],
     }
 
     # Default options

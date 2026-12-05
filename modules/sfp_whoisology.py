@@ -45,7 +45,6 @@ class sfp_whoisology(SpiderFootAsyncPlugin):
     meta = {
         'name': "Whoisology",
         'summary': "Reverse Whois lookups using Whoisology.com.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://whoisology.com/",
             'model': "COMMERCIAL_ONLY",

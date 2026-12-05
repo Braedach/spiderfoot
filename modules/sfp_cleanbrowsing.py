@@ -44,7 +44,6 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
     meta = {
         'name': "CleanBrowsing.org",
         'summary': "Check if a host would be blocked by CleanBrowsing.org DNS content filters.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://cleanbrowsing.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

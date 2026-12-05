@@ -48,7 +48,6 @@ class sfp_intelx(SpiderFootAsyncPlugin):
     meta = {
         'name': "IntelligenceX",
         'summary': "Obtain information from IntelligenceX about identified IP addresses, domains, e-mail addresses and phone numbers.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://intelx.io/",
             'model': "FREE_AUTH_LIMITED",

@@ -43,7 +43,6 @@ class sfp_venmo(SpiderFootAsyncPlugin):
     meta = {
         'name': "Venmo",
         'summary': "Gather user information from Venmo API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://venmo.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

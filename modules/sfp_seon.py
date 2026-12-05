@@ -46,7 +46,6 @@ class sfp_seon(SpiderFootAsyncPlugin):
     meta = {
         'name': "Seon",
         'summary': "Queries seon.io to gather intelligence about IP Addresses, email addresses, and phone numbers",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://seon.io/",
             'model': "COMMERCIAL_ONLY",

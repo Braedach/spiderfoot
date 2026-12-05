@@ -41,7 +41,6 @@ class sfp_crossref(SpiderFootAsyncPlugin):
     meta = {
         'name': "Cross-Referencer",
         'summary': "Identify whether other domains are associated ('Affiliates') of the target by looking for links back to the target site(s).",
-        'useCases': ['Footprint'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

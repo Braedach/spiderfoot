@@ -41,7 +41,6 @@ class sfp_openphish(SpiderFootAsyncPlugin):
     meta = {
         'name': "OpenPhish",
         'summary': "Check if a host/domain is malicious according to OpenPhish.com.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://openphish.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

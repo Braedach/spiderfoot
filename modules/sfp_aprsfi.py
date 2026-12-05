@@ -50,7 +50,6 @@ class sfp_aprsfi(SpiderFootAsyncPlugin):
             "Query the aprs.fi API for APRS station locations, "
             "AIS vessel tracking data, weather reports and messaging."
         ),
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://aprs.fi/",
             'model': "FREE_AUTH_LIMITED",

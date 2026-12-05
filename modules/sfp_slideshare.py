@@ -42,7 +42,6 @@ class sfp_slideshare(SpiderFootAsyncPlugin):
     meta = {
         'name': "SlideShare",
         'summary': "Gather name and location from SlideShare profiles.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.slideshare.net",
             'model': "FREE_NOAUTH_UNLIMITED",

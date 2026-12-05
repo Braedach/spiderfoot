@@ -45,7 +45,6 @@ class sfp_ethereum(SpiderFootAsyncPlugin):
     meta = {
         'name': "Ethereum Address Extractor",
         'summary': "Identify Ethereum addresses in scraped web pages.",
-        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

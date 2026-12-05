@@ -46,7 +46,6 @@ class sfp_torexits(SpiderFootAsyncPlugin):
     meta = {
         'name': "TOR Exit Nodes",
         'summary': "Check if an IP adddress or netblock appears on the Tor Metrics exit node list.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://metrics.torproject.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

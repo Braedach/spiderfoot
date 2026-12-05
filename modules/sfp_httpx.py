@@ -41,7 +41,6 @@ class sfp_httpx(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - httpx",
         "summary": "HTTP probing and technology detection using ProjectDiscovery httpx.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "httpx",
             "installUrl": "https://github.com/projectdiscovery/httpx",

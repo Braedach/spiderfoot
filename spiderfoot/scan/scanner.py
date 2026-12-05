@@ -913,7 +913,7 @@ class SpiderFootScanner():
             return True
 
         mt = getattr(mod, "module_type", None)
-        invasive = bool(mt.invasive) if mt is not None else "invasive" in (getattr(mod, "meta", None) or {}).get("flags", [])
+        invasive = bool(getattr(mt, "invasive", False))     # a module without a type is not treated as invasive
         policyActive = mod.__name__ in scope_policy.active_modules()
         if not invasive and not policyActive:
             return True

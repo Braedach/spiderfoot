@@ -42,7 +42,6 @@ class sfp_webserver(SpiderFootAsyncPlugin):
     meta = {
         'name': "Web Server Identifier",
         'summary': "Obtain web server banners to identify versions of web servers being used.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

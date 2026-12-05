@@ -46,7 +46,6 @@ class sfp_twilio(SpiderFootAsyncPlugin):
     meta = {
         'name': "Twilio",
         'summary': "Obtain information from Twilio about phone numbers. Ensure you have the Caller Name add-on installed in Twilio.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.twilio.com/",
             'model': "FREE_AUTH_LIMITED",

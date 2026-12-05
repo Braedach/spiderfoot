@@ -43,7 +43,6 @@ class sfp_apple_itunes(SpiderFootAsyncPlugin):
     meta = {
         'name': "Apple iTunes",
         'summary': "Search Apple iTunes for mobile apps.",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://itunes.apple.com/",
             'model': "FREE_AUTH_UNLIMITED",

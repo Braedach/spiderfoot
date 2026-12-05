@@ -45,7 +45,6 @@ class sfp_iknowwhatyoudownload(SpiderFootAsyncPlugin):
     meta = {
         'name': "Iknowwhatyoudownload.com",
         'summary': "Check iknowwhatyoudownload.com for IP addresses that have been using torrents.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://iknowwhatyoudownload.com/en/peer/",
             'model': "FREE_AUTH_LIMITED",

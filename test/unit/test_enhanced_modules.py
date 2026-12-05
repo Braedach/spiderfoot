@@ -70,8 +70,7 @@ class TestTikTokOSINT(TestModuleBase):
     def test_module_metadata(self):
         """Test module metadata is correctly defined."""
         self.assertEqual(self.module.meta['name'], "TikTok OSINT Intelligence")
-        self.assertIn("Social Media", self.module.meta['categories'])
-        self.assertIn("Footprint", self.module.meta['useCases'])
+        self.assertEqual("Social Media", self.module.module_type.category.value)
     
     def test_watched_events(self):
         """Test that module watches correct event types."""
@@ -145,7 +144,7 @@ class TestAdvancedCorrelation(TestModuleBase):
     def test_module_metadata(self):
         """Test module metadata is correctly defined."""
         self.assertEqual(self.module.meta['name'], "Advanced Correlation Engine")
-        self.assertIn("Content Analysis", self.module.meta['categories'])
+        self.assertEqual("Content Analysis", self.module.module_type.category.value)
     
     def test_entity_relationship_addition(self):
         """Test adding entity relationships."""
@@ -217,8 +216,7 @@ class TestBlockchainAnalytics(TestModuleBase):
     def test_module_metadata(self):
         """Test module metadata is correctly defined."""
         self.assertEqual(self.module.meta['name'], "Advanced Blockchain Analytics")
-        self.assertIn("Secondary Networks", self.module.meta['categories'])
-        self.assertIn("Investigate", self.module.meta['useCases'])
+        self.assertEqual("Secondary Networks", self.module.module_type.category.value)
     
     def test_watched_events(self):
         """Test that module watches correct blockchain events."""

@@ -47,7 +47,6 @@ class sfp_certspotter(SpiderFootAsyncPlugin):
     meta = {
         'name': "CertSpotter",
         'summary': "Gather information about SSL certificates from SSLMate CertSpotter API.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://sslmate.com/certspotter/",
             'model': "FREE_AUTH_LIMITED",

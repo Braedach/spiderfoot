@@ -47,7 +47,6 @@ class sfp_luminar(SpiderFootAsyncPlugin):
     meta = {
         'name': "Luminar",
         'summary': "Obtain information from Luminar API.",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://www.luminar.com/",
             'model': "COMMERCIAL_ONLY",

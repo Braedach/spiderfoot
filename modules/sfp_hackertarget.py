@@ -49,7 +49,6 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
     meta = {
         'name': "HackerTarget",
         'summary': "Search HackerTarget.com for hosts sharing the same IP.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://hackertarget.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

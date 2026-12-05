@@ -50,7 +50,6 @@ class sfp_pulsedive(SpiderFootAsyncPlugin):
     meta = {
         'name': "Pulsedive",
         'summary': "Obtain information from Pulsedive's API.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://pulsedive.com/",
             'model': "FREE_AUTH_LIMITED",

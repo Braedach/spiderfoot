@@ -44,7 +44,6 @@ class sfp_zoneh(SpiderFootAsyncPlugin):
     meta = {
         'name': "Zone-H Defacement Check",
         'summary': "Check if a hostname/domain appears on the zone-h.org 'special defacements' RSS feed.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://zone-h.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

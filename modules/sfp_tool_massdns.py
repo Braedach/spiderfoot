@@ -39,7 +39,6 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - massdns",
         "summary": "High-performance bulk DNS resolution using massdns.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "massdns",
             "installUrl": "https://github.com/blechschmidt/massdns",

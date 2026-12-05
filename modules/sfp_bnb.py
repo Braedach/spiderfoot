@@ -43,7 +43,6 @@ class sfp_bnb(SpiderFootAsyncPlugin):
         'name': "BNB Smart Chain",
         'summary': "Check addresses found in the scan on BNB Smart Chain: balance, transactions sent, and whether "
                    "the address is a contract.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.bnbchain.org/",
             'model': "FREE_NOAUTH_LIMITED",

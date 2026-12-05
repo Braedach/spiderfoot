@@ -729,7 +729,7 @@ class OpenAPIGenerator:
                     "display_name": {"type": "string"},
                     "description": {"type": "string"},
                     "categories": {"type": "array", "items": {"type": "string"}},
-                    "flags": {"type": "array", "items": {"type": "string"}},
+                    "traits": {"type": "array", "items": {"type": "string"}, "description": "From the declared module type"},
                     "watched_events": {"type": "array", "items": {"type": "string"}},
                     "produced_events": {"type": "array", "items": {"type": "string"}},
                 },

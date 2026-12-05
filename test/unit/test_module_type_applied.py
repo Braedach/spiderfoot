@@ -46,13 +46,9 @@ def _many(t: ModuleType) -> bool:
     return t.service is not None and t.service.reach_out is ReachOut.MANY
 
 
-def test_meta_classification_comes_from_the_type(classes):
+def test_meta_holds_no_classification_the_type_is_the_only_one(classes):
     for name, cls in classes.items():
-        meta = cls.meta
-        assert meta["categories"] == [cls.module_type.category.value], name
-        assert not {"group", "labels"} & set(meta), name
-        assert ("Passive" in meta["useCases"]) == (cls.module_type.category is not Category.STORAGE
-                                                   and not cls.module_type.contacts_target), name
+        assert not {"flags", "categories", "useCases", "group", "labels"} & set(cls.meta), name
 
 
 def test_the_types_read_from_source_are_the_types_the_classes_declare(classes):
@@ -104,29 +100,17 @@ DNS_ONLY = ModuleType(category=Category.DNS, contacts={Contact.DNS}, reach=Reach
                       results=Results.GENERAL)
 
 
-def test_a_dns_lookup_is_passive_and_keeps_its_own_use_cases():
+def test_old_classification_fields_are_removed_from_meta():
     meta = apply_to_meta(DNS_ONLY, {"name": "x", "summary": "y", "useCases": ["Footprint", "Passive"],
-                                    "flags": ["stale"], "categories": ["Old"], "labels": ["z"]})
-    assert meta == {"name": "x", "summary": "y", "useCases": ["Footprint", "Passive"], "flags": [],
-                    "categories": ["DNS"]}
-
-
-def test_a_misspelt_group_is_read_as_use_cases():
-    assert apply_to_meta(DNS_ONLY, {"group": ["Investigate"]})["useCases"] == ["Investigate", "Passive"]
-
-
-def test_an_optional_key_is_not_flagged_as_needing_one():
-    from dataclasses import replace
-    opt = replace(DNS_ONLY, key=Key(KeyNeed.OPTIONAL, ("api_key",)))
-    req = replace(DNS_ONLY, key=Key(KeyNeed.REQUIRED, ("api_key",)))
-    assert "apikey" not in apply_to_meta(opt, {})["flags"]
-    assert "apikey" in apply_to_meta(req, {})["flags"]
+                                    "flags": ["stale"], "categories": ["Old"], "labels": ["z"], "group": ["P"]})
+    assert meta == {"name": "x", "summary": "y"}
 
 
 def test_storage_is_never_passive_and_a_service_fills_the_data_source():
     from dataclasses import replace
+    from spiderfoot.module_type import traits
     stor = replace(DNS_ONLY, category=Category.STORAGE, contacts={Contact.NONE})
-    assert apply_to_meta(stor, {})["useCases"] == []
+    assert "passive" not in traits(stor) and "storage" in traits(stor)
     svc = replace(DNS_ONLY, contacts={Contact.THIRD_PARTY},
                   service=Service("S", "https://s.example.com/", ReachOut.ONE, Cost.PAID))
     assert apply_to_meta(svc, {"dataSource": {"website": "https://kept.example.com/"}})["dataSource"] == {

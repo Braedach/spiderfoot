@@ -70,7 +70,6 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - sqlmap",
         "summary": "Detect SQL injection in web parameters (detection only: nothing is extracted).",
-        "useCases": ["Investigate"],
         "toolDetails": {
             "binaryName": "sqlmap.py",
             "installUrl": "https://github.com/sqlmapproject/sqlmap",

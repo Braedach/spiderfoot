@@ -32,8 +32,6 @@ class sfp_dideo(SpiderFootAsyncPlugin):
     meta = {
         'name': "Dideo.ir Monitor",
         'summary': "Monitors Dideo.ir for new videos and emits events.",
-        'useCases': ['Investigate'],
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Dideo.ir',
             'summary': 'Dideo.ir API for video monitoring',

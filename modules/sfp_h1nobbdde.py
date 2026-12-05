@@ -42,7 +42,6 @@ class sfp_h1nobbdde(SpiderFootAsyncPlugin):
     meta = {
         'name': "HackerOne (Unofficial)",
         'summary': "Check external vulnerability scanning/reporting service h1.nobbd.de to see if the target is listed.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "http://www.nobbd.de/",
             'model': "FREE_NOAUTH_UNLIMITED",

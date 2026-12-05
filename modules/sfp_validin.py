@@ -47,7 +47,6 @@ class sfp_validin(SpiderFootAsyncPlugin):
     meta = {
         'name': "Validin",
         'summary': "Query Validin for passive DNS history, subdomains, certificate transparency and reputation data.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://validin.com/",
             'model': "FREE_AUTH_LIMITED",

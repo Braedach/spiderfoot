@@ -30,8 +30,6 @@ class sfp_discord(SpiderFootAsyncPlugin):
     meta = {
         'name': "Discord Channel Monitor",
         'summary': "Monitors specified Discord channels for new messages and emits events.",
-        'useCases': ['Investigate'],
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Discord',
             'summary': 'Discord API for channel monitoring',

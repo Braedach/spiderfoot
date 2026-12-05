@@ -46,7 +46,6 @@ class sfp_leakix(SpiderFootAsyncPlugin):
     meta = {
         'name': "LeakIX",
         'summary': "Search LeakIX for host data leaks, open ports, software and geoip.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://leakix.net/",
             'model': "FREE_AUTH_UNLIMITED",

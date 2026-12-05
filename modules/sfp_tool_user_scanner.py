@@ -53,7 +53,6 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
         'name': "Tool - user-scanner (email registrations)",
         'summary': "Check which of about 200 sites an email address is registered on, using user-scanner. "
                    "Sites whose check could send the address a notification or reset email are skipped.",
-        'useCases': ['Investigate'],
         'toolDetails': {
             'name': "user-scanner",
             'description': "Email and username OSINT: checks sites' own sign-up and sign-in endpoints to learn whether "

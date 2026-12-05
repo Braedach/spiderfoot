@@ -40,7 +40,6 @@ class sfp_tool_gau(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - gau",
         "summary": "Discover known URLs from web archives (Wayback, CommonCrawl, OTX, URLScan).",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "gau",
             "installUrl": "https://github.com/lc/gau",

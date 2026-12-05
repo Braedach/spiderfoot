@@ -42,15 +42,13 @@ class TestModuleHudsonrock(TestModuleBase):
         module = sfp_hudsonrock()
         self.assertIn('name', module.meta)
         self.assertIn('summary', module.meta)
-        self.assertIn('flags', module.meta)
-        self.assertIn('useCases', module.meta)
-        self.assertIn('categories', module.meta)
         self.assertIn('dataSource', module.meta)
 
     def test_meta_flags_should_be_empty(self):
         """Hudson Rock is a free API — no API key required."""
         module = sfp_hudsonrock()
-        self.assertEqual(module.meta['flags'], [])
+        from spiderfoot.module_type import traits
+        self.assertNotIn('keyed', traits(module.module_type))
 
     def test_meta_model_should_be_free(self):
         module = sfp_hudsonrock()
@@ -61,7 +59,7 @@ class TestModuleHudsonrock(TestModuleBase):
 
     def test_meta_category_should_be_leaks(self):
         module = sfp_hudsonrock()
-        self.assertIn("Leaks, Dumps and Breaches", module.meta['categories'])
+        self.assertEqual("Leaks, Dumps and Breaches", module.module_type.category.value)
 
     def test_watched_events_contains_expected_types(self):
         module = sfp_hudsonrock()

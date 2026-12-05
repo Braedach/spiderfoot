@@ -44,7 +44,6 @@ class sfp_skymem(SpiderFootAsyncPlugin):
     meta = {
         'name': "Skymem",
         'summary': "Look up e-mail addresses on Skymem.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "http://www.skymem.info/",
             'model': "FREE_NOAUTH_UNLIMITED",

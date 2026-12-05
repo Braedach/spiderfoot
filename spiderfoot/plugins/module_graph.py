@@ -66,7 +66,7 @@ class ModuleInfo:
     watched_events: list[str] = field(default_factory=list)
     produced_events: list[str] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
-    flags: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)       # the traits of the declared type (module_type.TRAITS)
     categories: list[str] = field(default_factory=list)
 
     @property
@@ -383,15 +383,17 @@ class ModuleGraph:
             produced = (instance.producedEvents()
                         if hasattr(instance, "producedEvents") else [])
             meta = getattr(instance, "meta", {})
-            flags = meta.get("flags", [])
-            categories = meta.get("categories", [])
         except Exception as e:
             # Fallback: parse from class attributes
             watched = []
             produced = []
             meta = getattr(cls, "meta", {})
-            flags = meta.get("flags", [])
-            categories = meta.get("categories", [])
+        # the classification is the declared type: its traits and its category
+        from spiderfoot.module_type import ModuleType, traits
+        declared = getattr(cls, "module_type", None)
+        declared = declared if isinstance(declared, ModuleType) else None
+        flags = sorted(traits(declared))
+        categories = [declared.category.value] if declared is not None else []
 
         return ModuleInfo(
             name=module_name,

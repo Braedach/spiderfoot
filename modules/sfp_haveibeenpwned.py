@@ -46,7 +46,6 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
     meta = {
         'name': "HaveIBeenPwned",
         'summary': "Check HaveIBeenPwned.com for hacked e-mail addresses identified in breaches.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://haveibeenpwned.com/",
             'model': "COMMERCIAL_ONLY",

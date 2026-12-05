@@ -45,7 +45,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
     meta = {
         'name': "abuse.ch",
         'summary': "Check if a host/domain, IP address or netblock is malicious according to Abuse.ch.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.abuse.ch",
             'model': "FREE_AUTH_UNLIMITED",

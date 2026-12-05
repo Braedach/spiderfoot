@@ -46,7 +46,6 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
     meta = {
         'name': "Tool - DNSTwist",
         'summary': "Identify bit-squatting, typo and other similar domains to the target using a local DNSTwist installation.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "DNSTwist",
             'description': "See what sort of trouble users can get in trying to type your domain name. "

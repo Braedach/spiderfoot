@@ -30,7 +30,6 @@ class sfp_bluesky(SpiderFootAsyncPlugin):
     meta = {
         'name': "Bluesky Monitor",
         'summary': "Monitors Bluesky for posts and emits events.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Bluesky',
             'summary': 'Bluesky decentralized social network',

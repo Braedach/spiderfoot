@@ -43,7 +43,6 @@ class sfp_dronebl(SpiderFootAsyncPlugin):
     meta = {
         'name': "DroneBL",
         'summary': "Query the DroneBL database for open relays, open proxies, vulnerable servers, etc.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://dronebl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -47,7 +47,6 @@ class sfp_hudsonrock(SpiderFootAsyncPlugin):
         'summary': "Query Hudson Rock's Cavalier OSINT API for infostealer intelligence. "
                    "Searches for compromised credentials, infected machines, and stealer "
                    "malware data associated with domains, emails, usernames and phone numbers.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.hudsonrock.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -46,7 +46,6 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
     meta = {
         'name': "Tool - testssl.sh",
         'summary': "Identify various TLS/SSL weaknesses, including Heartbleed, CRIME and ROBOT.",
-        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "testssl.sh",
             'description': "testssl.sh is a free command line tool which checks "

@@ -46,7 +46,6 @@ class sfp_zetalytics(SpiderFootAsyncPlugin):
     meta = {
         "name": "Zetalytics",
         "summary": "Query the Zetalytics database for hosts on your target domain(s).",
-        "useCases": [],
         "dataSource": {
             "website": "https://zetalytics.com/",
             "model": "FREE_AUTH_LIMITED",

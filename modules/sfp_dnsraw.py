@@ -42,7 +42,6 @@ class sfp_dnsraw(SpiderFootAsyncPlugin):
     meta = {
         'name': "DNS Raw Records",
         'summary': "Retrieves raw DNS records such as MX, TXT and others.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

@@ -41,7 +41,6 @@ class sfp_dnszonexfer(SpiderFootAsyncPlugin):
     meta = {
         'name': "DNS Zone Transfer",
         'summary': "Attempts to perform a full DNS zone transfer.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {

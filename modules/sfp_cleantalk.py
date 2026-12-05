@@ -41,7 +41,6 @@ class sfp_cleantalk(SpiderFootAsyncPlugin):
     meta = {
         'name': "CleanTalk Spam List",
         'summary': "Check if a netblock or IP address is on CleanTalk.org's spam IP list.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://cleantalk.org",
             'model': "FREE_NOAUTH_UNLIMITED",

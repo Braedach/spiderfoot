@@ -36,7 +36,6 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - sslscan",
         "summary": "Enumerate SSL/TLS cipher suites and detect weak configurations.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "sslscan",
             "installUrl": "https://github.com/rbsec/sslscan",

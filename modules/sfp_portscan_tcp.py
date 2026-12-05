@@ -45,7 +45,6 @@ class sfp_portscan_tcp(SpiderFootAsyncPlugin):
     meta = {
         'name': "Port Scanner - TCP",
         'summary': "Scans for commonly open TCP ports on Internet-facing systems.",
-        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

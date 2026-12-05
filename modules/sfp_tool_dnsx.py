@@ -38,7 +38,6 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
     meta = {
         "name": "Tool - dnsx",
         "summary": "DNS resolution and record enumeration using ProjectDiscovery dnsx.",
-        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "dnsx",
             "installUrl": "https://github.com/projectdiscovery/dnsx",

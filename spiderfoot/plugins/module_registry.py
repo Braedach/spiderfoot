@@ -27,7 +27,7 @@ Usage::
     # Fast queries
     dns_mods = registry.by_category("DNS")
     who_produces = registry.producers_of("IP_ADDRESS")
-    api_mods = registry.by_flag("apikey")
+    keyed_mods = registry.by_trait("keyed")
 
     # Instantiation
     instance = registry.create_instance("sfp_shodan", merged_opts)
@@ -92,13 +92,10 @@ class ModuleDescriptor:
     """Event types this module can emit."""
 
     categories: tuple[str, ...]
-    """Functional groupings (``DNS``, ``Search Engines``, …)."""
+    """The module's category from its declared type (``DNS``, ``Search Engines``, …)."""
 
-    flags: tuple[str, ...]
-    """Tags: ``apikey``, ``slow``, ``errorprone``, ``invasive``, ``tool``."""
-
-    use_cases: tuple[str, ...]
-    """``Footprint``, ``Investigate``, ``Passive``."""
+    traits: tuple[str, ...]
+    """Traits worked out from the declared type (``module_type.TRAITS``: ``keyed``, ``slow``, ``invasive``, …)."""
 
     opts: dict[str, Any]
     """Default option values (shallow copy of the class attribute)."""
@@ -126,17 +123,17 @@ class ModuleDescriptor:
     @property
     def requires_apikey(self) -> bool:
         """Return True if the module requires an API key."""
-        return "apikey" in self.flags
+        return "keyed" in self.traits
 
     @property
     def is_invasive(self) -> bool:
-        """Return True if the module is flagged as invasive."""
-        return "invasive" in self.flags
+        """Return True if the module's type is invasive."""
+        return "invasive" in self.traits
 
     @property
     def is_slow(self) -> bool:
-        """Return True if the module is flagged as slow."""
-        return "slow" in self.flags
+        """Return True if the module's type is slow."""
+        return "slow" in self.traits
 
     @property
     def data_source_model(self) -> str | None:
@@ -164,8 +161,7 @@ class ModuleDescriptor:
             "watched_events": sorted(self.watched_events),
             "produced_events": sorted(self.produced_events),
             "categories": list(self.categories),
-            "flags": list(self.flags),
-            "use_cases": list(self.use_cases),
+            "traits": list(self.traits),
             "priority": self.priority,
             "is_modern": self.is_modern,
             "requires_apikey": self.requires_apikey,
@@ -200,8 +196,7 @@ class ModuleRegistry:
         self._by_produced_event: dict[str, set[str]] = defaultdict(set)
         self._by_watched_event: dict[str, set[str]] = defaultdict(set)
         self._by_category: dict[str, set[str]] = defaultdict(set)
-        self._by_flag: dict[str, set[str]] = defaultdict(set)
-        self._by_usecase: dict[str, set[str]] = defaultdict(set)
+        self._by_trait: dict[str, set[str]] = defaultdict(set)
 
         # Module class cache (only populated on demand)
         self._classes: dict[str, type] = {}
@@ -284,8 +279,7 @@ class ModuleRegistry:
                         watched_events=frozenset(),
                         produced_events=frozenset(),
                         categories=(),
-                        flags=(),
-                        use_cases=(),
+                        traits=(),
                         opts={},
                         optdescs={},
                         data_source=None,
@@ -376,6 +370,10 @@ class ModuleRegistry:
 
         # Extract metadata safely
         meta = getattr(mod_class, "meta", {}) or {}
+        from spiderfoot.module_type import ModuleType, traits as type_traits
+        declared = getattr(mod_class, "module_type", None)
+        if not isinstance(declared, ModuleType):
+            declared = None
         opts = dict(getattr(mod_class, "opts", {}) or {})
         optdescs = dict(getattr(mod_class, "optdescs", {}) or {})
 
@@ -405,9 +403,8 @@ class ModuleRegistry:
             filename=filepath,
             watched_events=frozenset(watched),
             produced_events=frozenset(produced),
-            categories=tuple(meta.get("categories", [])),
-            flags=tuple(meta.get("flags", [])),
-            use_cases=tuple(meta.get("useCases", [])),
+            categories=(declared.category.value,) if declared is not None else (),
+            traits=tuple(sorted(type_traits(declared))),
             opts=opts,
             optdescs=optdescs,
             data_source=meta.get("dataSource"),
@@ -426,17 +423,14 @@ class ModuleRegistry:
             self._by_watched_event[ev].add(desc.name)
         for cat in desc.categories:
             self._by_category[cat].add(desc.name)
-        for flag in desc.flags:
-            self._by_flag[flag].add(desc.name)
-        for uc in desc.use_cases:
-            self._by_usecase[uc].add(desc.name)
+        for trait in desc.traits:
+            self._by_trait[trait].add(desc.name)
 
     def _clear_indices(self) -> None:
         self._by_produced_event.clear()
         self._by_watched_event.clear()
         self._by_category.clear()
-        self._by_flag.clear()
-        self._by_usecase.clear()
+        self._by_trait.clear()
 
     # ------------------------------------------------------------------
     # Queries
@@ -511,23 +505,17 @@ class ModuleRegistry:
         """Modules in a specific category."""
         return sorted(self._by_category.get(category, set()))
 
-    def by_flag(self, flag: str) -> list[str]:
-        """Modules with a given flag (``apikey``, ``slow``, …)."""
-        return sorted(self._by_flag.get(flag, set()))
-
-    def by_usecase(self, usecase: str) -> list[str]:
-        """Modules matching a use-case (``Footprint``, ``Investigate``, …)."""
-        if usecase.lower() == "all":
-            return self.list_names()
-        return sorted(self._by_usecase.get(usecase, set()))
+    def by_trait(self, trait: str) -> list[str]:
+        """Modules with a given trait of their type (``keyed``, ``slow``, ``invasive``, …)."""
+        return sorted(self._by_trait.get(trait, set()))
 
     def categories(self) -> dict[str, int]:
         """All categories with module counts."""
         return {cat: len(mods) for cat, mods in sorted(self._by_category.items())}
 
-    def flags(self) -> dict[str, int]:
-        """All flags with module counts."""
-        return {f: len(mods) for f, mods in sorted(self._by_flag.items())}
+    def traits(self) -> dict[str, int]:
+        """All traits with module counts."""
+        return {t: len(mods) for t, mods in sorted(self._by_trait.items())}
 
     def search(self, query: str) -> list[ModuleDescriptor]:
         """Full-text search across name, display name, summary, categories."""
@@ -697,8 +685,6 @@ class ModuleRegistry:
             result[desc.name] = {
                 "name": desc.display_name,
                 "descr": desc.summary,
-                "cats": list(desc.categories),
-                "labels": list(desc.flags),
                 "provides": sorted(desc.produced_events),
                 "consumes": sorted(desc.watched_events),
                 "opts": dict(desc.opts),
@@ -706,12 +692,8 @@ class ModuleRegistry:
                 "meta": {
                     "name": desc.display_name,
                     "summary": desc.summary,
-                    "categories": list(desc.categories),
-                    "flags": list(desc.flags),
-                    "useCases": list(desc.use_cases),
                     "dataSource": desc.data_source,
                 },
-                "group": list(desc.use_cases),
             }
             declared = type_of(desc.name)
             if declared is not None:
@@ -731,7 +713,7 @@ class ModuleRegistry:
             "categories": len(self._by_category),
             "event_types_produced": len(self._by_produced_event),
             "event_types_watched": len(self._by_watched_event),
-            "apikey_modules": len(self.by_flag("apikey")),
+            "keyed_modules": len(self.by_trait("keyed")),
             "modern_modules": sum(
                 1 for d in self._descriptors.values() if d.is_modern
             ),

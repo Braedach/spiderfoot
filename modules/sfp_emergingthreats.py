@@ -42,7 +42,6 @@ class sfp_emergingthreats(SpiderFootAsyncPlugin):
     meta = {
         'name': "Emerging Threats",
         'summary': "Check if a netblock or IP address is malicious according to EmergingThreats.net.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://rules.emergingthreats.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

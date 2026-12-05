@@ -50,7 +50,6 @@ class sfp_virustotal(SpiderFootAsyncPlugin):
     meta = {
         'name': "VirusTotal",
         'summary': "Obtain information from VirusTotal about identified IP addresses.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.virustotal.com/",
             'model': "FREE_AUTH_LIMITED",

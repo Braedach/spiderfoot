@@ -44,7 +44,6 @@ class sfp_digitaloceanspace(SpiderFootAsyncPlugin):
     meta = {
         "name": "Digital Ocean Space Finder",
         "summary": "Search for potential Digital Ocean Spaces associated with the target and attempt to list their contents.",
-        "useCases": ["Footprint"],
         "dataSource": {
             "website": "https://www.digitalocean.com/products/spaces/",
             "model": "FREE_NOAUTH_UNLIMITED",

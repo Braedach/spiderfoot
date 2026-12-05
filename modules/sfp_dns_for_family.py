@@ -43,7 +43,6 @@ class sfp_dns_for_family(SpiderFootAsyncPlugin):
     meta = {
         'name': "DNS for Family",
         'summary': "Check if a host would be blocked by DNS for Family.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://dnsforfamily.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

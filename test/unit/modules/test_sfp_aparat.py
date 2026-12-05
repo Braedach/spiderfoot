@@ -17,8 +17,8 @@ class TestSfpAparat(TestModuleBase):
     def test_meta(self):
         self.assertIn('name', self.plugin.meta)
         self.assertIn('dataSource', self.plugin.meta)
-        self.assertIsInstance(self.plugin.meta['categories'], list)
-        self.assertEqual(len(self.plugin.meta['categories']), 1)
+        self.assertNotIn('categories', self.plugin.meta)
+        self.assertIsNotNone(self.plugin.module_type.category)
 
     def test_opts(self):
         self.assertIn('usernames', self.plugin.opts)

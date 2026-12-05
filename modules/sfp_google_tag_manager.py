@@ -43,7 +43,6 @@ class sfp_google_tag_manager(SpiderFootAsyncPlugin):
     meta = {
         'name': "Google Tag Manager",
         'summary': "Search Google Tag Manager (GTM) for hosts sharing the same GTM code.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://tagmanager.google.com",
             'model': "FREE_NOAUTH_UNLIMITED",

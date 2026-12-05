@@ -47,7 +47,6 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
     meta = {
         'name': "Google Maps",
         'summary': "Identifies potential physical addresses and latitude/longitude coordinates.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://cloud.google.com/maps-platform/",
             'model': "FREE_AUTH_LIMITED",

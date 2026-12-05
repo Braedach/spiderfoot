@@ -43,7 +43,6 @@ class sfp_adblock(SpiderFootAsyncPlugin):
     meta = {
         'name': "AdBlock Check",
         'summary': "Check if linked pages would be blocked by AdBlock Plus.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://adblockplus.org/",
             'model': "FREE_AUTH_LIMITED",

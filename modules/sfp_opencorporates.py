@@ -49,7 +49,6 @@ class sfp_opencorporates(SpiderFootAsyncPlugin):
     meta = {
         'name': "OpenCorporates",
         'summary': "Look up company information from OpenCorporates.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://opencorporates.com",
             'model': "FREE_AUTH_LIMITED",  # a key is required for every request since 2026; free for open-data projects

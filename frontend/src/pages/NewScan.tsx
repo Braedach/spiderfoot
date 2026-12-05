@@ -155,8 +155,7 @@ export default function NewScanPage() {
       (m) =>
         m.name?.toLowerCase().includes(q) ||
         (m.descr || m.description || '').toLowerCase().includes(q) ||
-        (Array.isArray(m.group) ? m.group.join(' ') : (m.group || '')).toLowerCase().includes(q) ||
-        (Array.isArray(m.cats) ? m.cats.join(' ') : '').toLowerCase().includes(q),
+        (m.type?.category ?? m.category ?? '').toLowerCase().includes(q),
     );
   }, [modules, moduleSearch]);
 
@@ -164,7 +163,7 @@ export default function NewScanPage() {
   const grouped = useMemo(() => {
     const map = new Map<string, Module[]>();
     filteredModules.forEach((m) => {
-      const cat = (Array.isArray(m.cats) && m.cats.length > 0) ? m.cats[0] : (m.category || 'Other');
+      const cat = m.type?.category || m.category || 'Other';
       if (!map.has(cat)) map.set(cat, []);
       map.get(cat)!.push(m);
     });

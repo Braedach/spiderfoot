@@ -46,7 +46,6 @@ class sfp_viewdns(SpiderFootAsyncPlugin):
     meta = {
         'name': "ViewDNS.info",
         'summary': "Identify co-hosted websites and perform reverse Whois lookups using ViewDNS.info.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://viewdns.info/",
             'model': "FREE_AUTH_LIMITED",

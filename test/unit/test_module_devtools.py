@@ -64,13 +64,9 @@ class TestScaffoldConfig:
         config = ScaffoldConfig(module_name="sfp_test", display_name="My Custom Name")
         assert config.display_name == "My Custom Name"
 
-    def test_default_categories(self):
+    def test_default_category(self):
         config = ScaffoldConfig(module_name="sfp_test")
-        assert config.categories == ["Content Analysis"]
-
-    def test_default_use_cases(self):
-        config = ScaffoldConfig(module_name="sfp_test")
-        assert config.use_cases == ["Passive"]
+        assert config.category == "Content Analysis"
 
     def test_default_watched_events(self):
         config = ScaffoldConfig(module_name="sfp_test")
@@ -206,11 +202,11 @@ class TestModuleScaffolder:
         scaffolder = ModuleScaffolder()
         config = ScaffoldConfig(
             module_name="sfp_test_cat",
-            categories=["DNS", "Passive DNS"],
+            category="Passive DNS",
         )
         source = scaffolder.generate(config)
-        assert "'DNS'" in source
-        assert "'Passive DNS'" in source
+        assert "category=Category.PASSIVE_DNS" in source
+        assert "'categories'" not in source
 
     def test_data_source_website(self):
         scaffolder = ModuleScaffolder()

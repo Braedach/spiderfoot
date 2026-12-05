@@ -48,7 +48,6 @@ class sfp_accounts(SpiderFootAsyncPlugin):
     meta = {
         'name': "Account Finder",
         'summary': "Look for possible associated accounts on over 500 social and other websites such as Instagram, Reddit, etc.",
-        'useCases': ['Footprint'],
     }
 
     # Default options

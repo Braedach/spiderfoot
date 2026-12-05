@@ -43,7 +43,6 @@ class sfp_github(SpiderFootAsyncPlugin):
     meta = {
         'name': "Github",
         'summary': "Identify associated public code repositories on Github.",
-        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://github.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

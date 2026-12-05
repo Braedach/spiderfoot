@@ -328,7 +328,6 @@ class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
     meta = {
         'name': "Advanced Blockchain Analytics",
         'summary': "Comprehensive blockchain investigation including transaction analysis, wallet clustering, and risk assessment.",
-        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://various-blockchain-apis.com",
             'model': "FREE_AUTH_LIMITED",

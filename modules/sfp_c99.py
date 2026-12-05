@@ -44,7 +44,6 @@ class sfp_c99(SpiderFootAsyncPlugin):
     meta = {
         "name": "C99",
         "summary": "Queries the C99 API which offers various data (geo location, proxy detection, phone lookup, etc).",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://api.c99.nl/",
             "model": "COMMERCIAL_ONLY",

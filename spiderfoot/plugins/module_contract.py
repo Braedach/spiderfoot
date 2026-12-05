@@ -123,49 +123,16 @@ class ModuleMeta(BaseModel):
         meta = {
             "name": "DNS Resolver",
             "summary": "Resolves hosts and IP addresses identified.",
-            "flags": [],
-            "useCases": ["Footprint", "Investigate"],
-            "categories": ["DNS"],
         }
+
+    The module's classification (category, contacts, key, speed, ...) is its ``module_type``
+    (spiderfoot/module_type.py), not part of ``meta``.
     """
     name: str = Field(..., min_length=1, description="Human-readable module name")
     summary: str = Field("", description="One-line description")
-    flags: list[str] = Field(default_factory=list, description="Module flags: apikey, slow, errorprone, etc.")
-    useCases: list[str] = Field(default_factory=list, description="Use-case categories")
-    categories: list[str] = Field(default_factory=list, description="Module categories")
     dataSource: DataSourceModel | None = None
     # Legacy fields that some modules still use
     descr: str | None = Field(None, description="Legacy description field")
-
-    @field_validator("flags", mode="before")
-    @classmethod
-    def ensure_flags_list(cls, v: Any) -> list[str]:
-        """Ensure the flags field is a list of strings."""
-        if v is None:
-            return []
-        if isinstance(v, str):
-            return [v]
-        return list(v)
-
-    @field_validator("useCases", mode="before")
-    @classmethod
-    def ensure_use_cases_list(cls, v: Any) -> list[str]:
-        """Ensure the useCases field is a list of strings."""
-        if v is None:
-            return []
-        if isinstance(v, str):
-            return [v]
-        return list(v)
-
-    @field_validator("categories", mode="before")
-    @classmethod
-    def ensure_categories_list(cls, v: Any) -> list[str]:
-        """Ensure the categories field is a list of strings."""
-        if v is None:
-            return []
-        if isinstance(v, str):
-            return [v]
-        return list(v)
 
     model_config = {"extra": "allow"}  # Tolerate extra keys in meta dicts
 

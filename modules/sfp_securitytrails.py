@@ -46,7 +46,6 @@ class sfp_securitytrails(SpiderFootAsyncPlugin):
     meta = {
         'name': "SecurityTrails",
         'summary': "Obtain Passive DNS and other information from SecurityTrails",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://securitytrails.com/",
             'model': "FREE_AUTH_LIMITED",

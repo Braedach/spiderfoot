@@ -45,7 +45,6 @@ class sfp_textmagic(SpiderFootAsyncPlugin):
     meta = {
         "name": "TextMagic",
         "summary": "Obtain phone number type from TextMagic API",
-        "useCases": [],
         "dataSource": {
             "website": "https://www.textmagic.com/",
             "model": "FREE_AUTH_LIMITED",

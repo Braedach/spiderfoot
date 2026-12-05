@@ -42,7 +42,6 @@ class sfp_arin(SpiderFootAsyncPlugin):
     meta = {
         "name": "ARIN",
         "summary": "Queries ARIN registry for contact information.",
-        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://www.arin.net/",
             "model": "FREE_NOAUTH_UNLIMITED",

@@ -44,7 +44,6 @@ class sfp_cloudflaredns(SpiderFootAsyncPlugin):
     meta = {
         'name': "CloudFlare DNS",
         'summary': "Check if a host would be blocked by CloudFlare DNS.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.cloudflare.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

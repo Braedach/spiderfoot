@@ -47,7 +47,6 @@ class sfp_wigle(SpiderFootAsyncPlugin):
     meta = {
         'name': "WiGLE",
         'summary': "Query WiGLE to identify nearby WiFi access points.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://wigle.net/",
             'model': "FREE_AUTH_UNLIMITED",

@@ -45,7 +45,6 @@ class sfp_quad9(SpiderFootAsyncPlugin):
     meta = {
         'name': "Quad9",
         'summary': "Check if a host would be blocked by Quad9 DNS.",
-        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://quad9.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

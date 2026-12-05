@@ -42,7 +42,6 @@ class sfp_openbugbounty(SpiderFootAsyncPlugin):
     meta = {
         'name': "Open Bug Bounty",
         'summary': "Check external vulnerability scanning/reporting service openbugbounty.org to see if the target is listed.",
-        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.openbugbounty.org/",
             'model': "FREE_NOAUTH_UNLIMITED",
