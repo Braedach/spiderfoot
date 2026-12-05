@@ -38,4 +38,4 @@ Problems in a third-party service that a module queries belong to that service.
 - Keep port 5001 off the internet; put a reverse proxy with HTTPS in front of it for remote use.
 - Turn on two-factor sign-in for every account ([Accounts and sign-in](docs/guide/accounts.md)).
 - Treat the settings file and every database backup as secrets: the database holds the module API keys.
-- Only scan targets you own or are authorised to investigate.
+- Only scan targets you own or are authorised to investigate.  Get it in writing.
