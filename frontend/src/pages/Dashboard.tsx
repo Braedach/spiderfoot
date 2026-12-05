@@ -12,7 +12,7 @@ import {
   PageHeader, StatCard, StatusBadge, RiskPills, EmptyState, TableSkeleton,
 } from '../components/ui';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { componentLabel, coreProblems } from '../lib/health';
+import { componentLabel, componentStatusLabel, coreProblems, formatLatency } from '../lib/health';
 
 export default function DashboardPage() {
   useDocumentTitle('Dashboard');
@@ -207,13 +207,14 @@ export default function DashboardPage() {
                           {componentLabel(name)}
                           {comp.core === true && <span className="text-[10px] uppercase tracking-wide text-dark-500 border border-dark-600 rounded px-1">core</span>}
                         </span>
-                        <span className="flex items-center gap-2">
-                          <span className={comp.status === 'up' ? 'health-up' : comp.status === 'degraded' ? 'health-degraded' : comp.status === 'unknown' ? 'health-unknown' : 'health-down'}>
-                            {name === 'tor'
-                              ? (comp.status === 'up' ? 'working' : comp.status === 'unknown' ? (comp.message?.startsWith('Checking') ? 'checking' : 'not configured') : 'not working')
-                              : (comp.status === 'up' ? 'healthy' : comp.status === 'unknown' ? 'n/a' : comp.status)}
+                        {/* fixed-width, right-aligned columns so every row lines up whatever the latency */}
+                        <span className="flex items-center gap-2 shrink-0">
+                          <span className={`w-16 text-right ${comp.status === 'up' ? 'health-up' : comp.status === 'degraded' ? 'health-degraded' : comp.status === 'unknown' ? 'health-unknown' : 'health-down'}`}>
+                            {componentStatusLabel(comp.status)}
                           </span>
-                          {comp.latency_ms != null && <span className="text-dark-600 tabular-nums">{comp.latency_ms}ms</span>}
+                          <span className="w-14 text-right text-dark-600 tabular-nums">
+                            {comp.latency_ms != null ? formatLatency(comp.latency_ms) : ''}
+                          </span>
                         </span>
                       </div>
                     ))
