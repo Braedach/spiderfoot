@@ -8,6 +8,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Removed the interface's clients for distributed scans and the module marketplace.** Both features were removed in
   rc.1 and nothing in the interface called them. No visible change.
 
+## Unreleased (v6.2.0-bd.1-rc.2): profile descriptions
+
+- **Profile descriptions say what the profiles run.** Full Footprint, Investigation Mode, Infrastructure Analysis and
+  Passive Only described their old selections (Infrastructure Analysis promised ports and certificates it never
+  scanned), and New Scan described All Modules with the retired "error-prone" wording. Text only: what each profile
+  runs is unchanged.
+
 ## Unreleased (v6.2.0-bd.1-rc.2): name badge
 
 - **New Scan labels a quoted name as a name.** `"Pat Example"` showed "Username" under the target box, although the
