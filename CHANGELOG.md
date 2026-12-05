@@ -14,6 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (botscout, cve_by_version, netlas, spamhaus, stackoverflow, tiktok_osint) as well: 105 instead of 99. The Needs API
   Key and Key Missing filters leave them out too. Their key box is unchanged.
 
+## Unreleased (v6.2.0-bd.1-rc.2): network address is not a host
+
+- **nmap leaves out a block's network and broadcast addresses.** On a network whose gateway answers for every address
+  (DNS interception), nmap reported the network address (for example 10.20.30.0) as a live host, and sslscan and tlsx
+  then probed it and timed out. IPv4 blocks of /30 or larger only; every real host is still probed.
+
 ## Unreleased (v6.2.0-bd.1-rc.2): web application test locates its host
 
 - **Web Application Test fills the GeoMap.** The profile had no module that locates an address, so its GeoMap was
