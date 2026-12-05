@@ -409,6 +409,22 @@ export interface SearchType {
 }
 
 // ── Module / Data API ─────────────────────────────────────────
+/** A module's declared type (spiderfoot/module_type.py, docs/modules/classification.md). */
+export interface ModuleTypeInfo {
+  kind: 'Passive' | 'Active' | 'Invasive' | 'Storage';
+  category: string;
+  contacts: ('none' | 'target' | 'third_party' | 'dns')[];
+  reach: 'public' | 'internal' | 'any';
+  invasive: boolean;
+  key: { need: 'none' | 'optional' | 'required'; options: string[] };
+  speed: 'fast' | 'normal' | 'slow';
+  network: 'direct' | 'tor';
+  reliability: 'normal' | 'unreliable';
+  results: 'general' | 'identifier_check' | 'person_record';
+  service: { name: string; website: string; reach_out: 'one' | 'many'; cost: 'free' | 'free_with_key' | 'paid' } | null;
+  tool: string | null;
+}
+
 export interface Module {
   name: string;
   descr?: string;
@@ -424,6 +440,7 @@ export interface Module {
   optdescs?: Record<string, string>;
   meta?: Record<string, unknown>;
   enabled?: boolean;
+  type?: ModuleTypeInfo | null;
 }
 
 export interface KeyTestResult {

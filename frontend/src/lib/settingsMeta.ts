@@ -2,9 +2,9 @@
  * Shared metadata for the Settings and Modules pages.
  *
  * Two independent concerns live here:
- *  - Credential detection: which module/global option keys hold a
- *    third-party secret (API key, token, password), so they can be
- *    pulled out of the generic settings list and onto their own page.
+ *  - Secret options: which module/global option keys hold a secret (API
+ *    key, token, password), so they are shown masked. Whether a module
+ *    has a key, and which options hold it, comes from its declared type.
  *  - Global option grouping: `GET /api/config` returns one flat dict.
  *    The backend already tags every key with a section internally
  *    (`spiderfoot/config/app_config.py` — `_KEY_TO_FIELD`), but that
@@ -12,6 +12,8 @@
  *    Global Settings can render as labelled groups instead of one
  *    ~130-row alphabetical list.
  */
+
+import type { Module } from './api';
 
 // ── Credential detection ─────────────────────────────────────────
 
@@ -32,27 +34,23 @@ export function isCredentialOption(key: string): boolean {
   return CREDENTIAL_RE.test(key);
 }
 
-/** Does this module have at least one credential-style option? */
-export function moduleHasCredential(opts: Record<string, unknown> | undefined): boolean {
-  if (!opts) return false;
-  return Object.keys(opts).some(isCredentialOption);
+/** Does this module have a key (required or optional), as its declared type says? */
+export function moduleHasCredential(m: Pick<Module, 'type'> | undefined): boolean {
+  return (m?.type?.key.options.length ?? 0) > 0;
 }
 
 /**
- * Credential status for a module: 'none' (no credential option at all),
- * 'configured' (every credential option has a value) or 'missing' (at
- * least one is blank). Modules/NewScan use this for the lock/unlock badge
- * instead of each re-deriving their own (previously inconsistent) check.
+ * Key status for a module, from the key options its type declares: 'none' (no key), 'configured' (every key option
+ * has a value) or 'missing' (at least one is blank). Modules and New Scan show it as the lock and unlock badges.
  */
-export function moduleCredentialStatus(opts: Record<string, unknown> | undefined): 'none' | 'configured' | 'missing' {
-  if (!opts) return 'none';
-  const credKeys = Object.keys(opts).filter(isCredentialOption);
-  if (credKeys.length === 0) return 'none';
-  const allSet = credKeys.every((k) => {
+export function moduleCredentialStatus(m: Pick<Module, 'type' | 'opts'> | undefined): 'none' | 'configured' | 'missing' {
+  const keys = m?.type?.key.options ?? [];
+  if (keys.length === 0) return 'none';
+  const opts = m?.opts ?? {};
+  return keys.every((k) => {
     const v = opts[k];
     return v !== '' && v !== null && v !== undefined;
-  });
-  return allSet ? 'configured' : 'missing';
+  }) ? 'configured' : 'missing';
 }
 
 // ── Global option grouping ──────────────────────────────────────

@@ -22,6 +22,8 @@ Modes (setting ``_scope_guard_mode``):
 
 from __future__ import annotations
 
+import functools
+
 import ipaddress
 import threading
 import urllib.parse
@@ -30,28 +32,18 @@ from typing import Callable, Iterable
 
 from spiderfoot.sflib.dns_override import is_private_address, is_private_network
 
-# Modules that connect to the host named in an event (web, TLS, ports, crawling, scanners). Reviewed 2026-11-16 from
-# the module code and the rc.39 IP-scan evidence. A module that contacts event hosts and is not listed here fails
-# test_scope_policy.py::test_every_invasive_module_is_active (the flag and this list must agree).
-ACTIVE_MODULES: frozenset[str] = frozenset({
-    # flagged "invasive": already gated before this policy
-    "sfp_junkfiles", "sfp_nmap", "sfp_nuclei", "sfp_portscan_tcp", "sfp_tool_arjun", "sfp_tool_dalfox",
-    "sfp_tool_ffuf", "sfp_tool_gobuster", "sfp_tool_katana", "sfp_tool_masscan", "sfp_tool_naabu",
-    "sfp_tool_nikto", "sfp_tool_sqlmap",
-    # contact event hosts but were never gated (found in the rc.39 IP scan: 193 and 80 third-party hosts)
-    "sfp_sslcert", "sfp_httpx", "sfp_filemeta", "sfp_tool_gowitness", "sfp_tool_nbtscan",
-    "sfp_tool_onesixtyone", "sfp_tool_snallygaster", "sfp_tool_sslscan", "sfp_tool_sslyze",
-    "sfp_tool_testsslsh", "sfp_tool_tlsx", "sfp_tool_wafw00f", "sfp_tool_whatweb", "sfp_spider",
-    "sfp_cloudfront", "sfp_subdomain_takeover", "sfp_dnszonexfer",
-    # requests each discovered file link to check that the server really serves it (added with the verification)
-    "sfp_intfiles",
-})
 
-# Send a person's identifiers to many sites. Bounded by their own options (person_targets_only and caps), not by
-# host scope; listed so the tests and the documentation can name them.
-IDENTITY_MODULES: frozenset[str] = frozenset({"sfp_accounts", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"})
+@functools.lru_cache(maxsize=1)   # the types do not change while the process runs
+def active_modules() -> frozenset[str]:
+    """Modules that connect to the hosts named in their events: those whose declared type contacts the target.
 
-# A scan about a person (or a wallet) gives no host any authorisation for active contact.
+    Every invasive module is one (the type refuses an invasive module that does not contact the target). The list was
+    kept by hand until plan step 4 (docs/modules/classification.md).
+    """
+    from spiderfoot.module_type import modules_where
+    return modules_where(lambda t: t.contacts_target)
+
+
 PERSON_TARGETS = frozenset({"HUMAN_NAME", "PHONE_NUMBER", "USERNAME", "EMAILADDR", "BITCOIN_ADDRESS"})
 
 # Event types whose data names a host, address or URL. Only these are judged at dispatch: other types carry text
@@ -339,7 +331,7 @@ class ScopePolicy:
         if host is None:
             return Decision(True, "no host")
         verdict = self.decide(host)
-        if module_name in ACTIVE_MODULES:
+        if module_name in active_modules():
             return verdict
         if verdict.allowed or not self.was_discovered(host):
             return Decision(True, "not an active module, or not a discovered host")

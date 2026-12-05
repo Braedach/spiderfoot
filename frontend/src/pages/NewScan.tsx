@@ -700,7 +700,7 @@ export default function NewScanPage() {
                     <h4 className="section-label mb-2 sticky top-0 bg-dark-800 py-1">{cat}</h4>
                     <div className="space-y-1">
                       {mods.map((m) => {
-                        const credStatus = moduleCredentialStatus(m.opts);
+                        const credStatus = moduleCredentialStatus(m);
                         const isUnreachable = reachableModules !== null && !reachableModules.has(m.name);
                         return (
                           <label
@@ -735,10 +735,10 @@ export default function NewScanPage() {
                                     <Unlock className="h-3 w-3" />
                                   </span>
                                 )}
-                                {(m.labels?.includes('slow') || m.flags?.includes('slow')) && (
+                                {m.type?.speed === 'slow' && (
                                   <span className="badge bg-yellow-900/30 text-yellow-400 text-[9px] px-1 py-0">Slow</span>
                                 )}
-                                {(m.labels?.includes('invasive') || m.flags?.includes('invasive')) && (
+                                {m.type?.invasive && (
                                   <span className="badge bg-red-900/30 text-red-400 text-[9px] px-1 py-0">Invasive</span>
                                 )}
                               </div>

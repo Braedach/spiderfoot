@@ -10,7 +10,8 @@ This is rather chaotic and not helpful
 Status (5 December 2026): **sections 1 and 2 describe the code on 4 December. Sections 3 to 5 are the agreed plan;
 section 6 records the owner's decisions.** Steps 2 and 3 are done: the type is defined in `spiderfoot/module_type.py`, the
 unused code and dead names are gone, and every module declares its type (approved by the owner on 5 December with all
-the recommendations of [classification-review.md](classification-review.md)). None of this goes into a 6.2.0 build.
+the recommendations of [classification-review.md](classification-review.md)). Step 4 is done: the code reads the types,
+not hand-kept lists. Steps 5 and 6 remain. None of this goes into a 6.2.0 build.
 
 ## Summary
 
@@ -47,8 +48,8 @@ Also: `targetType` (1 module) and `title` (1) are leftovers. Two modules (`sfp_d
 
 | # | What | Values | Where |
 |---|---|---|---|
-| 7 | Key status | needs a key, key exists, key missing | Modules page, from option names that look like credentials |
-| 8 | Kind | Passive, Active, Invasive, Storage | Documentation page: invasive flag, else Passive use case, else Active |
+| 7 | **From the type since step 4.** Key status | needs a key, key exists, key missing | Modules page, from option names that look like credentials |
+| 8 | **From the type since step 4.** Kind | Passive, Active, Invasive, Storage | Documentation page: invasive flag, else Passive use case, else Active |
 | 9 | Storage | the name starts with `sfp__stor` | Modules page count; scan activity |
 | 10 | Modern or legacy | which plugin base class the module's code uses (264 `SpiderFootAsyncPlugin`, 3 `SpiderFootModernPlugin`, 1 `SpiderFootPlugin`) | API field `modern`; shown nowhere |
 
@@ -56,12 +57,12 @@ Also: `targetType` (1 module) and `title` (1) are leftovers. Two modules (`sfp_d
 
 | # | List (file) | Size | Classifies | In use | Names that do not exist |
 |---|---|---|---|---|---|
-| 11 | Active modules (`scan/scope_policy.py`) | 31 | contacts the target; must include every invasive module (tested) | every scan | 0 |
-| 12 | Identity modules (`scan/scope_policy.py`) | 4 | send a person's identifiers to many sites | every scan | 0 |
+| 11 | **A query since step 4.** Active modules (`scan/scope_policy.py`) | 31 | contacts the target; must include every invasive module (tested) | every scan | 0 |
+| 12 | **Deleted in step 4** (nothing read it). Identity modules (`scan/scope_policy.py`) | 4 | send a person's identifiers to many sites | every scan | 0 |
 | 13 | Scan profiles (`scan/scan_profile.py`) | 18 profiles, 141 names | use cases + flags + categories, plus include and exclude lists (11 profiles list modules by name) | every scan | 0 |
 | 14 | AI scan planner catalogue (`ai/scan_config.py`) | 32 (29 after step 2 removed the 3 that do not exist) | its own categories, passive yes or no, target types, speed, three 0-100 "value" scores, needs a key | New Scan, AI recommendation | 3 |
-| 15 | Record modules (`agents/report_digest.py`) | 13 | results that are records about the person searched | AI report | 0 |
-| 16 | Hit scoring (`agents/hit_scoring.py`) | 5 + 1 + 3 | identifier checks, phone checks, record modules (confidence of a match) | AI report | 0 |
+| 15 | **A query since step 4.** Record modules (`agents/report_digest.py`) | 13 | results that are records about the person searched | AI report | 0 |
+| 16 | **Queries since step 4.** Hit scoring (`agents/hit_scoring.py`) | 5 + 1 + 3 | identifier checks, phone checks, record modules (confidence of a match) | AI report | 0 |
 | 17 | **Deleted in step 2.** "Problematic modules" (`helpers.py`) | 14 | modules patched for the tests each time `helpers` is imported, in production too | always | 1 |
 | 18 | Distributed scan groups (`scan/distributed.py`) | 34 | dns, web, osint, email, vuln, social | API route only; no page uses it | 10 |
 | 19 | Concurrency categories (`scan/concurrency.py`) | 23 | passive_dns, active_scan, osint, threat_intel, identity | loaded by the service registry | 5 |
@@ -223,7 +224,7 @@ and after). Nothing changes what a scan does until step 4.
 | 1 | This page. **Done.** | no |
 | 2 | **The type and its guard rails.** Define `ModuleType` and its enumerations, with the bridge that produces today's `meta` from it. Tests: the type rejects bad fields and values; every module name in `spiderfoot/` exists. Clean up: delete the unused code and lists (21, 22, 23) and the dead names (24); move the test patching (17) into the tests; stop reporting "modern or legacy" in the API. **Done (5 December).** | no |
 | 3 | **Every module declares its type** (section 4; the review table, [classification-review.md](classification-review.md), is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. **Done (5 December)**, with the approved differences below. | profiles only, as approved |
-| 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. | no |
+| 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. **Done (5 December)**: the scope guard, the AI report and the key status read the declared types (`module_type.declared_types()`, read from the module sources once per process); the Modules and Documentation pages show Kind, Reach, service and cost from the type. | only the scope guard now also covers the 7 modules added in the review (decisions D and I) |
 | 5 | **Rule 1**, no private data to outside services, next to the scope guard. | yes: fewer third-party lookups in scans that meet private data |
 | 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). | yes: module selection |
 

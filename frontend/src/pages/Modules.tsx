@@ -12,6 +12,7 @@ import {
 import ModuleOptionsEditor from '../components/ModuleOptionsEditor';
 import ApiKeyTransfer from '../components/ApiKeyTransfer';
 import { moduleHasCredential, moduleCredentialStatus } from '../lib/settingsMeta';
+import { KIND_TEXT, REACH_TEXT, moduleKind, moduleSource } from '../lib/moduleKind';
 
 type FilterKey = 'all' | 'needs_credential' | 'credential_missing' | 'key_exists';
 
@@ -35,7 +36,7 @@ export default function ModulesPage() {
   // that endpoint reliably returns an empty list live (confirmed 2026-10-25)
   // despite every module carrying real category data.
   const moduleCategory = (m: Module) =>
-    (Array.isArray(m.cats) && m.cats[0]) || (Array.isArray(m.group) ? m.group[0] : m.group) || m.category || 'Other';
+    m.type?.category || (Array.isArray(m.cats) && m.cats[0]) || m.category || 'Other';
   const categories = useMemo(
     () => [...new Set(modules.map(moduleCategory))],
     [modules],
@@ -54,9 +55,9 @@ export default function ModulesPage() {
           (Array.isArray(m.cats) ? m.cats.join(' ') : '').toLowerCase().includes(q),
       );
     }
-    if (filter === 'needs_credential') list = list.filter((m) => moduleHasCredential(m.opts));
-    if (filter === 'credential_missing') list = list.filter((m) => moduleCredentialStatus(m.opts) === 'missing');
-    if (filter === 'key_exists') list = list.filter((m) => moduleCredentialStatus(m.opts) === 'configured');
+    if (filter === 'needs_credential') list = list.filter((m) => moduleHasCredential(m));
+    if (filter === 'credential_missing') list = list.filter((m) => moduleCredentialStatus(m) === 'missing');
+    if (filter === 'key_exists') list = list.filter((m) => moduleCredentialStatus(m) === 'configured');
     return list;
   }, [modules, search, filter]);
 
@@ -72,11 +73,11 @@ export default function ModulesPage() {
   }, [filteredModules]);
 
   const needsCredentialCount = useMemo(
-    () => modules.filter((m) => moduleHasCredential(m.opts)).length,
+    () => modules.filter((m) => moduleHasCredential(m)).length,
     [modules],
   );
   const keyExistsCount = useMemo(
-    () => modules.filter((m) => moduleCredentialStatus(m.opts) === 'configured').length,
+    () => modules.filter((m) => moduleCredentialStatus(m) === 'configured').length,
     [modules],
   );
 
@@ -141,7 +142,7 @@ export default function ModulesPage() {
               </h3>
               <div className="space-y-1">
                 {mods.map((m) => {
-                  const credStatus = moduleCredentialStatus(m.opts);
+                  const credStatus = moduleCredentialStatus(m);
                   const isExpanded = expanded === m.name;
 
                   return (
@@ -164,10 +165,10 @@ export default function ModulesPage() {
                                 <span className="badge bg-green-900/30 text-green-400 text-[9px] px-1 py-0" data-testid="key-exists-badge">API Key Exists</span>
                               </>
                             )}
-                            {m.flags?.includes('slow') && (
+                            {m.type?.speed === 'slow' && (
                               <span className="badge bg-yellow-900/30 text-yellow-400 text-[9px] px-1 py-0">Slow</span>
                             )}
-                            {m.flags?.includes('invasive') && (
+                            {m.type?.invasive && (
                               <span className="badge bg-red-900/30 text-red-400 text-[9px] px-1 py-0">Invasive</span>
                             )}
                           </div>
@@ -191,8 +192,24 @@ export default function ModulesPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <p className="text-xs text-dark-500 mb-1">Category</p>
-                              <p className="text-sm text-dark-300">{Array.isArray(m.group) ? m.group.join(', ') : (m.group || m.category || 'N/A')}</p>
+                              <p className="text-sm text-dark-300">{moduleCategory(m)}</p>
                             </div>
+                            <div>
+                              <p className="text-xs text-dark-500 mb-1">Kind and reach</p>
+                              <p className="text-sm text-dark-300">
+                                {KIND_TEXT[moduleKind(m)].label}
+                                {m.type ? `, ${REACH_TEXT[m.type.reach].label.toLowerCase()}` : ''}
+                              </p>
+                            </div>
+                            {moduleSource(m).service && (
+                              <div>
+                                <p className="text-xs text-dark-500 mb-1">Service and cost</p>
+                                <p className="text-sm text-dark-300">
+                                  {moduleSource(m).service}: {moduleSource(m).cost}
+                                  {moduleSource(m).manySites ? ' (asks many sites)' : ''}
+                                </p>
+                              </div>
+                            )}
                             {m.provides && m.provides.length > 0 && (
                               <div>
                                 <p className="text-xs text-dark-500 mb-1">Produces</p>

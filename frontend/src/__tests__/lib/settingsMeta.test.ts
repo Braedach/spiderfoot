@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isCredentialOption, moduleHasCredential } from '../../lib/settingsMeta';
+import type { Module } from '../../lib/api';
+import { isCredentialOption, moduleCredentialStatus, moduleHasCredential } from '../../lib/settingsMeta';
 
 describe('credential options get a masked key box on the Modules page', () => {
   it.each(['api_key', 'dqs_key', 'apikey', 'token', 'client_secret', 'password'])('%s is a credential', (k) => {
@@ -8,10 +9,16 @@ describe('credential options get a masked key box on the Modules page', () => {
   it.each(['cacheperiod', 'checkaffiliates', 'netblocklookup', 'maxnetblock', 'include_facebook'])('%s is not', (k) => {
     expect(isCredentialOption(k)).toBe(false);
   });
-  it('a module with only a dqs_key (Spamhaus) or api_key (ThreatFox) counts as having a credential', () => {
-    expect(moduleHasCredential({ dqs_key: '', netblocklookup: true })).toBe(true);
-    expect(moduleHasCredential({ api_key: '', checkaffiliates: true })).toBe(true);
-    expect(moduleHasCredential({ checkaffiliates: true })).toBe(false);
+  it('whether a module has a key, and its status, come from the key options its type declares', () => {
+    const typed = (need: 'none' | 'optional' | 'required', options: string[]) =>
+      ({ type: { key: { need, options } } }) as unknown as Module;
+    expect(moduleHasCredential(typed('optional', ['dqs_key']))).toBe(true);
+    expect(moduleHasCredential(typed('none', []))).toBe(false);
+    expect(moduleHasCredential(undefined)).toBe(false);
+    const m = typed('required', ['api_key']);
+    expect(moduleCredentialStatus({ ...m, opts: { api_key: '', password_like: 'x' } })).toBe('missing');
+    expect(moduleCredentialStatus({ ...m, opts: { api_key: 'k' } })).toBe('configured');
+    expect(moduleCredentialStatus({ ...typed('none', []), opts: { remote_password: 'x' } })).toBe('none');
   });
 });
 

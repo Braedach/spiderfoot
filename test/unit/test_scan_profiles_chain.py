@@ -100,11 +100,15 @@ def test_optional_modules_run_only_when_their_key_is_saved(catalog):
     assert p.resolve_modules(all_modules, {"sfp_nonexistent"}) == base
 
 
-def test_credentials_detection_matches_the_modules_page():
-    cfg = {"a": {"opts": {"api_key": "x"}}, "b": {"opts": {"api_key": ""}}, "c": {"opts": {"timeout": 5}},
-           "d": {"opts": {"account_sid": "a", "auth_token": "t"}}, "e": {"opts": {"access_token": "t", "api_secret": ""}},
-           "f": {"opts": {"remote_password": "x"}}, "g": {"opts": {"api_key": None}}}
-    assert modules_with_credentials(cfg) == {"a", "d"}
+def test_credentials_are_the_key_options_the_type_declares():
+    cfg = {"sfp_shodan": {"opts": {"api_key": "x"}},                       # required key, saved
+           "sfp_virustotal": {"opts": {"api_key": ""}},                     # required key, blank
+           "sfp_dnsresolve": {"opts": {"api_key": "x"}},                    # no key declared: an option name is not one
+           "sfp_tool_gobuster": {"opts": {"remote_password": "x"}},         # SSH settings are not a key
+           "sfp_telegram": {"opts": {"api_id": "1", "api_hash": "h"}},      # every key option filled
+           "sfp_censys": {"opts": {"api_key": None}},
+           "sfp_nonexistent": {"opts": {"api_key": "x"}}}
+    assert modules_with_credentials(cfg) == {"sfp_shodan", "sfp_telegram"}
     assert modules_with_credentials(None) == set()
 
 

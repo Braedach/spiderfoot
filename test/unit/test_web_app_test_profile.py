@@ -7,7 +7,9 @@ from fastapi import HTTPException
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.api.routers.scan import ScanRequest, _authorisation_record, _profile_to_dict, _require_test_authorisation
 from spiderfoot.scan.scan_profile import ScanProfile, get_profile_manager
-from spiderfoot.scan.scope_policy import ACTIVE_MODULES
+from spiderfoot.scan.scope_policy import active_modules
+
+ACTIVE_MODULES = active_modules()
 
 
 @pytest.fixture(scope="module")

@@ -174,6 +174,7 @@ def test_spamhaus_with_a_working_key_checks_once_then_scans():
     assert m.errorState is False and len(asked) == 3  # the test entry once, then one lookup per address
 
 
-def test_the_key_option_rule_matches_the_scan_profiles():
-    assert key_check._is_key_option("api_key") and key_check._is_key_option("dqs_key")
-    assert not key_check._is_key_option("max_results")
+def test_the_key_options_are_the_ones_the_module_type_declares():
+    from spiderfoot.scan.scan_profile import key_options
+    assert key_options("sfp_spamhaus") == ("dqs_key",) and key_options("sfp_dnsdumpster") == ("api_key",)
+    assert key_options("sfp_dnsresolve") == () and key_options("sfp_nonexistent") == ()

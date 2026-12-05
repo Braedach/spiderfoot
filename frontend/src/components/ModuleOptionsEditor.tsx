@@ -47,7 +47,7 @@ export default function ModuleOptionsEditor({
     onSuccess: (r) => setKeyTest(r),
     onError: () => setKeyTest({ status: 'error', message: 'The test could not be run.' }),
   });
-  const hasKey = moduleHasCredential(module.opts as Record<string, unknown> | undefined);
+  const hasKey = moduleHasCredential(module);
 
   // Credentials first: it is what people come here for.
   const entries = Object.entries(module.opts ?? {}).sort(

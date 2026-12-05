@@ -181,7 +181,8 @@ def run_key_check(module_name: str, global_config: dict, overrides: dict | None 
     for k, v in (overrides or {}).items():
         if k in opts:
             opts[k] = v
-    key_opts = [k for k in opts if _is_key_option(k)]
+    from spiderfoot.scan.scan_profile import key_options
+    key_opts = [k for k in key_options(module_name) if k in opts]
     secrets = [str(opts[k]) for k in key_opts if opts.get(k)]
     if key_opts and not secrets:
         return {"status": NO_KEY, "message": "No API key is entered for this module."}
@@ -217,10 +218,3 @@ def run_key_check(module_name: str, global_config: dict, overrides: dict | None 
     finally:
         pool.shutdown(wait=False)
     return {"status": status, "message": _scrub(message, secrets)}
-
-
-
-def _is_key_option(name: str) -> bool:
-    """The same rule the scan profiles use to tell which options hold credentials."""
-    from spiderfoot.scan.scan_profile import _CREDENTIAL_OPT, _NOT_CREDENTIALS
-    return bool(_CREDENTIAL_OPT.search(str(name))) and name not in _NOT_CREDENTIALS

@@ -8,7 +8,7 @@ import pathlib
 import pytest
 
 from spiderfoot import SpiderFoot
-from spiderfoot import key_check
+from spiderfoot.scan.scan_profile import key_options
 from spiderfoot.key_check import KeyCheck, apilayer_judge, combine, etherscan_judge, error_field_judge, http_check
 
 KEY = "k3y-0123456789abcdef"
@@ -25,8 +25,7 @@ def _keyed_modules() -> list[str]:
         name = path.stem
         if name in NO_TEST_NEEDED:
             continue
-        cls = getattr(importlib.import_module("modules." + name), name, None)
-        if cls is not None and any(key_check._is_key_option(k) for k in (getattr(cls, "opts", None) or {})):
+        if key_options(name):                      # the key options its declared type names
             names.append(name)
     return names
 
@@ -39,7 +38,7 @@ def test_the_list_is_not_empty():
 
 
 def test_a_switch_named_like_a_password_is_not_a_key():
-    assert not key_check._is_key_option("passwordpages") and "sfp_archiveorg" not in KEYED
+    assert "sfp_archiveorg" not in KEYED
 
 
 @pytest.mark.parametrize("name", KEYED)
@@ -52,7 +51,8 @@ def _module(name):
     cls = getattr(importlib.import_module("modules." + name), name)
     m = cls()
     m.__name__ = name
-    opts = {k: (KEY if key_check._is_key_option(k) else NOT_KEYS_BUT_NEEDED.get(k, v)) for k, v in cls.opts.items()}
+    keys = key_options(name)
+    opts = {k: (KEY if k in keys else NOT_KEYS_BUT_NEEDED.get(k, v)) for k, v in cls.opts.items()}
     opts.update({"_useragent": "SpiderFoot", "_fetchtimeout": 5})
     m.setup(SpiderFoot({"_useragent": "SpiderFoot"}), opts)
     return m

@@ -1,35 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import type { Module } from '../../lib/api';
-import { moduleKind, moduleNeedsKey, moduleSource, moduleTraits } from '../../lib/moduleKind';
+import type { Module, ModuleTypeInfo } from '../../lib/api';
+import { moduleKind, moduleNeedsKey, moduleReach, moduleSource, moduleTraits } from '../../lib/moduleKind';
 
-const mod = (m: Partial<Module>): Module => ({ name: 'sfp_x', ...m });
+const TYPE: ModuleTypeInfo = {
+  kind: 'Passive', category: 'Search Engines', contacts: ['third_party'], reach: 'public', invasive: false,
+  key: { need: 'none', options: [] }, speed: 'normal', network: 'direct', reliability: 'normal', results: 'general',
+  service: { name: 'Example', website: 'https://search.example.com/', reach_out: 'one', cost: 'free_with_key' }, tool: null,
+};
+const mod = (t: Partial<ModuleTypeInfo> | null, m: Partial<Module> = {}): Module =>
+  ({ name: 'sfp_x', type: t === null ? null : { ...TYPE, ...t }, ...m });
 
 describe('moduleKind', () => {
-  it('passive when the module declares the Passive use case', () => {
-    expect(moduleKind(mod({ group: ['Footprint', 'Investigate', 'Passive'], labels: ['apikey'] }))).toBe('passive');
+  it('is the kind the type declares', () => {
+    expect(moduleKind(mod({}))).toBe('passive');
+    expect(moduleKind(mod({ kind: 'Active' }))).toBe('active');
+    expect(moduleKind(mod({ kind: 'Invasive' }))).toBe('invasive');
+    expect(moduleKind(mod({ kind: 'Storage' }))).toBe('storage');
   });
-  it('active when it is not passive and not invasive', () => {
-    expect(moduleKind(mod({ group: ['Footprint', 'Investigate'], labels: ['tool'] }))).toBe('active');
-  });
-  it('invasive wins over everything else', () => {
-    expect(moduleKind(mod({ group: ['Passive'], labels: ['slow', 'invasive'] }))).toBe('invasive');
-  });
-  it('storage modules are storage', () => {
-    expect(moduleKind(mod({ name: 'sfp__stor_db', group: ['Passive'] }))).toBe('storage');
+  it('without a type, assumes the module may touch the target', () => {
+    expect(moduleKind(mod(null, { group: ['Passive'] }))).toBe('active');
   });
 });
 
-describe('moduleTraits and moduleSource', () => {
-  it('lists the flags worth showing, in order, and not invasive', () => {
-    const m = mod({ labels: ['slow', 'invasive', 'tool', 'apikey'] });
+describe('moduleTraits, moduleSource and moduleReach', () => {
+  it('lists the traits worth showing, in order', () => {
+    const m = mod({ key: { need: 'required', options: ['api_key'] }, tool: 'nmap', speed: 'slow', invasive: true });
     expect(moduleTraits(m).map((t) => t.key)).toEqual(['apikey', 'tool', 'slow']);
     expect(moduleNeedsKey(m)).toBe(true);
+    expect(moduleNeedsKey(mod({ key: { need: 'optional', options: ['api_key'] } }))).toBe(false);
+    expect(moduleTraits(mod({ key: { need: 'optional', options: ['api_key'] } })).map((t) => t.key)).toEqual(['optionalkey']);
   });
-  it('reads the tool name and only an http(s) website from the metadata', () => {
-    expect(moduleSource(mod({ meta: { toolDetails: { name: 'Nmap' }, dataSource: { website: 'https://nmap.org/' } } }))).toEqual({
-      tool: 'Nmap',
-      website: 'https://nmap.org/',
+  it('reads the tool, the service, its cost and only an http(s) website', () => {
+    expect(moduleSource(mod({ tool: 'Nmap' }))).toEqual({
+      tool: 'Nmap', website: 'https://search.example.com/', service: 'Example', cost: 'Free with a key', manySites: false,
     });
-    expect(moduleSource(mod({ meta: { dataSource: { website: 'javascript:alert(1)' } } })).website).toBeUndefined();
+    expect(moduleSource(mod({ service: { ...TYPE.service!, website: 'javascript:alert(1)' } })).website).toBeUndefined();
+    expect(moduleReach(mod({ reach: 'internal' }))).toBe('internal');
   });
 });

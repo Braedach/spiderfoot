@@ -44,7 +44,7 @@ def test_a_range_does_not_match_a_name_target():
 
 
 def test_the_scope_policy_lets_nmap_have_the_internal_range(target):
-    assert "sfp_nmap" in scope_policy.ACTIVE_MODULES
+    assert "sfp_nmap" in scope_policy.active_modules()
     policy = scope_policy.ScopePolicy(target, "enforce")
     assert policy.decide_event("NETBLOCK_OWNER", NET).allowed
     assert policy.decide_event("IP_ADDRESS", "10.20.30.7").allowed           # the live hosts nmap reports

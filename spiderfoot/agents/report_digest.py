@@ -28,6 +28,8 @@ Pure functions over event rows: no database, no network, no model.
 
 from __future__ import annotations
 
+import functools
+
 import ipaddress
 import json
 import re
@@ -69,9 +71,15 @@ CONTEXT_ONLY_TYPES = frozenset({
     "AFFILIATE_IPV6_ADDRESS", "AFFILIATE_DOMAIN_NAME", "AFFILIATE_DOMAIN_WHOIS", "CO_HOSTED_SITE_DOMAIN_WHOIS",
     "LINKED_URL_EXTERNAL", "INTERNET_NAME_UNRESOLVED",
 })
-# Structured records from modules that describe the target itself (a phone number's details, a person's accounts)
-RECORD_MODULES = frozenset({"sfp_phone", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint", "sfp_hudsonrock", "sfp_gravatar",
-                            "sfp_venmo", "sfp_github", "sfp_keybase", "sfp_emailformat", "sfp_debounce"})
+
+
+@functools.lru_cache(maxsize=1)   # the types do not change while the process runs
+def record_modules() -> frozenset[str]:
+    """Modules whose results are records about the person or thing searched (declared ``results`` is not general)."""
+    from spiderfoot.module_type import Results, modules_where
+    return modules_where(lambda t: t.results is not Results.GENERAL)
+
+
 # Event types that name a host; walking up an event's source chain stops at the first one (the host the finding was found on)
 HOSTLIKE = frozenset({
     "IP_ADDRESS", "IPV6_ADDRESS", "INTERNET_NAME", "DOMAIN_NAME", "AFFILIATE_INTERNET_NAME", "AFFILIATE_IPADDR",
@@ -330,13 +338,14 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
             cur, steps = by_hash.get(cur[_SRC]), steps + 1
         return True
 
+    records_from = record_modules()
     for r in rows:
         etype, data, module = str(r[_TYPE]), str(r[_DATA]), str(r[_MODULE])
         if etype == "RAW_RIR_DATA":
             if not subject_in_scope(r):                      # a record about another host or party is context
                 context[etype] += 1
                 disposition["related context"] += 1
-            elif module in RECORD_MODULES and len(records) < MAX_RECORDS:
+            elif module in records_from and len(records) < MAX_RECORDS:
                 records.append({"module": module, "data": " ".join(data.split())[:MAX_RECORD_CHARS]})
                 disposition["record shown"] += 1
             else:

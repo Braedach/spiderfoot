@@ -136,7 +136,8 @@ def test_missing_binary_switches_the_module_off():
 
 
 def test_it_is_an_active_invasive_module_and_registered_everywhere_that_matters():
-    from spiderfoot.scan.scope_policy import ACTIVE_MODULES
+    from spiderfoot.scan.scope_policy import active_modules
+    ACTIVE_MODULES = active_modules()
     from spiderfoot.scan.scan_profile import get_profile_manager
     from spiderfoot.agents.report_digest import APPLICATION_TEST_MODULES
     assert "invasive" in sfp_tool_sqlmap.meta["flags"]

@@ -290,7 +290,7 @@ class TestProfileManager(unittest.TestCase):
 
     def test_api_powered_requires_apikey(self):
         p = self.pm.get("api-powered")
-        modules = p.resolve_modules(MOCK_MODULES)
+        modules = p.resolve_modules(MOCK_MODULES, {"sfp_shodan"})   # a keyed module joins once its key is saved
         self.assertIn("sfp_shodan", modules)
         self.assertIn("sfp_twitter", modules)
         self.assertNotIn("sfp_dns", modules)  # No apikey flag

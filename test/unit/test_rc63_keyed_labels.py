@@ -1,5 +1,5 @@
 """A module that stops with an error when its key is empty needs that key, so it must not say a key is optional
-(FREE_NOAUTH_*): the profile filter trusts that label, and rc.62's domain scan ran sfp_criminalip, sfp_fofa and
+(its declared key must be required): the profile filter trusts that, and rc.62's domain scan ran sfp_criminalip, sfp_fofa and
 sfp_abstractapi without keys and logged an error from each."""
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ def test_no_module_that_stops_without_its_key_says_the_key_is_optional(catalog):
     for path in sorted(Path("modules").glob("sfp_*.py")):
         if not _STOPS_WITHOUT_KEY.search(path.read_text()):
             continue
-        meta = (catalog.get(path.stem) or {}).get("meta") or {}
-        if str((meta.get("dataSource") or {}).get("model") or "").startswith("FREE_NOAUTH"):
+        key = ((catalog.get(path.stem) or {}).get("type") or {}).get("key") or {}
+        if key.get("need") != "required":
             wrong.append(path.stem)
     assert not wrong, f"these stop without a key but are labelled key-optional: {wrong}"
 
