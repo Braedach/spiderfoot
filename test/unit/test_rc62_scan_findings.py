@@ -10,7 +10,9 @@ from spiderfoot.scan.scan_profile import ScanProfile
 
 def _mod(flags, model, opts, cats=("Social Media",), key=("none", ())):
     return {"meta": {"flags": list(flags), "categories": list(cats), "useCases": [], "dataSource": {"model": model}},
-            "opts": dict(opts), "type": {"key": {"need": key[0], "options": list(key[1])}}}
+            "opts": dict(opts),
+            "type": {"key": {"need": key[0], "options": list(key[1])}, "category": cats[0],
+                     "traits": ["passive"] + (["keyed"] if key[0] == "required" else [])}}
 
 
 ALL = {
