@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.2): leftover API clients
+
+- **Removed the interface's clients for distributed scans and the module marketplace.** Both features were removed in
+  rc.1 and nothing in the interface called them. No visible change.
+
 ## Unreleased (v6.2.0-bd.1-rc.2): name badge
 
 - **New Scan labels a quoted name as a name.** `"Pat Example"` showed "Username" under the target box, although the
