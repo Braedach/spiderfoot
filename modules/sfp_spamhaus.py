@@ -21,18 +21,33 @@ from netaddr import IPNetwork
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, LIMITED, OK, REFUSED, UNREACHABLE
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_spamhaus(SpiderFootAsyncPlugin):
 
     """Check if a netblock or IP address is in the Spamhaus Zen database."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.OPTIONAL, ('dqs_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Spamhaus Zen', 'https://www.spamhaus.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Spamhaus Zen",
         'summary': "Check if a netblock or IP address is in the Spamhaus Zen database.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.spamhaus.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

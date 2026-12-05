@@ -144,6 +144,10 @@ def test_the_bridge_refuses_anything_but_a_module_type():
 MODULES_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "modules")
 
 
+# Test fixtures that live in modules/ but are not scan modules
+NOT_TYPED = {"sfp_example"}
+
+
 def _declares_module_type(path: str) -> bool:
     tree = ast.parse(open(path, encoding="utf-8").read())
     return any(isinstance(n, (ast.Assign, ast.AnnAssign)) and any(
@@ -152,13 +156,14 @@ def _declares_module_type(path: str) -> bool:
 
 
 def test_every_module_that_declares_a_type_declares_a_valid_one():
-    """Until every module declares its type (plan step 3) this checks those that do; then it checks all of them."""
+    """Every module declares a valid type (plan step 3)."""
     import importlib.util
 
     for path in sorted(glob.glob(os.path.join(MODULES_DIR, "sfp_*.py"))):
-        if not _declares_module_type(path):
-            continue
         name = os.path.basename(path)[:-3]
+        if name in NOT_TYPED:
+            continue
+        assert _declares_module_type(path), f"{name} declares no module_type (docs/modules/classification.md, section 7)"
         spec = importlib.util.spec_from_file_location(name, path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)                 # a bad declaration raises here

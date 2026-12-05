@@ -21,18 +21,32 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_ripe(SpiderFootAsyncPlugin):
 
     """Queries the RIPE registry (includes ARIN data) to identify netblocks and other info."""
 
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('RIPE', 'https://www.ripe.net/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "RIPE",
         'summary': "Queries the RIPE registry (includes ARIN data) to identify netblocks and other info.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.ripe.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

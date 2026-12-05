@@ -20,16 +20,31 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_cisco_umbrella(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to query Cisco Umbrella Investigate API for domain information."""
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Cisco Umbrella Investigate', 'https://umbrella.cisco.com/products/investigate', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         "name": "Cisco Umbrella Investigate",
         "summary": "Query Cisco Umbrella Investigate API for domain information.",
-        "flags": ["apikey"],
-        "useCases": ["Passive", "Investigate"],
-        "categories": ["Search Engines"],
+        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://umbrella.cisco.com/products/investigate",
             "model": "FREE_AUTH_LIMITED",

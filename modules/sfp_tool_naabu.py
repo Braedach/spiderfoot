@@ -18,17 +18,29 @@ import time
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_naabu(SpiderFootAsyncPlugin):
     """Fast port scanning via Naabu."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='naabu',
+    )
+
     meta = {
         "name": "Tool - Naabu",
         "summary": "High-speed port scanner for discovering open TCP ports.",
-        "flags": ["tool", "invasive"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "naabu",
             "installUrl": "https://github.com/projectdiscovery/naabu",

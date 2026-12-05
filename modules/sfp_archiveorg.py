@@ -20,6 +20,9 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_archiveorg(SpiderFootAsyncPlugin):
@@ -28,12 +31,23 @@ class sfp_archiveorg(SpiderFootAsyncPlugin):
     Emits events for historic versions found, based on input event types and configuration.
     """
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Archive.org', 'https://archive.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Archive.org",
         'summary': "Identifies historic versions of interesting files/pages from the Wayback Machine.",
-        'flags': ["slow"],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://archive.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

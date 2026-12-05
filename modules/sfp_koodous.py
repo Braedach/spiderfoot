@@ -22,18 +22,33 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_koodous(SpiderFootAsyncPlugin):
 
     """Search Koodous for mobile apps."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Koodous', 'https://koodous.com/apks/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Koodous",
         'summary': "Search Koodous for mobile apps.",
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Footprint", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'model': "FREE_AUTH_LIMITED",
             "apiKeyInstructions": [

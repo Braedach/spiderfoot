@@ -19,16 +19,27 @@ import ipaddress
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_dnsneighbor(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for gathering IP addresses from sub-domains and hostnames identified, and optionally affiliates."""
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "DNS Look-aside",
         'summary': "Attempt to reverse-resolve the IP addresses next to your target to see if they are related.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["DNS"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

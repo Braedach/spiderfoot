@@ -19,18 +19,33 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_hunter(SpiderFootAsyncPlugin):
 
     """Check for e-mail addresses and names on hunter.io."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Hunter.io', 'https://hunter.io/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Hunter.io",
         'summary': "Check for e-mail addresses and names on hunter.io.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://hunter.io/",
             'model': "FREE_AUTH_LIMITED",

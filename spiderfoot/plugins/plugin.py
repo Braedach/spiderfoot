@@ -191,6 +191,10 @@ class SpiderFootPlugin:
             cls._original_opts = dict(cls.__dict__['opts'])
         if 'optdescs' in cls.__dict__:
             cls._original_optdescs = dict(cls.__dict__['optdescs'])
+        if 'module_type' in cls.__dict__:
+            # The classification fields of meta come from the module's declared type (docs/modules/classification.md)
+            from spiderfoot.module_type import apply_to_meta
+            cls.meta = apply_to_meta(cls.__dict__['module_type'], cls.__dict__.get('meta'))
 
     def finished(self) -> None:
         """Called when the module should finish processing."""

@@ -15,17 +15,29 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_sslyze(SpiderFootAsyncPlugin):
     """Deep SSL/TLS analysis via SSLyze."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='sslyze',
+    )
+
     meta = {
         "name": "Tool - SSLyze",
         "summary": "Comprehensive SSL/TLS configuration and vulnerability analysis.",
-        "flags": ["tool", "slow"],
         "useCases": ["Investigate"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "sslyze",
             "installUrl": "https://github.com/nabla-c0d3/sslyze",

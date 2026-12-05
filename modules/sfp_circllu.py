@@ -22,16 +22,31 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_circllu(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to obtain information from CIRCL.LU's Passive DNS and Passive SSL databases."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key_login', 'api_key_password',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('CIRCL.LU', 'https://www.circl.lu/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {    
         'name': "CIRCL.LU",
         'summary': "Obtain information from CIRCL.LU's Passive DNS and Passive SSL databases.",
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.circl.lu/",
             'model': "FREE_AUTH_UNLIMITED",

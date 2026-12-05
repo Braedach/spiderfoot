@@ -17,18 +17,32 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_myspace(SpiderFootAsyncPlugin):
 
     """Gather username and location from MySpace.com profiles."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.IDENTIFIER_CHECK,
+        service=Service('MySpace', 'https://myspace.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "MySpace",
         'summary': "Gather username and location from MySpace.com profiles.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Social Media"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://myspace.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

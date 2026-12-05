@@ -20,17 +20,32 @@ from bs4 import BeautifulSoup
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_reversewhois(SpiderFootAsyncPlugin):
 
     """Reverse Whois lookups using reversewhois.io."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('ReverseWhois', 'https://www.reversewhois.io/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         "name": "ReverseWhois",
         "summary": "Reverse Whois lookups using reversewhois.io.",
-        "useCases": ["Investigate", "Passive"],
-        "categories": ["Search Engines"],
+        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://www.reversewhois.io/",
             "model": "FREE_NOAUTH_UNLIMITED",

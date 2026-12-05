@@ -6,19 +6,33 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import requests
 import time
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 class sfp_4chan(SpiderFootAsyncPlugin):
     """
     SpiderFoot plugin to monitor 4chan boards for new posts and emit events.
     """
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('4chan Monitor', 'https://www.4chan.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "4chan Monitor",
         'summary': "Monitors 4chan boards for new posts and emits events.",
-        'flags': [],
-        'useCases': ["Passive", "Investigate"],
-        'group': ["Passive", "Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
+        'useCases': ['Investigate'],
         'dataSource': {
             'name': '4chan',
             'summary': '4chan JSON API for board monitoring',

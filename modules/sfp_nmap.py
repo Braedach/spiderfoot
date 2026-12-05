@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 # NSE scripts that only read what a service volunteers or answers to a harmless probe: no login attempts, no exploits,
@@ -66,12 +67,23 @@ def safe_script_arg(spec: str, service_checks: bool = False) -> str:
 class sfp_nmap(SpiderFootAsyncPlugin):
     """Nmap — network exploration and port scanning."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='Nmap',
+    )
+
     meta = {
         'name': "Nmap Port Scanner",
         'summary': "Run Nmap scans against discovered hosts to identify open ports, running services, and OS fingerprints.",
-        'flags': ["slow", "invasive"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "Nmap",
             'description': "Network exploration tool and security/port scanner.",

@@ -7,16 +7,31 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import json
 import requests
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 class sfp_discord(SpiderFootAsyncPlugin):
     """Discord Channel Monitor"""
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('bot_token',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Discord Channel Monitor', 'https://discord.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Discord Channel Monitor",
         'summary': "Monitors specified Discord channels for new messages and emits events.",
-        'flags': ['apikey'],
-        'useCases': ["Passive", "Investigate"],
-        'group': ["Passive", "Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
+        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Discord',
             'summary': 'Discord API for channel monitoring',

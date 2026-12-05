@@ -17,18 +17,32 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_h1nobbdde(SpiderFootAsyncPlugin):
 
     """Check external vulnerability scanning/reporting service h1.nobbd.de to see if the target is listed."""
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('HackerOne (Unofficial)', 'http://www.nobbd.de/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "HackerOne (Unofficial)",
         'summary': "Check external vulnerability scanning/reporting service h1.nobbd.de to see if the target is listed.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "http://www.nobbd.de/",
             'model': "FREE_NOAUTH_UNLIMITED",

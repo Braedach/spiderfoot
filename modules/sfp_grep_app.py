@@ -22,18 +22,32 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_grep_app(SpiderFootAsyncPlugin):
 
     """Search grep.app API for links and emails related to the specified domain."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('grep.app', 'https://grep.app/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "grep.app",
         'summary': "Search grep.app API for links and emails related to the specified domain.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://grep.app/",
             'model': "FREE_NOAUTH_UNLIMITED",

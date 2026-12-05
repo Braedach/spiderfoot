@@ -20,18 +20,32 @@ import dns.resolver
 from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_opennic(SpiderFootAsyncPlugin):
 
     """Resolves host names in the OpenNIC alternative DNS system."""
 
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('OpenNIC DNS', 'https://www.opennic.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "OpenNIC DNS",
         'summary': "Resolves host names in the OpenNIC alternative DNS system.",
-        'flags': [],
-        'useCases': ["Investigate", "Footprint", "Passive"],
-        'categories': ["DNS"],
+        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://www.opennic.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

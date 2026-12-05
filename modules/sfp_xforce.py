@@ -25,18 +25,33 @@ from netaddr import IPNetwork
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_xforce(SpiderFootAsyncPlugin):
 
     """Obtain IP reputation and passive DNS information from IBM X-Force Exchange."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('xforce_api_key', 'xforce_api_key_password',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('XForce Exchange', 'https://exchange.xforce.ibmcloud.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "XForce Exchange",
         'summary': "Obtain IP reputation and passive DNS information from IBM X-Force Exchange.",
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://exchange.xforce.ibmcloud.com/",
             'model': "FREE_AUTH_LIMITED",

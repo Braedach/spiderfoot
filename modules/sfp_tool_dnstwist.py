@@ -23,18 +23,30 @@ from subprocess import PIPE, Popen, TimeoutExpired
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
 
     """Identify bit-squatting, typo and other similar domains to the target using a local DNSTwist installation."""
 
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='DNSTwist',
+    )
+
     meta = {
         'name': "Tool - DNSTwist",
         'summary': "Identify bit-squatting, typo and other similar domains to the target using a local DNSTwist installation.",
-        'flags': ["tool"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["DNS"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "DNSTwist",
             'description': "See what sort of trouble users can get in trying to type your domain name. "

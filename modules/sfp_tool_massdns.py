@@ -15,6 +15,7 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_massdns(SpiderFootAsyncPlugin):
@@ -22,12 +23,23 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
 
     SF_DNS_CONCURRENT = 100  # lookups in flight when massdns asks the stack's sf-dns
 
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='massdns',
+    )
+
     meta = {
         "name": "Tool - massdns",
         "summary": "High-performance bulk DNS resolution using massdns.",
-        "flags": ["tool", "slow"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["DNS"],
         "toolDetails": {
             "binaryName": "massdns",
             "installUrl": "https://github.com/blechschmidt/massdns",

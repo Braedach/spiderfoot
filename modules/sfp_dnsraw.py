@@ -22,16 +22,27 @@ import dns.rdatatype
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.sflib.dns_override import scan_resolver
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_dnsraw(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for collecting raw DNS records such as MX, TXT and others."""
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "DNS Raw Records",
         'summary': "Retrieves raw DNS records such as MX, TXT and others.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["DNS"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

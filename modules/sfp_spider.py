@@ -22,6 +22,7 @@ import time
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 _URL_PARTS = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)(.*)$", re.S)
@@ -55,12 +56,22 @@ class sfp_spider(SpiderFootAsyncPlugin):
 
     """Spidering of web-pages to extract content for searching."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Web Spider",
         'summary': "Spidering of web-pages to extract content for searching.",
-        'flags': ["slow"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

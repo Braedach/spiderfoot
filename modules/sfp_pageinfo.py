@@ -20,6 +20,7 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 # Indentify pages that use Javascript libs, handle passwords, have forms,
 # permit file uploads and more to come.
@@ -37,12 +38,22 @@ class sfp_pageinfo(SpiderFootAsyncPlugin):
 
     """Obtain information about web pages (do they take passwords, do they contain forms, etc.)"""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Page Information",
         'summary': "Obtain information about web pages (do they take passwords, do they contain forms, etc.)",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Content Analysis"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

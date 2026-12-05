@@ -20,18 +20,32 @@ import dns.resolver
 from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_yandexdns(SpiderFootAsyncPlugin):
 
     """Check if a host would be blocked by Yandex DNS."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Yandex DNS', 'https://yandex.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Yandex DNS",
         'summary': "Check if a host would be blocked by Yandex DNS.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://yandex.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

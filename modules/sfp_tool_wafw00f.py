@@ -22,17 +22,29 @@ from subprocess import PIPE, Popen, TimeoutExpired
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_wafw00f(SpiderFootAsyncPlugin):
     """Identify what web application firewall (WAF) is in use on the specified website."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='WAFW00F',
+    )
+
     meta = {
         'name': "Tool - WAFW00F",
         'summary': "Identify what web application firewall (WAF) is in use on the specified website.",
-        'flags': ["tool"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "WAFW00F",
             'description': "WAFW00F allows one to identify and fingerprint Web Application Firewall (WAF) products protecting a website.",

@@ -19,18 +19,32 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_urlscan(SpiderFootAsyncPlugin):
 
     """Search URLScan.io cache for domain information."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('URLScan.io', 'https://urlscan.io/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "URLScan.io",
         'summary': "Search URLScan.io cache for domain information.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://urlscan.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

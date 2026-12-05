@@ -21,18 +21,33 @@ import urllib
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, refused, limited
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_googlemaps(SpiderFootAsyncPlugin):
 
     """Identifies potential physical addresses and latitude/longitude coordinates."""
 
+    module_type = ModuleType(
+        category=Category.REAL_WORLD,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Google Maps', 'https://cloud.google.com/maps-platform/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Google Maps",
         'summary': "Identifies potential physical addresses and latitude/longitude coordinates.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Real World"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://cloud.google.com/maps-platform/",
             'model': "FREE_AUTH_LIMITED",

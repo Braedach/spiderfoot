@@ -19,18 +19,32 @@ import re
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_skymem(SpiderFootAsyncPlugin):
 
     """Look up e-mail addresses on Skymem."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Skymem', 'http://www.skymem.info/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Skymem",
         'summary': "Look up e-mail addresses on Skymem.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "http://www.skymem.info/",
             'model': "FREE_NOAUTH_UNLIMITED",

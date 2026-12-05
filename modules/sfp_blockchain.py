@@ -19,16 +19,30 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_blockchain(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to query blockchain.info to find the balance of identified bitcoin wallet addresses."""
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Blockchain', 'https://www.blockchain.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Blockchain",
         'summary': "Queries blockchain.info to find the balance of identified bitcoin wallet addresses.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.blockchain.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

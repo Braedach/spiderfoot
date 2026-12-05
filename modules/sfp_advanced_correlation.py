@@ -35,6 +35,7 @@ import logging
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class AdvancedCorrelationEngine:
@@ -185,12 +186,22 @@ class AdvancedCorrelationEngine:
 class sfp_advanced_correlation(SpiderFootAsyncPlugin):
     """Advanced correlation and entity resolution module."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Advanced Correlation Engine",
         'summary': "Performs advanced correlation analysis across all collected data to identify relationships and patterns.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Content Analysis"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "N/A",
             'model': "FREE_NOAUTH_UNLIMITED",

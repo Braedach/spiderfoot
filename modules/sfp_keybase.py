@@ -22,18 +22,32 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_keybase(SpiderFootAsyncPlugin):
 
     """Obtain additional information about domain names and identified usernames."""
 
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.IDENTIFIER_CHECK,
+        service=Service('Keybase', 'https://keybase.io/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Keybase",
         'summary': "Obtain additional information about domain names and identified usernames.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://keybase.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

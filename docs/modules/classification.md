@@ -8,10 +8,9 @@ separate classifications that overlap and drift apart. This page lists every one
 This is rather chaotic and not helpful
 
 Status (5 December 2026): **sections 1 and 2 describe the code on 4 December. Sections 3 to 5 are the agreed plan;
-section 6 records the owner's decisions.** Step 2 is done: the type is defined in `spiderfoot/module_type.py`, and the
-unused code and dead names are gone. Step 3 is in review: the proposed type for every module is in
-[classification-review.md](classification-review.md), awaiting the owner's approval. None of this goes into a 6.2.0
-build.
+section 6 records the owner's decisions.** Steps 2 and 3 are done: the type is defined in `spiderfoot/module_type.py`, the
+unused code and dead names are gone, and every module declares its type (approved by the owner on 5 December with all
+the recommendations of [classification-review.md](classification-review.md)). None of this goes into a 6.2.0 build.
 
 ## Summary
 
@@ -132,7 +131,7 @@ and fails the tests. Nothing else in the code classifies modules.
 | Field | Question | Values | Replaces |
 |---|---|---|---|
 | `category` | What kind of information? | exactly one of the 11 categories, plus Storage | `categories` (1); the other category vocabularies (14, 18, 19, 21) |
-| `contacts` | Whom does it send data to? | one or more of: `none` (only analyses what the scan found), `target` (connects to the target: its DNS servers, web pages, ports), `third_party` (asks an outside service or site). Proposed in the step 3 review: `dns` (asks the scan's DNS server) | the Passive use case (2); the active modules list (11); the planner's `passive` (14) |
+| `contacts` | Whom does it send data to? | one or more of: `none` (only analyses what the scan found), `target` (connects to the target: its DNS servers, web pages, ports), `third_party` (asks an outside service or site), `dns` (asks the scan's DNS server; added in step 3, decision A of the review) | the Passive use case (2); the active modules list (11); the planner's `passive` (14) |
 | `reach` | Which targets is it useful for? | `public`, `internal`, `any` | new |
 | `invasive` | Does it probe like an attacker? | yes or no | the `invasive` flag |
 | `key` | Does it need an API key, and where is it? | `none`; `optional` or `required`, with the names of the option(s) that hold it | the `apikey` flag; key status guessed from option names (7); the planner's `api_key` |
@@ -205,10 +204,26 @@ and after). Nothing changes what a scan does until step 4.
 |---|---|---|
 | 1 | This page. **Done.** | no |
 | 2 | **The type and its guard rails.** Define `ModuleType` and its enumerations, with the bridge that produces today's `meta` from it. Tests: the type rejects bad fields and values; every module name in `spiderfoot/` exists. Clean up: delete the unused code and lists (21, 22, 23) and the dead names (24); move the test patching (17) into the tests; stop reporting "modern or legacy" in the API. **Done (5 December).** | no |
-| 3 | **Every module declares its type** (section 4; the review table, [classification-review.md](classification-review.md), is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. | no |
+| 3 | **Every module declares its type** (section 4; the review table, [classification-review.md](classification-review.md), is approved by the owner before it is applied). Its `meta` is then produced from the type. Proof: every profile resolves to exactly the same modules as before, and the active, identity and report lists equal their queries. **Done (5 December)**, with the approved differences below. | profiles only, as approved |
 | 4 | **Readers move to the type** and the hand-kept lists (11, 12, 15, 16) are deleted; key status and Kind come from the type; the Documentation page shows Reach. | no |
 | 5 | **Rule 1**, no private data to outside services, next to the scope guard. | yes: fewer third-party lookups in scans that meet private data |
 | 6 | **Rules 2 and 3**: New Scan and the profiles select by field; the planner catalogue (14) is built from the type; then the `meta` bridge, `useCases` and `flags` are removed, and lists 18 to 20 are settled (section 6). | yes: module selection |
+
+**Step 3's approved differences.** The active, identity and report lists equal their queries except for the
+approved additions (decisions D and G), which take effect when step 4 moves the readers to the type. Profiles change
+only as follows:
+
+- Passive Only gains the modules that ask only outside services or the DNS server (decision I):
+  `sfp_advanced_correlation`, `sfp_ahmia`, `sfp_blockchain_analytics` (once its key is saved), `sfp_hackertarget`,
+  `sfp_onionsearch`, `sfp_searxng`, `sfp_similar`, `sfp_tldsearch`, `sfp_torch`. Quick Reconnaissance gains three of them:
+  `sfp_advanced_correlation`, `sfp_hackertarget`, `sfp_similar`. The identity and other tools named in
+  decision I stay out of these profiles because they run a program.
+- A module whose key is optional is no longer flagged as needing one (decision F), so `sfp_botscout`,
+  `sfp_stackoverflow` and `sfp_tiktok_osint` join Quick Reconnaissance and `sfp_botscout`, `sfp_cve_by_version` and
+  `sfp_tiktok_osint` leave API-Powered Scan.
+- `sfp_nmap` and `sfp_nuclei` were missing the `tool` flag; the type sets it, so External Tools Only gains `sfp_nmap`.
+- The `interactive` and `security` flags are gone; the five modules that wrote `group` now have use cases.
+- `sfp__ai_threat_intel` is deleted (decision H): it could not run and its analysis was placeholder code.
 
 **Timing: after 6.2.0.** This was found late in the 6.2.0 release candidates, and those builds are proving out well.
 None of this goes into them. Steps 2 to 4 change no scan behaviour and can share one release candidate; step 5 follows
@@ -233,7 +248,9 @@ Decided by the owner on 4 December 2026:
 
 ## 7. Declaring a new module
 
-Fill in the module's `module_type` (a `ModuleType` from `spiderfoot/module_type.py`; until step 3 is done, also `meta` as today). Every field in section 3 is required,
+Fill in the module's `module_type` (a `ModuleType` from `spiderfoot/module_type.py`) above its `meta`. `meta` keeps
+only the descriptive fields (name, summary, `useCases` Footprint and Investigate until step 6, `dataSource`,
+`toolDetails`); `flags`, `categories` and Passive are produced from the type when the class is defined. Every field in section 3 is required,
 except `service` when the module contacts no third party and `tool` when it runs no program. The tests tell you what is
 missing or wrong.
 

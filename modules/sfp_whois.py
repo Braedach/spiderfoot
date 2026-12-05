@@ -25,18 +25,32 @@ import whois
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_whois(SpiderFootAsyncPlugin):
 
     """Perform a WHOIS look-up on domain names and owned netblocks."""
 
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Whois', 'https://www.iana.org/whois', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Whois",
         'summary': "Perform a WHOIS look-up on domain names (RDAP first, port-43 WHOIS as a fallback) and owned netblocks.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": "https://www.iana.org/whois",
             "model": "FREE_NOAUTH_LIMITED",

@@ -18,6 +18,7 @@ import re
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_names(SpiderFootAsyncPlugin):
@@ -25,12 +26,22 @@ class sfp_names(SpiderFootAsyncPlugin):
 
     __name__ = "sfp_names"
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.UNRELIABLE,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Human Name Extractor",
         'summary': "Attempt to identify human names in fetched content.",
-        'flags': ["errorprone"],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Content Analysis"],
+        'useCases': ['Footprint'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

@@ -16,17 +16,29 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_masscan(SpiderFootAsyncPlugin):
     """Mass port scanning via Masscan."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='masscan',
+    )
+
     meta = {
         "name": "Tool - Masscan",
         "summary": "Ultra-fast mass port scanner for IP addresses and network blocks.",
-        "flags": ["tool", "invasive", "slow"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "masscan",
             "installUrl": "https://github.com/robertdavidgraham/masscan",

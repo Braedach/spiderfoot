@@ -20,16 +20,30 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_dronebl(SpiderFootAsyncPlugin):
     """DroneBL plugin for querying the DroneBL database."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('DroneBL', 'https://dronebl.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "DroneBL",
         'summary': "Query the DroneBL database for open relays, open proxies, vulnerable servers, etc.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://dronebl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -19,16 +19,31 @@ import json
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_fullhunt(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify domain attack surface using FullHunt API."""
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('FullHunt', 'https://fullhunt.io/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "FullHunt",
         'summary': "Identify domain attack surface using FullHunt API.",
-        'flags': ['apikey'],
-        'useCases': ["Passive", "Footprint", "Investigate"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://fullhunt.io/",
             'model': "FREE_AUTH_LIMITED",

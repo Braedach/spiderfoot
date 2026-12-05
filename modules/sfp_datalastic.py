@@ -21,11 +21,28 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_datalastic(SpiderFootAsyncPlugin):
 
     """Query Datalastic for maritime vessel tracking, specs, ports and intelligence."""
+
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Datalastic Maritime', 'https://datalastic.com/', ReachOut.ONE, Cost.PAID),
+    )
 
     meta = {
         'name': "Datalastic Maritime",
@@ -33,9 +50,7 @@ class sfp_datalastic(SpiderFootAsyncPlugin):
             "Query Datalastic API for real-time vessel tracking, vessel specs, "
             "port intelligence, ship casualties, ownership and inspections."
         ),
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://datalastic.com/",
             'model': "COMMERCIAL_ONLY",

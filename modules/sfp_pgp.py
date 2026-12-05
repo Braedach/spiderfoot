@@ -18,18 +18,32 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_pgp(SpiderFootAsyncPlugin):
 
     """Look up domains and e-mail addresses in PGP public key servers."""
 
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('PGP Key Servers', 'https://keys.openpgp.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "PGP Key Servers",
         'summary': "Look up domains and e-mail addresses in PGP public key servers.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": "https://keys.openpgp.org/",
             "model": "FREE_NOAUTH_UNLIMITED",

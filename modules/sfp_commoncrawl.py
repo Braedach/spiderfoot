@@ -19,16 +19,30 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_commoncrawl(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to search CommonCrawl.org for URLs related to the target."""
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('CommonCrawl', 'http://commoncrawl.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "CommonCrawl",
         'summary': "Searches for URLs found through CommonCrawl.org.",
-        'flags': [],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint'],
         'dataSource': {
             'website': "http://commoncrawl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

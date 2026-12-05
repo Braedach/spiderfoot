@@ -17,18 +17,29 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_iban(SpiderFootAsyncPlugin):
 
     """Identify International Bank Account Numbers (IBANs) in any data."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.UNRELIABLE,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "IBAN Number Extractor",
         'summary': "Identify International Bank Account Numbers (IBANs) in any data.",
-        'flags': ["errorprone"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Content Analysis"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {

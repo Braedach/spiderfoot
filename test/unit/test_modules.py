@@ -49,10 +49,8 @@ class TestSpiderFootModuleLoading(TestModuleBase):
 
     def test_module_categories_are_valid(self):
         sf = SpiderFoot(self.default_options)
-        valid_categories = ["Content Analysis", "Crawling and Scanning", "DNS",
-                            "Leaks, Dumps and Breaches", "Passive DNS",
-                            "Public Registries", "Real World", "Reputation Systems",
-                            "Search Engines", "Secondary Networks", "Social Media"]
+        from spiderfoot.module_type import Category
+        valid_categories = [c.value for c in Category]
 
         sfModules = self.load_modules(sf)
         for module in sfModules:

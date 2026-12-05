@@ -30,17 +30,29 @@ from pathlib import Path
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import auth_headers
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_nuclei(SpiderFootAsyncPlugin):
     """Nuclei — fast, template-based vulnerability scanner by ProjectDiscovery."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='Nuclei',
+    )
+
     meta = {
         'name': "Nuclei Scanner",
         'summary': "Run ProjectDiscovery Nuclei templates against discovered targets to find vulnerabilities, misconfigurations, and exposed services.",
-        'flags': ["slow", "invasive"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "Nuclei",
             'description': "Fast and customisable vulnerability scanner based on simple YAML-based templates.",

@@ -20,6 +20,9 @@ from datetime import datetime, timezone
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _CANDIDATE = re.compile(r"(?<![0-9A-Za-z])(T[1-9A-HJ-NP-Za-km-z]{33})(?![0-9A-Za-z])")
@@ -46,13 +49,24 @@ def is_tron_address(text: str) -> bool:
 
 class sfp_tron(SpiderFootAsyncPlugin):
     """Find TRON addresses in web content and look them up on TronGrid."""
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('TRON', 'https://www.trongrid.io/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "TRON",
         'summary': "Find TRON addresses in scraped web pages and look each one up on TronGrid (balance, when it was "
                    "created, tokens held).",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Content Analysis"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.trongrid.io/",
             'model': "FREE_NOAUTH_LIMITED",

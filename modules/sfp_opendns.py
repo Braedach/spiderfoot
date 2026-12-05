@@ -20,18 +20,32 @@ import dns.resolver
 from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib.provider_dns import provider_resolver
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_opendns(SpiderFootAsyncPlugin):
 
     """Check if a host would be blocked by OpenDNS."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('OpenDNS', 'https://www.opendns.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "OpenDNS",
         'summary': "Check if a host would be blocked by OpenDNS.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.opendns.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

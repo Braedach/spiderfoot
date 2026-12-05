@@ -18,6 +18,7 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 regexps = dict({
     "LinkedIn (Individual)": list(['.*linkedin.com/in/([a-zA-Z0-9_]+$)']),
@@ -43,12 +44,22 @@ class sfp_social(SpiderFootAsyncPlugin):
 
     __name__ = "sfp_social"
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Social Network Identifier",
         'summary': "Identify presence on social media networks such as LinkedIn, Twitter and others.",
-        'flags': [],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Social Media"]
+        'useCases': ['Footprint'],
     }
 
     opts = {}

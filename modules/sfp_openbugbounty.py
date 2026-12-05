@@ -17,18 +17,32 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_openbugbounty(SpiderFootAsyncPlugin):
 
     """Check external vulnerability scanning/reporting service openbugbounty.org to see if the target is listed."""
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Open Bug Bounty', 'https://www.openbugbounty.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Open Bug Bounty",
         'summary': "Check external vulnerability scanning/reporting service openbugbounty.org to see if the target is listed.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.openbugbounty.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -20,18 +20,33 @@ import json
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_seon(SpiderFootAsyncPlugin):
 
     """Queries seon.io to gather intelligence about IP Addresses, email addresses, and phone numbers"""
 
+    module_type = ModuleType(
+        category=Category.REAL_WORLD,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Seon', 'https://seon.io/', ReachOut.ONE, Cost.PAID),
+    )
+
     meta = {
         'name': "Seon",
         'summary': "Queries seon.io to gather intelligence about IP Addresses, email addresses, and phone numbers",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Real World"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://seon.io/",
             'model': "COMMERCIAL_ONLY",

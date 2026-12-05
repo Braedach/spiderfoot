@@ -53,6 +53,7 @@ import urllib.request
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 log = logging.getLogger("spiderfoot.module.sfp_document_analyzer")
 
@@ -135,6 +136,18 @@ class sfp_document_analyzer(SpiderFootAsyncPlugin):
     scanned for IOCs using compiled regex patterns.
     """
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         "name": "Document Analyzer (Tika)",
         "summary": (
@@ -142,9 +155,7 @@ class sfp_document_analyzer(SpiderFootAsyncPlugin):
             "text extraction and IOC/entity discovery.  Results feed into the "
             "normal scan pipeline."
         ),
-        "flags": ["interactive", "slow"],
-        "useCases": ["Footprint", "Investigate", "Passive"],
-        "categories": ["Content Analysis"],
+        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://tika.apache.org/",
             "model": "FREE_NOAUTH_UNLIMITED",

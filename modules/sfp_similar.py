@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 nearchars = {
     'a': ['4', 's'],
@@ -67,12 +68,22 @@ class sfp_similar(SpiderFootAsyncPlugin):
 
     """Search various sources to identify similar looking domain names, for instance squatted domains."""
 
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Similar Domain Finder",
         'summary': "Search various sources to identify similar looking domain names, for instance squatted domains.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["DNS"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

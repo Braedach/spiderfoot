@@ -17,16 +17,30 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_bambenek(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to check if a host/domain or IP appears in Bambenek Consulting feeds."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Bambenek Consulting', 'https://www.bambenekconsulting.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         "name": "Bambenek Consulting",
         "summary": "Check if a host/domain or IP appears in Bambenek Consulting feeds.",
-        "flags": ["slow"],
-        "useCases": ["Investigate", "Passive"],
-        "categories": ["Reputation Systems"],
+        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://www.bambenekconsulting.com/",
             "model": "FREE_NOAUTH_UNLIMITED",

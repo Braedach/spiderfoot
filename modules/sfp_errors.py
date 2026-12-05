@@ -18,6 +18,7 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 # Taken from Google Dorks on exploit-db.com
 regexps = dict({
@@ -36,12 +37,22 @@ class sfp_errors(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify common error messages in content like SQL errors, etc."""
     __name__ = "sfp_errors"
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Error String Extractor",
         'summary': "Identify common error messages in content like SQL errors, etc.",
-        'flags': [],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Content Analysis"]
+        'useCases': ['Footprint'],
     }
 
     # Default options

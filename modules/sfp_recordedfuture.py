@@ -21,18 +21,33 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_recordedfuture(SpiderFootAsyncPlugin):
 
     """Obtain vulnerability information from Recorded Future"""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Recorded Future', 'https://www.recordedfuture.com/', ReachOut.ONE, Cost.PAID),
+    )
+
     meta = {
         'name': "Recorded Future",
         'summary': "Obtain vulnerability information from Recorded Future's Vulnerability Database API.",
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Footprint", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://www.recordedfuture.com/",
             'model': "COMMERCIAL_ONLY",

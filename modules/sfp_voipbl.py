@@ -19,18 +19,32 @@ from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_voipbl(SpiderFootAsyncPlugin):
 
     """Check if an IP address or netblock is malicious according to VoIP Blacklist (VoIPBL)."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('VoIP Blacklist (VoIPBL)', 'https://voipbl.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "VoIP Blacklist (VoIPBL)",
         'summary': "Check if an IP address or netblock is malicious according to VoIP Blacklist (VoIPBL).",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://voipbl.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

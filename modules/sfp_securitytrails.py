@@ -20,18 +20,33 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_securitytrails(SpiderFootAsyncPlugin):
 
     """Obtain Passive DNS and other information from SecurityTrails"""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('SecurityTrails', 'https://securitytrails.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "SecurityTrails",
         'summary': "Obtain Passive DNS and other information from SecurityTrails",
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://securitytrails.com/",
             'model': "FREE_AUTH_LIMITED",

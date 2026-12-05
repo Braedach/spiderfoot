@@ -18,6 +18,7 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 regexps = dict({
     "jQuery": list(['jquery']),  # unlikely false positive
@@ -37,12 +38,22 @@ class sfp_webframework(SpiderFootAsyncPlugin):
 
     __name__ = "sfp_webframework"
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Web Framework Identifier",
         'summary': "Identify the usage of popular web frameworks like jQuery, YUI and others.",
-        'flags': [],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Content Analysis"]
+        'useCases': ['Footprint'],
     }
 
     # Default options

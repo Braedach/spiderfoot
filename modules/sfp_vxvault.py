@@ -16,18 +16,32 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_vxvault(SpiderFootAsyncPlugin):
 
     """Check if a domain or IP address is malicious according to VXVault.net."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('VXVault.net', 'http://vxvault.net/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "VXVault.net",
         'summary': "Check if a domain or IP address is malicious according to VXVault.net.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "http://vxvault.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -23,18 +23,30 @@ from subprocess import PIPE, Popen, TimeoutExpired
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_onesixtyone(SpiderFootAsyncPlugin):
 
     """Fast scanner to find publicly exposed SNMP services."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.INTERNAL,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='onesixtyone',
+    )
+
     meta = {
         "name": "Tool - onesixtyone",
         "summary": "Fast scanner to find publicly exposed SNMP services.",
-        "flags": ["tool"],
         "useCases": ["Footprint", "Investigate"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "name": "onesixtyone",
             "description": "onesixtyone is a fast scanner for finding publicly exposed SNMP services.",

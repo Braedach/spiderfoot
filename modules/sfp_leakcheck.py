@@ -20,17 +20,32 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_leakcheck(SpiderFootAsyncPlugin):
     """Gather breach data from LeakCheck API."""
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('LeakCheck.io', 'https://leakcheck.io/', ReachOut.ONE, Cost.PAID),
+    )
+
     meta = {
         "name": "LeakCheck.io",
         "summary": "Gather breach data from LeakCheck API.",
-        "flags": ["apikey"],
-        "useCases": ["Footprint", "Investigate", "Passive"],
-        "categories": ["Leaks, Dumps and Breaches"],
+        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://leakcheck.io/",
             "model": "COMMERCIAL_ONLY",

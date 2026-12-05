@@ -18,16 +18,27 @@ import dns.resolver
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_cloudfront(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify domains using Amazon CloudFront CDN."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         "name": "Amazon CloudFront Detector",
         "summary": "Identify domains using Amazon CloudFront CDN.",
-        "flags": [],
         "useCases": ["Footprint", "Investigate"],
-        "categories": ["Reputation Systems"],
         "dataSource": {
             "website": "https://aws.amazon.com/cloudfront/",
             "model": "FREE_NOAUTH_UNLIMITED",

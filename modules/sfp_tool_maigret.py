@@ -23,6 +23,9 @@ from shutil import which
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.sflib.proxy import general_proxy_url
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 # A username Maigret may be given: letters, digits, dot, underscore, hyphen; never a leading hyphen, so it cannot be
 # read as an option.
@@ -34,12 +37,24 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
 
     """Check a username on thousands of sites with Maigret and report the accounts it finds."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.PERSON_RECORD,
+        service=Service('Tool - Maigret', 'https://github.com/soxoj/maigret', ReachOut.MANY, Cost.FREE),
+        tool='Maigret',
+    )
+
     meta = {
         'name': "Tool - Maigret",
         'summary': "Look a username up on up to 5,900 sites with Maigret and report the profiles that exist, with the details those profiles publish.",
-        'flags': ["tool", "slow"],
-        'useCases': ["Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
         'toolDetails': {
             'name': "Maigret",
             'description': "Collects a dossier on a person by username from thousands of sites, with false-positive "

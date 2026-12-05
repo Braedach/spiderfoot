@@ -28,17 +28,29 @@ import io
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import directory_base
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_gobuster(SpiderFootAsyncPlugin):
     """Identify web paths on target websites using the Gobuster tool."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='Gobuster',
+    )
+
     meta = {
         "name": "Tools - Gobuster",
         "summary": "Identify web paths on target websites using the Gobuster tool.",
-        "flags": ["tool", "slow", "invasive"],
         "useCases": ["Footprint", "Investigate"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "name": "Gobuster",
             "description": "Gobuster is a tool used to brute-force URIs (directories and files) "

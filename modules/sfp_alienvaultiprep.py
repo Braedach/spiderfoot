@@ -19,15 +19,30 @@ from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_alienvaultiprep(SpiderFootAsyncPlugin):
     """Check if an IP or netblock is malicious according to the AlienVault IP Reputation database."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('AlienVault IP Reputation', 'https://cybersecurity.att.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "AlienVault IP Reputation",
         'summary': "Check if an IP or netblock is malicious according to the AlienVault IP Reputation database.",
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://cybersecurity.att.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

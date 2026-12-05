@@ -22,16 +22,27 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_dnsresolve(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for resolving DNS records."""
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         "name": "DNS Resolver",
         "summary": "Resolves hosts and IP addresses identified, also extracted from raw content.",
-        "flags": [],
-        "useCases": ["Footprint", "Investigate", "Passive"],
-        "categories": ["DNS"],
+        "useCases": ["Footprint", "Investigate"],
     }
 
     # Default options

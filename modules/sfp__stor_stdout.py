@@ -17,11 +17,24 @@ from __future__ import annotations
 import json
 
 from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp__stor_stdout(SpiderFootModernPlugin):
 
     """Dumps output to standard out. Used for when a SpiderFoot scan is run via the command-line."""
+
+    module_type = ModuleType(
+        category=Category.STORAGE,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
 
     meta = {
         'name': "Command-line output",

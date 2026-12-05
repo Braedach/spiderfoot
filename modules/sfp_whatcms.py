@@ -21,18 +21,33 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, refused, limited
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_whatcms(SpiderFootAsyncPlugin):
 
     """Check web technology using WhatCMS.org API."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('WhatCMS', 'https://whatcms.org/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "WhatCMS",
         'summary': "Check web technology using WhatCMS.org API.",
-        'flags': ["apikey", "slow"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Content Analysis"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://whatcms.org/",
             'model': "FREE_AUTH_LIMITED",

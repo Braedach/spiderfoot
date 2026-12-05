@@ -21,11 +21,28 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_aprsfi(SpiderFootAsyncPlugin):
 
     """Query aprs.fi for APRS station locations and AIS vessel tracking data."""
+
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('aprs.fi', 'https://aprs.fi/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
 
     meta = {
         'name': "aprs.fi",
@@ -33,9 +50,7 @@ class sfp_aprsfi(SpiderFootAsyncPlugin):
             "Query the aprs.fi API for APRS station locations, "
             "AIS vessel tracking data, weather reports and messaging."
         ),
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://aprs.fi/",
             'model': "FREE_AUTH_LIMITED",

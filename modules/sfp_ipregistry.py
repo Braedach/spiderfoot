@@ -20,17 +20,32 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_ipregistry(SpiderFootAsyncPlugin):
     """Query the ipregistry.co database for reputation and geo-location."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('ipregistry', 'https://ipregistry.co/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         "name": "ipregistry",
         "summary": "Query the ipregistry.co database for reputation and geo-location.",
-        'flags': ["apikey"],
-        "useCases": ["Passive", "Footprint", "Investigate"],
-        "categories": ["Reputation Systems"],
+        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://ipregistry.co/",
             "model": "FREE_AUTH_LIMITED",

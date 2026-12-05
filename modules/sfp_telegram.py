@@ -7,6 +7,10 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import time
 import threading
 from spiderfoot.key_check import KeyCheck, NO_TEST
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 try:
     from telethon import TelegramClient, events
@@ -16,12 +20,23 @@ except ImportError:
 class sfp_telegram(SpiderFootAsyncPlugin):
     """Monitors specified Telegram channels for new messages and emits events."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_hash', 'api_id',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Telegram Channel Monitor', 'https://telegram.org/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Telegram Channel Monitor",
         'summary': "Monitors specified Telegram channels for new messages and emits events.",
-        'flags': ["security", "apikey"],
-        'useCases': [ "Passive", "Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
         "dataSource": {
             "website": "https://telegram.org/",
             "model": "FREE_AUTH_LIMITED",  # needs an API ID and hash from my.telegram.org, and channels to watch

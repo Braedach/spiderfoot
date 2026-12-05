@@ -18,16 +18,27 @@ from __future__ import annotations
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.sflib.dns_override import scan_resolver
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_dnscommonsrv(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to brute-force common DNS SRV records."""
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "DNS Common SRV",
         'summary': "Attempts to identify hostnames through brute-forcing common DNS SRV records.",
-        'flags': ["slow"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["DNS"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {}

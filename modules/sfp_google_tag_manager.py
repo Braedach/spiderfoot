@@ -19,17 +19,31 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_google_tag_manager(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to search Google Tag Manager (GTM) for hosts sharing the same GTM code."""
     __name__ = "sfp_google_tag_manager"
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Google Tag Manager', 'https://tagmanager.google.com', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Google Tag Manager",
         'summary': "Search Google Tag Manager (GTM) for hosts sharing the same GTM code.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Passive DNS"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://tagmanager.google.com",
             'model': "FREE_NOAUTH_UNLIMITED",

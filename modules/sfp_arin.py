@@ -19,16 +19,30 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_arin(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to query the ARIN internet registry for contact information."""
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('ARIN', 'https://www.arin.net/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         "name": "ARIN",
         "summary": "Queries ARIN registry for contact information.",
-        "flags": [],
-        "useCases": ["Footprint", "Investigate", "Passive"],
-        "categories": ["Public Registries"],
+        "useCases": ["Footprint", "Investigate"],
         "dataSource": {
             "website": "https://www.arin.net/",
             "model": "FREE_NOAUTH_UNLIMITED",

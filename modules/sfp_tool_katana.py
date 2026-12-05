@@ -18,17 +18,29 @@ from urllib.parse import urlparse
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot import auth_headers
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_katana(SpiderFootAsyncPlugin):
     """Next-gen web crawling via ProjectDiscovery katana."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='katana',
+    )
+
     meta = {
         "name": "Tool - katana",
         "summary": "Next-generation web crawler with headless browser support.",
-        "flags": ["tool", "slow", "invasive"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "katana",
             "installUrl": "https://github.com/projectdiscovery/katana",

@@ -20,16 +20,31 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_botscout(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to search BotScout.com for malicious IPs and email addresses."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.OPTIONAL, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('BotScout', 'https://botscout.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "BotScout",
         'summary': "Searches BotScout.com's database of spam-bot IP addresses and e-mail addresses.",
-        'flags': ["apikey"],
-        'useCases': ["Passive", "Investigate"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://botscout.com/",
             'model': "FREE_NOAUTH_LIMITED",

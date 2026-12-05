@@ -1,7 +1,9 @@
 # Module type review (step 3)
 
 The proposed `ModuleType` for every module, for the owner to approve before step 3 applies it
-([classification.md](classification.md), sections 4 and 5). **Nothing here is applied yet.**
+([classification.md](classification.md), sections 4 and 5). **Approved by the owner on 5 December 2026, with every
+recommendation, and applied in step 3.** The modules' own declarations are now the source; this page is the record of
+the review.
 
 How it was drafted: each module's current `meta` (categories, flags, data source, tool) gave a first answer; then the
 code was searched for what it actually contacts (`fetch_url`, direct `requests` calls, DNS lookups, programs run), and

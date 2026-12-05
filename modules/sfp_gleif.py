@@ -20,17 +20,31 @@ import urllib
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_gleif(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for searching the Global LEI Index."""
     __name__ = "sfp_gleif"
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('GLEIF', 'https://search.gleif.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "GLEIF",
         'summary': "Look up company information from Global Legal Entity Identifier Foundation (GLEIF).",
-        'flags': [],
-        'useCases': ["Passive", "Footprint", "Investigate"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://search.gleif.org/",
             'model': "FREE_NOAUTH_LIMITED",

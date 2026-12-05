@@ -21,18 +21,32 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_mnemonic(SpiderFootAsyncPlugin):
 
     """Obtain Passive DNS information from PassiveDNS.mnemonic.no."""
 
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Mnemonic PassiveDNS', 'https://www.mnemonic.no', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Mnemonic PassiveDNS",
         'summary': "Obtain Passive DNS information from PassiveDNS.mnemonic.no.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Passive DNS"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.mnemonic.no",
             'model': "FREE_NOAUTH_UNLIMITED",

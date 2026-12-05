@@ -35,8 +35,9 @@ class Contact(str, Enum):
     """Whom the module sends data to."""
 
     NONE = "none"                   # only analyses what the scan already found
-    TARGET = "target"               # connects to the target: its DNS servers, web pages, ports
+    TARGET = "target"               # connects to the target: its name servers, web pages, ports
     THIRD_PARTY = "third_party"     # asks an outside service or site
+    DNS = "dns"                     # asks the scan's DNS server (public names encrypted, internal names locally)
 
 
 class Reach(str, Enum):
@@ -163,7 +164,7 @@ class ModuleType:
         for c in contacts:
             _require(c, Contact, "contacts")
         if Contact.NONE in contacts and len(contacts) > 1:
-            raise ModuleTypeError("contacts NONE cannot be combined with TARGET or THIRD_PARTY")
+            raise ModuleTypeError("contacts NONE cannot be combined with another Contact value")
         _require(self.reach, Reach, "reach")
         if not isinstance(self.invasive, bool):
             raise ModuleTypeError(f"invasive must be True or False; got {self.invasive!r}")
@@ -215,7 +216,7 @@ _LEGACY_MODEL = {Cost.FREE: "FREE_NOAUTH_UNLIMITED", Cost.FREE_WITH_KEY: "FREE_A
 def legacy_flags(mt: ModuleType) -> list[str]:
     """The old ``flags`` list, in a fixed order."""
     flags = []
-    if mt.key.need is not KeyNeed.NONE:
+    if mt.key.need is KeyNeed.REQUIRED:    # a module that works without its optional key is not "keyed"
         flags.append("apikey")
     if mt.speed is Speed.SLOW:
         flags.append("slow")
@@ -250,5 +251,35 @@ def legacy_meta(mt: ModuleType, *, name: str, summary: str, use_cases: list[str]
         if mt.service is not None:
             ds.setdefault("website", mt.service.website)
             ds.setdefault("model", _LEGACY_MODEL[mt.service.cost])
+        meta["dataSource"] = ds
+    return meta
+
+
+# Classification fields of the old ``meta`` that the type now produces. ``group`` and ``labels`` were misspellings of
+# ``useCases`` and ``flags`` in a few modules.
+_PRODUCED = ("flags", "categories", "useCases", "group", "labels")
+
+
+def apply_to_meta(mt: ModuleType, meta: dict | None) -> dict:
+    """A module's ``meta`` with its classification fields produced from its type (plan step 3).
+
+    Descriptive fields (name, summary, dataSource, toolDetails) are kept. ``useCases`` keeps the module's own Footprint
+    and Investigate until profiles select by field (step 6); Passive comes from the type: the module does not contact
+    the target.
+    """
+    if not isinstance(mt, ModuleType):
+        raise ModuleTypeError(f"module_type must be a ModuleType; got {mt!r}")
+    meta = dict(meta or {})
+    declared = meta.get("useCases", meta.get("group", [])) or []
+    cases = [c for c in ("Footprint", "Investigate") if c in declared]
+    if mt.category is not Category.STORAGE and not mt.contacts_target:
+        cases.append("Passive")
+    for k in _PRODUCED:
+        meta.pop(k, None)
+    meta.update(flags=legacy_flags(mt), categories=[mt.category.value], useCases=cases)
+    if mt.service is not None:
+        ds = dict(meta.get("dataSource") or {})
+        ds.setdefault("website", mt.service.website)
+        ds.setdefault("model", _LEGACY_MODEL[mt.service.cost])
         meta["dataSource"] = ds
     return meta

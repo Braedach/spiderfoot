@@ -20,18 +20,33 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
 
     """Check HaveIBeenPwned.com for hacked e-mail addresses identified in breaches."""
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('HaveIBeenPwned', 'https://haveibeenpwned.com/', ReachOut.ONE, Cost.PAID),
+    )
+
     meta = {
         'name': "HaveIBeenPwned",
         'summary': "Check HaveIBeenPwned.com for hacked e-mail addresses identified in breaches.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://haveibeenpwned.com/",
             'model': "COMMERCIAL_ONLY",

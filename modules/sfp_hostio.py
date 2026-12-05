@@ -18,18 +18,33 @@ import json
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_hostio(SpiderFootAsyncPlugin):
 
     """Obtain information about domain names from host.io."""
 
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Host.io', 'https://host.io', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         "name": "Host.io",
         "summary": "Obtain information about domain names from host.io.",
-        'flags': ["apikey"],
-        "useCases": ["Passive"],
-        "categories": ["Passive DNS"],
+        "useCases": [],
         "dataSource": {
             "website": "https://host.io",
             "model": "FREE_AUTH_LIMITED",

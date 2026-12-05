@@ -22,18 +22,33 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_wpscan(SpiderFootAsyncPlugin):
 
     """Query WPScan Vulnerability Database for known WordPress core, plugin and theme vulnerabilities."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('WPScan', 'https://wpscan.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "WPScan",
         'summary': "Query the WPScan WordPress Vulnerability Database API for known CVEs in WordPress core, plugins and themes.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://wpscan.com/",
             'model': "FREE_AUTH_LIMITED",
