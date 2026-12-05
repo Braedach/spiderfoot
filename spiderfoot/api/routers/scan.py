@@ -22,6 +22,7 @@ import openpyxl
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
+from typing import Literal
 
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.scan.scanner import startSpiderFootScanner
@@ -97,6 +98,11 @@ class ScanRequest(BaseModel):
                     "'Cookie: session=...' or 'Authorization: Bearer ...') the active tools send to the target so the "
                     "logged-in part of the application is tested. A credential: held in Redis for the scan, never "
                     "stored with it or logged, and gone when the scan has started.",
+    )
+    scope: Literal["external", "internal"] = Field(
+        "external",
+        description="External (the default): a target on the internet. Internal: a target on this network. Decides "
+                    "which modules can work on it, which DNS server the scan uses, and the scope guard's rules.",
     )
     authorised_to_test: bool | None = Field(
         None,
@@ -273,7 +279,7 @@ def _with_module_option_overrides(sf_config: dict, overrides: dict) -> dict:
 
 # Global options a scan's own start sets (a profile's, the scope guard, stealth). Everything else global (database, Redis,
 # LLM and storage settings) stays as it is now: an old scan must not put back an old infrastructure setting.
-_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
+_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
 
 _CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.IGNORECASE)
 
@@ -1107,10 +1113,11 @@ async def create_scan(
         # Rule 2 of docs/modules/classification.md: an automatic selection follows the target. An internal target leaves
         # out the modules that only work on public targets, a public one those that only work on an internal network.
         # A module list the person picked (or an engine file) is used as it is.
+        internal = scan_request.scope == "internal"
+        sf_config = {**sf_config, "_scan_scope": scan_request.scope}
         if not (scan_request.engine or scan_request.modules):
             from spiderfoot.scan.scan_profile import apply_reach_rule
-            modules, left_out = apply_reach_rule(sf_config.get("__modules__") or {}, modules, scan_request.target,
-                                                 target_type)
+            modules, left_out = apply_reach_rule(sf_config.get("__modules__") or {}, modules, internal)
             if left_out["modules"]:
                 log.info("Scan %s leaves out %d module(s): %s (%s)", scan_id, len(left_out["modules"]),
                          left_out["reason"], ", ".join(left_out["modules"]))

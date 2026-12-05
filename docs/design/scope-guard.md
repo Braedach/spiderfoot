@@ -21,10 +21,15 @@ would not have closed:
 
 ## DNS: which resolver a scan uses
 
-| Target | Resolver | Why |
+The person starting the scan chooses **External** (the default) or **Internal** on New Scan. The choice is stored with
+the scan (`_scan_scope`), shown in Scan Settings, and kept by a rerun or a clone. A scan stored without it (started
+before the choice existed, or from the command line) is internal when its target is a private address or range.
+The online check under the target box looks the name up the same way.
+
+| Scope | Resolver | Why |
 |---|---|---|
-| Public: a domain or name, a public address or range, an ASN, an email, phone, name or username | The server in Settings (`_dnsserver`), over **DNS over TLS** (port 853) | A gateway cannot rewrite TLS, so the answers are the public ones. If the server cannot be reached over TLS the scan stops and says why; it never falls back to plain DNS on its own. With the setting empty, every scan uses the network's own resolver, and the scan log says its answers may be rewritten. |
-| Internal: a private address or range (RFC 1918, CGNAT 100.64/10, loopback, link-local, IPv6 ULA) | The network's own resolver | Only it knows the printer, the streaming box and the laptops, and private reverse lookups must not be sent to a public server. |
+| External (default) | The server in Settings (`_dnsserver`), over **DNS over TLS** (port 853) | A gateway cannot rewrite TLS, so the answers are the public ones. If the server cannot be reached over TLS the scan stops and says why; it never falls back to plain DNS on its own. With the setting empty, every scan uses the network's own resolver, and the scan log says its answers may be rewritten. |
+| Internal | The network's own resolver | Only it knows the printer, the streaming box and the laptops, and private reverse lookups must not be sent to a public server. |
 
 - Modules that need their own resolver start from `dns_override.scan_resolver()`, never a bare
   `dns.resolver.Resolver()` (which reads resolv.conf) or `nameservers = [_dnsserver]` (plain DNS).

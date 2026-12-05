@@ -343,45 +343,47 @@ class TestSelectionByType(unittest.TestCase):
 
 
 class TestReachRule(unittest.TestCase):
-    """Rule 2: module choice follows the target."""
+    """Rule 2: the modules follow the External/Internal choice made on New Scan."""
 
-    def _apply(self, target, target_type, selected=("sfp_dns", "sfp_shodan", "sfp_nbtscan")):
+    def _apply(self, internal, selected=("sfp_dns", "sfp_shodan", "sfp_nbtscan")):
         from spiderfoot.scan.scan_profile import apply_reach_rule
-        return apply_reach_rule(MOCK_MODULES, list(selected), target, target_type)
+        return apply_reach_rule(MOCK_MODULES, list(selected), internal)
 
-    def test_an_internal_address_leaves_out_public_only_modules(self):
-        kept, note = self._apply("10.20.30.40", "IP_ADDRESS")
-        self.assertEqual(kept, ["sfp_dns", "sfp_nbtscan"])
-        self.assertEqual(note["modules"], ["sfp_shodan"])
-        self.assertEqual(note["reach"], "public")
-        self.assertIn("private address", note["reason"])
-
-    def test_an_internal_host_name_is_internal(self):
-        kept, note = self._apply("fileserver.local", "INTERNET_NAME")
-        self.assertEqual(note["modules"], ["sfp_shodan"])
-
-    def test_a_domain_leaves_out_internal_only_modules(self):
-        kept, note = self._apply("example.com", "INTERNET_NAME")
+    def test_an_external_scan_leaves_out_internal_only_modules(self):
+        kept, note = self._apply(False)
         self.assertEqual(kept, ["sfp_dns", "sfp_shodan"])
         self.assertEqual(note["modules"], ["sfp_nbtscan"])
-        self.assertEqual(note["reach"], "internal")
+        self.assertIn("external scan", note["reason"])
 
-    def test_email_phone_name_and_asn_are_public(self):
-        for target, ttype in (("pat@example.com", "EMAILADDR"), ("+61400000000", "PHONE_NUMBER"),
-                              ('"Pat Example"', "HUMAN_NAME"), ("AS64496", "BGP_AS_OWNER")):
-            _, note = self._apply(target, ttype)
-            self.assertEqual(note["modules"], ["sfp_nbtscan"], ttype)
-
-    def test_an_email_address_is_always_external(self):
-        _, note = self._apply("pat@corp.internal", "EMAILADDR")
-        self.assertEqual(note["reach"], "internal")
-        self.assertEqual(note["modules"], ["sfp_nbtscan"])
-
-    def test_a_private_range_is_internal(self):
-        _, note = self._apply("10.20.30.0/24", "NETBLOCK_OWNER")
+    def test_an_internal_scan_leaves_out_public_only_modules(self):
+        kept, note = self._apply(True)
+        self.assertEqual(kept, ["sfp_dns", "sfp_nbtscan"])
         self.assertEqual(note["modules"], ["sfp_shodan"])
+        self.assertIn("internal scan", note["reason"])
 
-    def test_no_target_changes_nothing(self):
-        kept, note = self._apply(None, None)
-        self.assertEqual(kept, ["sfp_dns", "sfp_nbtscan", "sfp_shodan"])
-        self.assertEqual(note["modules"], [])
+
+class TestScanScope(unittest.TestCase):
+    """The choice is stored with the scan (_scan_scope); scans stored without it are judged as before."""
+
+    def test_the_stored_choice_decides(self):
+        from spiderfoot.scan.scope_policy import scan_is_internal
+        self.assertTrue(scan_is_internal({"_scan_scope": "internal"}, "INTERNET_NAME", "example.com"))
+        self.assertFalse(scan_is_internal({"_scan_scope": "external"}, "IP_ADDRESS", "10.20.30.40"))
+
+    def test_a_scan_without_the_choice_is_judged_from_the_target(self):
+        from spiderfoot.scan.scope_policy import scan_is_internal
+        self.assertTrue(scan_is_internal({}, "NETBLOCK_OWNER", "10.20.30.0/24"))
+        self.assertFalse(scan_is_internal({}, "INTERNET_NAME", "example.com"))
+
+    def test_a_rerun_keeps_the_choice(self):
+        from spiderfoot.api.routers.scan import _config_from_scan
+        cfg = _config_from_scan({"__modules__": {}}, {"_scan_scope": "internal", "_modulesenabled": "sfp_dns"})
+        self.assertEqual(cfg["_scan_scope"], "internal")
+
+    def test_the_scope_guard_takes_the_choice(self):
+        from types import SimpleNamespace
+        from spiderfoot.scan.scope_policy import ScopePolicy
+        target = SimpleNamespace(targetType="INTERNET_NAME", targetValue="nas.example.com")
+        self.assertTrue(ScopePolicy(target, internal=True).internal)
+        self.assertFalse(ScopePolicy(SimpleNamespace(targetType="IP_ADDRESS", targetValue="10.20.30.40"),
+                                     internal=False).internal)

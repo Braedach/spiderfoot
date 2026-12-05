@@ -378,7 +378,7 @@ const GUIDES: Guide[] = [
     sections: [
       {
         title: 'Starting a scan',
-        content: `Open **New Scan**. The quickest way is **By Search Type**: say what you are looking up (a domain, an IP address or a range you own, an email address, a phone number in international format, a person's name, or an ASN) and its profile runs.\n\nThe other tabs choose the modules differently: **By Profile** (a saved set of modules and options), **By Required Data** (the kinds of data you want, and the modules that feed them) and **By Module** (exactly the modules you tick).\n\nA private address or range (for example 10.20.30.0/24) is an internal scan: it uses your network's own DNS, and nmap finds the live hosts.`,
+        content: `Open **New Scan**. The quickest way is **By Search Type**: say what you are looking up (a domain, an IP address or a range you own, an email address, a phone number in international format, a person's name, or an ASN) and its profile runs.\n\nThe other tabs choose the modules differently: **By Profile** (a saved set of modules and options), **By Required Data** (the kinds of data you want, and the modules that feed them) and **By Module** (exactly the modules you tick).\n\nUnder the target, choose **External** (the default, a target on the internet) or **Internal** (a target on your own network, for example 10.20.30.0/24 or a host name only your network knows). An internal scan uses your network's own DNS and leaves out modules that only work on public targets; an external scan uses the encrypted DNS server from Settings and never contacts a private address. The choice is kept with the scan, shown in Scan Settings, and reused by a rerun.`,
       },
       {
         title: 'Authorised profiles',

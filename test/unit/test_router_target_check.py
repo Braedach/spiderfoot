@@ -73,10 +73,36 @@ def test_a_name_with_any_refused_address_is_not_probed():
     probe.assert_not_called()
 
 
-def test_private_lan_addresses_are_allowed():
-    with mock.patch.object(tc.socket, "getaddrinfo", return_value=infos("192.168.1.10")), \
-         mock.patch.object(tc, "_connects", return_value=True):
-        assert tc.check_online("192.168.1.10", contact=True) == {"status": "online"}
+def test_private_lan_addresses_are_checked_for_an_internal_scan():
+    with mock.patch.object(tc, "_connects", return_value=True):
+        assert tc.check_online("192.168.1.10", contact=True, internal=True) == {"status": "online"}
+
+
+def test_an_external_scan_never_contacts_a_private_address():
+    probe = mock.Mock(return_value=True)
+    with mock.patch.object(tc, "_connects", probe):
+        assert tc.check_online("192.168.1.10", contact=True) == {"status": "private"}
+    with mock.patch.object(tc.socket, "getaddrinfo", return_value=infos("10.20.30.40")), mock.patch.object(tc, "_connects", probe):
+        assert tc.check_online("nas.example.com", contact=True) == {"status": "private"}
+    probe.assert_not_called()
+
+
+def test_an_external_scan_asks_the_configured_dns_server_encrypted():
+    upstream = object()
+    with mock.patch("spiderfoot.dns_service.resolver.make_upstream", return_value=upstream) as make, \
+         mock.patch("spiderfoot.dns_service.resolver.public_addresses", return_value=["203.0.113.9"]) as ask, \
+         mock.patch.object(tc.socket, "getaddrinfo") as local:
+        assert tc.check_online("example.com", dnsserver="tls://9.9.9.9#dns.quad9.net") == {"status": "resolves"}
+    make.assert_called_once()
+    ask.assert_called_once_with(upstream, "example.com")
+    local.assert_not_called()
+
+
+def test_an_internal_scan_asks_this_networks_dns_even_when_a_server_is_set():
+    with mock.patch("spiderfoot.dns_service.resolver.public_addresses") as ask, \
+         mock.patch.object(tc.socket, "getaddrinfo", return_value=infos("10.20.30.40")):
+        assert tc.check_online("nas.lan.example.com", internal=True, dnsserver="tls://9.9.9.9") == {"status": "resolves"}
+    ask.assert_not_called()
 
 
 def test_ranges_and_names_are_not_checked_and_no_dns_is_used():
@@ -92,6 +118,12 @@ def test_only_ports_443_and_80_are_tried():
          mock.patch.object(tc, "_connects", side_effect=lambda a, f, p: seen.append(p) or False):
         tc.check_online("example.com", contact=True)
     assert sorted(seen) == [80, 443]
+
+
+@pytest.fixture(autouse=True)
+def _no_dns_server_set():
+    with mock.patch.object(tc, "_configured_dnsserver", return_value=None):
+        yield
 
 
 def test_endpoint_answers_one_word_only():
@@ -120,3 +152,13 @@ def test_endpoint_defaults_to_no_contact():
         r = TestClient(app).get("/api/target/online", params={"target": "example.com"})
     assert r.json() == {"status": "resolves"}
     probe.assert_not_called()
+
+
+def test_endpoint_passes_the_scope_and_the_dns_server():
+    app = FastAPI()
+    app.include_router(tc.router, prefix="/api")
+    app.dependency_overrides[get_api_key] = lambda: None
+    with mock.patch.object(tc, "_configured_dnsserver", return_value="tls://9.9.9.9"), \
+         mock.patch.object(tc, "check_online", return_value={"status": "resolves"}) as check:
+        TestClient(app).get("/api/target/online", params={"target": "nas.example.com", "scope": "internal"})
+    check.assert_called_once_with("nas.example.com", contact=False, internal=True, dnsserver="tls://9.9.9.9")

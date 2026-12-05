@@ -253,6 +253,8 @@ class SpiderFootScanner():
             cdn_lookup=lambda ip: self.__target.isKnownCdnIP(ip, self.__cdnRanges, self._cdnAsnLookup()),
             resolver=self._resolveForScope,
             local_resolver=self._resolveLocally,
+            internal=scope_policy.scan_is_internal(self.__config, self.__target.targetType,
+                                                   self.__target.targetValue),
         )
         self.__target.scopePolicy = self.__scopePolicy
 

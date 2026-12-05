@@ -52,7 +52,31 @@ describe('NewScan', () => {
     fireEvent.change(screen.getByPlaceholderText(/target|domain|IP/i), { target: { value: 'example.com' } });
     const hint = await screen.findByTestId('online-hint', {}, { timeout: 3000 });
     await waitFor(() => expect(hint.textContent).toMatch(/no contact/i));
-    expect(targetApi.online).toHaveBeenCalledWith('example.com', false, expect.anything());
+    expect(targetApi.online).toHaveBeenCalledWith('example.com', false, 'external', expect.anything());
+  });
+
+  it('is External by default and checks the target the internal way once Internal is chosen', async () => {
+    const { targetApi, scanApi } = await import('../../lib/api');
+    render(<NewScan />, { wrapper: createWrapper() });
+    const external = screen.getByRole('radio', { name: 'External' });
+    expect(external.getAttribute('aria-checked')).toBe('true');
+    fireEvent.change(screen.getByPlaceholderText(/target|domain|IP/i), { target: { value: 'nas.example.com' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Internal' }));
+    await waitFor(() => expect(targetApi.online).toHaveBeenCalledWith('nas.example.com', false, 'internal', expect.anything()),
+      { timeout: 3000 });
+    fireEvent.click(screen.getByText('Launch Scan'));
+    await waitFor(() => expect(scanApi.create).toHaveBeenCalled());
+    expect((scanApi.create as ReturnType<typeof vi.fn>).mock.calls[0][0].scope).toBe('internal');
+  });
+
+  it('says so when an external target points at a private address', async () => {
+    const { targetApi } = await import('../../lib/api');
+    (targetApi.online as ReturnType<typeof vi.fn>).mockResolvedValue({ status: 'private' });
+    render(<NewScan />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByPlaceholderText(/target|domain|IP/i), { target: { value: 'nas.example.com' } });
+    const hint = await screen.findByTestId('online-hint', {}, { timeout: 3000 });
+    await waitFor(() => expect(hint.textContent).toMatch(/choose Internal/i));
+    (targetApi.online as ReturnType<typeof vi.fn>).mockResolvedValue({ status: 'resolves' });
   });
 
   it('shows the offline wording when the server says the host did not answer', async () => {

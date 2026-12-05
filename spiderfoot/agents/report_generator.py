@@ -435,9 +435,10 @@ def _scan_digest(dbh, sid: str, target: str, budget: int, label: str = "") -> tu
     try:                                    # what the owner told the scan about the subject (optional)
         cfg = dbh.scanConfigGet(sid) or {}
         context = {k: str(cfg.get(f"_subject_{k}") or "").strip() for k in ("country", "region")}
+        scan_scope = str(cfg.get("_scan_scope") or "") or None
     except Exception:
-        context = {}
-    d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context)
+        context, scan_scope = {}, None
+    d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context, scan_scope=scan_scope)
     return (label + render_digest(d, max_chars=budget), render_appendix(d),
             {"scan_id": sid, **{k: d[k] for k in ("target", "target_type", "internal", "total_events", "accounting")}})
 

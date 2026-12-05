@@ -144,38 +144,18 @@ def _traits_from_old_fields(values: list[str], table: dict[str, str]) -> list[st
     return [table[v] for v in values if v in table]
 
 
-# The target types that can name something on an internal network. An email address is always an external search.
-_INTERNAL_CAPABLE_TARGETS = frozenset({"IP_ADDRESS", "IPV6_ADDRESS", "NETBLOCK_OWNER", "NETBLOCKV6_OWNER",
-                                       "INTERNET_NAME"})
+def apply_reach_rule(all_modules: dict[str, dict], selected: list[str] | set[str],
+                     internal: bool) -> tuple[list[str], dict[str, Any]]:
+    """``selected`` without the modules rule 2 leaves out, and a note of what was left out and why.
 
-
-def reach_left_out(target: str | None, target_type: str | None) -> tuple[str, str] | None:
-    """The module reach a scan of this target leaves out, and why (classification plan, rule 2), or None.
-
-    Only an address, a range or a host name can be internal: a private or reserved address or range, an internal host
-    name or one of this network's own service hosts. Such a target leaves out the modules that only work on public
-    targets. Every other target, including any email address, phone number, name, username, ASN or bitcoin address,
-    is external and leaves out the modules that only work on an internal network.
+    ``internal`` is the External/Internal choice made on New Scan. An internal scan leaves out the modules that only
+    work on public targets; an external one leaves out those that only work on an internal network. The note is
+    ``{"reach": ..., "reason": ..., "modules": [...]}``.
     """
-    if not target or not target_type:
-        return None
-    from spiderfoot.scan.scope_policy import private_data
-    why = private_data(target_type, target.strip()) if target_type in _INTERNAL_CAPABLE_TARGETS else None
-    if why:
-        return "public", f"the target is {why}, and these modules only work on public targets"
-    return "internal", "the target is public, and these modules only work on an internal network"
-
-
-def apply_reach_rule(all_modules: dict[str, dict], selected: list[str] | set[str], target: str | None,
-                     target_type: str | None) -> tuple[list[str], dict[str, Any]]:
-    """``selected`` without the modules rule 2 leaves out for this target, and a note of what was left out and why.
-
-    The note is ``{"reach": ..., "reason": ..., "modules": [...]}`` (empty modules when none were left out).
-    """
-    rule = reach_left_out(target, target_type)
-    if rule is None:
-        return sorted(selected), {"reach": None, "reason": "", "modules": []}
-    reach, reason = rule
+    if internal:
+        reach, reason = "public", "this is an internal scan, and these modules only work on public targets"
+    else:
+        reach, reason = "internal", "this is an external scan, and these modules only work on an internal network"
     dropped = sorted(n for n in selected if module_reach(n, all_modules.get(n)) == reach)
     return sorted(set(selected) - set(dropped)), {"reach": reach, "reason": reason, "modules": dropped}
 

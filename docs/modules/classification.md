@@ -168,10 +168,10 @@ code that reads `meta` keeps working unchanged until each reader is moved to the
    given a private or reserved address, a range that includes one, an internal host name (no dot, or ending `.lan`,
    `.local`, `.internal` and the like) or one of this network's own service hosts, in any scan. The check runs when the event is
    delivered, so it also covers a public scan that finds a private address (a DNS record pointing at `10.20.30.40`).
-   The scan log counts what was not sent. "Internal" uses the scope guard's definition
-   ([scope-guard.md](../design/scope-guard.md)).
-2. **Module choice follows the target.** An internal scan leaves out `reach: public`; a domain, email, phone, name or
-   ASN scan leaves out `reach: internal`. New Scan says how many were left out and why.
+   The scan log counts what was not sent.
+2. **Module choice follows the scope.** The person chooses External (the default) or Internal on New Scan
+   ([scope-guard.md](../design/scope-guard.md)). An internal scan leaves out `reach: public`; an external scan leaves
+   out `reach: internal`. New Scan says how many were left out and why.
 3. **Profiles select by field** (for example "internal network": `reach` internal or any, not `invasive` unless
    authorised).
 4. **Tests keep it single-sourced:** every module declares a valid type; every module name written anywhere in
