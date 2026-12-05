@@ -131,6 +131,37 @@ class TestPublicDomain:
         assert calls == ["www.example.com"]
 
 
+class TestInternalDomain:
+    """An Internal scan of a domain keeps the names under it that resolve to the internal network (rc.2)."""
+
+    def internal(self, **kw):
+        target = SpiderFootTarget("example.com", "INTERNET_NAME")
+        return sp.ScopePolicy(target, internal=True, **kw)
+
+    def test_a_subdomain_that_resolves_privately_for_the_tools_is_allowed(self):
+        p = self.internal(resolver=lambda n: [], local_resolver=lambda n: ["192.168.1.15"])
+        d = p.decide("media.example.com")
+        assert d.allowed and d.reason == "the target's own name or subdomain"
+
+    def test_a_subdomain_whose_public_answer_is_private_is_allowed(self):
+        p = self.internal(resolver=lambda n: ["10.0.0.5"], local_resolver=lambda n: [])
+        assert p.decide("intranet.example.com").allowed
+
+    def test_a_name_known_only_on_this_network_is_allowed(self):
+        p = self.internal(resolver=lambda n: [], local_resolver=lambda n: ["192.168.1.20"])
+        p.set_public_resolver(lambda n: [])
+        assert p.decide("printer.example.com").allowed
+
+    def test_another_domain_is_still_refused(self):
+        p = self.internal(resolver=lambda n: ["10.0.0.5"], local_resolver=lambda n: ["10.0.0.5"])
+        assert not p.decide("intranet.example.org").allowed
+
+    def test_the_same_names_are_refused_in_an_external_scan(self):
+        target = SpiderFootTarget("example.com", "INTERNET_NAME")
+        p = sp.ScopePolicy(target, internal=False, resolver=lambda n: [], local_resolver=lambda n: ["192.168.1.15"])
+        assert not p.decide("media.example.com").allowed
+
+
 def test_a_public_ip_target_refuses_its_names_that_resolve_privately_here():
     p = policy("8.8.8.8", "IP_ADDRESS", resolver=lambda n: ["8.8.8.8"], local=lambda n: ["192.168.1.15"])
     assert not p.decide("dns.example.com").allowed
