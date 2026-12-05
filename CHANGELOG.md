@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (v6.2.0-bd.1-rc.2): name badge
+
+- **New Scan labels a quoted name as a name.** `"Pat Example"` showed "Username" under the target box, although the
+  server scans it as a person's name. The label now follows the server's rule. Display only: scans were not affected.
+
 ## Unreleased (v6.2.0-bd.1-rc.2): key count
 
 - **Modules: "Need an API Key" counts only modules that need one.** It counted the 6 modules whose key is optional
