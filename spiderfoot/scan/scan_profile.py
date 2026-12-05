@@ -103,6 +103,77 @@ def modules_with_credentials(modules: dict[str, dict] | None) -> set[str]:
     return configured
 
 
+def module_traits(module_name: str, info: dict | None = None) -> frozenset[str]:
+    """A module's traits (``module_type.TRAITS``): from its entry (``info["type"]``) when it has one, else by name."""
+    listed = ((info or {}).get("type") or {}).get("traits")
+    if isinstance(listed, (list, tuple)):
+        return frozenset(listed)
+    from spiderfoot.module_type import traits, type_of
+    return traits(type_of(module_name))
+
+
+def module_category(module_name: str, info: dict | None = None) -> str | None:
+    """A module's category (``module_type.Category`` value), or None for a module without a type."""
+    listed = ((info or {}).get("type") or {}).get("category")
+    if isinstance(listed, str):
+        return listed
+    from spiderfoot.module_type import type_of
+    mt = type_of(module_name)
+    return mt.category.value if mt is not None else None
+
+
+def module_reach(module_name: str, info: dict | None = None) -> str:
+    """A module's reach: "public", "internal" or "any" (a module without a type counts as "any")."""
+    listed = ((info or {}).get("type") or {}).get("reach")
+    if isinstance(listed, str):
+        return listed
+    from spiderfoot.module_type import type_of
+    mt = type_of(module_name)
+    return mt.reach.value if mt is not None else "any"
+
+
+# Old profile fields, read from saved profiles: flags and use cases named in the type's traits.
+_FLAG_TRAITS = {"apikey": "keyed", "errorprone": "unreliable", "slow": "slow", "tool": "tool", "invasive": "invasive",
+                "tor": "tor"}
+_USE_CASE_TRAITS = {"Passive": "passive"}
+
+
+def _traits_from_old_fields(values: list[str], table: dict[str, str]) -> list[str]:
+    """Old flags or use cases as traits. Footprint and Investigate (every module had one or both) and "deprecated"
+    (no module had it) have no trait and are dropped."""
+    return [table[v] for v in values if v in table]
+
+
+def reach_left_out(target: str | None, target_type: str | None) -> tuple[str, str] | None:
+    """The module reach a scan of this target leaves out, and why (classification plan, rule 2), or None.
+
+    An internal target (a private or reserved address or range, an internal host name or one of this network's own
+    service hosts) leaves out modules that only work on public targets. Any other target leaves out the modules that
+    only work on an internal network.
+    """
+    if not target or not target_type:
+        return None
+    from spiderfoot.scan.scope_policy import private_data
+    why = private_data(target_type, target.strip().strip('"'))
+    if why:
+        return "public", f"the target is {why}, and these modules only work on public targets"
+    return "internal", "the target is public, and these modules only work on an internal network"
+
+
+def apply_reach_rule(all_modules: dict[str, dict], selected: list[str] | set[str], target: str | None,
+                     target_type: str | None) -> tuple[list[str], dict[str, Any]]:
+    """``selected`` without the modules rule 2 leaves out for this target, and a note of what was left out and why.
+
+    The note is ``{"reach": ..., "reason": ..., "modules": [...]}`` (empty modules when none were left out).
+    """
+    rule = reach_left_out(target, target_type)
+    if rule is None:
+        return sorted(selected), {"reach": None, "reason": "", "modules": []}
+    reach, reason = rule
+    dropped = sorted(n for n in selected if module_reach(n, all_modules.get(n)) == reach)
+    return sorted(set(selected) - set(dropped)), {"reach": reach, "reason": reason, "modules": dropped}
+
+
 class ProfileCategory(str, Enum):
     """Profile categories."""
     RECONNAISSANCE = "reconnaissance"
@@ -122,10 +193,12 @@ class ScanProfile:
     category: ProfileCategory = ProfileCategory.RECONNAISSANCE
     version: str = "1.0"
 
-    # Module selection criteria
-    use_cases: list[str] = field(default_factory=list)
-    include_flags: list[str] = field(default_factory=list)
-    exclude_flags: list[str] = field(default_factory=list)
+    # Module selection criteria, all read from the module type (spiderfoot/module_type.py). A module is picked when
+    # select_all is set or it matches the filters (every trait of include_traits, and one of include_categories if
+    # any are given); exclude_traits and exclude_modules then take modules out.
+    select_all: bool = False
+    include_traits: list[str] = field(default_factory=list)
+    exclude_traits: list[str] = field(default_factory=list)
     include_modules: list[str] = field(default_factory=list)
     # Modules that join the scan only when their API key (or other credential) has been saved. They need no
     # attention when a key is missing: the scan runs without them, with no error logged, and they start
@@ -161,58 +234,32 @@ class ScanProfile:
         """Resolve the set of modules to enable based on criteria.
 
         Args:
-            all_modules: Dict of module_name -> module_info where
-                module_info has keys: meta, watchedEvents, producedEvents.
+            all_modules: Dict of module_name -> module_info (as the module loader gives it; ``info["type"]`` is the
+                declared type).
             configured_modules: Names of the modules whose credentials are saved (see
                 :func:`modules_with_credentials`). ``optional_modules`` join only if named here;
                 None means none are configured.
 
         Returns:
-            Sorted list of module names to enable.
+            Sorted list of module names to enable. Rule 2 (the target's reach) is applied separately, by
+            :func:`apply_reach_rule`, because a profile is listed before there is a target.
         """
         selected: set[str] = set()
+        want = set(self.include_traits)
+        cats = set(self.include_categories)
 
-        # Always exclude deprecated modules unless explicitly included
-        effective_exclude_flags = set(self.exclude_flags) | {"deprecated"}
-
-        # When no filter criteria are specified, start with an empty set
-        # so only explicit include_modules are used.
-        has_filters = bool(
-            self.use_cases or self.include_flags or self.include_categories
-        )
-
-        if has_filters:
+        # With no filter, only include_modules are used.
+        if self.select_all or want or cats:
             for mod_name, mod_info in all_modules.items():
-                meta = mod_info.get("meta", {})
-                flags = set(meta.get("flags", []))
-                cases = set(meta.get("useCases", []))
-                cats = set(meta.get("categories", []))
-
-                # Start with use_case matching
-                if self.use_cases:
-                    if not cases.intersection(self.use_cases):
-                        continue
-
-                # Include by flags
-                if self.include_flags:
-                    if not flags.intersection(self.include_flags):
-                        continue
-
-                # Include by categories
-                if self.include_categories:
-                    if not cats.intersection(self.include_categories):
-                        continue
-
+                if want and not want <= module_traits(mod_name, mod_info):
+                    continue
+                if cats and module_category(mod_name, mod_info) not in cats:
+                    continue
                 selected.add(mod_name)
 
-        # Exclude by flags (always excludes deprecated)
-        to_remove = set()
-        for mod_name in selected:
-            meta = all_modules[mod_name].get("meta", {})
-            flags = set(meta.get("flags", []))
-            if flags.intersection(effective_exclude_flags):
-                to_remove.add(mod_name)
-        selected -= to_remove
+        # Storage modules are never picked by a filter: sfp__stor_db is added below, the others only by name.
+        unwanted = set(self.exclude_traits) | {"storage"}
+        selected = {n for n in selected if not (module_traits(n, all_modules[n]) & unwanted)}
 
         # Exclude specific modules
         selected -= set(self.exclude_modules)
@@ -298,9 +345,9 @@ class ScanProfile:
             "description": self.description,
             "category": self.category.value,
             "version": self.version,
-            "use_cases": self.use_cases,
-            "include_flags": self.include_flags,
-            "exclude_flags": self.exclude_flags,
+            "select_all": self.select_all,
+            "include_traits": self.include_traits,
+            "exclude_traits": self.exclude_traits,
             "include_modules": self.include_modules,
             "optional_modules": self.optional_modules,
             "exclude_modules": self.exclude_modules,
@@ -326,6 +373,18 @@ class ScanProfile:
         except ValueError:
             category = ProfileCategory.CUSTOM
 
+        # A profile saved before the type (step 6) names flags and use cases: read them as traits. A Footprint or
+        # Investigate use case meant "every module" in practice and becomes select_all.
+        include_traits = list(data.get("include_traits") or [])
+        exclude_traits = list(data.get("exclude_traits") or [])
+        select_all = bool(data.get("select_all", False))
+        old_cases = list(data.get("use_cases") or [])
+        include_traits += _traits_from_old_fields(old_cases, _USE_CASE_TRAITS)
+        include_traits += _traits_from_old_fields(list(data.get("include_flags") or []), _FLAG_TRAITS)
+        exclude_traits += _traits_from_old_fields(list(data.get("exclude_flags") or []), _FLAG_TRAITS)
+        if any(c in ("Footprint", "Investigate") for c in old_cases) and not include_traits:
+            select_all = True
+
         return cls(
             name=data.get("name", "unnamed"),
             display_name=data.get("display_name",
@@ -333,9 +392,9 @@ class ScanProfile:
             description=data.get("description", ""),
             category=category,
             version=data.get("version", "1.0"),
-            use_cases=data.get("use_cases", []),
-            include_flags=data.get("include_flags", []),
-            exclude_flags=data.get("exclude_flags", []),
+            select_all=select_all,
+            include_traits=include_traits,
+            exclude_traits=exclude_traits,
             include_modules=data.get("include_modules", []),
             optional_modules=data.get("optional_modules", []),
             exclude_modules=data.get("exclude_modules", []),
@@ -425,12 +484,12 @@ class ProfileManager:
                 "to read. That crawl is the only contact with the target."
             ),
             category=ProfileCategory.RECONNAISSANCE,
-            use_cases=["Passive"],
+            include_traits=["passive"],
             # The page analysers (pageinfo, webframework, webserver, cookie, errors, strangeheaders, social, bitcoin)
             # read crawled pages, and without a crawler they never ran (profile audit 2026-12-02).
             include_modules=["sfp_spider"],
             module_options={"sfp_spider": {"maxpages": 30, "maxlevels": 2}},
-            exclude_flags=["apikey", "slow", "invasive", "tool", "tor"],
+            exclude_traits=["keyed", "slow", "invasive", "tool", "tor"],
             max_threads=5,
             timeout_minutes=30,
             tags=["quick", "light", "no-api"],
@@ -444,10 +503,13 @@ class ProfileManager:
                 "modules including invasive ones. Excludes Tor modules."
             ),
             category=ProfileCategory.RECONNAISSANCE,
-            use_cases=["Footprint"],
+            select_all=True,
+            # The two attack tools (SQL injection and cross-site scripting) run only in profiles that ask for
+            # authorisation (Web Application Test, Vulnerability Assessment).
+            exclude_modules=["sfp_tool_sqlmap", "sfp_tool_dalfox"],
             module_options={"sfp_tool_nikto": dict(NIKTO_COVERAGE),
                             "sfp_tool_naabu": dict(NAABU_COVERAGE)},
-            exclude_flags=["tor", "errorprone"],
+            exclude_traits=["tor", "unreliable"],
             max_threads=3,
             tags=["comprehensive", "active"],
         ))
@@ -460,8 +522,8 @@ class ProfileManager:
                 "the target. Safe for stealth reconnaissance."
             ),
             category=ProfileCategory.RECONNAISSANCE,
-            use_cases=["Passive"],
-            exclude_flags=["invasive", "tool"],
+            include_traits=["passive"],
+            exclude_traits=["invasive", "tool"],
             tags=["passive", "stealth", "safe"],
         ))
 
@@ -487,7 +549,7 @@ class ProfileManager:
                 "Crawling and Scanning",
                 "Reputation Systems",
             ],
-            exclude_flags=["tor", "errorprone"],
+            exclude_traits=["tor", "unreliable"],
             # It runs the invasive tools (sqlmap, ffuf, dalfox, nuclei, masscan...), exactly as Web Application Test does,
             # so it needs the same confirmation and the scope guard enforced (profile audit, 2026-12-02)
             option_overrides={"_scope_guard_mode": "enforce"},
@@ -513,7 +575,7 @@ class ProfileManager:
             # WiFi networks near map coordinates: in the "Secondary Networks" category, but not social media, and nothing
             # here produces coordinates
             exclude_modules=["sfp_wigle"],
-            exclude_flags=["tor", "invasive"],
+            exclude_traits=["tor", "invasive"],
             tags=["social", "osint", "profiles"],
         ))
 
@@ -550,7 +612,7 @@ class ProfileManager:
                 "sfp_intelx", "sfp_haveibeenpwned", "sfp_leakcheck",                                    # leaks
                 "sfp_sociallinks", "sfp_tiktok_osint", "sfp_c99",                                       # accounts
             ],
-            exclude_flags=["errorprone"],
+            exclude_traits=["unreliable"],
             max_threads=3,
             timeout_minutes=15,
             tags=["phone", "osint"],
@@ -596,7 +658,7 @@ class ProfileManager:
                 "sfp_whoisfreaks", "sfp_viewdns", "sfp_zetalytics", "sfp_securitytrails",             # domains it registered
                 "sfp_whoisology", "sfp_whoxy",
             ],
-            exclude_flags=["errorprone"],
+            exclude_traits=["unreliable"],
             max_threads=3,
             timeout_minutes=20,
             tags=["email", "osint"],
@@ -627,7 +689,7 @@ class ProfileManager:
             optional_modules=[
                 "sfp_socialprofiles", "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99",
             ],
-            exclude_flags=["errorprone"],
+            exclude_traits=["unreliable"],
             max_threads=3,
             timeout_minutes=15,
             tags=["name", "osint"],
@@ -641,7 +703,7 @@ class ProfileManager:
                 "of the target. Uses the Tor setting (Settings > Tor)."
             ),
             category=ProfileCategory.DARKWEB,
-            include_flags=["tor"],
+            include_traits=["tor"],
             # Intelligence X searches the dark web, paste sites and leaks; it joins once its key is saved
             optional_modules=["sfp_intelx"],
             max_threads=2,
@@ -667,7 +729,7 @@ class ProfileManager:
                 "PROVIDER_DNS",
                 "PROVIDER_HOSTING",
             ],
-            exclude_flags=["tor", "errorprone"],
+            exclude_traits=["tor", "unreliable"],
             tags=["infrastructure", "dns", "network"],
         ))
 
@@ -679,8 +741,8 @@ class ProfileManager:
                 "results from premium data sources."
             ),
             category=ProfileCategory.RECONNAISSANCE,
-            include_flags=["apikey"],
-            exclude_flags=["tor", "errorprone"],
+            include_traits=["keyed"],
+            exclude_traits=["tor", "unreliable"],
             tags=["api", "premium", "comprehensive"],
         ))
 
@@ -710,8 +772,8 @@ class ProfileManager:
                 "modules for deep analysis of specific entities."
             ),
             category=ProfileCategory.RECONNAISSANCE,
-            use_cases=["Investigate"],
-            exclude_flags=["errorprone"],
+            select_all=True,
+            exclude_traits=["unreliable"],
             tags=["investigate", "targeted", "deep"],
         ))
 
@@ -727,7 +789,7 @@ class ProfileManager:
                 "Requires the active scan worker container."
             ),
             category=ProfileCategory.RECONNAISSANCE,
-            include_flags=["tool"],
+            include_traits=["tool"],
             include_modules=[
                 # ── Pre-installed base-image tools ──
                 "sfp_tool_dnstwist",
@@ -777,7 +839,7 @@ class ProfileManager:
                             # pinned: an older saved copy of the global settings holds stable=True and 180 s, which made
                             # every arjun run time out (a normal run takes about 20 seconds)
                             "sfp_tool_arjun": {"stable": False, "run_timeout": 300}},
-            exclude_flags=["errorprone"],
+            exclude_traits=["unreliable"],
             max_threads=4,
             timeout_minutes=240,
             tags=["tools", "active", "recon", "external", "comprehensive"],
@@ -821,7 +883,7 @@ class ProfileManager:
                             # pinned: an older saved copy of the global settings holds stable=True and 180 s, which made
                             # every arjun run time out (a normal run takes about 20 seconds)
                             "sfp_tool_arjun": {"stable": False, "run_timeout": 300}},
-            exclude_flags=["tor", "errorprone"],
+            exclude_traits=["tor", "unreliable"],
             requires_authorisation=True,
             max_threads=2,
             timeout_minutes=240,
@@ -852,7 +914,7 @@ class ProfileManager:
                             "sfp_nmap": {"service_checks": True, "service_detection": True,
                                          "port_range": "--top-ports 1000"},
                             "sfp_tool_nbtscan": {"nbtscan_path": "/usr/bin/nbtscan"}},
-            exclude_flags=["tor", "errorprone"],
+            exclude_traits=["tor", "unreliable"],
             disable_expansion=True,
             requires_authorisation=True,
             max_threads=2,
@@ -902,7 +964,7 @@ class ProfileManager:
                 "sfp_fofa", "sfp_ipqualityscore", "sfp_pulsedive", "sfp_securitytrails", "sfp_spur", "sfp_xforce",
                 "sfp_hybrid_analysis", "sfp_leakix",
             ],
-            exclude_flags=["errorprone", "tor"],
+            exclude_traits=["unreliable", "tor"],
             module_options={"sfp_tool_nikto": dict(NIKTO_COVERAGE),
                             "sfp_tool_naabu": dict(NAABU_COVERAGE),
                             "sfp_nuclei": dict(NUCLEI_PINS)},
@@ -931,7 +993,7 @@ class ProfileManager:
             ],
             # abuse.ch (URLhaus and Feodo Tracker) matches the same way, but needs its free Auth-Key
             optional_modules=["sfp_abusech"],
-            exclude_flags=["errorprone", "tor", "invasive", "tool"],
+            exclude_traits=["unreliable", "tor", "invasive", "tool"],
             disable_expansion=True,
             # The target of an ASN scan is the AS itself, so listing the netblocks that AS announces is the scan, not a
             # wander to someone else's network, and checking those netblocks against the reputation feeds is the

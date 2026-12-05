@@ -188,6 +188,18 @@ export default function NewScanPage() {
     return [];
   }, [tab, selectedModules, selectedProfile, profiles, selectedTypes, useCase, modules, selectedSearch]);
 
+  /* Rule 2 (docs/modules/classification.md): an automatic selection follows the target. The server leaves out the
+   * modules that cannot work on it (public-only modules on an internal target, internal-only ones on a public target);
+   * a module list picked by hand on the Modules tab is used as it is. */
+  const leftOut = reachabilityData?.left_out ?? null;
+  const leftOutHere = useMemo(() => {
+    if (!leftOut?.modules?.length || tab === 'module') return [];
+    if (tab === 'usecase' && useCase === 'all') return leftOut.modules;
+    const chosen = new Set(effectiveModules);
+    return leftOut.modules.filter((m) => chosen.has(m));
+  }, [leftOut, tab, useCase, effectiveModules]);
+  const runCount = effectiveModules.length - (tab === 'usecase' && useCase === 'all' ? 0 : leftOutHere.length);
+
   /* Create scan */
   const createMut = useMutation({
     mutationFn: (data: ScanCreateRequest) => scanApi.create(data),
@@ -359,11 +371,16 @@ export default function NewScanPage() {
           {tab === 'usecase' && useCase === 'all' ? (
             <span>All available modules will be used</span>
           ) : tab === 'usecase' && selectedSearch ? (
-            <span>{selectedSearch.label} search: {selectedSearch.profile_info?.display_name ?? selectedSearch.profile} ({effectiveModules.length} modules)</span>
+            <span>{selectedSearch.label} search: {selectedSearch.profile_info?.display_name ?? selectedSearch.profile} ({runCount} modules)</span>
           ) : tab === 'profile' && selectedProfile ? (
-            <span>Profile: {profiles.find((p) => p.name === selectedProfile)?.display_name ?? selectedProfile} ({effectiveModules.length} modules)</span>
+            <span>Profile: {profiles.find((p) => p.name === selectedProfile)?.display_name ?? selectedProfile} ({runCount} modules)</span>
           ) : (
-            <span>{effectiveModules.length} module(s) selected</span>
+            <span>{runCount} module(s) selected</span>
+          )}
+          {leftOutHere.length > 0 && (
+            <p className="text-xs text-dark-500 mt-1" title={leftOutHere.join(', ')}>
+              {leftOutHere.length} module(s) left out: {leftOut?.reason}.
+            </p>
           )}
         </div>
         <button

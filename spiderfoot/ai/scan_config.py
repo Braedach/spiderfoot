@@ -118,82 +118,77 @@ class ScanRecommendation:
 
 # ── Module knowledge base ────────────────────────────────────────────
 
-# Categories of modules and their properties
-MODULE_CATALOG = {
-    # Core passive modules (safe, no direct target interaction)
-    "sfp_dnsresolve": {"category": "dns", "passive": True, "targets": ["domain"], "speed": "fast",
-                       "value_recon": 90, "value_vuln": 40, "value_osint": 60},
-    "sfp_dnsbrute": {"category": "dns", "passive": False, "targets": ["domain"], "speed": "medium",
-                     "value_recon": 85, "value_vuln": 30, "value_osint": 40},
-    "sfp_dnszonexfer": {"category": "dns", "passive": False, "targets": ["domain"], "speed": "fast",
-                        "value_recon": 70, "value_vuln": 60, "value_osint": 30},
-    "sfp_whois": {"category": "whois", "passive": True, "targets": ["domain", "ip_address"], "speed": "fast",
-                  "value_recon": 80, "value_vuln": 20, "value_osint": 85},
-    "sfp_reversewhois": {"category": "whois", "passive": True, "targets": ["domain"], "speed": "medium",
-                         "value_recon": 70, "value_vuln": 10, "value_osint": 75},
-    "sfp_shodan": {"category": "search_engine", "passive": True, "targets": ["domain", "ip_address", "netblock"],
-                   "speed": "fast", "value_recon": 90, "value_vuln": 85, "value_osint": 60, "api_key": True},
-    "sfp_censys": {"category": "search_engine", "passive": True, "targets": ["domain", "ip_address"],
-                   "speed": "fast", "value_recon": 85, "value_vuln": 80, "value_osint": 55, "api_key": True},
-    "sfp_binaryedge": {"category": "search_engine", "passive": True, "targets": ["domain", "ip_address"],
-                       "speed": "fast", "value_recon": 80, "value_vuln": 75, "value_osint": 50, "api_key": True},
-    "sfp_virustotal": {"category": "threat_intel", "passive": True, "targets": ["domain", "ip_address"],
-                       "speed": "fast", "value_recon": 75, "value_vuln": 70, "value_osint": 65, "api_key": True},
-    "sfp_alienvaultoTX": {"category": "threat_intel", "passive": True, "targets": ["domain", "ip_address"],
-                          "speed": "fast", "value_recon": 60, "value_vuln": 65, "value_osint": 55},
-    "sfp_hunter": {"category": "email", "passive": True, "targets": ["domain"], "speed": "fast",
-                   "value_recon": 70, "value_vuln": 10, "value_osint": 85, "api_key": True},
-    "sfp_emailformat": {"category": "email", "passive": True, "targets": ["domain"], "speed": "fast",
-                        "value_recon": 60, "value_vuln": 5, "value_osint": 75},
-    "sfp_haveibeenpwned": {"category": "breach", "passive": True, "targets": ["email"], "speed": "fast",
-                           "value_recon": 40, "value_vuln": 60, "value_osint": 80, "api_key": True},
-    "sfp_leakix": {"category": "breach", "passive": True, "targets": ["domain", "ip_address"], "speed": "fast",
-                   "value_recon": 55, "value_vuln": 75, "value_osint": 50, "api_key": True},
-    "sfp_crt": {"category": "certificate", "passive": True, "targets": ["domain"], "speed": "fast",
-                "value_recon": 85, "value_vuln": 30, "value_osint": 40},
-    "sfp_sslcert": {"category": "certificate", "passive": False, "targets": ["domain", "ip_address"],
-                    "speed": "fast", "value_recon": 70, "value_vuln": 50, "value_osint": 30},
-    "sfp_spider": {"category": "web", "passive": False, "targets": ["domain", "url"], "speed": "slow",
-                   "value_recon": 80, "value_vuln": 50, "value_osint": 40},
-    "sfp_socialprofiles": {"category": "social", "passive": True, "targets": ["username", "email"],
-                           "speed": "medium", "value_recon": 50, "value_vuln": 5, "value_osint": 90},
-    "sfp_blockchain": {"category": "crypto", "passive": True, "targets": ["bitcoin_address"],
-                       "speed": "fast", "value_recon": 30, "value_vuln": 10, "value_osint": 70},
-    "sfp_github": {"category": "code", "passive": True, "targets": ["domain", "username"],
-                   "speed": "medium", "value_recon": 65, "value_vuln": 55, "value_osint": 70, "api_key": True},
-    "sfp_grep_app": {"category": "code", "passive": True, "targets": ["domain"], "speed": "medium",
-                     "value_recon": 50, "value_vuln": 45, "value_osint": 35},
-    "sfp_subdomain_takeover": {"category": "web", "passive": False, "targets": ["domain"],
-                               "speed": "medium", "value_recon": 60, "value_vuln": 90, "value_osint": 10},
-    "sfp_nuclei": {"category": "vuln_scanner", "passive": False, "targets": ["domain", "ip_address", "url"],
-                   "speed": "slow", "value_recon": 30, "value_vuln": 95, "value_osint": 5},
-    "sfp_nmap": {"category": "port_scanner", "passive": False, "targets": ["domain", "ip_address", "netblock"],
-                 "speed": "slow", "value_recon": 85, "value_vuln": 70, "value_osint": 20},
-    "sfp_httpx": {"category": "web", "passive": False, "targets": ["domain", "ip_address"],
-                  "speed": "medium", "value_recon": 75, "value_vuln": 40, "value_osint": 15},
-    "sfp_subfinder": {"category": "dns", "passive": True, "targets": ["domain"],
-                      "speed": "fast", "value_recon": 90, "value_vuln": 20, "value_osint": 30},
-    "sfp_bugbounty": {"category": "bounty", "passive": True, "targets": ["domain"],
-                      "speed": "fast", "value_recon": 40, "value_vuln": 30, "value_osint": 20},
-    "sfp_portscan_tcp": {"category": "port_scanner", "passive": False, "targets": ["domain", "ip_address"],
-                         "speed": "slow", "value_recon": 75, "value_vuln": 60, "value_osint": 15},
-    "sfp_accounts": {"category": "social", "passive": True, "targets": ["username"],
-                     "speed": "slow", "value_recon": 45, "value_vuln": 5, "value_osint": 85},
-    "sfp_googlesearch": {"category": "search_engine", "passive": True, "targets": ["domain", "email", "username"],
-                         "speed": "medium", "value_recon": 60, "value_vuln": 20, "value_osint": 55},
+# The catalogue is built from the declared module types (spiderfoot/module_type.py, classification plan step 6): every
+# module with a type, except storage and the unreliable ones. It used to be 29 hand-written entries with invented
+# value scores (one of them, sfp_alienvaultoTX, for a module that does not exist).
+
+# The SpiderFoot events a scan of each planner target type starts from. A module suits a target type when it watches
+# one of them.
+TARGET_ROOT_EVENTS: dict[str, frozenset[str]] = {
+    "domain": frozenset({"INTERNET_NAME", "DOMAIN_NAME"}),
+    "ip_address": frozenset({"IP_ADDRESS", "IPV6_ADDRESS"}),
+    "netblock": frozenset({"NETBLOCK_OWNER", "NETBLOCKV6_OWNER"}),
+    "email": frozenset({"EMAILADDR"}),
+    "username": frozenset({"USERNAME"}),
+    "phone": frozenset({"PHONE_NUMBER"}),
+    "bitcoin_address": frozenset({"BITCOIN_ADDRESS"}),
+    "url": frozenset({"LINKED_URL_INTERNAL", "INTERNET_NAME"}),
 }
 
-# Objective-to-module-value mapping key
-OBJECTIVE_VALUE_KEY = {
-    ScanObjective.RECON: "value_recon",
-    ScanObjective.VULNERABILITY: "value_vuln",
-    ScanObjective.FULL_AUDIT: None,  # average of all
-    ScanObjective.BUG_BOUNTY: "value_vuln",
-    ScanObjective.OSINT: "value_osint",
-    ScanObjective.QUICK_LOOK: "value_recon",
-    ScanObjective.SUBDOMAIN_ENUM: "value_recon",
-    ScanObjective.DARK_WEB: "value_osint",
+# The module categories (module_type.Category values) each objective is built from. None means every category.
+OBJECTIVE_CATEGORIES: dict[str, frozenset[str] | None] = {
+    "recon": frozenset({"DNS", "Passive DNS", "Search Engines", "Public Registries", "Crawling and Scanning",
+                        "Content Analysis"}),
+    "vulnerability": frozenset({"Crawling and Scanning", "Reputation Systems", "Leaks, Dumps and Breaches"}),
+    "full_audit": None,
+    "bug_bounty": frozenset({"Crawling and Scanning", "DNS", "Passive DNS", "Leaks, Dumps and Breaches"}),
+    "osint": frozenset({"Social Media", "Secondary Networks", "Real World", "Leaks, Dumps and Breaches",
+                        "Search Engines", "Public Registries"}),
+    "quick_look": None,
+    "subdomain_enum": frozenset({"DNS", "Passive DNS", "Search Engines"}),
+    "dark_web": frozenset({"Leaks, Dumps and Breaches"}),
 }
+# Objectives that may run invasive modules (they test the target for weaknesses).
+INVASIVE_OBJECTIVES = frozenset({"vulnerability", "bug_bounty", "full_audit"})
+
+_SPEED = {"fast": "fast", "normal": "medium", "slow": "slow"}
+
+
+def _watched_events() -> dict[str, list[str]]:
+    """Each module's watched events, read from the module classes."""
+    from spiderfoot import get_modules_path
+    from spiderfoot.helpers import SpiderFootHelpers
+    loaded = SpiderFootHelpers.loadModulesAsDict(get_modules_path(), ["sfp_template.py"])
+    return {name: list(info.get("consumes") or []) for name, info in loaded.items()}
+
+
+_CATALOG: dict[str, dict] | None = None
+
+
+def module_catalog() -> dict[str, dict]:
+    """The planner's view of each module, from its declared type (built once per process)."""
+    global _CATALOG
+    if _CATALOG is None:
+        from spiderfoot.module_type import declared_types, traits
+        watched = _watched_events()
+        out: dict[str, dict] = {}
+        for name, mt in sorted(declared_types().items()):
+            t = traits(mt)
+            if "storage" in t or "unreliable" in t:
+                continue
+            events = set(watched.get(name, ()))
+            out[name] = {
+                "category": mt.category.value,
+                "passive": not mt.contacts_target,
+                "invasive": mt.invasive,
+                "tor": "tor" in t,
+                "targets": [tt for tt, roots in TARGET_ROOT_EVENTS.items() if events & roots],
+                "speed": _SPEED[mt.speed.value],
+                "api_key": "keyed" in t,
+            }
+        _CATALOG = out
+    return _CATALOG
+
 
 # Stealth profiles
 STEALTH_PROFILES: dict[str, TimingConfig] = {
@@ -494,7 +489,7 @@ class AIScanConfigurator:
     def get_module_catalog(self) -> list[dict]:
         """Return the full module catalog with metadata."""
         result = []
-        for name, meta in MODULE_CATALOG.items():
+        for name, meta in module_catalog().items():
             result.append({
                 "module": name,
                 "category": meta["category"],
@@ -502,9 +497,8 @@ class AIScanConfigurator:
                 "targets": meta["targets"],
                 "speed": meta["speed"],
                 "requires_api_key": meta.get("api_key", False),
-                "value_recon": meta.get("value_recon", 0),
-                "value_vuln": meta.get("value_vuln", 0),
-                "value_osint": meta.get("value_osint", 0),
+                "invasive": meta["invasive"],
+                "tor": meta["tor"],
             })
         return result
 
@@ -519,46 +513,42 @@ class AIScanConfigurator:
         exclude: set[str],
         prefer: set[str],
     ) -> list[ModuleRecommendation]:
-        """Select and score modules based on target, objective, and stealth."""
-        value_key = OBJECTIVE_VALUE_KEY.get(objective)
+        """Select modules for the target, objective and stealth, from their declared types.
+
+        A module is picked when it watches the target's starting events, its category belongs to the objective, and
+        it is allowed by the objective (invasive modules only for vulnerability, bug bounty and full audit; Tor
+        modules only for dark web; no slow modules for a quick look) and the stealth level (passive only at high and
+        paranoid). Priority orders the picks: faster modules first, the objective's own speciality and preferred
+        modules raised. There are no hand-kept value scores.
+        """
+        wanted = OBJECTIVE_CATEGORIES.get(objective.value)
         recommendations = []
 
-        for name, meta in MODULE_CATALOG.items():
+        for name, meta in module_catalog().items():
+            preferred = name in prefer
             if name in exclude:
                 continue
             if not include_api_key and meta.get("api_key"):
                 continue
             if target_type.value not in meta["targets"]:
                 continue
-
-            # Skip active modules in high/paranoid stealth
             if stealth in (StealthLevel.HIGH, StealthLevel.PARANOID) and not meta["passive"]:
                 continue
+            if not preferred:
+                if meta["tor"] and objective != ScanObjective.DARK_WEB:
+                    continue
+                if meta["invasive"] and objective.value not in INVASIVE_OBJECTIVES:
+                    continue
+                if wanted is not None and meta["category"] not in wanted and not meta["tor"]:
+                    continue
+                if objective == ScanObjective.QUICK_LOOK and meta["speed"] == "slow":
+                    continue
 
-            # Calculate priority score
-            if value_key:
-                priority = meta.get(value_key, 50)
-            else:
-                # Full audit: average of all values
-                priority = (
-                    meta.get("value_recon", 0) +
-                    meta.get("value_vuln", 0) +
-                    meta.get("value_osint", 0)
-                ) // 3
-
-            # Boost preferred modules
-            if name in prefer:
+            priority = {"fast": 70, "medium": 60, "slow": 50}.get(meta["speed"], 60)
+            if preferred:
                 priority = min(100, priority + 20)
-
-            # Objective-specific adjustments
             priority = self._adjust_for_objective(name, meta, objective, priority)
-
-            # Build reason
             reason = self._build_reason(name, meta, objective, target_type, priority)
-
-            # Minimum threshold
-            if priority < 20 and name not in prefer:
-                continue
 
             recommendations.append(ModuleRecommendation(
                 module=name,
@@ -568,41 +558,24 @@ class AIScanConfigurator:
                 category=meta["category"],
             ))
 
-        recommendations.sort(key=lambda r: r.priority, reverse=True)
+        recommendations.sort(key=lambda r: (-r.priority, r.module))
         return recommendations
 
     def _adjust_for_objective(
         self, name: str, meta: dict,
         objective: ScanObjective, base_priority: int,
     ) -> int:
-        """Apply objective-specific priority adjustments."""
+        """Raise the modules that are the objective's speciality."""
         p = base_priority
-
-        if objective == ScanObjective.SUBDOMAIN_ENUM:
-            if meta["category"] in ("dns", "certificate"):
-                p = min(100, p + 15)
-            elif meta["category"] not in ("search_engine",):
-                p = max(10, p - 20)
-
-        elif objective == ScanObjective.BUG_BOUNTY:
-            if name in ("sfp_subdomain_takeover", "sfp_nuclei", "sfp_httpx"):
-                p = min(100, p + 15)
-            if name == "sfp_bugbounty":
-                p = 95  # Always high for bug bounty
-
-        elif objective == ScanObjective.DARK_WEB:
-            if meta["category"] in ("dark_web", "breach"):
-                p = min(100, p + 20)
-            elif meta["category"] in ("port_scanner", "vuln_scanner"):
-                p = max(5, p - 30)
-
-        elif objective == ScanObjective.QUICK_LOOK:
-            if meta["speed"] == "slow":
-                p = max(10, p - 30)
-            if meta["speed"] == "fast":
-                p = min(100, p + 10)
-
-        return p
+        if objective == ScanObjective.SUBDOMAIN_ENUM and meta["category"] in ("DNS", "Passive DNS"):
+            p += 15
+        elif objective in (ScanObjective.VULNERABILITY, ScanObjective.BUG_BOUNTY) and meta["invasive"]:
+            p += 15
+        elif objective == ScanObjective.DARK_WEB and meta["tor"]:
+            p += 20
+        elif objective == ScanObjective.OSINT and meta["category"] in ("Social Media", "Secondary Networks"):
+            p += 10
+        return min(100, p)
 
     def _build_reason(
         self, name: str, meta: dict,
@@ -674,7 +647,7 @@ class AIScanConfigurator:
         total_events = 0
 
         for mod in modules:
-            meta = MODULE_CATALOG.get(mod.module, {})
+            meta = module_catalog().get(mod.module, {})
             speed = meta.get("speed", "medium")
             total_minutes += speed_minutes.get(speed, 8)
             if meta.get("api_key"):
@@ -709,7 +682,7 @@ class AIScanConfigurator:
         warnings = []
 
         # Active scanning warnings
-        active_mods = [m for m in modules if not MODULE_CATALOG.get(m.module, {}).get("passive", True)]
+        active_mods = [m for m in modules if not module_catalog().get(m.module, {}).get("passive", True)]
         if active_mods and stealth == StealthLevel.NONE:
             warnings.append(
                 f"{len(active_mods)} active module(s) will directly interact with the target. "
@@ -724,15 +697,15 @@ class AIScanConfigurator:
             )
 
         # Vuln scanner warning
-        vuln_mods = [m for m in modules if MODULE_CATALOG.get(m.module, {}).get("category") == "vuln_scanner"]
-        if vuln_mods:
+        invasive_mods = [m.module for m in modules if module_catalog().get(m.module, {}).get("invasive")]
+        if invasive_mods:
             warnings.append(
-                "Vulnerability scanning modules (Nuclei) are enabled. These send "
-                "exploit-like payloads — only use with explicit authorization."
+                f"{len(invasive_mods)} invasive module(s) are enabled ({', '.join(invasive_mods)}). These probe the "
+                "target for weaknesses: only use with explicit authorization."
             )
 
         # API key modules without keys
-        api_mods = [m for m in modules if MODULE_CATALOG.get(m.module, {}).get("api_key")]
+        api_mods = [m for m in modules if module_catalog().get(m.module, {}).get("api_key")]
         if api_mods:
             warnings.append(
                 f"{len(api_mods)} module(s) require API keys. Configure them in "
@@ -755,7 +728,7 @@ class AIScanConfigurator:
         """Generate helpful notes for the recommendation."""
         notes = []
 
-        passive_count = sum(1 for m in modules if MODULE_CATALOG.get(m.module, {}).get("passive", True))
+        passive_count = sum(1 for m in modules if module_catalog().get(m.module, {}).get("passive", True))
         active_count = len(modules) - passive_count
 
         notes.append(f"{len(modules)} modules selected: {passive_count} passive, {active_count} active")

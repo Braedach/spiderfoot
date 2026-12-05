@@ -16,71 +16,28 @@ from spiderfoot.scan.scan_profile import (
 )
 
 
+def _mod(name, traits, category, reach="public", key="none", options=()):
+    """A module entry as the loader gives it: the declared type carries what profiles select on."""
+    return {
+        "meta": {"name": name},
+        "type": {"traits": sorted(traits), "category": category, "reach": reach,
+                 "key": {"need": key, "options": list(options)}},
+    }
+
+
 # Mock modules for testing
 MOCK_MODULES = {
-    "sfp_dns": {
-        "meta": {
-            "name": "DNS Resolver",
-            "flags": [],
-            "useCases": ["Footprint", "Investigate", "Passive"],
-            "categories": ["DNS"],
-        },
-        "producedEvents": ["IP_ADDRESS", "INTERNET_NAME"],
-    },
-    "sfp_shodan": {
-        "meta": {
-            "name": "Shodan",
-            "flags": ["apikey"],
-            "useCases": ["Footprint", "Investigate"],
-            "categories": ["Crawling and Scanning"],
-        },
-        "producedEvents": ["TCP_PORT_OPEN", "VULNERABILITY_CVE_HIGH"],
-    },
-    "sfp_spider": {
-        "meta": {
-            "name": "Web Spider",
-            "flags": ["slow"],
-            "useCases": ["Footprint"],
-            "categories": ["Crawling and Scanning"],
-        },
-        "producedEvents": ["LINKED_URL_INTERNAL", "TARGET_WEB_CONTENT"],
-    },
-    "sfp_torch": {
-        "meta": {
-            "name": "Torch",
-            "flags": ["tor", "errorprone"],
-            "useCases": ["Investigate"],
-            "categories": ["Secondary Networks"],
-        },
-        "producedEvents": ["DARKNET_MENTION_URL"],
-    },
-    "sfp_twitter": {
-        "meta": {
-            "name": "Twitter",
-            "flags": ["apikey"],
-            "useCases": ["Footprint", "Investigate"],
-            "categories": ["Social Media"],
-        },
-        "producedEvents": ["SOCIAL_MEDIA"],
-    },
-    "sfp_nmap": {
-        "meta": {
-            "name": "Nmap",
-            "flags": ["tool", "invasive"],
-            "useCases": ["Footprint"],
-            "categories": ["Crawling and Scanning"],
-        },
-        "producedEvents": ["TCP_PORT_OPEN"],
-    },
-    "sfp__stor_db": {
-        "meta": {
-            "name": "Storage",
-            "flags": [],
-            "useCases": [],
-            "categories": [],
-        },
-        "producedEvents": [],
-    },
+    "sfp_dns": _mod("DNS Resolver", {"passive", "dns"}, "DNS", reach="any"),
+    "sfp_shodan": _mod("Shodan", {"passive", "third_party", "keyed"}, "Crawling and Scanning", key="required",
+                       options=("api_key",)),
+    "sfp_spider": _mod("Web Spider", {"active", "slow"}, "Crawling and Scanning", reach="any"),
+    "sfp_torch": _mod("Torch", {"passive", "third_party", "tor", "unreliable"}, "Secondary Networks"),
+    "sfp_twitter": _mod("Twitter", {"passive", "third_party", "keyed"}, "Social Media", key="required",
+                        options=("api_key",)),
+    "sfp_nmap": _mod("Nmap", {"active", "invasive", "tool"}, "Crawling and Scanning", reach="any"),
+    "sfp_nbtscan": _mod("NetBIOS scan", {"active", "tool"}, "Crawling and Scanning", reach="internal"),
+    "sfp__stor_db": _mod("Storage", {"storage"}, "Storage", reach="any"),
+    "sfp__stor_jsonl": _mod("JSON lines storage", {"storage"}, "Storage", reach="any"),
 }
 
 
@@ -90,22 +47,23 @@ class TestScanProfile(unittest.TestCase):
     def test_defaults(self):
         p = ScanProfile(name="test", display_name="Test")
         self.assertEqual(p.name, "test")
-        self.assertEqual(p.use_cases, [])
+        self.assertEqual(p.include_traits, [])
+        self.assertFalse(p.select_all)
         self.assertEqual(p.max_threads, 0)
 
-    def test_resolve_modules_by_usecase(self):
+    def test_resolve_modules_by_trait(self):
         p = ScanProfile(
             name="test", display_name="Test",
-            use_cases=["Passive"])
+            include_traits=["passive"])
         modules = p.resolve_modules(MOCK_MODULES)
         self.assertIn("sfp_dns", modules)
         self.assertNotIn("sfp_nmap", modules)  # Not Passive
 
-    def test_resolve_modules_exclude_flags(self):
+    def test_resolve_modules_exclude_traits(self):
         p = ScanProfile(
             name="test", display_name="Test",
-            use_cases=["Passive"],
-            exclude_flags=["apikey"])
+            include_traits=["passive"],
+            exclude_traits=["keyed"])
         modules = p.resolve_modules(MOCK_MODULES)
         self.assertIn("sfp_dns", modules)
         # sfp_twitter has apikey flag
@@ -122,7 +80,7 @@ class TestScanProfile(unittest.TestCase):
     def test_resolve_modules_exclude_specific(self):
         p = ScanProfile(
             name="test", display_name="Test",
-            use_cases=["Passive"],
+            include_traits=["passive"],
             exclude_modules=["sfp_dns"])
         modules = p.resolve_modules(MOCK_MODULES)
         self.assertNotIn("sfp_dns", modules)
@@ -138,8 +96,9 @@ class TestScanProfile(unittest.TestCase):
         p = ScanProfile(
             name="test", display_name="Test",
             include_categories=["Social Media"])
-        modules = p.resolve_modules(MOCK_MODULES)
+        modules = p.resolve_modules(MOCK_MODULES, {"sfp_twitter"})
         self.assertIn("sfp_twitter", modules)
+        self.assertNotIn("sfp_twitter", p.resolve_modules(MOCK_MODULES))   # keyed: waits for its key
         self.assertNotIn("sfp_dns", modules)
 
     def test_apply_overrides(self):
@@ -162,35 +121,39 @@ class TestScanProfile(unittest.TestCase):
     def test_to_dict(self):
         p = ScanProfile(
             name="test", display_name="Test Profile",
-            use_cases=["Passive"], tags=["quick"])
+            include_traits=["passive"], tags=["quick"])
         d = p.to_dict()
         self.assertEqual(d["name"], "test")
-        self.assertEqual(d["use_cases"], ["Passive"])
+        self.assertEqual(d["include_traits"], ["passive"])
+        self.assertNotIn("use_cases", d)
         self.assertIn("quick", d["tags"])
 
     def test_from_dict(self):
         data = {
             "name": "custom",
             "display_name": "Custom Profile",
-            "use_cases": ["Footprint"],
-            "exclude_flags": ["slow"],
+            "include_traits": ["passive"],
+            "exclude_traits": ["slow"],
             "max_threads": 5,
         }
         p = ScanProfile.from_dict(data)
         self.assertEqual(p.name, "custom")
-        self.assertEqual(p.use_cases, ["Footprint"])
+        self.assertEqual(p.include_traits, ["passive"])
+        self.assertEqual(p.exclude_traits, ["slow"])
         self.assertEqual(p.max_threads, 5)
 
     def test_roundtrip(self):
         original = ScanProfile(
             name="test", display_name="Test",
-            use_cases=["Passive"],
-            exclude_flags=["slow"],
+            include_traits=["passive"],
+            exclude_traits=["slow"],
+            select_all=False,
             max_threads=4,
             tags=["my-tag"])
         restored = ScanProfile.from_dict(original.to_dict())
         self.assertEqual(restored.name, original.name)
-        self.assertEqual(restored.use_cases, original.use_cases)
+        self.assertEqual(restored.include_traits, original.include_traits)
+        self.assertEqual(restored.exclude_traits, original.exclude_traits)
         self.assertEqual(restored.max_threads, original.max_threads)
 
 
@@ -292,7 +255,7 @@ class TestProfileManager(unittest.TestCase):
         p = self.pm.get("api-powered")
         modules = p.resolve_modules(MOCK_MODULES, {"sfp_shodan"})   # a keyed module joins once its key is saved
         self.assertIn("sfp_shodan", modules)
-        self.assertIn("sfp_twitter", modules)
+        self.assertNotIn("sfp_twitter", modules)   # its key is not saved
         self.assertNotIn("sfp_dns", modules)  # No apikey flag
 
     def test_save_and_load(self):
@@ -337,3 +300,87 @@ class TestProfileManager(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSelectionByType(unittest.TestCase):
+    """Step 6 of docs/modules/classification.md: profiles select on the declared type."""
+
+    def test_select_all_takes_every_module_but_storage(self):
+        p = ScanProfile(name="t", display_name="T", select_all=True, exclude_traits=["tor"])
+        modules = p.resolve_modules(MOCK_MODULES, set(MOCK_MODULES))
+        self.assertIn("sfp_nmap", modules)
+        self.assertNotIn("sfp_torch", modules)
+        self.assertIn("sfp__stor_db", modules)          # always added
+        self.assertNotIn("sfp__stor_jsonl", modules)    # storage only by name
+
+    def test_include_traits_needs_every_trait(self):
+        p = ScanProfile(name="t", display_name="T", include_traits=["active", "tool"])
+        self.assertEqual(p.resolve_modules(MOCK_MODULES), ["sfp__stor_db", "sfp_nbtscan", "sfp_nmap"])
+
+    def test_a_saved_old_profile_is_read_as_traits(self):
+        p = ScanProfile.from_dict({"name": "old", "use_cases": ["Passive"], "include_flags": ["apikey"],
+                                   "exclude_flags": ["errorprone", "tor", "deprecated"]})
+        self.assertEqual(p.include_traits, ["passive", "keyed"])
+        self.assertEqual(p.exclude_traits, ["unreliable", "tor"])
+        self.assertFalse(p.select_all)
+
+    def test_an_old_footprint_profile_selects_all(self):
+        p = ScanProfile.from_dict({"name": "old", "use_cases": ["Footprint"], "exclude_flags": ["slow"]})
+        self.assertTrue(p.select_all)
+        self.assertEqual(p.exclude_traits, ["slow"])
+
+    def test_the_builtin_profiles_name_only_known_traits_and_categories(self):
+        from spiderfoot.module_type import TRAITS, Category
+        cats = {c.value for c in Category}
+        for p in ProfileManager().list_profiles():
+            self.assertLessEqual(set(p.include_traits) | set(p.exclude_traits), set(TRAITS), p.name)
+            self.assertLessEqual(set(p.include_categories), cats, p.name)
+
+    def test_full_footprint_leaves_out_the_attack_tools(self):
+        p = ProfileManager().get("full-footprint")
+        self.assertIn("sfp_tool_sqlmap", p.exclude_modules)
+        self.assertIn("sfp_tool_dalfox", p.exclude_modules)
+
+
+class TestReachRule(unittest.TestCase):
+    """Rule 2: module choice follows the target."""
+
+    def _apply(self, target, target_type, selected=("sfp_dns", "sfp_shodan", "sfp_nbtscan")):
+        from spiderfoot.scan.scan_profile import apply_reach_rule
+        return apply_reach_rule(MOCK_MODULES, list(selected), target, target_type)
+
+    def test_an_internal_address_leaves_out_public_only_modules(self):
+        kept, note = self._apply("10.20.30.40", "IP_ADDRESS")
+        self.assertEqual(kept, ["sfp_dns", "sfp_nbtscan"])
+        self.assertEqual(note["modules"], ["sfp_shodan"])
+        self.assertEqual(note["reach"], "public")
+        self.assertIn("private address", note["reason"])
+
+    def test_an_internal_host_name_is_internal(self):
+        kept, note = self._apply("fileserver.local", "INTERNET_NAME")
+        self.assertEqual(note["modules"], ["sfp_shodan"])
+
+    def test_a_domain_leaves_out_internal_only_modules(self):
+        kept, note = self._apply("example.com", "INTERNET_NAME")
+        self.assertEqual(kept, ["sfp_dns", "sfp_shodan"])
+        self.assertEqual(note["modules"], ["sfp_nbtscan"])
+        self.assertEqual(note["reach"], "internal")
+
+    def test_email_phone_name_and_asn_are_public(self):
+        for target, ttype in (("pat@example.com", "EMAILADDR"), ("+61400000000", "PHONE_NUMBER"),
+                              ('"Pat Example"', "HUMAN_NAME"), ("AS64496", "BGP_AS_OWNER")):
+            _, note = self._apply(target, ttype)
+            self.assertEqual(note["modules"], ["sfp_nbtscan"], ttype)
+
+    def test_an_email_at_an_internal_domain_is_internal(self):
+        _, note = self._apply("pat@corp.internal", "EMAILADDR")
+        self.assertEqual(note["reach"], "public")
+
+    def test_a_private_range_is_internal(self):
+        _, note = self._apply("10.20.30.0/24", "NETBLOCK_OWNER")
+        self.assertEqual(note["modules"], ["sfp_shodan"])
+
+    def test_no_target_changes_nothing(self):
+        kept, note = self._apply(None, None)
+        self.assertEqual(kept, ["sfp_dns", "sfp_nbtscan", "sfp_shodan"])
+        self.assertEqual(note["modules"], [])

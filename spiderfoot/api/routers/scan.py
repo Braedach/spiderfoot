@@ -319,22 +319,12 @@ def _needs_fresh_authorisation(scanconfig: dict) -> bool:
     return str((scanconfig or {}).get("_authorised_to_test", "")).strip().lower() in ("1", "true", "yes", "on")
 
 
-# Modules never picked automatically: they are known to give unreliable results or are retired.
-# A profile or an explicit module list can still name them.
-_AUTO_EXCLUDED_FLAGS = {"errorprone", "deprecated"}
-
-
-def _module_flags(info: dict) -> set[str]:
-    """Flags of a module as loaded into the config (``meta.flags``)."""
-    meta = info.get("meta") if isinstance(info, dict) else None
-    flags = (meta or {}).get("flags") if isinstance(meta, dict) else None
-    return set(flags or info.get("flags") or []) if isinstance(info, dict) else set()
-
-
 def _reliable_modules(sf: SpiderFoot, names: list[str]) -> list[str]:
-    """Drop error-prone and deprecated modules from an automatically built list."""
+    """Drop the modules whose type is unreliable from an automatically built list (a profile or an explicit module
+    list can still name them)."""
+    from spiderfoot.scan.scan_profile import module_traits
     loaded = sf.opts.get("__modules__") or {}
-    return [n for n in names if not (_module_flags(loaded.get(n, {})) & _AUTO_EXCLUDED_FLAGS)]
+    return [n for n in names if "unreliable" not in module_traits(n, loaded.get(n))]
 
 
 def _modules_for_required_data(sf: SpiderFoot, event_types: list[str]) -> list[str]:
@@ -402,8 +392,10 @@ def get_scan_profile(profile_name: str, api_key: str = api_key_dep):
             raise HTTPException(status_code=404, detail=f"Profile '{profile_name}' not found")
         all_modules = _get_all_modules_dict()
         result = _profile_to_dict(p, all_modules, _configured_modules())
-        result["include_flags"] = p.include_flags
-        result["exclude_flags"] = p.exclude_flags
+        result["select_all"] = p.select_all
+        result["include_traits"] = p.include_traits
+        result["exclude_traits"] = p.exclude_traits
+        result["include_categories"] = p.include_categories
         return result
     except HTTPException:
         raise
@@ -1085,6 +1077,18 @@ async def create_scan(
             # "All modules": everything that is reliable. Includes active tools and dark-web modules.
             modules = _reliable_modules(sf, sf.modulesProducing(["*"]))
             selection = "All modules"
+
+        # Rule 2 of docs/modules/classification.md: an automatic selection follows the target. An internal target leaves
+        # out the modules that only work on public targets, a public one those that only work on an internal network.
+        # A module list the person picked (or an engine file) is used as it is.
+        if not (scan_request.engine or scan_request.modules):
+            from spiderfoot.scan.scan_profile import apply_reach_rule
+            modules, left_out = apply_reach_rule(sf_config.get("__modules__") or {}, modules, scan_request.target,
+                                                 target_type)
+            if left_out["modules"]:
+                log.info("Scan %s leaves out %d module(s): %s (%s)", scan_id, len(left_out["modules"]),
+                         left_out["reason"], ", ".join(left_out["modules"]))
+                sf_config = {**sf_config, "_reach_left_out": ",".join(left_out["modules"])}
 
         # Recorded with the scan's configuration so Scan Settings can show how it was launched.
         sf_config = {**sf_config, "_scan_selection": "".join(c for c in selection if c.isprintable())[:120],

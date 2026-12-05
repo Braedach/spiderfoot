@@ -398,6 +398,13 @@ export interface ScanProfile {
   requires_authorisation?: boolean;
 }
 
+/** The modules an automatic selection leaves out for a target (rule 2), and why. */
+export interface ReachLeftOut {
+  reach: 'public' | 'internal' | null;
+  reason: string;
+  modules: string[];
+}
+
 /** One search offered on the New Scan page, with the profile it runs and what that profile would run now. */
 export interface SearchType {
   key: 'domain' | 'ip' | 'email' | 'phone' | 'name' | 'asn';
@@ -423,6 +430,8 @@ export interface ModuleTypeInfo {
   results: 'general' | 'identifier_check' | 'person_record';
   service: { name: string; website: string; reach_out: 'one' | 'many'; cost: 'free' | 'free_with_key' | 'paid' } | null;
   tool: string | null;
+  /** What profiles select on, worked out from the type (module_type.TRAITS). */
+  traits?: string[];
 }
 
 export interface Module {
@@ -475,7 +484,7 @@ export const dataApi = {
    * type — null `reachable` means the type couldn't be determined, which
    * callers should treat as "don't filter anything", not "nothing fires". */
   reachableModules: (target: string, signal?: AbortSignal) =>
-    api.get<{ target_type: string | null; reachable: string[] | null }>(
+    api.get<{ target_type: string | null; reachable: string[] | null; left_out?: ReachLeftOut | null }>(
       '/api/data/modules/reachable', { params: { target }, signal },
     ).then((r) => r.data),
 
