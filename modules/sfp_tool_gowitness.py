@@ -17,17 +17,29 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_gowitness(SpiderFootAsyncPlugin):
     """Web page screenshotting via gowitness."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='gowitness',
+    )
+
     meta = {
         "name": "Tool - gowitness",
         "summary": "Capture web page screenshots for visual analysis.",
-        "flags": ["tool", "slow"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Content Analysis"],
         "toolDetails": {
             "binaryName": "gowitness",
             "installUrl": "https://github.com/sensepost/gowitness",

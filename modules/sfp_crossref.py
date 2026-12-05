@@ -21,16 +21,27 @@ import re
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_crossref(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify potential affiliate domains."""
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Cross-Referencer",
         'summary': "Identify whether other domains are associated ('Affiliates') of the target by looking for links back to the target site(s).",
-        'flags': [],
-        'useCases': ["Footprint"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

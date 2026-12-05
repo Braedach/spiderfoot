@@ -21,18 +21,30 @@ from subprocess import PIPE, Popen, TimeoutExpired
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_snallygaster(SpiderFootAsyncPlugin):
 
     """Finds file leaks and other security problems on HTTP servers."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='snallygaster',
+    )
+
     meta = {
         "name": "Tool - snallygaster",
         "summary": "Finds file leaks and other security problems on HTTP servers.",
-        "flags": ["tool"],
         "useCases": ["Footprint", "Investigate"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "name": "snallygaster",
             "description": "snallygaster is a tool that looks for files accessible on "

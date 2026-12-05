@@ -18,17 +18,32 @@ from typing import Any
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_subfinder(SpiderFootAsyncPlugin):
     """Passive subdomain discovery via ProjectDiscovery subfinder."""
 
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Tool - subfinder', 'https://github.com/projectdiscovery/subfinder', ReachOut.MANY, Cost.FREE),
+        tool='subfinder',
+    )
+
     meta = {
         "name": "Tool - subfinder",
         "summary": "Passive subdomain enumeration using ProjectDiscovery subfinder.",
-        "flags": ["tool"],
-        "useCases": ["Investigate", "Footprint", "Passive"],
-        "categories": ["Passive DNS"],
+        "useCases": ["Investigate", "Footprint"],
         "toolDetails": {
             "binaryName": "subfinder",
             "installUrl": "https://github.com/projectdiscovery/subfinder",

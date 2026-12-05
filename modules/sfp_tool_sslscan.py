@@ -14,17 +14,29 @@ import subprocess
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_sslscan(SpiderFootAsyncPlugin):
     """SSL cipher enumeration via sslscan."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='sslscan',
+    )
+
     meta = {
         "name": "Tool - sslscan",
         "summary": "Enumerate SSL/TLS cipher suites and detect weak configurations.",
-        "flags": ["tool"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "sslscan",
             "installUrl": "https://github.com/rbsec/sslscan",

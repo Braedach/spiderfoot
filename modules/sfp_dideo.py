@@ -7,19 +7,33 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import re
 import json
 import urllib.parse
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_dideo(SpiderFootAsyncPlugin):
     
     """Monitors Dideo.ir for new videos and emits events."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Dideo.ir Monitor', 'https://www.dideo.ir/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Dideo.ir Monitor",
         'summary': "Monitors Dideo.ir for new videos and emits events.",
-        'flags': [],
-        'useCases': ["Passive", "Investigate"],
-        'group': ["Passive", "Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
+        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Dideo.ir',
             'summary': 'Dideo.ir API for video monitoring',

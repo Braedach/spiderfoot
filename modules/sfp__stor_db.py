@@ -24,6 +24,7 @@ except ImportError:
     HAS_PSYCOPG2 = False
 
 from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp__stor_db(SpiderFootModernPlugin):
@@ -34,10 +35,21 @@ class sfp__stor_db(SpiderFootModernPlugin):
     SpiderFoot database (PostgreSQL).
     """
 
+    module_type = ModuleType(
+        category=Category.STORAGE,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Database Storage",
         'summary': "Stores scan results into the back-end database. You will need this.",
-        'flags': ["slow"]
     }
 
     _priority = 0    # Default options

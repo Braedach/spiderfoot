@@ -19,18 +19,33 @@ import json
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_ipqualityscore(SpiderFootAsyncPlugin):
 
     """Determine if target is malicious using IPQualityScore API"""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('IPQualityScore', 'https://www.ipqualityscore.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         "name": "IPQualityScore",
         "summary": "Determine if target is malicious using IPQualityScore API",
-        'flags': ["apikey"],
-        "useCases": ["Investigate", "Passive"],
-        "categories": ["Reputation Systems"],
+        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://www.ipqualityscore.com/",
             "model": "FREE_AUTH_LIMITED",

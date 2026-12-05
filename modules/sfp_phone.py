@@ -23,18 +23,29 @@ from phonenumbers import PhoneNumberFormat, PhoneNumberType, carrier, geocoder, 
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_phone(SpiderFootAsyncPlugin):
 
     """Identify phone numbers in scraped webpages."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.PERSON_RECORD,
+    )
+
     meta = {
         'name': "Phone Number Extractor",
         'summary': "Identify phone numbers in scraped webpages, and describe each one from Google's libphonenumber data: whether it is valid, the line type (mobile, landline, VoIP and so on), the region, time zones, the carrier it was originally allocated to, and its standard formats.",
-        'flags': [],
-        'useCases': ["Passive", "Footprint", "Investigate"],
-        'categories': ["Content Analysis"],
+        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

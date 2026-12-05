@@ -36,6 +36,10 @@ from collections import defaultdict
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, combine, opt, etherscan_judge
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class BlockchainAnalyzer:
@@ -308,12 +312,23 @@ class BlockchainAnalyzer:
 class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
     """Advanced blockchain and cryptocurrency investigation module."""
 
+    module_type = ModuleType(
+        category=Category.SECONDARY_NETWORKS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('blockchair_api_key', 'blockcypher_api_key', 'etherscan_api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Advanced Blockchain Analytics', 'https://blockchair.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Advanced Blockchain Analytics",
         'summary': "Comprehensive blockchain investigation including transaction analysis, wallet clustering, and risk assessment.",
-        'flags': ["apikey"],
-        'useCases': ["Investigate", "Footprint"],
-        'categories': ["Secondary Networks"],
+        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://various-blockchain-apis.com",
             'model': "FREE_AUTH_LIMITED",

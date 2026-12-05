@@ -22,17 +22,32 @@ from ipaddress import ip_network
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, combine, opt, no_key
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_bugbounty(SpiderFootAsyncPlugin):
     """Bug Bounty Scope — Import in-scope targets from HackerOne, Bugcrowd, and Intigriti."""
 
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('bugcrowd_api_token', 'hackerone_api_token', 'intigriti_api_token',)),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Bug Bounty Scope Importer', 'https://www.hackerone.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Bug Bounty Scope Importer",
         'summary': "Import in-scope targets from bug bounty platforms (HackerOne, Bugcrowd, Intigriti) to validate scan scope.",
-        'flags': ["apikey"],
-        'useCases': ["Passive", "Footprint"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://www.hackerone.com/",
             'model': "FREE_AUTH_LIMITED",

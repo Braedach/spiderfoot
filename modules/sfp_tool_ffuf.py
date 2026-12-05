@@ -19,6 +19,7 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import directory_base
 from spiderfoot import auth_headers
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 # Names Windows reserves for devices. A request for one (with or without an extension) is answered
 # by the operating system, not by the web application.
@@ -38,12 +39,23 @@ def _is_windows_device_name(url: str) -> bool:
 class sfp_tool_ffuf(SpiderFootAsyncPlugin):
     """Fast web fuzzing for hidden content discovery via ffuf."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='ffuf',
+    )
+
     meta = {
         "name": "Tool - ffuf",
         "summary": "Fast web fuzzer for directory, file, and parameter discovery.",
-        "flags": ["tool", "slow", "invasive"],
         "useCases": ["Footprint", "Investigate"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "ffuf",
             "installUrl": "https://github.com/ffuf/ffuf",

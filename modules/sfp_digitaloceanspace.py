@@ -21,16 +21,30 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_digitaloceanspace(SpiderFootAsyncPlugin):
     """Digital Ocean Space Finder"""
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Digital Ocean Space Finder', 'https://www.digitalocean.com/products/spaces/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         "name": "Digital Ocean Space Finder",
         "summary": "Search for potential Digital Ocean Spaces associated with the target and attempt to list their contents.",
-        "flags": [],
-        "useCases": ["Footprint", "Passive"],
-        "categories": ["Crawling and Scanning"],
+        "useCases": ["Footprint"],
         "dataSource": {
             "website": "https://www.digitalocean.com/products/spaces/",
             "model": "FREE_NOAUTH_UNLIMITED",

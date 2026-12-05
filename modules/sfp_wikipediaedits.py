@@ -22,18 +22,32 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_wikipediaedits(SpiderFootAsyncPlugin):
 
     """Identify edits to Wikipedia articles made from a given IP address or username."""
 
+    module_type = ModuleType(
+        category=Category.SECONDARY_NETWORKS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Wikipedia Edits', 'https://www.wikipedia.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Wikipedia Edits",
         'summary': "Identify edits to Wikipedia articles made from a given IP address or username.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Secondary Networks"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.wikipedia.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

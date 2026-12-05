@@ -21,18 +21,33 @@ import time
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_stackoverflow(SpiderFootAsyncPlugin):
 
     """Search StackOverflow for any mentions of a target domain. Returns potentially related information."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.OPTIONAL, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.UNRELIABLE,
+        results=Results.GENERAL,
+        service=Service('StackOverflow', 'https://www.stackexchange.com', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "StackOverflow",
         'summary': "Search StackOverflow for any mentions of a target domain. Returns potentially related information.",
-        'flags': ["errorprone", "apikey"],
-        'useCases': ["Passive"],
-        'categories': ["Content Analysis"],
+        'useCases': [],
         'dataSource': {
             'website': "https://www.stackexchange.com",
             'model': "FREE_NOAUTH_LIMITED",

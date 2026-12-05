@@ -31,17 +31,32 @@ from typing import Any
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, NO_TEST
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_tiktok_osint(SpiderFootAsyncPlugin):
     """TikTok OSINT intelligence gathering module."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.OPTIONAL, ('api_key', 'api_secret',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('TikTok OSINT Intelligence', 'https://www.tiktok.com', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "TikTok OSINT Intelligence",
         'summary': "Gather intelligence from TikTok including user profiles, content analysis, and network mapping.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Social Media"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.tiktok.com",
             'model': "FREE_NOAUTH_LIMITED",

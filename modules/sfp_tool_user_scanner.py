@@ -22,6 +22,9 @@ from shutil import which
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.sflib.proxy import general_proxy_url
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 # Never a leading hyphen (or dot): the address is given to the tool as a command-line value
 _EMAIL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9][A-Za-z0-9.-]{0,189}\.[A-Za-z]{2,24}$")
@@ -32,13 +35,25 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
 
     """Check which sites an email address is registered on, with user-scanner."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.IDENTIFIER_CHECK,
+        service=Service('Tool - user-scanner (email registrations)', 'https://github.com/kaifcodec/user-scanner', ReachOut.MANY, Cost.FREE),
+        tool='user-scanner',
+    )
+
     meta = {
         'name': "Tool - user-scanner (email registrations)",
         'summary': "Check which of about 200 sites an email address is registered on, using user-scanner. "
                    "Sites whose check could send the address a notification or reset email are skipped.",
-        'flags': ["tool", "slow"],
-        'useCases': ["Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
         'toolDetails': {
             'name': "user-scanner",
             'description': "Email and username OSINT: checks sites' own sign-up and sign-in endpoints to learn whether "

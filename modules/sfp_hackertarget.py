@@ -24,18 +24,32 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_hackertarget(SpiderFootAsyncPlugin):
 
     """Search HackerTarget.com for hosts sharing the same IP."""
 
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('HackerTarget', 'https://hackertarget.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "HackerTarget",
         'summary': "Search HackerTarget.com for hosts sharing the same IP.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Passive DNS"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://hackertarget.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

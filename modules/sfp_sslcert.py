@@ -19,18 +19,29 @@ from urllib.parse import urlparse
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_sslcert(SpiderFootAsyncPlugin):
 
     """Gather information about SSL certificates used by the target"""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "SSL Certificate Analyzer",
         'summary': "Gather information about SSL certificates used by the target's HTTPS sites.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint', 'Investigate'],
         "dataSource": {
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",

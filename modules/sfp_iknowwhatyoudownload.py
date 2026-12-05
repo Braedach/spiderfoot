@@ -19,18 +19,33 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_iknowwhatyoudownload(SpiderFootAsyncPlugin):
 
     """Check iknowwhatyoudownload.com for IP addresses that have been using torrents."""
 
+    module_type = ModuleType(
+        category=Category.SECONDARY_NETWORKS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Iknowwhatyoudownload.com', 'https://iknowwhatyoudownload.com/en/peer/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Iknowwhatyoudownload.com",
         'summary': "Check iknowwhatyoudownload.com for IP addresses that have been using torrents.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Secondary Networks"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://iknowwhatyoudownload.com/en/peer/",
             'model': "FREE_AUTH_LIMITED",

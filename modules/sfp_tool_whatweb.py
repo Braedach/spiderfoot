@@ -23,18 +23,30 @@ from subprocess import PIPE, Popen, TimeoutExpired
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_whatweb(SpiderFootAsyncPlugin):
 
     """Identify what software is in use on the specified website."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='WhatWeb',
+    )
+
     meta = {
         'name': "Tool - WhatWeb",
         'summary': "Identify what software is in use on the specified website.",
-        'flags': ["tool"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Content Analysis"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "WhatWeb",
             'description': "WhatWeb identifies websites. Its goal is to answer the question, \"What is that Website?\". "

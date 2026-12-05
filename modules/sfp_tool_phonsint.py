@@ -22,6 +22,9 @@ from shutil import which
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.sflib.proxy import general_proxy_url
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 # International format only: a plus sign, then 6 to 15 digits. Never a leading hyphen: the number is given to the tool as a
 # command-line value. A number without a plus sign is not guessed at (no country is assumed).
@@ -40,14 +43,26 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
 
     """Check which sites a phone number is registered on, with phonsint."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.IDENTIFIER_CHECK,
+        service=Service('Tool - phonsint (phone number registrations)', 'https://github.com/kaifcodec/phonsint', ReachOut.MANY, Cost.FREE),
+        tool='phonsint',
+    )
+
     meta = {
         'name': "Tool - phonsint (phone number registrations)",
         'summary': "Check whether a phone number is registered on Microsoft, Amazon, Instagram, Zoho and Facebook, using "
                    "phonsint. The sites' own account-lookup pages say yes or no; some also say "
                    "who the account belongs to.",
-        'flags': ["tool", "slow"],
-        'useCases': ["Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
         'toolDetails': {
             'name': "phonsint",
             'description': "Phone number OSINT: asks sites' own sign-in or account-recovery lookup pages whether a number "

@@ -22,18 +22,29 @@ import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.sflib.dns_override import scan_resolver
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tldsearch(SpiderFootAsyncPlugin):
 
     """Search all Internet TLDs for domains with the same name as the target (this can be very slow.)"""
 
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "TLD Searcher",
         'summary': "Search all Internet TLDs for domains with the same name as the target (this can be very slow.)",
-        'flags': ["slow"],
-        'useCases': ["Footprint"],
-        'categories': ["DNS"]
+        'useCases': ['Footprint'],
     }
 
     # Default options

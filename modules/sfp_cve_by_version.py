@@ -24,6 +24,10 @@ from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin
 from spiderfoot.key_check import KeyCheck, http_check, combine, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 NVD = "https://services.nvd.nist.gov/rest/json"
 OSV = "https://api.osv.dev/v1/query"
@@ -161,12 +165,23 @@ def read_github_advisories(rows: list, product: str, version: str) -> list[dict]
 class sfp_cve_by_version(SpiderFootPlugin):
     """Known CVEs for the software versions a scan finds or is told about."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.OPTIONAL, ('github_token', 'nvd_api_key',)),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('CVEs by Software Version', 'https://nvd.nist.gov/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         "name": "CVEs by Software Version",
         "summary": "Look up published CVEs (NVD, OSV) for software versions seen in banners or declared by the owner.",
-        "flags": ["slow", "apikey"],
-        "useCases": ["Investigate", "Footprint", "Passive"],
-        "categories": ["Reputation Systems"],
+        "useCases": ["Investigate", "Footprint"],
         "dataSource": {
             "website": "https://nvd.nist.gov/",
             "model": "FREE_NOAUTH_LIMITED",

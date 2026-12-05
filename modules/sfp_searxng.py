@@ -19,6 +19,9 @@ from urllib.parse import urlencode, urlsplit
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 try:                                        # phone formats (international, national): optional
     import phonenumbers
@@ -32,14 +35,25 @@ class sfp_searxng(SpiderFootAsyncPlugin):
 
     """Search the web for a person, email address, phone number or username through your own SearXNG server."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Web Search (SearXNG)', 'https://docs.searxng.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Web Search (SearXNG)",
         'summary': "Search the web, in quotes, for a person's name, email address, phone number or username through "
                    "your own SearXNG server (Settings > Web Search), and report the pages that come back, each marked "
                    "with whether the searched term really appears in it.",
-        'flags': ["slow"],
-        'useCases': ["Investigate"],
-        'categories': ["Search Engines"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://docs.searxng.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

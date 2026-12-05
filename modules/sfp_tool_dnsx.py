@@ -16,17 +16,29 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_dnsx(SpiderFootAsyncPlugin):
     """Fast DNS resolution and record enumeration via dnsx."""
 
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='dnsx',
+    )
+
     meta = {
         "name": "Tool - dnsx",
         "summary": "DNS resolution and record enumeration using ProjectDiscovery dnsx.",
-        "flags": ["tool"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["DNS"],
         "toolDetails": {
             "binaryName": "dnsx",
             "installUrl": "https://github.com/projectdiscovery/dnsx",

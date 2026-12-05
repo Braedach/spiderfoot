@@ -20,16 +20,30 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_apple_itunes(SpiderFootAsyncPlugin):
     """Query Apple iTunes for mobile apps."""
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Apple iTunes', 'https://itunes.apple.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Apple iTunes",
         'summary': "Search Apple iTunes for mobile apps.",
-        'flags': [],
-        'useCases': ["Investigate", "Footprint", "Passive"],
-        'categories': ["Search Engines"],
+        'useCases': ['Investigate', 'Footprint'],
         'dataSource': {
             'website': "https://itunes.apple.com/",
             'model': "FREE_AUTH_UNLIMITED",

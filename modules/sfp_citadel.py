@@ -21,16 +21,31 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_citadel(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to search Leak-Lookup.com's database of breaches."""
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Leak-Lookup', 'https://leak-lookup.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Leak-Lookup",
         'summary': "Searches Leak-Lookup.com's database of breaches.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://leak-lookup.com/",
             'model': "FREE_AUTH_UNLIMITED",

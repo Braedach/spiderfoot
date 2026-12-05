@@ -21,18 +21,32 @@ from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_torexits(SpiderFootAsyncPlugin):
 
     """Check if an IP adddress or netblock appears on the Tor Metrics exit node list."""
 
+    module_type = ModuleType(
+        category=Category.SECONDARY_NETWORKS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('TOR Exit Nodes', 'https://metrics.torproject.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "TOR Exit Nodes",
         'summary': "Check if an IP adddress or netblock appears on the Tor Metrics exit node list.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Secondary Networks"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://metrics.torproject.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

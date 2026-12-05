@@ -23,18 +23,30 @@ from subprocess import PIPE, Popen, TimeoutExpired
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
 
     """Identify various TLS/SSL weaknesses, including Heartbleed, CRIME and ROBOT."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='testssl.sh',
+    )
+
     meta = {
         'name': "Tool - testssl.sh",
         'summary': "Identify various TLS/SSL weaknesses, including Heartbleed, CRIME and ROBOT.",
-        'flags': ["tool"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "testssl.sh",
             'description': "testssl.sh is a free command line tool which checks "

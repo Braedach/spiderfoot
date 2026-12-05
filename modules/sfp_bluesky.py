@@ -7,15 +7,30 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import json
 import requests
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 class sfp_bluesky(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to monitor Bluesky for posts and emit events."""
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('access_token', 'username',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Bluesky Monitor', 'https://bsky.app/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Bluesky Monitor",
         'summary': "Monitors Bluesky for posts and emits events.",
-        'flags': ['apikey'],
-        'useCases': ["Passive", "Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Bluesky',
             'summary': 'Bluesky decentralized social network',

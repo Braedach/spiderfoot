@@ -21,16 +21,27 @@ import dns.zone
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_dnszonexfer(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for attempting a DNS zone transfer."""
+    module_type = ModuleType(
+        category=Category.DNS,
+        contacts={Contact.DNS, Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.FAST,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "DNS Zone Transfer",
         'summary': "Attempts to perform a full DNS zone transfer.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["DNS"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     opts = {

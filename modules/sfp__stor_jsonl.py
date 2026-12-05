@@ -32,6 +32,7 @@ import threading
 from pathlib import Path
 
 from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 log = logging.getLogger(__name__)
 
@@ -39,13 +40,24 @@ log = logging.getLogger(__name__)
 class sfp__stor_jsonl(SpiderFootModernPlugin):
     """Write every scan event to a JSONL file on disk."""
 
+    module_type = ModuleType(
+        category=Category.STORAGE,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         "name": "JSONL File Output",
         "summary": (
             "Writes scan events to a newline-delimited JSON (.jsonl) file. "
             "Each line is a self-contained JSON object with full event metadata."
         ),
-        "flags": [],
     }
 
     _priority = 0  # storage modules run at highest priority

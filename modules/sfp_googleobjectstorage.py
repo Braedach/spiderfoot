@@ -22,17 +22,31 @@ import time
 from urllib.parse import urlparse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_googleobjectstorage(SpiderFootAsyncPlugin):
     """Search for potential Google Object Storage buckets associated with the target and attempt to list their contents."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Google Object Storage Finder', 'https://cloud.google.com/storage', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         "name": "Google Object Storage Finder",
         "summary": "Search for potential Google Object Storage buckets associated with the target and attempt to list their contents.",
-        "flags": [],
-        "useCases": ["Footprint", "Passive"],
-        "categories": ["Crawling and Scanning"],
+        "useCases": ["Footprint"],
         "dataSource": {
             "website": "https://cloud.google.com/storage",
             "model": "FREE_NOAUTH_UNLIMITED",

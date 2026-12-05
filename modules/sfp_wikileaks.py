@@ -19,18 +19,32 @@ from urllib.parse import urlparse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_wikileaks(SpiderFootAsyncPlugin):
 
     """Search Wikileaks for mentions of domain names and e-mail addresses."""
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Wikileaks', 'https://wikileaks.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Wikileaks",
         'summary': "Search Wikileaks for mentions of domain names and e-mail addresses.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://wikileaks.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

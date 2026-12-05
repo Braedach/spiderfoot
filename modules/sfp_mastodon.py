@@ -20,6 +20,9 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 _USERNAME = re.compile(r"^[A-Za-z0-9_]{1,30}$")  # Mastodon's own rule for local account names
 _TAGS = re.compile(r"<[^>]+>")
@@ -27,13 +30,24 @@ _TAGS = re.compile(r"<[^>]+>")
 
 class sfp_mastodon(SpiderFootAsyncPlugin):
     """Look up usernames on Mastodon servers."""
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Mastodon', 'https://joinmastodon.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Mastodon",
         'summary': "Look for each username found in the scan on a list of Mastodon servers, and report the "
                    "profile (display name, when it was created, followers, bio).",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Social Media"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://joinmastodon.org/",
             'model': "FREE_NOAUTH_LIMITED",

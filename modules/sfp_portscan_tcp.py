@@ -23,18 +23,29 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_portscan_tcp(SpiderFootAsyncPlugin):
 
     """Scans for commonly open TCP ports on Internet-facing systems."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Port Scanner - TCP",
         'summary': "Scans for commonly open TCP ports on Internet-facing systems.",
-        'flags': ["slow", "invasive"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"]
+        'useCases': ['Footprint', 'Investigate'],
     }
 
     # Default options

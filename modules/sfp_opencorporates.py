@@ -23,18 +23,33 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_opencorporates(SpiderFootAsyncPlugin):
 
     """Look up company information from OpenCorporates."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('OpenCorporates', 'https://opencorporates.com', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "OpenCorporates",
         'summary': "Look up company information from OpenCorporates.",
-        'flags': ["apikey"],
-        'useCases': ["Passive", "Footprint", "Investigate"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://opencorporates.com",
             'model': "FREE_AUTH_LIMITED",  # a key is required for every request since 2026; free for open-data projects

@@ -18,18 +18,29 @@ import random
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_junkfiles(SpiderFootAsyncPlugin):
 
     """Looks for old/temporary and other similar files."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.UNRELIABLE,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Junk File Finder",
         'summary': "Looks for old/temporary and other similar files.",
-        'flags': ["slow", "errorprone", "invasive"],
-        'useCases': ["Footprint"],
-        'categories': ["Crawling and Scanning"]
+        'useCases': ['Footprint'],
     }
 
     # Default options

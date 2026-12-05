@@ -20,18 +20,32 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_uceprotect(SpiderFootAsyncPlugin):
 
     """Check if a netblock or IP address is in the UCEPROTECT database."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('UCEPROTECT', 'http://www.uceprotect.net/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "UCEPROTECT",
         'summary': "Check if a netblock or IP address is in the UCEPROTECT database.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "http://www.uceprotect.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

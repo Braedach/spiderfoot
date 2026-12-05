@@ -19,18 +19,29 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_base64(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify Base64-encoded strings in URLs."""
     __name__ = "sfp_base64"
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.NONE},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Base64 Decoder",
         'summary': "Identify Base64-encoded strings in URLs, often revealing interesting hidden information.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Content Analysis"]
+        'useCases': ['Investigate'],
     }
 
     # Default options

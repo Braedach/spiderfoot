@@ -19,18 +19,32 @@ import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_zoneh(SpiderFootAsyncPlugin):
 
     """Check if a hostname/domain appears on the zone-h.org """
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Zone-H Defacement Check', 'https://zone-h.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Zone-H Defacement Check",
         'summary': "Check if a hostname/domain appears on the zone-h.org 'special defacements' RSS feed.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://zone-h.org/",
             'model': "FREE_NOAUTH_UNLIMITED",

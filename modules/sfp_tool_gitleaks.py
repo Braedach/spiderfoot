@@ -15,17 +15,32 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
     """Secret detection in git repositories via Gitleaks."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Tool - Gitleaks', 'https://github.com/gitleaks/gitleaks', ReachOut.ONE, Cost.FREE),
+        tool='gitleaks',
+    )
+
     meta = {
         "name": "Tool - Gitleaks",
         "summary": "Detect hardcoded secrets, API keys, and credentials in git repos.",
-        "flags": ["tool", "slow"],
-        "useCases": ["Investigate", "Passive"],
-        "categories": ["Crawling and Scanning"],
+        "useCases": ["Investigate"],
         "toolDetails": {
             "binaryName": "gitleaks",
             "installUrl": "https://github.com/gitleaks/gitleaks",

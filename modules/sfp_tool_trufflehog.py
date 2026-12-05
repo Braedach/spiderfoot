@@ -23,18 +23,33 @@ from urllib.parse import urlparse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_tool_trufflehog(SpiderFootAsyncPlugin):
 
     """Searches through git repositories for high entropy strings and secrets, digging deep into commit history."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Tool - TruffleHog', 'https://github.com/trufflesecurity/trufflehog', ReachOut.ONE, Cost.FREE),
+        tool='TruffleHog',
+    )
+
     meta = {
         'name': "Tool - TruffleHog",
         'summary': "Searches through git repositories for high entropy strings and secrets, digging deep into commit history.",
-        'flags': ["tool", "slow"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Crawling and Scanning"],
+        'useCases': ['Footprint', 'Investigate'],
         'toolDetails': {
             'name': "TruffleHog",
             'description': "TruffleHog searches through git repositories for secrets, "

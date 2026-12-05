@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 # A plain-http address on one of these ports is a TLS service (a scan finds "http://host:443" when a crawler or a banner
@@ -38,12 +39,23 @@ _ERROR_LINE = re.compile(
 class sfp_tool_nikto(SpiderFootAsyncPlugin):
     """Web server vulnerability scanning via Nikto."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='nikto',
+    )
+
     meta = {
         "name": "Tool - Nikto",
         "summary": "Web server vulnerability scanner for misconfigurations and CVEs.",
-        "flags": ["tool", "slow", "invasive"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "nikto",
             "installUrl": "https://github.com/sullo/nikto",

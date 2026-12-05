@@ -19,17 +19,31 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_github(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify public code repositories in Github associated with your target."""
     __name__ = "sfp_github"
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.PERSON_RECORD,
+        service=Service('Github', 'https://github.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Github",
         'summary': "Identify associated public code repositories on Github.",
-        'flags': [],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Social Media"],
+        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://github.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

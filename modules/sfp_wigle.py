@@ -21,18 +21,33 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_wigle(SpiderFootAsyncPlugin):
 
     """Query WiGLE to identify nearby WiFi access points."""
 
+    module_type = ModuleType(
+        category=Category.SECONDARY_NETWORKS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key_encoded',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('WiGLE', 'https://wigle.net/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "WiGLE",
         'summary': "Query WiGLE to identify nearby WiFi access points.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Secondary Networks"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://wigle.net/",
             'model': "FREE_AUTH_UNLIMITED",

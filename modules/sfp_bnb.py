@@ -17,19 +17,33 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 _WEI = 10 ** 18
 
 
 class sfp_bnb(SpiderFootAsyncPlugin):
     """Check 0x addresses on BNB Smart Chain through its public node."""
+    module_type = ModuleType(
+        category=Category.PUBLIC_REGISTRIES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('BNB Smart Chain', 'https://www.bnbchain.org/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "BNB Smart Chain",
         'summary': "Check addresses found in the scan on BNB Smart Chain: balance, transactions sent, and whether "
                    "the address is a contract.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Public Registries"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.bnbchain.org/",
             'model': "FREE_NOAUTH_LIMITED",

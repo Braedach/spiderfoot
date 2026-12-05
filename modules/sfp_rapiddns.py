@@ -21,18 +21,32 @@ from collections.abc import Generator
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_rapiddns(SpiderFootAsyncPlugin):
 
     """Query RapidDNS.io for subdomains (forward DNS) and reverse IP lookups. Free, no API key required."""
 
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('RapidDNS', 'https://rapiddns.io/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "RapidDNS",
         'summary': "Query RapidDNS.io for subdomain enumeration and reverse IP lookups, backed by 8.5 billion DNS records.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Passive DNS"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://rapiddns.io/",
             'model': "FREE_NOAUTH_UNLIMITED",

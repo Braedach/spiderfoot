@@ -20,6 +20,10 @@ import urllib.parse
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, combine, opt, no_key
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 sites = {
     # Search string to use, domain name the profile will sit on within
@@ -52,12 +56,23 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
 
     """Tries to discover the social media profiles for human names identified."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('google_api_key',)),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Social Media Profile Finder', 'https://developers.google.com/custom-search', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Social Media Profile Finder",
         'summary': "Tries to discover the social media profiles for human names identified.",
-        'flags': ["slow", "apikey"],
-        'useCases': ["Footprint", "Passive"],
-        'categories': ["Social Media"],
+        'useCases': ['Footprint'],
         'dataSource': {
             'website': "https://developers.google.com/custom-search",
             'model': "FREE_AUTH_LIMITED",

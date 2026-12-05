@@ -20,18 +20,32 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_ipapico(SpiderFootAsyncPlugin):
 
     """Queries ipapi.co to identify geolocation of IP Addresses using ipapi.co API"""
 
+    module_type = ModuleType(
+        category=Category.REAL_WORLD,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('ipapi.co', 'https://ipapi.co/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "ipapi.co",
         'summary': "Queries ipapi.co to identify geolocation of IP Addresses using ipapi.co API",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Real World"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://ipapi.co/",
             'model': "FREE_AUTH_LIMITED",

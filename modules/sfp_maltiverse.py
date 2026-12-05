@@ -22,18 +22,32 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_maltiverse(SpiderFootAsyncPlugin):
 
     """Obtain information about any malicious activities involving IP addresses"""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Maltiverse', 'https://maltiverse.com', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Maltiverse",
         'summary': "Obtain information about any malicious activities involving IP addresses",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://maltiverse.com",
             'model': "FREE_NOAUTH_UNLIMITED",

@@ -20,18 +20,33 @@ import urllib
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
 
     """Find bucket names matching the keyword extracted from a domain from Grayhat API."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Grayhat Warfare', 'https://buckets.grayhatwarfare.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "Grayhat Warfare",
         'summary': "Find bucket names matching the keyword extracted from a domain from Grayhat API.",
-        'flags': ["apikey"],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://buckets.grayhatwarfare.com/",
             'model': "FREE_AUTH_LIMITED",

@@ -18,18 +18,32 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_venmo(SpiderFootAsyncPlugin):
 
     """Gather user information from Venmo API."""
 
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.IDENTIFIER_CHECK,
+        service=Service('Venmo', 'https://venmo.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Venmo",
         'summary': "Gather user information from Venmo API.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Social Media"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://venmo.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

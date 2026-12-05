@@ -20,18 +20,32 @@ from urllib.parse import urlencode
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_torch(SpiderFootAsyncPlugin):
 
     """Search Tor """
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.TOR,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('TORCH', 'https://torchsearch.wordpress.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "TORCH",
         'summary': "Search Tor 'TORCH' search engine for mentions of the target domain.",
-        'flags': ["tor"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://torchsearch.wordpress.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

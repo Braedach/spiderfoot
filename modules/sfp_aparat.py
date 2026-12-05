@@ -4,16 +4,30 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 class sfp_aparat(SpiderFootAsyncPlugin):
     """Monitors Aparat for new videos and emits events."""
+    module_type = ModuleType(
+        category=Category.SOCIAL_MEDIA,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Aparat Monitor', 'https://www.aparat.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Aparat Monitor",
         'summary': "Monitors Aparat for new videos and emits events.",
-        'flags': [],
-        'useCases': ["Passive", "Investigate"],
-        'group': ["Passive", "Investigate"],
-        'categories': ["Social Media"],
+        'useCases': ['Investigate'],
+        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'Aparat',
             'summary': 'Aparat API for video monitoring',

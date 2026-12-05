@@ -19,6 +19,9 @@ from urllib.parse import quote_plus, urlsplit
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 # Engines that answered a live search through Tor on 2026-11-16 and returned result links in their page. Each line is
 # "name = address", with {q} where the search term goes. Engines come and go; edit the list in the module options.
@@ -41,14 +44,25 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
 
     """Search several dark-web search engines for the scan target."""
 
+    module_type = ModuleType(
+        category=Category.SEARCH_ENGINES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.TOR,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Dark Web Search Engines', 'https://github.com/apurvsinghgautam/robin', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Dark Web Search Engines",
         'summary': "Search several Tor search engines (Tor66, Amnesia, OnionLand, Oniway, Search.gf, Tordex) for the "
                    "scan target, and report the hidden-service pages whose result text mentions it. Opens no hidden-service "
                    "page unless 'verify' is turned on. Needs Settings > Tor on.",
-        'flags': ["tor", "slow"],
-        'useCases': ["Footprint", "Investigate"],
-        'categories': ["Search Engines"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://github.com/apurvsinghgautam/robin",
             'model': "FREE_NOAUTH_UNLIMITED",

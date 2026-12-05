@@ -20,20 +20,34 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_hudsonrock(SpiderFootAsyncPlugin):
 
     """Query Hudson Rock Cavalier API for infostealer compromise intelligence on domains, emails, usernames and phone numbers."""
 
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.PERSON_RECORD,
+        service=Service('Hudson Rock', 'https://www.hudsonrock.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "Hudson Rock",
         'summary': "Query Hudson Rock's Cavalier OSINT API for infostealer intelligence. "
                    "Searches for compromised credentials, infected machines, and stealer "
                    "malware data associated with domains, emails, usernames and phone numbers.",
-        'flags': [],
-        'useCases': ["Footprint", "Investigate", "Passive"],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Footprint', 'Investigate'],
         'dataSource': {
             'website': "https://www.hudsonrock.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

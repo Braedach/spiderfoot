@@ -16,16 +16,30 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_coinblocker(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to check if a domain appears on CoinBlocker lists."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('CoinBlocker Lists', 'https://zerodot1.gitlab.io/CoinBlockerListsWeb/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "CoinBlocker Lists",
         'summary': "Check if a domain appears on CoinBlocker lists.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://zerodot1.gitlab.io/CoinBlockerListsWeb/",
             'model': "FREE_NOAUTH_UNLIMITED",

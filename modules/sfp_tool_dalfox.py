@@ -17,17 +17,29 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import endpoint_key
 from spiderfoot import auth_headers
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_tool_dalfox(SpiderFootAsyncPlugin):
     """XSS vulnerability detection via Dalfox."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='dalfox',
+    )
+
     meta = {
         "name": "Tool - Dalfox",
         "summary": "Detect reflected and stored XSS vulnerabilities in web parameters.",
-        "flags": ["tool", "slow", "invasive"],
         "useCases": ["Investigate"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "dalfox",
             "installUrl": "https://github.com/hahwul/dalfox",

@@ -16,16 +16,30 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_botvrij(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to check if a domain is malicious according to botvrij.eu."""
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('botvrij.eu', 'https://botvrij.eu/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "botvrij.eu",
         'summary': "Check if a domain is malicious according to botvrij.eu.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://botvrij.eu/",
             'model': "FREE_NOAUTH_UNLIMITED",

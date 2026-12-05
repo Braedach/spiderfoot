@@ -8,16 +8,31 @@ import requests
 import re
 import base64
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 class sfp_apileak(SpiderFootAsyncPlugin):
     """Searches for leaked API keys and secrets on GitHub and paste sites."""
+    module_type = ModuleType(
+        category=Category.LEAKS_DUMPS_AND_BREACHES,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('github_token',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('API Key/Secret Leak Detector', 'https://github.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         'name': "API Key/Secret Leak Detector",
         'summary': "Searches for leaked API keys and secrets on GitHub and paste sites.",
-        'flags': ['apikey'],
-        'useCases': ['Passive', 'Investigate'],
-        'group': ['Passive', 'Investigate'],
-        'categories': ["Leaks, Dumps and Breaches"],
+        'useCases': ['Investigate'],
+        'useCases': ['Investigate'],
         'dataSource': {
             'name': 'GitHub',
             'summary': 'Searches GitHub and paste sites for API key leaks.',

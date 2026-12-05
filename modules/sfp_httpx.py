@@ -19,17 +19,29 @@ from typing import Any
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot import auth_headers
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_httpx(SpiderFootAsyncPlugin):
     """HTTP probing and technology detection via httpx."""
 
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='httpx',
+    )
+
     meta = {
         "name": "Tool - httpx",
         "summary": "HTTP probing and technology detection using ProjectDiscovery httpx.",
-        "flags": ["tool", "slow"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Content Analysis"],
         "toolDetails": {
             "binaryName": "httpx",
             "installUrl": "https://github.com/projectdiscovery/httpx",

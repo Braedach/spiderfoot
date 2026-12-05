@@ -18,16 +18,27 @@ import string
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 class sfp_binstring(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify strings in binary content."""
+    module_type = ModuleType(
+        category=Category.CONTENT_ANALYSIS,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.UNRELIABLE,
+        results=Results.GENERAL,
+    )
+
     meta = {
         'name': "Binary String Extractor",
         'summary': "Attempt to identify strings in binary content.",
-        'flags': ["errorprone"],
-        'useCases': ["Footprint"],
-        'categories': ["Content Analysis"]
+        'useCases': ['Footprint'],
     }
 
     # Default options

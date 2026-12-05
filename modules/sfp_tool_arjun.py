@@ -18,6 +18,7 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import endpoint_key
 from spiderfoot import auth_headers
+from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
 STATIC_SUFFIXES = (
@@ -36,12 +37,23 @@ REPEAT_LIMIT = 3
 class sfp_tool_arjun(SpiderFootAsyncPlugin):
     """HTTP parameter discovery via Arjun."""
 
+    module_type = ModuleType(
+        category=Category.CRAWLING_AND_SCANNING,
+        contacts={Contact.TARGET},
+        reach=Reach.ANY,
+        invasive=True,
+        key=Key(),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        tool='arjun',
+    )
+
     meta = {
         "name": "Tool - Arjun",
         "summary": "Discover hidden HTTP parameters in web applications.",
-        "flags": ["tool", "slow", "invasive"],
         "useCases": ["Investigate", "Footprint"],
-        "categories": ["Crawling and Scanning"],
         "toolDetails": {
             "binaryName": "arjun",
             "installUrl": "https://github.com/s0md3v/Arjun",

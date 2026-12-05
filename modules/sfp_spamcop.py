@@ -20,18 +20,32 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_spamcop(SpiderFootAsyncPlugin):
 
     """Check if a netblock or IP address is in the SpamCop database."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('SpamCop', 'https://www.spamcop.net/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "SpamCop",
         'summary': "Check if a netblock or IP address is in the SpamCop database.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.spamcop.net/",
             'model': "FREE_NOAUTH_UNLIMITED",

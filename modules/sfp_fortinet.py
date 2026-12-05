@@ -16,17 +16,31 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+)
 
 
 class sfp_fortinet(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to check if an IP address is malicious according to FortiGuard Antispam."""
     __name__ = "sfp_fortinet"
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('FortiGuard Antispam', 'https://www.fortiguard.com/', ReachOut.ONE, Cost.FREE),
+    )
+
     meta = {
         'name': "FortiGuard Antispam",
         'summary': "Check if an IP address is malicious according to FortiGuard Antispam.",
-        'flags': [],
-        'useCases': ["Investigate", "Passive"],
-        'categories': ["Reputation Systems"],
+        'useCases': ['Investigate'],
         'dataSource': {
             'website': "https://www.fortiguard.com/",
             'model': "FREE_NOAUTH_UNLIMITED",

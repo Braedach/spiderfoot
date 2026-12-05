@@ -20,18 +20,33 @@ from urllib.parse import urlencode
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_zetalytics(SpiderFootAsyncPlugin):
     """Query the Zetalytics database for hosts on your target domain(s)."""
 
     BASE_URL = "https://zonecruncher.com/api/v1"
+    module_type = ModuleType(
+        category=Category.PASSIVE_DNS,
+        contacts={Contact.DNS, Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.NORMAL,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Zetalytics', 'https://zetalytics.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         "name": "Zetalytics",
         "summary": "Query the Zetalytics database for hosts on your target domain(s).",
-        'flags': ["apikey"],
-        "useCases": ["Passive"],
-        "categories": ["Passive DNS"],
+        "useCases": [],
         "dataSource": {
             "website": "https://zetalytics.com/",
             "model": "FREE_AUTH_LIMITED",

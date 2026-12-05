@@ -20,18 +20,33 @@ import json
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
+from spiderfoot.module_type import (
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Speed,
+)
 
 
 class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
 
     """Check if the URL is included on any of the Safe Browsing lists."""
 
+    module_type = ModuleType(
+        category=Category.REPUTATION_SYSTEMS,
+        contacts={Contact.THIRD_PARTY},
+        reach=Reach.PUBLIC,
+        invasive=False,
+        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        speed=Speed.SLOW,
+        network=Network.DIRECT,
+        reliability=Reliability.NORMAL,
+        results=Results.GENERAL,
+        service=Service('Google SafeBrowsing', 'https://developers.google.com/safe-browsing/v4/lookup-api', ReachOut.ONE, Cost.FREE_WITH_KEY),
+    )
+
     meta = {
         "name": "Google SafeBrowsing",
         "summary": "Check if the URL is included on any of the Safe Browsing lists.",
-        'flags': ["slow", "apikey"],
-        "useCases": ["Passive", "Investigate"],
-        "categories": ["Reputation Systems"],
+        "useCases": ["Investigate"],
         "dataSource": {
             "website": "https://developers.google.com/safe-browsing/v4/lookup-api",
             "model": "FREE_AUTH_UNLIMITED",
