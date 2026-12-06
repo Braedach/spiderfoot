@@ -10,6 +10,7 @@
 | [Settings](guide/settings.md) | the Settings page, option by option |
 | [Accounts and sign-in](guide/accounts.md) | users and roles, two-factor sign-in, single sign-on, access tokens |
 | [Results and the AI report](guide/results.md) | the scan page, exports, the AI report and its providers, search |
+| [The REST API](guide/api.md) | scripting SpiderFoot: tokens, starting scans, results, exports, limits |
 | [System health and troubleshooting](guide/troubleshooting.md) | is it healthy, common problems, which log to read |
 
 ## Modules

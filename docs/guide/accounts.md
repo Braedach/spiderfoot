@@ -49,4 +49,6 @@ Single sign-on has not been tested against a live provider in this project yet.
 ## Access tokens
 
 The **Access Tokens** page (administrators only) makes tokens for scripts that use the REST API. A token acts with its owner's role. It is shown
-once when it is made: store it like a password, and delete it when it is no longer needed.
+once when it is made: store it like a password, and delete it when it is no longer needed. The allowed modules, allowed
+endpoints and rate limit fields are stored but not enforced yet, so limit a token with its role and an expiry. How to
+use a token: [The REST API](api.md).
