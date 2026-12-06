@@ -25,7 +25,7 @@ import urllib.request
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -515,14 +515,19 @@ async def multidim_analyze(req: MultiDimRequest,
     )
 
 
-def _agents_index(scan_id: str, start: bool) -> dict | None:
+def _agents_headers(request: Request) -> dict[str, str]:
+    """The caller's own credentials, to pass on: the agents service signs its callers in like the main API does."""
+    return {k: v for k in ("authorization", "x-api-key") if (v := request.headers.get(k))}
+
+
+def _agents_index(scan_id: str, start: bool, headers: dict[str, str] | None = None) -> dict | None:
     """Ask the agents service (the only one with the real vector store) for a scan's indexing status, starting it when ``start``.
 
     None when the agents service cannot be reached.
     """
     base = os.environ.get("SF_AGENTS_URL", "http://sf-agents:8100").rstrip("/")
     request = urllib.request.Request(f"{base}/index/{quote(scan_id, safe='')}", method="POST" if start else "GET",
-                                     data=b"" if start else None)
+                                     data=b"" if start else None, headers=headers or {})
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             data = json.load(response)
@@ -545,16 +550,16 @@ def _indexing_response(status: dict) -> JSONResponse:
 
 
 @router.get("/rag/index/{scan_id}", summary="How far a scan's indexing for search has got")
-async def index_status(scan_id: str, _auth: str = optional_auth_dep) -> dict:
-    status = await asyncio.to_thread(_agents_index, scan_id, False)
+async def index_status(scan_id: str, request: Request, _auth: str = optional_auth_dep) -> dict:
+    status = await asyncio.to_thread(_agents_index, scan_id, False, _agents_headers(request))
     if status is None:
         raise HTTPException(status_code=503, detail="The indexing service is not reachable")
     return status
 
 
 @router.post("/rag/index/{scan_id}", summary="Index a scan for search now (ahead of the queue)")
-async def index_now(scan_id: str, _auth: str = optional_auth_dep) -> dict:
-    status = await asyncio.to_thread(_agents_index, scan_id, True)
+async def index_now(scan_id: str, request: Request, _auth: str = optional_auth_dep) -> dict:
+    status = await asyncio.to_thread(_agents_index, scan_id, True, _agents_headers(request))
     if status is None:
         raise HTTPException(status_code=503, detail="The indexing service is not reachable")
     return status
@@ -562,7 +567,7 @@ async def index_now(scan_id: str, _auth: str = optional_auth_dep) -> dict:
 
 @router.post("/rag/search", response_model=SearchResponse,
              summary="Raw semantic search in vector store")
-async def semantic_search(req: SearchRequest,
+async def semantic_search(req: SearchRequest, request: Request,
                           _auth: str = optional_auth_dep) -> SearchResponse:
     """Embed query text and retrieve nearest neighbours from Qdrant.
 
@@ -585,7 +590,7 @@ async def semantic_search(req: SearchRequest,
         # that is not done, ahead of the queue), and answer 202 with the progress instead of searching an empty index.
         indexed = None
         if req.scan_id:
-            indexed = await asyncio.to_thread(_agents_index, req.scan_id, True)
+            indexed = await asyncio.to_thread(_agents_index, req.scan_id, True, _agents_headers(request))
             if indexed is not None and indexed.get("status") != "done":
                 return _indexing_response(indexed)
 

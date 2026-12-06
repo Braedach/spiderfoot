@@ -273,7 +273,7 @@ class TestScanSearchOnDemand:
         body = resp.json()
         assert body["status"] == "indexing" and body["percent"] == 40.0 and body["indexed"] == 400 and body["total"] == 1000
         assert "indexed for search" in body["message"]
-        ask.assert_called_once_with("S1", True)                              # asking also starts it, ahead of the queue
+        ask.assert_called_once_with("S1", True, {})                          # asking also starts it, ahead of the queue
         qd.search.assert_not_called()                                         # nothing was searched: the index is not ready
 
     @patch("spiderfoot.services.embedding_service.get_embedding_service")
@@ -311,12 +311,19 @@ class TestScanSearchOnDemand:
     def test_the_status_and_start_routes_pass_through_and_say_503_when_unreachable(self):
         with patch.object(rag_mod, "_agents_index", return_value={"scan_id": "S1", "status": "queued", "percent": 0.0}) as ask:
             assert client.get(f"{API}/index/S1").json()["status"] == "queued"
-            ask.assert_called_with("S1", False)
+            ask.assert_called_with("S1", False, {})
             assert client.post(f"{API}/index/S1").status_code == 200
-            ask.assert_called_with("S1", True)
+            ask.assert_called_with("S1", True, {})
         with patch.object(rag_mod, "_agents_index", return_value=None):
             assert client.get(f"{API}/index/S1").status_code == 503
             assert client.post(f"{API}/index/S1").status_code == 503
+
+    def test_the_callers_credentials_are_passed_on_to_the_agents_service(self):
+        from starlette.requests import Request
+        raw = [(b"authorization", b"Bearer abc"), (b"x-api-key", b"sf_k"), (b"accept", b"*/*")]
+        request = Request({"type": "http", "method": "GET", "path": "/", "headers": raw})
+        assert rag_mod._agents_headers(request) == {"authorization": "Bearer abc", "x-api-key": "sf_k"}
+        assert rag_mod._agents_headers(Request({"type": "http", "method": "GET", "path": "/", "headers": []})) == {}
 
     def test_the_agents_call_is_built_safely_and_failures_return_none(self):
         import io

@@ -26,8 +26,12 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
+
+from spiderfoot.auth.middleware import install_auth_middleware
+from spiderfoot.auth.models import AuthConfig
+from spiderfoot.auth.rbac import require_permission
 from pydantic import BaseModel, Field
 
 # Add project root to path
@@ -351,6 +355,11 @@ app = FastAPI(
 )
 
 
+# Every route except /health needs a signed-in user (or access token) whose role allows it. This service used to have no
+# sign-in at all, and the frontend's proxy passed /api/agents/ straight to it. The same middleware and roles as the main API.
+install_auth_middleware(app, AuthConfig())
+
+
 class ProcessRequest(BaseModel):
     events: List[Dict[str, Any]] = Field(default_factory=list, max_length=100)
     agent_name: Optional[str] = None  # specific agent, or all matching
@@ -392,7 +401,7 @@ class IaCReviewRequest(BaseModel):
     files: Dict[str, Any] = Field(default_factory=dict)
 
 
-@app.post("/process")
+@app.post("/process", dependencies=[Depends(require_permission("report:create"))])
 async def process_events(request: ProcessRequest):
     """Submit events for agent processing."""
     results = []
@@ -411,7 +420,7 @@ async def process_events(request: ProcessRequest):
     return {"results": results, "total": len(results)}
 
 
-@app.post("/analyze")
+@app.post("/analyze", dependencies=[Depends(require_permission("report:create"))])
 async def analyze_document(request: DocumentRequest):
     """Analyze an uploaded document."""
     if "document_analyzer" not in _agents:
@@ -435,7 +444,7 @@ async def analyze_document(request: DocumentRequest):
     return result.to_dict()
 
 
-@app.post("/index/{scan_id}")
+@app.post("/index/{scan_id}", dependencies=[Depends(require_permission("report:create"))])
 async def index_scan(scan_id: str):
     """Index one scan now (ahead of the queue) and return how far it has got. Poll GET /index/{scan_id} for progress."""
     try:
@@ -444,7 +453,7 @@ async def index_scan(scan_id: str):
         raise HTTPException(status_code=503, detail=f"Indexing is not available: {exc}") from exc
 
 
-@app.get("/index/{scan_id}")
+@app.get("/index/{scan_id}", dependencies=[Depends(require_permission("report:read"))])
 async def index_status(scan_id: str):
     try:
         return await asyncio.to_thread(lambda: _get_indexer().status(scan_id))
@@ -452,7 +461,7 @@ async def index_status(scan_id: str):
         raise HTTPException(status_code=503, detail=f"Indexing is not available: {exc}") from exc
 
 
-@app.get("/index")
+@app.get("/index", dependencies=[Depends(require_permission("report:read"))])
 async def index_overview():
     try:
         return await asyncio.to_thread(lambda: _get_indexer().overview())
@@ -512,7 +521,7 @@ async def _run_report_job(job: Dict[str, Any], request: "ReportRequest") -> None
         job["ended"] = time.time()
 
 
-@app.post("/report/start")
+@app.post("/report/start", dependencies=[Depends(require_permission("report:create"))])
 async def start_report(request: ReportRequest):
     """Start a report as a background job and return its id at once."""
     if "report_generator" not in _agents:
@@ -527,7 +536,7 @@ async def start_report(request: ReportRequest):
     return _job_view(job)
 
 
-@app.get("/report/status/{job_id}")
+@app.get("/report/status/{job_id}", dependencies=[Depends(require_permission("report:read"))])
 async def report_status(job_id: str):
     job = _report_jobs.get(job_id)
     if job is None:
@@ -535,7 +544,7 @@ async def report_status(job_id: str):
     return _job_view(job)
 
 
-@app.get("/report/result/{job_id}")
+@app.get("/report/result/{job_id}", dependencies=[Depends(require_permission("report:read"))])
 async def report_result(job_id: str):
     job = _report_jobs.get(job_id)
     if job is None:
@@ -547,7 +556,7 @@ async def report_result(job_id: str):
     return job["result"]
 
 
-@app.post("/report")
+@app.post("/report", dependencies=[Depends(require_permission("report:create"))])
 async def generate_report(request: ReportRequest):
     """Generate a scan report."""
     if "report_generator" not in _agents:
@@ -651,7 +660,7 @@ def _persist_report(
         logger.warning("Failed to persist report for scan_id=%s: %s", scan_id, exc)
 
 
-@app.post("/iac/review")
+@app.post("/iac/review", dependencies=[Depends(require_permission("report:create"))])
 async def iac_review(request: IaCReviewRequest):
     """Review an IaC bundle for security, best-practice and hardening issues."""
     if "iac_advisor" not in _agents:
@@ -672,7 +681,7 @@ async def iac_review(request: IaCReviewRequest):
     return result.to_dict()
 
 
-@app.get("/status")
+@app.get("/status", dependencies=[Depends(require_permission("system:health"))])
 async def agent_status():
     """Return status and metrics for all agents."""
     return {
@@ -684,7 +693,7 @@ async def agent_status():
     }
 
 
-@app.get("/metrics")
+@app.get("/metrics", dependencies=[Depends(require_permission("system:health"))])
 async def prometheus_metrics():
     """Prometheus-compatible metrics endpoint."""
     lines = []
