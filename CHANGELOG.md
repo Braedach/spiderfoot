@@ -12,8 +12,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Unchanged: `/api/docs`, `/api/redoc`, `/api/openapi.json`, `/health`, `/version` and the `/ws/` WebSockets.
 - **Also moved by this:**
   - GraphQL is at `/api/v1/graphql`;
-  - the AI agents service, reached through the interface's proxy, is at `/api/v1/agents/` (the bundled nginx is updated;
-    **a Traefik or other proxy of your own must route `/api/v1/agents/` instead of `/api/agents/`**);
+  - the AI agents service, reached through the interface's proxy, is at `/api/v1/agents/` (the bundled nginx is updated; a reverse proxy that forwards the whole host to port 5001, as Zoraxy does, needs no change;
+    **a proxy that routes `/api/agents/` itself, straight to the agents service (a Traefik rule), must route `/api/v1/agents/` instead**, at the
+    same time as the deploy; the two stack files say so in comments);
   - **single sign-on:** the callback addresses are now `/api/v1/auth/sso/callback/<provider>` (OAuth2/OIDC) and
     `/api/v1/auth/sso/saml/acs/<provider>` (SAML). **Update the redirect URI / ACS URL registered at your identity
     provider**, or sign-in through it fails. The SSO settings page shows the new addresses.
