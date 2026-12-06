@@ -183,7 +183,7 @@ curl -H "Authorization: Bearer $SF_TOKEN" -o workspace.json \
 **Lists** (`/scans`, `/workspaces`, `/data/modules`) come in pages: `?page=2&page_size=100`, at most 1000 a page. The
 answer has `items`, `total`, `pages`, `has_next` and `has_previous`.
 
-**Errors** all have the same shape:
+**Errors** have the same shape (except `429`, below):
 
 ```json
 {"error": {"code": "SCAN_NOT_FOUND", "message": "Scan not found", "status": 404, "details": null}}
@@ -199,10 +199,12 @@ answer has `items`, `total`, `pages`, `has_next` and `has_previous`.
 | `422` | a field is missing or wrong. `details` names the field. |
 | `429` | too many requests. Wait for the number of seconds in `Retry-After`. |
 
-**Rate limits.** Every answer carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and a
-client over its limit gets `429`. Today the `/api/v1/` paths all share one limit of 60 requests a minute per client. The
-old `/api/` paths have a limit for each group of routes: 30 a minute for scans, 10 for exports and 5 for sign-in. The
-account lockout above applies to every sign-in path.
+**Rate limits.** Each client has a limit for each group of routes, per minute: 30 for scans, 120 for results data,
+30 for settings, 20 for reports, 10 for exports, 10 for sign-in routes and 60 for the rest. Sign-in itself allows 5
+attempts a minute, on top of the account lockout above. `/api/v1/` and `/api/` paths share the same limit. Every answer
+carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. A client over its limit gets `429`, with
+`Retry-After` and a body of `{"error": "Too Many Requests", "detail": ..., "retry_after": ...}` instead of the usual
+shape. A script that polls a scan every few seconds stays well inside the limits.
 
 ## What it can do
 
