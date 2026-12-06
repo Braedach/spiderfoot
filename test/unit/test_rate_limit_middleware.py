@@ -181,6 +181,21 @@ class TestTierDetection:
         from spiderfoot.api.rate_limit_middleware import detect_tier
         assert detect_tier("/ws/events") == "default"
 
+    def test_v1_paths_use_the_same_tiers(self):
+        from spiderfoot.api.rate_limit_middleware import detect_tier
+        assert detect_tier("/api/v1/scans/ABC/events") == "scan"
+        assert detect_tier("/api/v1/auth/login") == "auth"
+        assert detect_tier("/api/v1/data/modules") == "data"
+        assert detect_tier("/api/v1/workspaces") == "default"
+
+    def test_canonical_path(self):
+        from spiderfoot.api.rate_limit_middleware import canonical_path
+        assert canonical_path("/api/v1/auth/login") == "/api/auth/login"
+        assert canonical_path("/api/v1") == "/api"
+        assert canonical_path("/api/scans") == "/api/scans"
+        assert canonical_path("/api/v10/x") == "/api/v10/x"
+        assert canonical_path("/health") == "/health"
+
 
 # ===========================================================================
 # RateLimitStats
@@ -402,6 +417,49 @@ class TestRateLimitMiddleware:
         # Test route is limited
         assert client.get("/api/test").status_code == 200
         assert client.get("/api/test").status_code == 429
+
+    def test_v1_endpoint_override_applies(self):
+        """The sign-in override (5 a minute) must also hold on /api/v1/auth/login, not fall to the default tier."""
+        from spiderfoot.api.rate_limit_middleware import RateLimitConfig, RateLimitMiddleware
+        from starlette.testclient import TestClient
+        from starlette.applications import Starlette
+        from starlette.routing import Route
+        from starlette.responses import PlainTextResponse
+
+        config = RateLimitConfig(
+            tier_limits={"default": (100, 60.0), "auth": (100, 60.0)},
+            endpoint_overrides={"/api/auth/v1check-login": (2, 60.0)},
+            log_rejections=False,
+        )
+        app = Starlette(routes=[Route("/api/v1/auth/v1check-login", lambda r: PlainTextResponse("ok"), methods=["POST"])])
+        app.add_middleware(RateLimitMiddleware, rate_config=config)
+        client = TestClient(app)
+        assert client.post("/api/v1/auth/v1check-login").status_code == 200
+        assert client.post("/api/v1/auth/v1check-login").status_code == 200
+        assert client.post("/api/v1/auth/v1check-login").status_code == 429
+
+    def test_v1_and_legacy_share_one_allowance(self):
+        """Alternating /api/ and /api/v1/ must not double a client's allowance."""
+        from spiderfoot.api.rate_limit_middleware import RateLimitConfig, RateLimitMiddleware
+        from starlette.testclient import TestClient
+        from starlette.applications import Starlette
+        from starlette.routing import Route
+        from starlette.responses import PlainTextResponse
+
+        config = RateLimitConfig(
+            tier_limits={"default": (100, 60.0), "export": (2, 60.0)},
+            log_rejections=False,
+        )
+        app = Starlette(routes=[
+            Route("/api/export/sharecheck", lambda r: PlainTextResponse("ok")),
+            Route("/api/v1/export/sharecheck", lambda r: PlainTextResponse("ok")),
+        ])
+        app.add_middleware(RateLimitMiddleware, rate_config=config)
+        client = TestClient(app)
+        assert client.get("/api/export/sharecheck").status_code == 200
+        assert client.get("/api/v1/export/sharecheck").status_code == 200
+        assert client.get("/api/v1/export/sharecheck").status_code == 429
+        assert client.get("/api/export/sharecheck").status_code == 429
 
     def test_middleware_disabled(self):
         from spiderfoot.api.rate_limit_middleware import RateLimitConfig, RateLimitMiddleware

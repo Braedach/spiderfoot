@@ -10,6 +10,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   was found from (the target, for the first results), as upstream's download did. The same fix applies to the download
   of search results, which also now shows the date in the same form.
 
+## Unreleased (6.2.1): rate limits on /api/v1/ paths
+
+- **The rate limits now apply to `/api/v1/` paths.** The limiter only knew the older `/api/` paths, so every `/api/v1/`
+  request fell to the general limit of 60 a minute: sign-in allowed 60 attempts a minute there instead of 5 (the account
+  lockout after 5 wrong passwords still applied), and a client could double its allowance by alternating the two
+  prefixes. Both prefixes now share one limit per group. The interface uses `/api/` and is not affected.
+
 ## Unreleased (6.2.1): REST API guide
 
 - **New guide, [The REST API](docs/guide/api.md):** signing in with an access token or a password, starting a scan,

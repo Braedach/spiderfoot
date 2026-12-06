@@ -208,14 +208,27 @@ def extract_client_identity(
     return "ip:unknown"
 
 
+def canonical_path(path: str) -> str:
+    """The path as the limits are keyed: ``/api/v1/...`` is the same route as ``/api/...``.
+
+    Every router is mounted twice, under ``/api/v1/`` and the older ``/api/``. The tiers, endpoint overrides and exempt
+    paths are written for ``/api/``, so without this every ``/api/v1/`` request fell to the default tier: sign-in got
+    60 attempts a minute instead of 5, and a client could double its allowance by alternating the two prefixes.
+    """
+    if path == "/api/v1" or path.startswith("/api/v1/"):
+        return "/api" + path[len("/api/v1"):]
+    return path
+
+
 def detect_tier(path: str) -> str:
     """Map a request path to a rate-limit tier.
 
-    Matches the longest prefix in ``ROUTE_TIER_MAP``.
+    Matches the longest prefix in ``ROUTE_TIER_MAP``; ``/api/v1/`` paths count as ``/api/`` (``canonical_path``).
 
     Returns:
         Tier name (e.g. ``"scan"``, ``"data"``).
     """
+    path = canonical_path(path)
     best_match = ""
     best_tier = "default"
     for prefix, tier in ROUTE_TIER_MAP.items():
@@ -435,7 +448,7 @@ if HAS_STARLETTE:
             if not self._config.enabled:
                 return await call_next(request)
 
-            path = request.url.path
+            path = canonical_path(request.url.path)
 
             # Skip exempt paths
             for exempt in self._config.exempt_paths:
