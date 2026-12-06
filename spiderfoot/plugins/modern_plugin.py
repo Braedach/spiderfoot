@@ -293,6 +293,11 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
             if hasattr(self, "sf") and self.sf:
                 legacy_kwargs = dict(kwargs)
                 legacy_kwargs["timeout"] = timeout
+                if headers:
+                    # headers is a named parameter, so it is not in kwargs: without this a module that sends its API key
+                    # in a header (Authorization, X-Api-Key) sent no key at all on this path, which is the one the
+                    # Test key button uses (no HTTP service is attached to the throwaway module it builds)
+                    legacy_kwargs["headers"] = headers
                 if data is not None:
                     legacy_kwargs["postData"] = data
                 if method == "HEAD":
