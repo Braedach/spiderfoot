@@ -16,6 +16,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Documented:** [Results](docs/guide/results.md#infrastructure-as-code) and the in-app Documentation page now say what
   IaC produces, and that the diagram exists only on a workspace's IaC Map tab; a single scan's IaC tab has the file
   list and the checks, with no map.
+## Unreleased (6.2.1): Test key sent no key in a header
+
+- **The Test key button now sends the key for modules that authenticate with a header.** The test builds a throwaway
+  module with no HTTP service, and that fetch path dropped the module's `headers`, so a service such as host.io, which
+  reads the key from `Authorization: Bearer ...`, saw no key at all and answered HTTP 400 ("API Access Token
+  Required"). SpiderFoot reported "host.io gave an unexpected answer (HTTP 400)". Scans were not affected: they use the
+  HTTP service, which passed the headers.
 
 ## Unreleased (6.2.1): workspace report export
 
