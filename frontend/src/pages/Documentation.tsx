@@ -451,7 +451,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Using the REST API',
-        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif).\n\nMost scan and workspace routes do not check the role yet, and each client may send 60 requests a minute. The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
+        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif).\n\nMost scan and workspace routes do not check the role yet, and each client has a limit per minute for each group of routes (30 for scans, for example). The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
       },
     ],
   },
