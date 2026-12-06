@@ -1,7 +1,7 @@
 """Export and import the modules' API keys as one passphrase-encrypted file (administrators only).
 
-POST /api/settings/api-keys/export   {passphrase}                                -> the encrypted file
-POST /api/settings/api-keys/import   {bundle, passphrase, apply, overwrite}      -> what it would do / what it did
+POST /api/v1/settings/api-keys/export   {passphrase}                                -> the encrypted file
+POST /api/v1/settings/api-keys/import   {bundle, passphrase, apply, overwrite}      -> what it would do / what it did
 
 An import only ever sets credential options of modules that exist here, adds keys that are blank, and replaces a key that
 already has a value only when ``overwrite`` is set. It never deletes. Values are not returned or logged.

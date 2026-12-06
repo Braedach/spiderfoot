@@ -1,6 +1,6 @@
 """New Scan page hint: is the typed domain or IP address answering on the web ports?
 
-GET /api/target/online?target=example.com&contact=true answers
+GET /api/v1/target/online?target=example.com&contact=true answers
 ``{"status": "online" | "offline" | "resolves" | "unresolved" | "private" | "not_checked"}``.
 
 ``scope`` is New Scan's External/Internal choice, and the name is looked up the way that scan will look it up: an

@@ -9,12 +9,12 @@ on this page was run against a 6.2.0 install.
 
 ## Where it is
 
-The API is served through the interface's address, under `/api/`. There is no separate port to open.
+The API is served through the interface's address, under `/api/v1/`. There is no separate port to open.
 
 | Address | What it is |
 |---|---|
-| `/api/v1/...` | the API. Use these paths. |
-| `/api/...` | the same routes without `v1`. They still work, but each answer carries `Deprecation: true` and a `Link` header pointing to the `v1` path. Use `v1` in new scripts. |
+| `/api/v1/...` | the API. Every route is here. |
+| `/api/v1/...` (without `v1`) | **removed.** These older paths answer `410 Gone`, with the new path in the message and in a `Link` header. A script that used one needs `v1` added, for example `/api/v1/scans` becomes `/api/v1/scans`. |
 | `/api/docs` | the interactive reference (Swagger): every route with its fields, and a **Try it out** button |
 | `/api/redoc` | the same reference as one long page |
 | `/api/openapi.json` | the machine-readable description, for generating a client |
@@ -201,7 +201,7 @@ answer has `items`, `total`, `pages`, `has_next` and `has_previous`.
 
 **Rate limits.** Each client has a limit for each group of routes, per minute: 30 for scans, 120 for results data,
 30 for settings, 20 for reports, 10 for exports, 10 for sign-in routes and 60 for the rest. Sign-in itself allows 5
-attempts a minute, on top of the account lockout above. `/api/v1/` and `/api/` paths share the same limit. Every answer
+attempts a minute, on top of the account lockout above. Every answer
 carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. A client over its limit gets `429`, with
 `Retry-After` and a body of `{"error": "Too Many Requests", "detail": ..., "retry_after": ...}` instead of the usual
 shape. A script that polls a scan every few seconds stays well inside the limits.
@@ -228,12 +228,12 @@ Some limits are deliberate and some are gaps:
 - **A token's own restrictions are not enforced.** The Access Tokens page lets you set a token's allowed modules,
   allowed endpoints and rate limit. The server stores them but does not apply them yet, so a token can call every route
   its role reaches, at the normal rate limit. Use the role and a short expiry to limit a token.
-- **Only Access Tokens sign in.** The `/api/keys` and `/api/config/api-keys` routes in the reference come from upstream.
+- **Only Access Tokens sign in.** The `/api/v1/keys` and `/api/v1/config/api-keys` routes in the reference come from upstream.
   Keys made there do not sign in to anything, and the interface does not use them.
 - **No paging on results.** `/events` returns the whole set.
 - **No bulk import of targets.** Start one scan per target, or use a network range (for example `10.20.30.0/24`) as the
   target.
-- **Parts of the reference this project does not use or test:** GraphQL (`/api/graphql`), STIX/TAXII feeds, ASM,
+- **Parts of the reference this project does not use or test:** GraphQL (`/api/v1/graphql`), STIX/TAXII feeds, ASM,
   tenants, the second roles system (`rbac-v2`), webhooks, IaC generation and the `/scans/schedules` routes (the
   interface uses `/api/v1/schedules`). They may work, but no guide covers them and no test checks them against this
   stack.

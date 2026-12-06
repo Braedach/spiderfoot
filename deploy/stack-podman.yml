@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.20.0
+# Version: 2.21.0
 # Created: 2026-08-06
-# Updated: 2026-12-04
+# Updated: 2026-12-06
 #
 # Summary:
 #   Purpose:
@@ -100,6 +100,15 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.21.0 (2026-12-06) - Comment only: nothing in this file changes. The API's older /api/ paths are removed (Braedach/spiderfoot#242: merged to main
+#     only when the owner says so, NOT yet built and NOT deployed; production still runs v6.2.1-bd.1-rc.3 / v6.2.1-bd.1 and the old paths).
+#     Every route, the agents service included, is under /api/v1/. sf-frontend-ui's nginx now serves the agents service at
+#     /api/v1/agents/ (it was /api/agents/) and strips that prefix before it reaches sf-agents:8100. What a proxy in front of
+#     port 5001 needs: a rule that forwards the WHOLE host to this port needs no change (Zoraxy on alex: one rule for
+#     spiderfoot.baden.braedach.com to baden.braedach.com:5001, no path rules, checked 2026-12-06). A proxy that routes
+#     /api/agents/ itself, straight to sf-agents:8100 (a Traefik rule), must route /api/v1/agents/ instead and strip that prefix,
+#     once this is deployed (not before: until then the interface still calls /api/agents/). Single sign-on: re-register the
+#     identity provider's redirect URI / ACS URL as /api/v1/auth/sso/... at the same time.
 #   2.20.0 (2026-12-04) - New service sf-dns (rc.64, docs/design/dns.md): the DNS server of both scan workers, so every lookup a scan and its
 #     tools make asks the DNS server in Settings encrypted (DNS over TLS, or DNS over HTTPS), with this network's DNS for stack names,
 #     private reverse lookups and names the internet does not know. New network spiderfoot-dns-net (SF_DNS_SUBNET, default
@@ -366,6 +375,11 @@ services:
       - spiderfoot-net
       - spiderfoot-dns-net
 
+  # Port 5001 is the only way in. The nginx in this container serves the interface and proxies /api/ to sf-api and
+  # /api/v1/agents/ (was /api/agents/ until Braedach/spiderfoot#242, not yet deployed) to sf-agents:8100. A reverse proxy that forwards
+  # the whole host to this port (Zoraxy) needs no path rule. One that sends the agents path straight to sf-agents must follow
+  # the new path. The agents service now checks the sign-in and role itself (Braedach/spiderfoot#241), so it must not be exposed
+  # to anyone by another route either.
   sf-frontend-ui:
     image: ghcr.io/braedach/spiderfoot-frontend:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.1.0-bd.1}
     container_name: sf-frontend-ui

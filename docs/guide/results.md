@@ -92,8 +92,8 @@ providers on the same scan (time, tokens, quality) is planned.
 ## Searching a scan
 
 Finished scans are indexed for search in the background by the AI service (`sf-agents`): one at a time, at low priority,
-for scans that finished in the last 14 days. Searching a scan that is not indexed yet (`POST /api/rag/search` with a
-`scan_id`) starts its indexing first and answers `202` with the progress; `GET /api/rag/index/{scan_id}` shows it too.
+for scans that finished in the last 14 days. Searching a scan that is not indexed yet (`POST /api/v1/rag/search` with a
+`scan_id`) starts its indexing first and answers `202` with the progress; `GET /api/v1/rag/index/{scan_id}` shows it too.
 
 - **The report does not depend on the index.** It is written from the digest. The index is only for search.
 - Embeddings are made locally (`fastembed`, a small model downloaded once into the shared cache folder; no key needed).

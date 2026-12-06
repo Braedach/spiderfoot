@@ -2,8 +2,8 @@
 FastAPI router that mounts the Strawberry GraphQL endpoint.
 
 Provides:
-  - /api/graphql       — GraphQL endpoint + GraphiQL IDE
-  - /api/graphql/ws    — GraphQL subscriptions via WebSocket
+  - /api/v1/graphql       — GraphQL endpoint + GraphiQL IDE
+  - /api/v1/graphql/ws    — GraphQL subscriptions via WebSocket
 
 Usage in main.py:
     from spiderfoot.api.graphql.router import graphql_router
@@ -23,8 +23,8 @@ _log = logging.getLogger("spiderfoot.api.graphql")
 graphql_router = GraphQLRouter(
     schema,
     path="/graphql",
-    graphql_ide="graphiql",           # GraphiQL playground at /api/graphql
+    graphql_ide="graphiql",           # GraphiQL playground at /api/v1/graphql
     subscription_protocols=["graphql-transport-ws", "graphql-ws"],
 )
 
-_log.info("GraphQL router created — endpoint at /api/graphql (subscriptions enabled)")
+_log.info("GraphQL router created — endpoint at /api/v1/graphql (subscriptions enabled)")

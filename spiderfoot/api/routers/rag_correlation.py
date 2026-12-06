@@ -545,7 +545,7 @@ def _indexing_response(status: dict) -> JSONResponse:
         "indexed": status.get("indexed"),
         "total": status.get("total"),
         "percent": status.get("percent"),
-        "message": "This scan is being indexed for search. Try again shortly; progress is at GET /api/rag/index/{scan_id}.",
+        "message": "This scan is being indexed for search. Try again shortly; progress is at GET /api/v1/rag/index/{scan_id}.",
     })
 
 

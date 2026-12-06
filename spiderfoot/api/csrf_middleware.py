@@ -46,7 +46,7 @@ class CSRFConfig:
     Attributes:
         enabled: Master switch — disable in dev/test if needed.
         protected_paths: Path prefixes that require CSRF validation.
-            Default: ``["/api/graphql"]``.
+            Default: ``["/api/v1/graphql"]``.
         exempt_paths: Exact paths exempt from CSRF even under protected prefixes.
         allowed_origins: Origins allowed for WebSocket upgrade requests.
             Derived from ``SF_CSRF_ALLOWED_ORIGINS`` env var (comma-separated).
@@ -54,16 +54,16 @@ class CSRFConfig:
 
     enabled: bool = True
     protected_paths: list[str] = field(
-        default_factory=lambda: ["/api/graphql"],
+        default_factory=lambda: ["/api/v1/graphql"],
     )
     exempt_paths: set[str] = field(
         default_factory=lambda: {
-            "/api/auth/login",
-            "/api/auth/register",
-            "/api/auth/refresh",
-            "/api/auth/sso/callback",
-            "/api/health",
-            "/api/version",
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/sso/callback",
+            "/api/v1/health",
+            "/api/v1/version",
         },
     )
     allowed_origins: list[str] = field(default_factory=list)

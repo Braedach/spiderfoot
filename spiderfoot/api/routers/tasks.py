@@ -5,12 +5,12 @@ Provides REST endpoints for listing, querying, submitting, and
 cancelling background tasks managed by the ``TaskManager``.
 
 Endpoints:
-  GET    /api/tasks           - List tasks (filterable by state, type)
-  GET    /api/tasks/active    - List active (queued+running) tasks
-  GET    /api/tasks/{task_id} - Get task status
-  POST   /api/tasks           - Submit a new task
-  DELETE /api/tasks/{task_id} - Cancel a task
-  DELETE /api/tasks/completed - Clear completed tasks from history
+  GET    /api/v1/tasks           - List tasks (filterable by state, type)
+  GET    /api/v1/tasks/active    - List active (queued+running) tasks
+  GET    /api/v1/tasks/{task_id} - Get task status
+  POST   /api/v1/tasks           - Submit a new task
+  DELETE /api/v1/tasks/{task_id} - Cancel a task
+  DELETE /api/v1/tasks/completed - Clear completed tasks from history
 """
 
 from __future__ import annotations

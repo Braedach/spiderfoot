@@ -356,7 +356,7 @@ app = FastAPI(
 
 
 # Every route except /health needs a signed-in user (or access token) whose role allows it. This service used to have no
-# sign-in at all, and the frontend's proxy passed /api/agents/ straight to it. The same middleware and roles as the main API.
+# sign-in at all, and the frontend's proxy passed /api/v1/agents/ straight to it. The same middleware and roles as the main API.
 install_auth_middleware(app, AuthConfig())
 
 

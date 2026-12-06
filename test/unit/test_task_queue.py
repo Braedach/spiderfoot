@@ -57,7 +57,7 @@ def client():
     if not HAS_FASTAPI:
         pytest.skip("FastAPI not installed")
     app = FastAPI()
-    app.include_router(router, prefix="/api", tags=["tasks"])
+    app.include_router(router, prefix="/api/v1", tags=["tasks"])
     return TestClient(app)
 
 
@@ -377,14 +377,14 @@ class TestSingleton:
 @pytest.mark.skipif(not HAS_FASTAPI, reason="FastAPI not installed")
 class TestTaskEndpoints:
     def test_list_empty(self, client):
-        resp = client.get("/api/tasks")
+        resp = client.get("/api/v1/tasks")
         assert resp.status_code == 200
         data = resp.json()
         assert data["count"] == 0
         assert data["tasks"] == []
 
     def test_submit_task(self, client):
-        resp = client.post("/api/tasks", json={
+        resp = client.post("/api/v1/tasks", json={
             "task_type": "generic",
             "meta": {"info": "test"},
         })
@@ -395,30 +395,30 @@ class TestTaskEndpoints:
 
         # Wait for it to complete
         time.sleep(0.5)
-        resp2 = client.get(f"/api/tasks/{data['task_id']}")
+        resp2 = client.get(f"/api/v1/tasks/{data['task_id']}")
         assert resp2.status_code == 200
         assert resp2.json()["state"] == "completed"
 
     def test_submit_invalid_type(self, client):
-        resp = client.post("/api/tasks", json={
+        resp = client.post("/api/v1/tasks", json={
             "task_type": "invalid_type",
         })
         assert resp.status_code == 400
 
     def test_get_task(self, client):
         # Submit first
-        resp = client.post("/api/tasks", json={"task_type": "scan"})
+        resp = client.post("/api/v1/tasks", json={"task_type": "scan"})
         tid = resp.json()["task_id"]
         time.sleep(0.5)
 
-        resp2 = client.get(f"/api/tasks/{tid}")
+        resp2 = client.get(f"/api/v1/tasks/{tid}")
         assert resp2.status_code == 200
         data = resp2.json()
         assert data["task_id"] == tid
         assert data["task_type"] == "scan"
 
     def test_get_task_404(self, client):
-        resp = client.get("/api/tasks/nonexistent")
+        resp = client.get("/api/v1/tasks/nonexistent")
         assert resp.status_code == 404
 
     def test_cancel_task(self, client):
@@ -428,20 +428,20 @@ class TestTaskEndpoints:
         tid = mgr.submit(TaskType.GENERIC, lambda: event.wait(30), task_id="cancel-me")
         time.sleep(0.2)
 
-        resp = client.delete(f"/api/tasks/{tid}")
+        resp = client.delete(f"/api/v1/tasks/{tid}")
         assert resp.status_code == 200
         assert resp.json()["state"] == "cancelled"
         event.set()
 
     def test_cancel_404(self, client):
-        resp = client.delete("/api/tasks/ghost")
+        resp = client.delete("/api/v1/tasks/ghost")
         assert resp.status_code == 404
 
     def test_cancel_completed_409(self, client):
-        resp = client.post("/api/tasks", json={"task_type": "generic"})
+        resp = client.post("/api/v1/tasks", json={"task_type": "generic"})
         tid = resp.json()["task_id"]
         time.sleep(0.5)
-        resp2 = client.delete(f"/api/tasks/{tid}")
+        resp2 = client.delete(f"/api/v1/tasks/{tid}")
         assert resp2.status_code == 409
 
     def test_list_active(self, client):
@@ -450,7 +450,7 @@ class TestTaskEndpoints:
         mgr.submit(TaskType.GENERIC, lambda: event.wait(30), task_id="act1")
         time.sleep(0.2)
 
-        resp = client.get("/api/tasks/active")
+        resp = client.get("/api/v1/tasks/active")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total_active"] >= 1
@@ -460,40 +460,40 @@ class TestTaskEndpoints:
 
     def test_clear_completed(self, client):
         # Submit and wait for completion
-        resp = client.post("/api/tasks", json={"task_type": "generic"})
+        resp = client.post("/api/v1/tasks", json={"task_type": "generic"})
         time.sleep(0.5)
 
-        resp2 = client.delete("/api/tasks/completed")
+        resp2 = client.delete("/api/v1/tasks/completed")
         assert resp2.status_code == 200
         assert resp2.json()["removed"] >= 1
 
     def test_list_filtered_by_state(self, client):
-        resp = client.post("/api/tasks", json={"task_type": "generic"})
+        resp = client.post("/api/v1/tasks", json={"task_type": "generic"})
         time.sleep(0.5)
-        resp2 = client.get("/api/tasks?state=completed")
+        resp2 = client.get("/api/v1/tasks?state=completed")
         assert resp2.status_code == 200
         data = resp2.json()
         assert all(t["state"] == "completed" for t in data["tasks"])
 
     def test_list_filtered_by_type(self, client):
-        client.post("/api/tasks", json={"task_type": "report"})
-        client.post("/api/tasks", json={"task_type": "scan"})
+        client.post("/api/v1/tasks", json={"task_type": "report"})
+        client.post("/api/v1/tasks", json={"task_type": "scan"})
         time.sleep(0.5)
-        resp = client.get("/api/tasks?task_type=report")
+        resp = client.get("/api/v1/tasks?task_type=report")
         assert resp.status_code == 200
         data = resp.json()
         assert all(t["task_type"] == "report" for t in data["tasks"])
 
     def test_list_invalid_state(self, client):
-        resp = client.get("/api/tasks?state=invalid")
+        resp = client.get("/api/v1/tasks?state=invalid")
         assert resp.status_code == 400
 
     def test_task_meta_preserved(self, client):
-        resp = client.post("/api/tasks", json={
+        resp = client.post("/api/v1/tasks", json={
             "task_type": "workspace",
             "meta": {"ws_id": "w1", "action": "sync"},
         })
         tid = resp.json()["task_id"]
         time.sleep(0.5)
-        resp2 = client.get(f"/api/tasks/{tid}")
+        resp2 = client.get(f"/api/v1/tasks/{tid}")
         assert resp2.json()["meta"]["ws_id"] == "w1"

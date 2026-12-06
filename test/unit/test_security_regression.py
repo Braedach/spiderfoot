@@ -7,7 +7,7 @@ Covers:
   - Step 7: HMAC secret auto-generation
   - Step 8: Password change requires current_password
   - Step 9: SSO stubs blocked without SF_SSO_DEV_MODE
-  - Step 10: CSRF covers all /api/ paths
+  - Step 10: CSRF covers all /api/v1/ paths
   - Step 11: Body limit handles chunked transfers
   - Step 12: Session IP/UA validation
   - Step 18: Constant-time API key comparison
@@ -191,24 +191,24 @@ class TestHMACSecretAutoGeneration(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestCSRFExpandedCoverage(unittest.TestCase):
-    """Verify CSRF protection covers all /api/ paths."""
+    """Verify CSRF protection covers all /api/v1/ paths."""
 
     def test_protected_path_covers_api(self):
         from spiderfoot.api.csrf_middleware import CSRFConfig
         cfg = CSRFConfig()
-        # Default protected paths should include /api/
+        # Default protected paths should include /api/v1/
         self.assertTrue(
-            any(p.startswith("/api/") or p == "/api/" for p in cfg.protected_paths),
-            f"Protected paths must include /api/, got: {cfg.protected_paths}"
+            any(p.startswith("/api/v1/") or p == "/api/v1/" for p in cfg.protected_paths),
+            f"Protected paths must include /api/v1/, got: {cfg.protected_paths}"
         )
 
     def test_exempt_paths_include_auth_endpoints(self):
         from spiderfoot.api.csrf_middleware import CSRFConfig
         cfg = CSRFConfig()
         required_exemptions = {
-            "/api/auth/login",
-            "/api/auth/register",
-            "/api/auth/refresh",
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/refresh",
         }
         for path in required_exemptions:
             self.assertIn(path, cfg.exempt_paths,

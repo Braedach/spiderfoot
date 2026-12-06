@@ -533,7 +533,7 @@ class TestWebhooksAPI(unittest.TestCase):
         from fastapi import FastAPI
 
         app = FastAPI()
-        app.include_router(webhooks_mod.router, prefix="/api")
+        app.include_router(webhooks_mod.router, prefix="/api/v1")
         cls.client = TestClient(app)
 
     def setUp(self):
@@ -550,9 +550,9 @@ class TestWebhooksAPI(unittest.TestCase):
             "description": "test hook",
         }
         payload.update(overrides)
-        return self.client.post("/api/webhooks", json=payload)
+        return self.client.post("/api/v1/webhooks", json=payload)
 
-    # -- POST /api/webhooks -----------------------------------------------
+    # -- POST /api/v1/webhooks -----------------------------------------------
 
     def test_create_webhook(self):
         resp = self._create_webhook()
@@ -564,56 +564,56 @@ class TestWebhooksAPI(unittest.TestCase):
 
     def test_create_webhook_minimal(self):
         resp = self.client.post(
-            "/api/webhooks", json={"url": "https://min.com/hook"},
+            "/api/v1/webhooks", json={"url": "https://min.com/hook"},
         )
         self.assertEqual(resp.status_code, 201)
 
-    # -- GET /api/webhooks ------------------------------------------------
+    # -- GET /api/v1/webhooks ------------------------------------------------
 
     def test_list_webhooks_empty(self):
-        resp = self.client.get("/api/webhooks")
+        resp = self.client.get("/api/v1/webhooks")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["count"], 0)
 
     def test_list_webhooks_after_create(self):
         self._create_webhook()
-        resp = self.client.get("/api/webhooks")
+        resp = self.client.get("/api/v1/webhooks")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["count"], 1)
 
-    # -- GET /api/webhooks/{id} -------------------------------------------
+    # -- GET /api/v1/webhooks/{id} -------------------------------------------
 
     def test_get_webhook_found(self):
         create_resp = self._create_webhook()
         wid = create_resp.json()["webhook_id"]
-        resp = self.client.get(f"/api/webhooks/{wid}")
+        resp = self.client.get(f"/api/v1/webhooks/{wid}")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["webhook_id"], wid)
         # Secret should be masked
         self.assertEqual(resp.json()["secret"], "***")
 
     def test_get_webhook_not_found(self):
-        resp = self.client.get("/api/webhooks/nonexistent")
+        resp = self.client.get("/api/v1/webhooks/nonexistent")
         self.assertEqual(resp.status_code, 404)
 
-    # -- DELETE /api/webhooks/{id} ----------------------------------------
+    # -- DELETE /api/v1/webhooks/{id} ----------------------------------------
 
     def test_delete_webhook(self):
         create_resp = self._create_webhook()
         wid = create_resp.json()["webhook_id"]
-        resp = self.client.delete(f"/api/webhooks/{wid}")
+        resp = self.client.delete(f"/api/v1/webhooks/{wid}")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["status"], "removed")
 
         # Verify it's gone
-        resp2 = self.client.get(f"/api/webhooks/{wid}")
+        resp2 = self.client.get(f"/api/v1/webhooks/{wid}")
         self.assertEqual(resp2.status_code, 404)
 
     def test_delete_nonexistent(self):
-        resp = self.client.delete("/api/webhooks/nope")
+        resp = self.client.delete("/api/v1/webhooks/nope")
         self.assertEqual(resp.status_code, 404)
 
-    # -- POST /api/webhooks/{id}/test -------------------------------------
+    # -- POST /api/v1/webhooks/{id}/test -------------------------------------
 
     def test_test_webhook_endpoint(self):
         create_resp = self._create_webhook()
@@ -628,44 +628,44 @@ class TestWebhooksAPI(unittest.TestCase):
             status=DeliveryStatus.SUCCESS,
         )
 
-        resp = self.client.post(f"/api/webhooks/{wid}/test")
+        resp = self.client.post(f"/api/v1/webhooks/{wid}/test")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["event_type"], "webhook.test")
 
     def test_test_webhook_not_found(self):
-        resp = self.client.post("/api/webhooks/missing/test")
+        resp = self.client.post("/api/v1/webhooks/missing/test")
         self.assertEqual(resp.status_code, 404)
 
-    # -- GET /api/webhooks/stats ------------------------------------------
+    # -- GET /api/v1/webhooks/stats ------------------------------------------
 
     def test_stats_endpoint(self):
-        resp = self.client.get("/api/webhooks/stats")
+        resp = self.client.get("/api/v1/webhooks/stats")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertIn("total_deliveries", data)
         self.assertIn("webhooks_registered", data)
 
-    # -- GET /api/webhooks/history ----------------------------------------
+    # -- GET /api/v1/webhooks/history ----------------------------------------
 
     def test_history_endpoint(self):
-        resp = self.client.get("/api/webhooks/history")
+        resp = self.client.get("/api/v1/webhooks/history")
         self.assertEqual(resp.status_code, 200)
         self.assertIn("deliveries", resp.json())
         self.assertIn("count", resp.json())
 
     def test_history_with_filter(self):
         resp = self.client.get(
-            "/api/webhooks/history?webhook_id=wh-1&limit=10",
+            "/api/v1/webhooks/history?webhook_id=wh-1&limit=10",
         )
         self.assertEqual(resp.status_code, 200)
 
-    # -- PATCH /api/webhooks/{id} -----------------------------------------
+    # -- PATCH /api/v1/webhooks/{id} -----------------------------------------
 
     def test_update_webhook(self):
         create_resp = self._create_webhook()
         wid = create_resp.json()["webhook_id"]
         resp = self.client.patch(
-            f"/api/webhooks/{wid}",
+            f"/api/v1/webhooks/{wid}",
             json={"url": "https://new-url.com/hook", "enabled": False},
         )
         self.assertEqual(resp.status_code, 200)
@@ -674,34 +674,34 @@ class TestWebhooksAPI(unittest.TestCase):
         self.assertIn("enabled", resp.json()["fields"])
 
         # Verify update applied
-        detail = self.client.get(f"/api/webhooks/{wid}").json()
+        detail = self.client.get(f"/api/v1/webhooks/{wid}").json()
         self.assertEqual(detail["url"], "https://new-url.com/hook")
         self.assertFalse(detail["enabled"])
 
     def test_update_nonexistent(self):
         resp = self.client.patch(
-            "/api/webhooks/nope", json={"url": "https://x.com"},
+            "/api/v1/webhooks/nope", json={"url": "https://x.com"},
         )
         self.assertEqual(resp.status_code, 404)
 
     def test_update_empty_body(self):
         create_resp = self._create_webhook()
         wid = create_resp.json()["webhook_id"]
-        resp = self.client.patch(f"/api/webhooks/{wid}", json={})
+        resp = self.client.patch(f"/api/v1/webhooks/{wid}", json={})
         self.assertEqual(resp.status_code, 400)
 
     # -- Route ordering: /stats and /history before /{webhook_id} ---------
 
     def test_stats_not_intercepted_by_id_route(self):
         """Stats endpoint should NOT be treated as webhook_id='stats'."""
-        resp = self.client.get("/api/webhooks/stats")
+        resp = self.client.get("/api/v1/webhooks/stats")
         self.assertEqual(resp.status_code, 200)
         # If route ordering were wrong, this would be 404 (no webhook with id "stats")
         self.assertIn("total_deliveries", resp.json())
 
     def test_history_not_intercepted_by_id_route(self):
         """History endpoint should NOT be treated as webhook_id='history'."""
-        resp = self.client.get("/api/webhooks/history")
+        resp = self.client.get("/api/v1/webhooks/history")
         self.assertEqual(resp.status_code, 200)
         self.assertIn("deliveries", resp.json())
 

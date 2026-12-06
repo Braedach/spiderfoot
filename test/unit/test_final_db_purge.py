@@ -175,7 +175,7 @@ class TestConfigEventTypesEndpoint:
         from spiderfoot.api.routers import config as config_router
 
         app = FastAPI()
-        app.include_router(config_router.router, prefix="/api/config")
+        app.include_router(config_router.router, prefix="/api/v1/config")
 
         # Override config_repository dependency
         from spiderfoot.api.dependencies import get_config_repository, optional_auth
@@ -195,7 +195,7 @@ class TestConfigEventTypesEndpoint:
             ("Email Address", "EMAILADDR", 0, "ENTITY"),
         ]
         client = self._build_client(dbh)
-        resp = client.get("/api/config/event-types")
+        resp = client.get("/api/v1/config/event-types")
         assert resp.status_code == 200
         data = resp.json()
         assert "event_types" in data
@@ -205,7 +205,7 @@ class TestConfigEventTypesEndpoint:
         dbh = FakeDbh()
         dbh._event_types = []
         client = self._build_client(dbh)
-        resp = client.get("/api/config/event-types")
+        resp = client.get("/api/v1/config/event-types")
         assert resp.status_code == 200
         assert resp.json()["event_types"] == []
 
@@ -213,7 +213,7 @@ class TestConfigEventTypesEndpoint:
         dbh = FakeDbh()
         dbh.eventTypes = lambda: (_ for _ in ()).throw(IOError("DB down"))
         client = self._build_client(dbh)
-        resp = client.get("/api/config/event-types")
+        resp = client.get("/api/v1/config/event-types")
         assert resp.status_code == 500
 
 

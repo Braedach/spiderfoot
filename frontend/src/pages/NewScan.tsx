@@ -20,7 +20,7 @@ import { detectTargetType } from '../lib/targetType';
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
 /* By Search Type (was "By Use Case"): what you are searching for. Each search runs the profile built for that kind of target (the server
- * decides which, see GET /api/search-types); "All Modules" is every reliable module. The old Quick Scan, Footprint,
+ * decides which, see GET /api/v1/search-types); "All Modules" is every reliable module. The old Quick Scan, Footprint,
  * Investigate and Passive use cases are profiles now (quick-recon, full-footprint, investigate, passive-only) and live
  * on the By Profile tab: they ignored what was being searched for. */
 const ALL_MODULES_DESC =

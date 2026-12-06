@@ -3,11 +3,11 @@
 Rate Limit management router — View and modify API rate limits at runtime.
 
 Endpoints:
-  GET    /api/rate-limits         - Get current rate limit configuration
-  GET    /api/rate-limits/stats   - Get rate limit statistics
-  PUT    /api/rate-limits/tiers/{tier}     - Update a tier's limit
-  PUT    /api/rate-limits/endpoints/{path} - Set per-endpoint override
-  DELETE /api/rate-limits/endpoints/{path} - Remove per-endpoint override
+  GET    /api/v1/rate-limits         - Get current rate limit configuration
+  GET    /api/v1/rate-limits/stats   - Get rate limit statistics
+  PUT    /api/v1/rate-limits/tiers/{tier}     - Update a tier's limit
+  PUT    /api/v1/rate-limits/endpoints/{path} - Set per-endpoint override
+  DELETE /api/v1/rate-limits/endpoints/{path} - Remove per-endpoint override
 """
 
 from __future__ import annotations

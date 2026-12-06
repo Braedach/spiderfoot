@@ -41,7 +41,7 @@ client.interceptors.error.use(async (error, response, request, _options) => {
     if (refreshToken) {
       try {
         if (!refreshPromise) {
-          refreshPromise = fetch('/api/auth/refresh', {
+          refreshPromise = fetch('/api/v1/auth/refresh', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

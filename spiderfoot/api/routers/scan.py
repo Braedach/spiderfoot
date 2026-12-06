@@ -67,7 +67,7 @@ class ScanRequest(BaseModel):
     target: str = Field(..., description="Target for the scan", min_length=1, max_length=1024)
     modules: list[str] | None = Field(None, description="List of module names to run")
     type_filter: list[str] | None = Field(None, description="List of event types to include")
-    engine: str | None = Field(None, description="Scan engine profile name (from /api/engines)")
+    engine: str | None = Field(None, description="Scan engine profile name (from /api/v1/engines)")
     profile: str | None = Field(None, description="Scan profile name (e.g. 'tools-only', 'quick-recon')")
     selection: str | None = Field(
         None, max_length=80,

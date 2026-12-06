@@ -169,7 +169,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async (username: string, password: string) => {
     set({ isLoading: true, error: null });
     try {
-      const res = await api.post('/api/auth/login', { username, password });
+      const res = await api.post('/api/v1/auth/login', { username, password });
       if (res.data?.mfa_required) {
         set({ isLoading: false, mfaToken: res.data.mfa_token, error: null });
         return 'mfa';
@@ -199,7 +199,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!token) throw new Error('Enter your password again.');
     set({ isLoading: true, error: null });
     try {
-      const res = await api.post('/api/auth/login/mfa', { mfa_token: token, code });
+      const res = await api.post('/api/v1/auth/login/mfa', { mfa_token: token, code });
       const { access_token, refresh_token, user } = res.data;
       saveTokens(access_token, refresh_token);
       set({
@@ -228,7 +228,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   ldapLogin: async (providerId: string, username: string, password: string) => {
     set({ isLoading: true, error: null });
     try {
-      const res = await api.post('/api/auth/ldap/login', {
+      const res = await api.post('/api/v1/auth/ldap/login', {
         provider_id: providerId,
         username,
         password,
@@ -254,7 +254,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: async () => {
     try {
-      await api.post('/api/auth/logout');
+      await api.post('/api/v1/auth/logout');
     } catch {
       // Ignore — we clear local state regardless
     }
@@ -272,7 +272,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { refreshToken } = get();
     if (!refreshToken) return false;
     try {
-      const res = await api.post('/api/auth/refresh', {
+      const res = await api.post('/api/v1/auth/refresh', {
         refresh_token: refreshToken,
       });
       const { access_token } = res.data;
@@ -293,7 +293,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   fetchCurrentUser: async () => {
     try {
-      const res = await api.get('/api/auth/me');
+      const res = await api.get('/api/v1/auth/me');
       const { authStatusLoaded, accessToken } = get();
       set({
         user: res.data.user,
@@ -309,7 +309,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   fetchAuthStatus: async () => {
     try {
-      const res = await api.get('/api/auth/status');
+      const res = await api.get('/api/v1/auth/status');
       const status: AuthStatus = res.data;
       const { userLoaded, accessToken } = get();
       set({

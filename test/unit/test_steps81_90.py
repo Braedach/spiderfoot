@@ -321,7 +321,7 @@ class TestURLScrubbing(unittest.TestCase):
 
     def test_api_key_scrubbed(self):
         from spiderfoot.observability.request_tracing import scrub_url
-        result = scrub_url("/api/scan?api_key=secret123&target=example.com")
+        result = scrub_url("/api/v1/scan?api_key=secret123&target=example.com")
         self.assertIn("api_key=***", result)
         self.assertNotIn("secret123", result)
         self.assertIn("target=example.com", result)
@@ -335,12 +335,12 @@ class TestURLScrubbing(unittest.TestCase):
 
     def test_no_params_unchanged(self):
         from spiderfoot.observability.request_tracing import scrub_url
-        url = "/api/scan/results"
+        url = "/api/v1/scan/results"
         self.assertEqual(scrub_url(url), url)
 
     def test_safe_params_preserved(self):
         from spiderfoot.observability.request_tracing import scrub_url
-        url = "/api/scan?target=example.com&format=json"
+        url = "/api/v1/scan?target=example.com&format=json"
         self.assertEqual(scrub_url(url), url)
 
     def test_access_token_scrubbed(self):

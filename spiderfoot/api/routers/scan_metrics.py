@@ -33,7 +33,7 @@ async def prometheus_metrics():
       - job_name: 'spiderfoot'
         static_configs:
           - targets: ['spiderfoot-api:5001']
-        metrics_path: /api/metrics
+        metrics_path: /api/v1/metrics
     ```
     """
     return get_prometheus_text()

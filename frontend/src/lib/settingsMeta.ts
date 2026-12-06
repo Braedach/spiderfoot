@@ -5,7 +5,7 @@
  *  - Secret options: which module/global option keys hold a secret (API
  *    key, token, password), so they are shown masked. Whether a module
  *    has a key, and which options hold it, comes from its declared type.
- *  - Global option grouping: `GET /api/config` returns one flat dict.
+ *  - Global option grouping: `GET /api/v1/config` returns one flat dict.
  *    The backend already tags every key with a section internally
  *    (`spiderfoot/config/app_config.py` — `_KEY_TO_FIELD`), but that
  *    tagging never reaches the frontend. This mirrors it by hand so

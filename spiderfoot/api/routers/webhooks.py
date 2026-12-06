@@ -5,14 +5,14 @@ CRUD endpoints for managing webhook subscriptions and viewing
 delivery history.
 
 Endpoints:
-  GET    /api/webhooks              - List registered webhooks
-  POST   /api/webhooks              - Register a new webhook
-  GET    /api/webhooks/stats        - Delivery statistics
-  GET    /api/webhooks/history      - Delivery history
-  GET    /api/webhooks/{id}         - Get webhook details
-  DELETE /api/webhooks/{id}         - Remove a webhook
-  POST   /api/webhooks/{id}/test    - Send test event
-  PATCH  /api/webhooks/{id}         - Update webhook config
+  GET    /api/v1/webhooks              - List registered webhooks
+  POST   /api/v1/webhooks              - Register a new webhook
+  GET    /api/v1/webhooks/stats        - Delivery statistics
+  GET    /api/v1/webhooks/history      - Delivery history
+  GET    /api/v1/webhooks/{id}         - Get webhook details
+  DELETE /api/v1/webhooks/{id}         - Remove a webhook
+  POST   /api/v1/webhooks/{id}/test    - Send test event
+  PATCH  /api/v1/webhooks/{id}         - Update webhook config
 """
 
 from __future__ import annotations

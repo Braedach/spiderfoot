@@ -198,9 +198,9 @@ export default function SSOSettingsPage() {
       <div className="mb-4 px-4 py-3 bg-blue-500/5 border border-blue-500/20 rounded-lg text-sm text-dark-300">
         <p className="font-medium text-blue-400 mb-1">Callback URLs for IDP configuration</p>
         <p className="text-xs text-dark-400">
-          OAuth2 Redirect: <code className="text-blue-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/auth/sso/callback/{'<provider_id>'}</code>
+          OAuth2 Redirect: <code className="text-blue-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/v1/auth/sso/callback/{'<provider_id>'}</code>
           <br />
-          SAML ACS: <code className="text-purple-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/auth/sso/saml/acs/{'<provider_id>'}</code>
+          SAML ACS: <code className="text-purple-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/v1/auth/sso/saml/acs/{'<provider_id>'}</code>
         </p>
       </div>
 
@@ -622,7 +622,7 @@ function ProviderFormModal({
                 <input type="text" value={spEntityId} onChange={(e) => setSpEntityId(e.target.value)} className={inputClass} placeholder="spiderfoot" />
               </FormField>
               <FormField label="SP ACS URL">
-                <input type="url" value={spAcsUrl} onChange={(e) => setSpAcsUrl(e.target.value)} className={inputClass} placeholder={`${window.location.origin}/api/auth/sso/saml/acs/...`} />
+                <input type="url" value={spAcsUrl} onChange={(e) => setSpAcsUrl(e.target.value)} className={inputClass} placeholder={`${window.location.origin}/api/v1/auth/sso/saml/acs/...`} />
               </FormField>
             </div>
           </div>

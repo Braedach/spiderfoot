@@ -10,7 +10,7 @@ Capabilities:
   - **Mutations**: start/stop/delete/rerun scans, set false positives
   - **Subscriptions**: real-time scan progress, live event stream
 
-Mount point:   /api/graphql
-Playground:    /api/graphql (browser) — GraphiQL IDE
-WebSocket:     /api/graphql  (graphql-transport-ws / graphql-ws)
+Mount point:   /api/v1/graphql
+Playground:    /api/v1/graphql (browser) — GraphiQL IDE
+WebSocket:     /api/v1/graphql  (graphql-transport-ws / graphql-ws)
 """

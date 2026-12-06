@@ -32,7 +32,7 @@ export default function ModulesPage() {
   // sfp__stor_* save a scan's results; they are listed for their options but collect nothing.
   const storageCount = modules.filter((m) => m.name.startsWith('sfp__stor')).length;
 
-  // Derived from the modules themselves, not GET /api/data/module-categories —
+  // Derived from the modules themselves, not GET /api/v1/data/module-categories —
   // that endpoint reliably returns an empty list live (confirmed 2026-10-25)
   // despite every module carrying real category data.
   const moduleCategory = (m: Module) =>

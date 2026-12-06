@@ -335,7 +335,7 @@ class TestLinkHeader:
 
     def test_middle_page(self):
         from spiderfoot.api.pagination import generate_link_header
-        link = generate_link_header("/api/items", page=2, page_size=10, total_pages=5)
+        link = generate_link_header("/api/v1/items", page=2, page_size=10, total_pages=5)
         assert 'rel="next"' in link
         assert 'rel="prev"' in link
         assert 'rel="first"' in link
@@ -345,21 +345,21 @@ class TestLinkHeader:
 
     def test_first_page(self):
         from spiderfoot.api.pagination import generate_link_header
-        link = generate_link_header("/api/items", page=1, page_size=10, total_pages=3)
+        link = generate_link_header("/api/v1/items", page=1, page_size=10, total_pages=3)
         assert 'rel="next"' in link
         assert 'rel="prev"' not in link
         assert 'rel="first"' in link
 
     def test_last_page(self):
         from spiderfoot.api.pagination import generate_link_header
-        link = generate_link_header("/api/items", page=3, page_size=10, total_pages=3)
+        link = generate_link_header("/api/v1/items", page=3, page_size=10, total_pages=3)
         assert 'rel="next"' not in link
         assert 'rel="prev"' in link
         assert 'rel="last"' in link
 
     def test_single_page(self):
         from spiderfoot.api.pagination import generate_link_header
-        link = generate_link_header("/api/items", page=1, page_size=50, total_pages=1)
+        link = generate_link_header("/api/v1/items", page=1, page_size=50, total_pages=1)
         assert 'rel="next"' not in link
         assert 'rel="prev"' not in link
         assert 'rel="first"' in link
@@ -367,7 +367,7 @@ class TestLinkHeader:
 
     def test_base_url_with_query(self):
         from spiderfoot.api.pagination import generate_link_header
-        link = generate_link_header("/api/items?status=active", page=1, page_size=10, total_pages=2)
+        link = generate_link_header("/api/v1/items?status=active", page=1, page_size=10, total_pages=2)
         # Should use & not ? for separator
         assert "&page=" in link
 

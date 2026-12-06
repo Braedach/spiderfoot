@@ -209,11 +209,11 @@ def extract_client_identity(
 
 
 def canonical_path(path: str) -> str:
-    """The path as the limits are keyed: ``/api/v1/...`` is the same route as ``/api/...``.
+    """The path as the limits are keyed: ``/api/v1/...`` is keyed as ``/api/...``.
 
-    Every router is mounted twice, under ``/api/v1/`` and the older ``/api/``. The tiers, endpoint overrides and exempt
-    paths are written for ``/api/``, so without this every ``/api/v1/`` request fell to the default tier: sign-in got
-    60 attempts a minute instead of 5, and a client could double its allowance by alternating the two prefixes.
+    The tiers, endpoint overrides and exempt paths are written as ``/api/<area>``; the live paths are ``/api/v1/<area>``
+    (the unversioned ``/api/`` paths were removed). Without this mapping every request fell to the default tier: sign-in
+    got 60 attempts a minute instead of 5.
     """
     if path == "/api/v1" or path.startswith("/api/v1/"):
         return "/api" + path[len("/api/v1"):]

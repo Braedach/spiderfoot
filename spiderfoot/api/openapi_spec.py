@@ -166,7 +166,7 @@ class OpenAPIGenerator:
 
     def _scan_paths(self) -> dict:
         return {
-            "/api/scans": {
+            "/api/v1/scans": {
                 "get": {
                     "tags": ["Scans"],
                     "summary": "List all scans",
@@ -199,7 +199,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/scans/{scan_id}": {
+            "/api/v1/scans/{scan_id}": {
                 "get": {
                     "tags": ["Scans"],
                     "summary": "Get scan details",
@@ -224,7 +224,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/scans/{scan_id}/stop": {
+            "/api/v1/scans/{scan_id}/stop": {
                 "post": {
                     "tags": ["Scans"],
                     "summary": "Stop a running scan",
@@ -236,7 +236,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/scans/{scan_id}/rerun": {
+            "/api/v1/scans/{scan_id}/rerun": {
                 "post": {
                     "tags": ["Scans"],
                     "summary": "Re-run a scan",
@@ -247,7 +247,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/scans/{scan_id}/clone": {
+            "/api/v1/scans/{scan_id}/clone": {
                 "post": {
                     "tags": ["Scans"],
                     "summary": "Clone a scan",
@@ -258,7 +258,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/scans/{scan_id}/events/export": {
+            "/api/v1/scans/{scan_id}/events/export": {
                 "get": {
                     "tags": ["Scans"],
                     "summary": "Export scan event results",
@@ -273,7 +273,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/scans/{scan_id}/logs/export": {
+            "/api/v1/scans/{scan_id}/logs/export": {
                 "get": {
                     "tags": ["Scans"],
                     "summary": "Export scan logs",
@@ -282,7 +282,7 @@ class OpenAPIGenerator:
                     "responses": {"200": {"description": "Scan logs"}},
                 },
             },
-            "/api/scans/{scan_id}/metadata": {
+            "/api/v1/scans/{scan_id}/metadata": {
                 "get": {
                     "tags": ["Scans"],
                     "summary": "Get scan metadata",
@@ -307,7 +307,7 @@ class OpenAPIGenerator:
 
     def _workspace_paths(self) -> dict:
         return {
-            "/api/workspaces": {
+            "/api/v1/workspaces": {
                 "get": {
                     "tags": ["Workspaces"],
                     "summary": "List all workspaces",
@@ -332,7 +332,7 @@ class OpenAPIGenerator:
                     "responses": {"201": {"description": "Workspace created"}},
                 },
             },
-            "/api/workspaces/{workspace_id}": {
+            "/api/v1/workspaces/{workspace_id}": {
                 "get": {
                     "tags": ["Workspaces"],
                     "summary": "Get workspace details",
@@ -367,7 +367,7 @@ class OpenAPIGenerator:
 
     def _data_paths(self) -> dict:
         return {
-            "/api/data/entity-types": {
+            "/api/v1/data/entity-types": {
                 "get": {
                     "tags": ["Data"],
                     "summary": "List all entity/event types",
@@ -375,7 +375,7 @@ class OpenAPIGenerator:
                     "responses": {"200": {"description": "Event type list"}},
                 },
             },
-            "/api/data/modules": {
+            "/api/v1/data/modules": {
                 "get": {
                     "tags": ["Data"],
                     "summary": "List all modules",
@@ -390,7 +390,7 @@ class OpenAPIGenerator:
                     },
                 },
             },
-            "/api/data/modules/{module_name}": {
+            "/api/v1/data/modules/{module_name}": {
                 "get": {
                     "tags": ["Data"],
                     "summary": "Get module details",
@@ -410,7 +410,7 @@ class OpenAPIGenerator:
 
     def _config_paths(self) -> dict:
         return {
-            "/api/config": {
+            "/api/v1/config": {
                 "get": {
                     "tags": ["Configuration"],
                     "summary": "Get current configuration",
@@ -425,7 +425,7 @@ class OpenAPIGenerator:
                     "responses": {"200": {"description": "Configuration updated"}},
                 },
             },
-            "/api/config/reload": {
+            "/api/v1/config/reload": {
                 "post": {
                     "tags": ["Configuration"],
                     "summary": "Reload configuration from disk",
@@ -433,7 +433,7 @@ class OpenAPIGenerator:
                     "responses": {"200": {"description": "Configuration reloaded"}},
                 },
             },
-            "/api/config/validate": {
+            "/api/v1/config/validate": {
                 "post": {
                     "tags": ["Configuration"],
                     "summary": "Validate configuration",
@@ -450,7 +450,7 @@ class OpenAPIGenerator:
 
     def _correlation_paths(self) -> dict:
         return {
-            "/api/correlation-rules": {
+            "/api/v1/correlation-rules": {
                 "get": {
                     "tags": ["Correlations"],
                     "summary": "List correlation rules",
@@ -465,7 +465,7 @@ class OpenAPIGenerator:
                     "responses": {"201": {"description": "Rule created"}},
                 },
             },
-            "/api/correlation-rules/{rule_id}": {
+            "/api/v1/correlation-rules/{rule_id}": {
                 "get": {
                     "tags": ["Correlations"],
                     "summary": "Get correlation rule",
@@ -489,7 +489,7 @@ class OpenAPIGenerator:
                     "responses": {"204": {"description": "Rule deleted"}},
                 },
             },
-            "/api/correlations/analyze": {
+            "/api/v1/correlations/analyze": {
                 "post": {
                     "tags": ["Correlations"],
                     "summary": "Run correlation analysis",
@@ -511,7 +511,7 @@ class OpenAPIGenerator:
 
     def _visualization_paths(self) -> dict:
         return {
-            "/api/visualization/graph/{scan_id}": {
+            "/api/v1/visualization/graph/{scan_id}": {
                 "get": {
                     "tags": ["Visualization"],
                     "summary": "Get scan relationship graph",
@@ -520,7 +520,7 @@ class OpenAPIGenerator:
                     "responses": {"200": {"description": "Graph data"}},
                 },
             },
-            "/api/visualization/timeline/{scan_id}": {
+            "/api/v1/visualization/timeline/{scan_id}": {
                 "get": {
                     "tags": ["Visualization"],
                     "summary": "Get scan event timeline",

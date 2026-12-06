@@ -7,11 +7,11 @@ and provides both pull-based (REST) and push-based (SSE) access
 patterns suitable for modern single-page applications.
 
 Endpoints:
-  GET /api/scans/{scan_id}/progress          - Current scan progress snapshot
-  GET /api/scans/{scan_id}/progress/modules  - Per-module progress breakdown
-  GET /api/scans/{scan_id}/progress/history  - Historical progress snapshots
-  GET /api/scans/{scan_id}/progress/stream   - SSE stream of progress events
-  POST /api/scans/{scan_id}/progress/start   - Create/start a progress tracker
+  GET /api/v1/scans/{scan_id}/progress          - Current scan progress snapshot
+  GET /api/v1/scans/{scan_id}/progress/modules  - Per-module progress breakdown
+  GET /api/v1/scans/{scan_id}/progress/history  - Historical progress snapshots
+  GET /api/v1/scans/{scan_id}/progress/stream   - SSE stream of progress events
+  POST /api/v1/scans/{scan_id}/progress/start   - Create/start a progress tracker
 """
 
 from __future__ import annotations

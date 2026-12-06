@@ -18,7 +18,7 @@ from spiderfoot.api.main import app
 
 client = TestClient(app, raise_server_exceptions=False, headers={"X-Requested-With": "XMLHttpRequest"})
 
-API = "/api/rag"
+API = "/api/v1/rag"
 
 
 # ---------------------------------------------------------------------------

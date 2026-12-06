@@ -95,7 +95,7 @@ class TestAuthGuard(unittest.TestCase):
 
     def test_no_auth_allows_all(self):
         guard = AuthGuard(AuthConfig(method=AuthMethod.NONE))
-        result = guard.authenticate({}, "/api/scan")
+        result = guard.authenticate({}, "/api/v1/scan")
         self.assertTrue(result.authenticated)
         self.assertEqual(result.role, Role.ADMIN)
 
@@ -113,7 +113,7 @@ class TestAuthGuard(unittest.TestCase):
             api_keys=["valid-key-123"],
         ))
         result = guard.authenticate(
-            {"X-API-Key": "valid-key-123"}, "/api/scan")
+            {"X-API-Key": "valid-key-123"}, "/api/v1/scan")
         self.assertTrue(result.authenticated)
 
     def test_api_key_invalid(self):
@@ -122,7 +122,7 @@ class TestAuthGuard(unittest.TestCase):
             api_keys=["valid-key-123"],
         ))
         result = guard.authenticate(
-            {"X-API-Key": "wrong-key"}, "/api/scan")
+            {"X-API-Key": "wrong-key"}, "/api/v1/scan")
         self.assertFalse(result.authenticated)
         self.assertIn("Invalid", result.error)
 
@@ -131,7 +131,7 @@ class TestAuthGuard(unittest.TestCase):
             method=AuthMethod.API_KEY,
             api_keys=["key1"],
         ))
-        result = guard.authenticate({}, "/api/scan")
+        result = guard.authenticate({}, "/api/v1/scan")
         self.assertFalse(result.authenticated)
         self.assertIn("required", result.error)
 
@@ -141,7 +141,7 @@ class TestAuthGuard(unittest.TestCase):
             api_keys=["query-key"],
         ))
         result = guard.authenticate(
-            {}, "/api/scan",
+            {}, "/api/v1/scan",
             query_params={"api_key": "query-key"},
         )
         self.assertTrue(result.authenticated)
@@ -154,7 +154,7 @@ class TestAuthGuard(unittest.TestCase):
         ))
         cred = base64.b64encode(b"admin:secret").decode()
         result = guard.authenticate(
-            {"Authorization": f"Basic {cred}"}, "/api/scan")
+            {"Authorization": f"Basic {cred}"}, "/api/v1/scan")
         self.assertTrue(result.authenticated)
 
     def test_basic_auth_wrong_password(self):
@@ -165,12 +165,12 @@ class TestAuthGuard(unittest.TestCase):
         ))
         cred = base64.b64encode(b"admin:wrong").decode()
         result = guard.authenticate(
-            {"Authorization": f"Basic {cred}"}, "/api/scan")
+            {"Authorization": f"Basic {cred}"}, "/api/v1/scan")
         self.assertFalse(result.authenticated)
 
     def test_basic_auth_missing_header(self):
         guard = AuthGuard(AuthConfig(method=AuthMethod.BASIC))
-        result = guard.authenticate({}, "/api/scan")
+        result = guard.authenticate({}, "/api/v1/scan")
         self.assertFalse(result.authenticated)
 
     def test_generate_api_key(self):
@@ -180,7 +180,7 @@ class TestAuthGuard(unittest.TestCase):
         self.assertGreater(len(key), 20)
         # Should be usable immediately
         result = guard.authenticate(
-            {"X-API-Key": key}, "/api/scan")
+            {"X-API-Key": key}, "/api/v1/scan")
         self.assertTrue(result.authenticated)
 
     def test_jwt_roundtrip(self):
@@ -190,7 +190,7 @@ class TestAuthGuard(unittest.TestCase):
         ))
         token = guard.generate_jwt("testuser", expiry=60)
         result = guard.authenticate(
-            {"Authorization": f"Bearer {token}"}, "/api/scan")
+            {"Authorization": f"Bearer {token}"}, "/api/v1/scan")
         self.assertTrue(result.authenticated)
         self.assertEqual(result.identity, "testuser")
 
@@ -201,7 +201,7 @@ class TestAuthGuard(unittest.TestCase):
         ))
         token = guard.generate_jwt("testuser", expiry=-10)
         result = guard.authenticate(
-            {"Authorization": f"Bearer {token}"}, "/api/scan")
+            {"Authorization": f"Bearer {token}"}, "/api/v1/scan")
         self.assertFalse(result.authenticated)
         self.assertIn("expired", result.error.lower())
 
@@ -212,7 +212,7 @@ class TestAuthGuard(unittest.TestCase):
             role_assignments={"admin-key": "admin"},
         ))
         result = guard.authenticate(
-            {"X-API-Key": "admin-key"}, "/api/scan")
+            {"X-API-Key": "admin-key"}, "/api/v1/scan")
         self.assertTrue(result.authenticated)
         self.assertEqual(result.role, Role.ADMIN)
 

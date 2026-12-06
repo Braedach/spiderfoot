@@ -65,7 +65,7 @@ def client():
     if not HAS_FASTAPI:
         pytest.skip("FastAPI not installed")
     app = FastAPI()
-    app.include_router(router, prefix="/api", tags=["scan-progress"])
+    app.include_router(router, prefix="/api/v1", tags=["scan-progress"])
     return TestClient(app)
 
 
@@ -225,7 +225,7 @@ class TestProgressEndpoints:
     def test_get_progress(self, client, tracker):
         register_tracker("scan-001", tracker)
         tracker.module_started("sfp_dns")
-        resp = client.get("/api/scans/scan-001/progress")
+        resp = client.get("/api/v1/scans/scan-001/progress")
         assert resp.status_code == 200
         data = resp.json()
         assert data["scan_id"] == "scan-001"
@@ -234,14 +234,14 @@ class TestProgressEndpoints:
         assert "sfp_dns" in data["running_modules"]
 
     def test_get_progress_404(self, client):
-        resp = client.get("/api/scans/nonexistent/progress")
+        resp = client.get("/api/v1/scans/nonexistent/progress")
         assert resp.status_code == 404
 
     def test_get_module_progress(self, client, tracker):
         register_tracker("scan-001", tracker)
         tracker.module_started("sfp_dns")
         tracker.module_completed("sfp_dns")
-        resp = client.get("/api/scans/scan-001/progress/modules")
+        resp = client.get("/api/v1/scans/scan-001/progress/modules")
         assert resp.status_code == 200
         data = resp.json()
         assert data["scan_id"] == "scan-001"
@@ -251,7 +251,7 @@ class TestProgressEndpoints:
         assert data["summary"]["total"] == 3
 
     def test_get_module_progress_404(self, client):
-        resp = client.get("/api/scans/ghost/progress/modules")
+        resp = client.get("/api/v1/scans/ghost/progress/modules")
         assert resp.status_code == 404
 
     def test_get_history(self, client, tracker):
@@ -259,19 +259,19 @@ class TestProgressEndpoints:
         # Generate some snapshots
         tracker.get_snapshot()
         tracker.get_snapshot()
-        resp = client.get("/api/scans/scan-001/progress/history")
+        resp = client.get("/api/v1/scans/scan-001/progress/history")
         assert resp.status_code == 200
         data = resp.json()
         assert data["count"] >= 2
         assert len(data["snapshots"]) >= 2
 
     def test_get_history_404(self, client):
-        resp = client.get("/api/scans/ghost/progress/history")
+        resp = client.get("/api/v1/scans/ghost/progress/history")
         assert resp.status_code == 404
 
     def test_create_tracker(self, client):
         resp = client.post(
-            "/api/scans/new-scan/progress/start",
+            "/api/v1/scans/new-scan/progress/start",
             json=["sfp_a", "sfp_b"],
         )
         assert resp.status_code == 201
@@ -283,7 +283,7 @@ class TestProgressEndpoints:
         assert get_tracker("new-scan") is not None
 
     def test_create_tracker_no_modules(self, client):
-        resp = client.post("/api/scans/bare-scan/progress/start")
+        resp = client.post("/api/v1/scans/bare-scan/progress/start")
         assert resp.status_code == 201
         data = resp.json()
         assert data["modules_registered"] == 0
@@ -291,7 +291,7 @@ class TestProgressEndpoints:
     def test_create_tracker_conflict(self, client, tracker):
         register_tracker("scan-001", tracker)
         resp = client.post(
-            "/api/scans/scan-001/progress/start",
+            "/api/v1/scans/scan-001/progress/start",
             json=["sfp_a"],
         )
         assert resp.status_code == 409
@@ -301,7 +301,7 @@ class TestProgressEndpoints:
         tracker.module_started("sfp_dns")
         tracker.module_completed("sfp_dns")
 
-        resp = client.get("/api/scans/progress/active")
+        resp = client.get("/api/v1/scans/progress/active")
         assert resp.status_code == 200
         data = resp.json()
         assert data["count"] == 1
@@ -309,13 +309,13 @@ class TestProgressEndpoints:
         assert data["active_scans"][0]["modules_total"] == 3
 
     def test_list_active_empty(self, client):
-        resp = client.get("/api/scans/progress/active")
+        resp = client.get("/api/v1/scans/progress/active")
         assert resp.status_code == 200
         data = resp.json()
         assert data["count"] == 0
 
     def test_stream_progress_404(self, client):
-        resp = client.get("/api/scans/ghost/progress/stream")
+        resp = client.get("/api/v1/scans/ghost/progress/stream")
         assert resp.status_code == 404
 
     def test_stream_progress_returns_sse(self, client, tracker):
@@ -330,7 +330,7 @@ class TestProgressEndpoints:
         t.module_completed("m1")
         register_tracker("sse-test", t)
 
-        with client.stream("GET", "/api/scans/sse-test/progress/stream") as resp:
+        with client.stream("GET", "/api/v1/scans/sse-test/progress/stream") as resp:
             assert resp.status_code == 200
             assert "text/event-stream" in resp.headers["content-type"]
             # Read first chunk
@@ -346,13 +346,13 @@ class TestProgressEndpoints:
         """Test full lifecycle: create, update, query, complete."""
         # Create
         resp = client.post(
-            "/api/scans/lifecycle/progress/start",
+            "/api/v1/scans/lifecycle/progress/start",
             json=["mod_a", "mod_b"],
         )
         assert resp.status_code == 201
 
         # Get progress — should be 0%
-        resp = client.get("/api/scans/lifecycle/progress")
+        resp = client.get("/api/v1/scans/lifecycle/progress")
         assert resp.status_code == 200
         data = resp.json()
         assert data["overall_pct"] == 0.0
@@ -363,7 +363,7 @@ class TestProgressEndpoints:
         t.module_completed("mod_a")
 
         # Module breakdown
-        resp = client.get("/api/scans/lifecycle/progress/modules")
+        resp = client.get("/api/v1/scans/lifecycle/progress/modules")
         data = resp.json()
         assert data["summary"]["completed"] == 1
         assert data["summary"]["pending"] == 1
@@ -372,14 +372,14 @@ class TestProgressEndpoints:
         t.module_started("mod_b")
         t.module_completed("mod_b")
 
-        resp = client.get("/api/scans/lifecycle/progress")
+        resp = client.get("/api/v1/scans/lifecycle/progress")
         data = resp.json()
         assert data["overall_pct"] == 100.0
 
     def test_progress_with_events(self, client):
         """Record events and verify throughput is tracked."""
         resp = client.post(
-            "/api/scans/evtest/progress/start",
+            "/api/v1/scans/evtest/progress/start",
             json=["mod_a"],
         )
         assert resp.status_code == 201
@@ -389,7 +389,7 @@ class TestProgressEndpoints:
         for _ in range(10):
             t.record_event("mod_a", produced=True)
 
-        resp = client.get("/api/scans/evtest/progress")
+        resp = client.get("/api/v1/scans/evtest/progress")
         data = resp.json()
         assert data["events_total"] == 10
         assert data["throughput_eps"] > 0
@@ -397,7 +397,7 @@ class TestProgressEndpoints:
     def test_progress_with_failures(self, client):
         """Failed modules should appear in failed_modules."""
         resp = client.post(
-            "/api/scans/failtest/progress/start",
+            "/api/v1/scans/failtest/progress/start",
             json=["mod_a", "mod_b"],
         )
         assert resp.status_code == 201
@@ -405,7 +405,7 @@ class TestProgressEndpoints:
         t.module_started("mod_a")
         t.module_failed("mod_a", "Connection timeout")
 
-        resp = client.get("/api/scans/failtest/progress")
+        resp = client.get("/api/v1/scans/failtest/progress")
         data = resp.json()
         assert "mod_a" in data["failed_modules"]
         assert data["overall_pct"] == 50.0  # 1 of 2 terminal

@@ -1,7 +1,7 @@
 /**
  * useScanProgress — SSE hook for real-time scan progress.
  *
- * Connects to /api/scans/{id}/progress/stream and yields
+ * Connects to /api/v1/scans/{id}/progress/stream and yields
  * per-module progress snapshots including overall percentage
  * and module-level breakdowns.
  *
@@ -130,7 +130,7 @@ export function useScanProgress(
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const url = `/api/scans/${encodeURIComponent(scanId)}/progress/stream?interval=${interval}`;
+    const url = `/api/v1/scans/${encodeURIComponent(scanId)}/progress/stream?interval=${interval}`;
 
     const handleFrame = (frame: SSEFrame) => {
       if (frame.event === 'progress') {
