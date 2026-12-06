@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { agentsApi, reportsApi, type Workspace } from '../../lib/api';
 import MarkdownRenderer from '../MarkdownRenderer';
 import { safeSetItem, safeRemoveItem } from '../../lib/safeStorage';
-import { ConfirmDialog } from '../ui';
-import { Brain, Edit3, Save, Loader2, AlertTriangle, Sparkles, FileText, Trash2, Check, Circle } from 'lucide-react';
+import { ConfirmDialog, DropdownMenu, DropdownItem } from '../ui';
+import { downloadMarkdown, printReport, reportFileName } from '../../lib/reportExport';
+import { Brain, Edit3, Save, Loader2, AlertTriangle, Sparkles, FileText, Trash2, Check, Circle, Download } from 'lucide-react';
 import { useReportJob } from '../../hooks/useReportJob';
 
 interface WorkspaceReportCardProps {
@@ -171,6 +172,10 @@ export default function WorkspaceReportCard({ workspaceId, workspace, summary, s
         <div className="flex items-center gap-2">
           {reportContent && !isEditing && (
             <>
+              <DropdownMenu trigger={<button className="btn-secondary text-xs"><Download className="h-3 w-3" /> Export</button>}>
+                <DropdownItem icon={FileText} onClick={() => downloadMarkdown(reportContent, reportFileName(workspace?.name || workspaceId))}>Markdown (.md)</DropdownItem>
+                <DropdownItem icon={FileText} onClick={() => printReport(reportContent, workspace?.name || workspaceId, `Generated: ${new Date().toLocaleString()} | Workspace: ${workspace?.name || workspaceId}`)}>PDF (Print)</DropdownItem>
+              </DropdownMenu>
               <button className="btn-secondary text-xs" onClick={startEditing}>
                 <Edit3 className="h-3 w-3" /> Edit
               </button>

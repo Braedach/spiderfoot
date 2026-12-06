@@ -11,18 +11,12 @@ import {
   AlertTriangle, BarChart3, Shield, MapPin, Download, Trash2, Check, Circle,
 } from 'lucide-react';
 import { DropdownMenu, DropdownItem, EmptyState, ConfirmDialog } from '../ui';
+import { downloadMarkdown, printReport } from '../../lib/reportExport';
 import { sanitizeHTML } from '../../lib/sanitize';
 import { renderMarkdownToHTML } from '../MarkdownRenderer';
 import { COUNTRY_NAME_TO_CODE } from '../../lib/geo';
 
 /* ── Helpers ──────────────────────────────────────────────── */
-
-/** Escape a string for safe interpolation into an HTML template literal. */
-function escapeHTML(s: string): string {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!),
-  );
-}
 
 function riskBadgeText(risk: string): string {
   const r = risk.toLowerCase();
@@ -440,50 +434,14 @@ function ReportTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
   /* Markdown rendering delegated to shared MarkdownRenderer */
   const renderMarkdown = renderMarkdownToHTML;
 
-  const exportMarkdown = () => {
-    if (!reportContent) return;
-    const blob = new Blob([reportContent], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${scan?.name || scanId}-report.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
+  const exportMarkdown = () => downloadMarkdown(reportContent, `${scan?.name || scanId}-report.md`);
 
-  const exportPDF = () => {
-    if (!reportContent) return;
-    const html = sanitizeHTML(renderMarkdown(reportContent) ?? '');
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    printWindow.document.write(`<!DOCTYPE html>
-<html><head><title>${escapeHTML(scan?.name || scanId)} - Report</title>
-<style>
-  body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #1a1a2e; }
-  h1 { font-size: 24px; border-bottom: 2px solid #6366f1; padding-bottom: 8px; }
-  h2 { font-size: 20px; margin-top: 24px; color: #312e81; }
-  h3 { font-size: 16px; margin-top: 16px; }
-  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
-  th, td { padding: 8px 12px; border: 1px solid #ddd; text-align: left; font-size: 13px; }
-  th { background: #f0f0f5; font-weight: 600; }
-  code { background: #f5f5f5; padding: 2px 6px; border-radius: 3px; font-size: 13px; }
-  pre { background: #f5f5f5; padding: 12px; border-radius: 6px; overflow-x: auto; }
-  blockquote { border-left: 3px solid #6366f1; padding-left: 12px; margin: 12px 0; color: #555; }
-  ul, ol { padding-left: 24px; }
-  li { margin: 4px 0; }
-  hr { border: none; border-top: 1px solid #ddd; margin: 24px 0; }
-  strong { font-weight: 600; }
-  .meta { color: #666; font-size: 12px; margin-bottom: 24px; }
-  @media print { body { margin: 20px; } }
-</style></head><body>
-<div class="meta">Generated: ${escapeHTML(new Date().toLocaleString())} | Target: ${escapeHTML(scan?.target ?? '')} | Scan ID: ${escapeHTML(scanId)}</div>
-${html}
-</body></html>`);
-    printWindow.document.close();
-    setTimeout(() => { printWindow.print(); }, 500);
-  };
+  const exportPDF = () =>
+    printReport(
+      reportContent,
+      scan?.name || scanId,
+      `Generated: ${new Date().toLocaleString()} | Target: ${scan?.target ?? ''} | Scan ID: ${scanId}`,
+    );
 
   return (
     <div className="space-y-4">
