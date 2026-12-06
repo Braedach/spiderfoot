@@ -87,7 +87,7 @@ class _FakeWorkspace:
     def add_target(self, value, target_type, metadata=None):
         type(self)._target_counter += 1
         tid = f"tgt-{type(self)._target_counter}"
-        self._targets.append({"id": tid, "value": value, "type": target_type,
+        self._targets.append({"id": tid, "target_id": tid, "value": value, "type": target_type,
                               "metadata": metadata or {}})
         self.save_workspace()
         return tid
@@ -99,7 +99,10 @@ class _FakeWorkspace:
         return len(self._targets) < before
 
     def get_scans(self):
-        return self._scans
+        return [{"scan_id": s} for s in self._scans]        # the real workspace lists scans as dicts
+
+    def get_scan_ids(self):
+        return list(self._scans)
 
     def remove_scan(self, scan_id):
         present = scan_id in self._scans
@@ -255,7 +258,10 @@ class TestCloneAndScans:
         # Linking the same scan again is a no-op message, not an error.
         again = client.post(f"/workspaces/{wid}/scans/scan-1")
         assert again.status_code == 200
+        client.post(f"/workspaces/{wid}/targets", json={"target": "www.example.com", "target_type": "INTERNET_NAME"})
         assert client.post(f"/workspaces/{wid}/clear").status_code == 200
+        # Clear really empties it (it once removed nothing and raised on the first target).
+        assert _FakeWorkspace._store[wid]["scans"] == [] and _FakeWorkspace._store[wid]["targets"] == []
 
     def test_set_active(self, client):
         wid = _create(client).json()["workspace_id"]

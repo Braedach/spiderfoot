@@ -328,6 +328,30 @@ async def link_scan_to_workspace(workspace_id: SafeId, scan_id: SafeId, api_key:
         raise HTTPException(status_code=500, detail="Failed to link scan to workspace") from e
 
 
+@router.post("/workspaces/{workspace_id}/correlations/run")
+async def run_workspace_correlations(workspace_id: SafeId, api_key: str = api_key_dep) -> dict:
+    """Run the cross-scan correlation rules across the workspace's linked scans.
+
+    The rules that compare scans with each other (``scope: workspace``) can not run inside one scan. They run here, over
+    every linked scan, and their findings are stored on the workspace; no scan is changed. Linking, unlinking and
+    deleting a scan do this automatically.
+    """
+    try:
+        config = get_app_config()
+        workspace = SpiderFootWorkspace(config.get_config(), workspace_id)
+        findings = workspace.refresh_correlations()
+        return {
+            "message": f"Cross-scan correlation complete for workspace {workspace_id}",
+            "scans": len(workspace.get_scan_ids()),
+            "results": len(findings),
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail="Workspace not found") from e
+    except Exception as e:
+        log.error("Cross-scan correlation failed for workspace %s: %s", workspace_id, e, exc_info=True)
+        raise HTTPException(status_code=500, detail="Cross-scan correlation failed") from e
+
+
 @router.post("/workspaces/{workspace_id}/set-active")
 async def set_active_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> dict:
     """
@@ -561,12 +585,14 @@ async def clear_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> d
     try:
         config = get_app_config()
         ws = SpiderFootWorkspace(config.get_config(), workspace_id)
+        ws.auto_correlate = False
         # Remove all scans
-        for scan_id in list(ws.get_scans()):
+        for scan_id in list(ws.get_scan_ids()):
             ws.remove_scan(scan_id)
         # Remove all targets
         for target in list(ws.get_targets()):
-            ws.remove_target(target['id'])
+            ws.remove_target(target['target_id'])
+        ws.correlations = []
         ws.save_workspace()
         return {"success": True, "message": "Workspace cleared (all scans and targets removed)"}
     except ValueError as e:

@@ -423,7 +423,11 @@ class RuleExecutor:
             cls._event_hooks[hook_name].append(func)
 
     def __init__(self, dbh: Any, rules: list, scan_ids: list[str] | None = None, debug: bool = False) -> None:
-        """Initialize the rule executor with a database handle, rules, and scan IDs."""
+        """Initialize the rule executor with a database handle, rules, and scan IDs.
+
+        Rules with ``scope: workspace`` compare scans with each other, which one scan can not answer, so they are
+        skipped here; ``spiderfoot.correlation.workspace_correlations`` runs them across a workspace's scans.
+        """
         self.log = logging.getLogger("spiderfoot.correlation.executor")
         self.dbh = dbh
         self.rules = rules
@@ -450,6 +454,8 @@ class RuleExecutor:
 
     def _run_rules(self) -> dict:
         for rule in self.rules:
+            if str((rule.get('meta') or {}).get('scope', '')).strip().lower() == 'workspace':
+                continue
             if not rule.get('enabled', True):
                 self.log.info(f"Skipping disabled rule: {rule.get('id', rule.get('meta', {}).get('name', 'unknown'))}")
                 continue

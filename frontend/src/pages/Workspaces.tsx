@@ -4,7 +4,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useWorkspaceMutations } from '../hooks/useWorkspaceMutations';
 import WorkspaceReportCard from '../components/workspace/WorkspaceReportCard';
 import WorkspaceIaCTab from '../components/workspace/WorkspaceIaCTab';
-import { Briefcase, Plus, Trash2, Target, Copy, CheckCircle2, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
+import { Loader2, RefreshCw, Briefcase, Plus, Trash2, Target, Copy, CheckCircle2, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
 import { useState } from 'react';
 import { StatusBadge, Toast, Tabs, ConfirmDialog, ModalShell, InfoNote, type ToastType } from '../components/ui';
 import { Link } from 'react-router-dom';
@@ -108,7 +108,7 @@ export default function WorkspacesPage() {
   const {
     createMutation, deleteMutation, cloneMutation, setActiveMutation,
     updateMutation, addTargetMutation, deleteTargetMutation,
-    multiScanMutation, linkScanMutation, unlinkScanMutation,
+    multiScanMutation, linkScanMutation, unlinkScanMutation, runCorrelationsMutation,
   } = useWorkspaceMutations(selectedWorkspace, showToast, {
     onCreateSuccess: () => { setShowCreate(false); setCreateForm({ name: '', description: '' }); },
     onDeleteSuccess: () => { if (selectedWorkspace) setSelectedWorkspace(null); },
@@ -536,9 +536,24 @@ export default function WorkspacesPage() {
                   <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                     <Shield className="h-5 w-5 text-spider-400" /> Cross-Scan Correlations
                   </h2>
-                  <p className="text-sm text-dark-400 mb-4">
-                    Aggregate correlation findings across all linked scans in this workspace.
-                  </p>
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <p className="text-sm text-dark-400">
+                      Findings that compare the linked scans with each other (a value found in more than one scan, or
+                      one that stands out across them), followed by each scan&apos;s own correlations. The cross-scan
+                      findings are recalculated whenever a scan is linked, unlinked or deleted; you can also run them now.
+                    </p>
+                    <button
+                      className="btn-secondary flex-shrink-0"
+                      onClick={() => runCorrelationsMutation.mutate()}
+                      disabled={runCorrelationsMutation.isPending || !selectedWorkspace}
+                    >
+                      {runCorrelationsMutation.isPending ? (
+                        <><Loader2 className="h-4 w-4 animate-spin" /> Running...</>
+                      ) : (
+                        <><RefreshCw className="h-4 w-4" /> Run Correlations</>
+                      )}
+                    </button>
+                  </div>
                   {(() => {
                     const stats = summary?.summary?.statistics ?? summary;
                     const correlationCount = stats?.correlation_count ?? 0;
@@ -548,7 +563,7 @@ export default function WorkspacesPage() {
                         <div className="text-center py-12">
                           <Shield className="h-12 w-12 text-dark-600 mx-auto mb-3" />
                           <p className="text-dark-400">No correlations found yet.</p>
-                          <p className="text-dark-500 text-sm mt-1">Run scans and enable correlation rules to discover cross-scan insights.</p>
+                          <p className="text-dark-500 text-sm mt-1">Link at least two scans, then run correlations to compare them.</p>
                         </div>
                       );
                     }
@@ -605,7 +620,7 @@ export default function WorkspacesPage() {
                                   <Shield className={`h-4 w-4 flex-shrink-0 ${riskColor[c.rule_risk] || 'text-dark-400'}`} />
                                   <div className="min-w-0">
                                     <p className="text-sm text-foreground truncate">{c.title || c.rule_name}</p>
-                                    <p className="text-xs text-dark-500">{c.rule_id} &middot; {c.event_count ?? 0} events</p>
+                                    <p className="text-xs text-dark-500">{c.rule_id} &middot; {c.event_count ?? 0} events{c.scan_ids && c.scan_ids.length > 0 ? ` · across ${c.scan_ids.length} scan(s)` : ''}</p>
                                   </div>
                                 </div>
                                 <span className={`text-xs font-medium ${riskColor[c.rule_risk] || 'text-dark-400'} flex-shrink-0 ml-2`}>

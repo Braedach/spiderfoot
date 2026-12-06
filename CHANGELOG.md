@@ -3,7 +3,21 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased (6.2.1): IaC checks and documentation
+## Unreleased (6.2.1): cross-scan correlations, IaC checks and documentation
+
+- **Cross-scan correlations now work.** The rules that compare scans (`scope: workspace`: the `cross_scan_*` and
+  `outlier_*` rules) were being run inside every ordinary scan, so a single scan reported "found in multiple scans", and
+  the workspace tab only listed those per-scan rows and could not run anything. Now:
+  - an ordinary scan skips those rules;
+  - a workspace runs them across all its linked scans, counts a value as shared only when it appears in more than one
+    scan, and stores the findings on the workspace (no scan is changed);
+  - this runs on its own when a scan is linked or unlinked, and when a scan is deleted (a deleted scan now also leaves
+    its workspaces; before, the workspace kept a dead entry), and from a new **Run Correlations** button on the
+    workspace's Correlations tab (`POST /api/workspaces/{id}/correlations/run`);
+  - the workspace tab no longer lists earlier per-scan rows of those rules.
+  Earlier rows stored against scans by these rules are untouched and still show on each scan's own tab.
+- **Workspace "clear"** did not work: it passed the wrong values to remove each scan and target, so no scan was removed
+  and the first target raised an error. It now empties the workspace.
 
 - **Dependabot alert 265 (low).** The lint tooling's `minimatch` is now 11.0.10 (the override was `^11.0.1`, which resolved to the
   affected 11.0.8). Development dependency only; it is not in the images.

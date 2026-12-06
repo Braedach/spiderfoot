@@ -716,6 +716,12 @@ class Mutation:
             except Exception:
                 pass
             dbh.scanInstanceDelete(scan_id)
+            try:
+                from spiderfoot.workspace import unlink_scan_from_workspaces
+                from spiderfoot.api.dependencies import get_app_config
+                unlink_scan_from_workspaces(get_app_config().get_config(), scan_id)
+            except Exception as e:
+                _log.warning("Could not update the workspaces of deleted scan %s: %s", scan_id, e)
 
             _log.info("GraphQL deleteScan: %s", scan_id)
             return MutationResult(

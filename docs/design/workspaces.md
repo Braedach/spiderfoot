@@ -12,6 +12,7 @@ It holds:
 - a list of **targets** (domains, IP addresses and ranges, email addresses, names);
 - **scans**, added from the scan list (finished scans can be imported);
 - a combined **summary**;
+- **cross-scan correlations** (below);
 - one **AI report** over all its scans (below);
 - export and import, clone, clear, archive, and marking one workspace as active.
 
@@ -38,6 +39,7 @@ call them, with examples: [The REST API](../guide/api.md).
 | `GET /api/workspaces/{id}/summary` | the combined summary |
 | `GET`, `POST /api/workspaces/{id}/targets`, `DELETE .../targets/{target_id}` | targets |
 | `POST`, `DELETE /api/workspaces/{id}/scans/{scan_id}` | add or remove a scan |
+| `POST /api/workspaces/{id}/correlations/run` | recalculate the cross-scan correlations now |
 | `POST /api/workspaces/{id}/set-active`, `/clone`, `/clear`, `/archive`, `/unarchive` | as named |
 | `GET /api/workspaces/{id}/export`, `POST /api/workspaces/import` | export and import |
 | `POST /api/agents/report/start` with `workspace_id` and the workspace's `scan_ids` | the workspace AI report (a background job; `GET /api/reports?workspace_id=` lists the reports) |
@@ -60,6 +62,21 @@ workspace collects the accounts, breaches and mentions found across all of them,
 **4. Watching something over time**
 Workspace "example.com monthly": the same domain scanned every month (Schedules), each scan added to the workspace, so the
 summary and the comparison show what changed: new hosts, new ports, new breaches.
+
+## Cross-scan correlations
+
+The correlation rules marked `scope: workspace` (the `cross_scan_*` rules such as "domain name found in multiple scans",
+and the `outlier_*` rules) compare scans with each other. One scan cannot answer that, so a scan **never runs them**.
+A workspace does, across all its linked scans:
+
+- A value counts as shared only when it was found in **more than one scan**. Many copies in one scan are not a finding.
+  An outlier rule flags a value that is rare across the combined results.
+- The findings are **stored on the workspace**. No scan is changed, and a scan's own Correlations tab shows only
+  its own findings.
+- They are recalculated **automatically when a scan is linked or unlinked, and when a linked scan is deleted** (a
+  deleted scan also leaves every workspace that listed it). The **Run Correlations** button on the workspace's
+  Correlations tab, and `POST /api/workspaces/{id}/correlations/run`, run it on demand.
+- Each run replaces the previous findings. With fewer than two scans there is nothing to compare, so there are none.
 
 ## The workspace report
 

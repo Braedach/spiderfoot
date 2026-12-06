@@ -20,6 +20,8 @@ from spiderfoot.db.db_utils import get_placeholder
 class SpiderFootWorkspace:
     """Manages SpiderFoot workspaces for multi-target, multi-scan operations."""
 
+    auto_correlate = True       # re-run the cross-scan correlations when the set of scans changes
+
     def __init__(self, config: dict, workspace_id: str = None, name: str = None, scan_db=None) -> None:
         """Initialize workspace.
 
@@ -312,6 +314,7 @@ class SpiderFootWorkspace:
         self.save_workspace()
 
         self.log.info("Added scan %s to workspace %s", scan_id, self.workspace_id)
+        self._auto_refresh_correlations()
 
     def import_single_scan(self, scan_id: str, metadata: dict = None) -> bool:
         """Import an existing single scan into the workspace.
@@ -392,13 +395,19 @@ class SpiderFootWorkspace:
         """
         results = {}
 
-        for scan_id in scan_ids:
-            try:
-                success = self.import_single_scan(scan_id, metadata)
-                results[scan_id] = success
-            except Exception as e:
-                self.log.error("Failed to import scan %s: %s", scan_id, e)
-                results[scan_id] = False
+        auto, self.auto_correlate = self.auto_correlate, False      # one correlation run at the end, not one per scan
+        try:
+            for scan_id in scan_ids:
+                try:
+                    success = self.import_single_scan(scan_id, metadata)
+                    results[scan_id] = success
+                except Exception as e:
+                    self.log.error("Failed to import scan %s: %s", scan_id, e)
+                    results[scan_id] = False
+        finally:
+            self.auto_correlate = auto
+        if any(results.values()):
+            self._auto_refresh_correlations()
 
         return results
 
@@ -431,6 +440,7 @@ class SpiderFootWorkspace:
             self.scans = [s for s in self.scans if s.get('target_id') != target_id]
             self.save_workspace()
             self.log.info("Removed target %s from workspace %s", target_id, self.workspace_id)
+            self._auto_refresh_correlations()
             return True
 
         return False
@@ -450,9 +460,33 @@ class SpiderFootWorkspace:
         if len(self.scans) < original_count:
             self.save_workspace()
             self.log.info("Removed scan %s from workspace %s", scan_id, self.workspace_id)
+            self._auto_refresh_correlations()
             return True
 
         return False
+
+    def refresh_correlations(self) -> list[dict]:
+        """Run the cross-scan (workspace-scope) correlation rules across this workspace's scans and store the findings.
+
+        The findings are kept on the workspace; no scan is changed. Each run replaces the previous findings, so a scan
+        that was added, removed or deleted is reflected at once. Scans that no longer exist are left out.
+        """
+        from spiderfoot.correlation.workspace_correlations import load_rules, run_workspace_correlations
+        scan_ids = [sid for sid in self.get_scan_ids() if self._get_scan_row(sid)]
+        self.correlations = run_workspace_correlations(self.db, load_rules(), scan_ids)
+        self.save_workspace()
+        self.log.info("Workspace %s: %d cross-scan correlation(s) across %d scan(s)",
+                      self.workspace_id, len(self.correlations), len(scan_ids))
+        return self.correlations
+
+    def _auto_refresh_correlations(self) -> None:
+        """Re-run the cross-scan correlations after the set of scans changed (never raises)."""
+        if not self.auto_correlate:
+            return
+        try:
+            self.refresh_correlations()
+        except Exception as e:
+            self.log.warning("Could not refresh cross-scan correlations for workspace %s: %s", self.workspace_id, e)
 
     def delete_workspace(self) -> None:
         """Delete workspace from database."""
@@ -607,6 +641,12 @@ class SpiderFootWorkspace:
             'recent_activity': [],
             'correlations': [],
         }
+        try:
+            from spiderfoot.correlation.workspace_correlations import workspace_rule_ids
+            ws_rule_ids = workspace_rule_ids()
+        except Exception as e:
+            self.log.debug("Could not load correlation rules: %s", e)
+            ws_rule_ids = set()
 
         # Analyze targets
         for target in self.targets:
@@ -639,26 +679,11 @@ class SpiderFootWorkspace:
                 events = self.scan_db.scanResultEvent(scan_id, 'ALL')
                 summary['statistics']['total_events'] += len(events)
 
-                # Aggregate correlations from this scan
+                # Aggregate correlations from this scan (the rules that compare scans are workspace findings, below)
                 try:
-                    corr_by_risk = self.scan_db.scanCorrelationSummary(scan_id, by='risk')
-                    for row in (corr_by_risk or []):
-                        risk = str(row[0]).upper() if row[0] else 'INFO'
-                        count = int(row[1]) if row[1] else 0
-                        summary['statistics']['correlation_count'] += count
-                        if risk == 'CRITICAL':
-                            summary['statistics']['critical_count'] += count
-                        elif risk == 'HIGH':
-                            summary['statistics']['high_count'] += count
-                        elif risk == 'MEDIUM':
-                            summary['statistics']['medium_count'] += count
-                        elif risk == 'LOW':
-                            summary['statistics']['low_count'] += count
-                        else:
-                            summary['statistics']['info_count'] += count
-
-                    corr_list = self.scan_db.scanCorrelationList(scan_id)
-                    for row in (corr_list or []):
+                    for row in (self.scan_db.scanCorrelationList(scan_id) or []):
+                        if str(row[2]) in ws_rule_ids:
+                            continue
                         summary['correlations'].append({
                             'id': row[0],
                             'title': row[1],
@@ -683,6 +708,20 @@ class SpiderFootWorkspace:
         # Sort recent activity by time
         summary['recent_activity'].sort(key=lambda x: x['time'], reverse=True)
         summary['recent_activity'] = summary['recent_activity'][:10]  # Keep last 10
+
+        # Cross-scan findings (stored by refresh_correlations) come first, then each scan's own; the counts cover both
+        live_ids = set(self.get_scan_ids())
+        shared = [dict(c, scan_id=(c.get('scan_ids') or [None])[0]) for c in (getattr(self, 'correlations', None) or [])
+                  if isinstance(c, dict) and set(c.get('scan_ids') or []) <= live_ids]
+        summary['correlations'] = shared + summary['correlations']
+        stats = summary['statistics']
+        for c in summary['correlations']:
+            risk = str(c.get('rule_risk') or 'INFO').upper()
+            stats['correlation_count'] += 1
+            key = {'CRITICAL': 'critical_count', 'HIGH': 'high_count', 'MEDIUM': 'medium_count',
+                   'LOW': 'low_count'}.get(risk, 'info_count')
+            stats[key] += 1
+        summary['cross_scan_count'] = len(shared)
 
         return summary
 
@@ -992,55 +1031,10 @@ class SpiderFootWorkspace:
         return all_results[:limit]
 
     def get_cross_scan_correlations(self) -> list[dict]:
-        """Retrieve cross-scan correlation results for the workspace.
-
-        Returns:
-            List of correlation result dicts.
-        """
-        scan_ids = self.get_scan_ids()
-        if not scan_ids:
-            return []
-
-        correlations: list[dict] = []
-
-        # Try to query the correlation results table
-        try:
-            ph = get_placeholder(getattr(self.db, 'db_type', 'postgresql'))
-            placeholders = ','.join([ph for _ in scan_ids])
-            query = f"""
-                SELECT cr.id, cr.scan_instance_id, cr.rule_id, cr.title,
-                       cr.rule_risk, cr.rule_name, cr.rule_descr
-                FROM tbl_scan_correlation_results cr
-                WHERE cr.scan_instance_id IN ({placeholders})
-                ORDER BY CASE cr.rule_risk
-                    WHEN 'CRITICAL' THEN 5 WHEN 'HIGH' THEN 4
-                    WHEN 'MEDIUM' THEN 3 WHEN 'LOW' THEN 2
-                    ELSE 1 END DESC
-            """
-            with self.db.dbhLock:
-                self.db.dbh.execute(query, scan_ids)
-                rows = self.db.dbh.fetchall()
-
-            for row in (rows or []):
-                correlations.append({
-                    'id': row[0],
-                    'scan_id': row[1],
-                    'rule_id': row[2],
-                    'title': row[3],
-                    'risk': row[4],
-                    'rule_name': row[5],
-                    'rule_descr': row[6],
-                })
-
-        except Exception as e:
-            self.log.warning("Could not query correlation results: %s", e)
-
-        # Also include any cached metadata correlations
-        stored = self.metadata.get('correlations', [])
-        if stored:
-            correlations.extend(stored)
-
-        return correlations
+        """The cross-scan correlation findings stored for this workspace (see ``refresh_correlations``)."""
+        live_ids = set(self.get_scan_ids())
+        return [c for c in (getattr(self, 'correlations', None) or [])
+                if isinstance(c, dict) and set(c.get('scan_ids') or []) <= live_ids]
 
     def generate_mcp_report(
         self,
@@ -1178,3 +1172,32 @@ class SpiderFootWorkspace:
 
         self.log.info("Updated timing config for workspace %s", self.workspace_id)
         return timing
+
+
+def unlink_scan_from_workspaces(config: dict, scan_id: str) -> int:
+    """Take a deleted scan out of every workspace that lists it and refresh their cross-scan correlations.
+
+    Returns the number of workspaces changed. Never raises: a scan's deletion must not fail because of this.
+    """
+    log = logging.getLogger("spiderfoot.workspace")
+    try:
+        db = SpiderFootDb(config)
+        try:
+            ph = get_placeholder(getattr(db, 'db_type', 'postgresql'))
+            with db.dbhLock:
+                db.dbh.execute(f"SELECT workspace_id FROM tbl_workspaces WHERE CAST(scans AS TEXT) LIKE {ph}",
+                               [f'%{scan_id}%'])
+                workspace_ids = [r[0] for r in (db.dbh.fetchall() or [])]
+        finally:
+            db.close()
+    except Exception as e:
+        log.warning("Could not look up the workspaces of scan %s: %s", scan_id, e)
+        return 0
+    changed = 0
+    for workspace_id in workspace_ids:
+        try:
+            if SpiderFootWorkspace(config, workspace_id).remove_scan(scan_id):
+                changed += 1
+        except Exception as e:
+            log.warning("Could not remove scan %s from workspace %s: %s", scan_id, workspace_id, e)
+    return changed
