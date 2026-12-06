@@ -748,6 +748,7 @@ async def bulk_delete_scans(
                 results["not_found"].append(scan_id)
                 continue
             svc.delete_scan(scan_id)
+            _unlink_deleted_scan(scan_id)
             results["deleted"].append(scan_id)
             if _hooks:
                 try:
@@ -1714,6 +1715,16 @@ async def generate_iac(
         raise HTTPException(status_code=500, detail="IaC generation failed") from e
 
 
+def _unlink_deleted_scan(scan_id: str) -> None:
+    """A deleted scan leaves its workspaces, and their cross-scan correlations are recalculated."""
+    try:
+        from spiderfoot.workspace import unlink_scan_from_workspaces
+        from ..dependencies import get_app_config
+        unlink_scan_from_workspaces(get_app_config().get_config(), scan_id)
+    except Exception as e:
+        log.warning("Could not update the workspaces of deleted scan %s: %s", scan_id, e)
+
+
 @router.delete("/scans/{scan_id}", response_model=ScanDeleteResponse)
 async def delete_scan(
     scan_id: SafeId,
@@ -1725,6 +1736,7 @@ async def delete_scan(
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     svc.delete_scan(scan_id)
+    _unlink_deleted_scan(scan_id)
     if _hooks:
         try:
             _hooks.on_deleted(scan_id)
@@ -1744,6 +1756,7 @@ async def delete_scan_full(
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
     svc.delete_scan_full(scan_id)
+    _unlink_deleted_scan(scan_id)
     return MessageResponse(message="Scan and all related data deleted successfully")
 
 

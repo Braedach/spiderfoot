@@ -217,6 +217,8 @@ export interface ScanCorrelation {
   rule_logic: string;
   event_count: number;
   scan_id?: string;
+  /** Set on a workspace's cross-scan findings: every scan the finding spans. */
+  scan_ids?: string[];
 }
 
 export interface ScanLogEntry {
@@ -679,6 +681,9 @@ export const workspaceApi = {
 
   multiScan: (id: string, modules: string[], signal?: AbortSignal) =>
     api.post(`/api/workspaces/${id}/multi-scan`, { modules }, { signal }).then((r) => r.data),
+
+  runCorrelations: (workspaceId: string, signal?: AbortSignal) =>
+    api.post<{ message: string; scans: number; results: number }>(`/api/workspaces/${workspaceId}/correlations/run`, null, { signal }).then((r) => r.data),
 
   linkScan: (workspaceId: string, scanId: string, signal?: AbortSignal) =>
     api.post(`/api/workspaces/${workspaceId}/scans/${scanId}`, null, { signal }).then((r) => r.data),

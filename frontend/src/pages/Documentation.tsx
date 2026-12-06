@@ -427,6 +427,10 @@ const GUIDES: Guide[] = [
         content: `A workspace groups scans: for example every scan of yourself (email address, phone number, name), run again each month. Add scans from the scan list.`,
       },
       {
+        title: 'Cross-scan correlations',
+        content: `The workspace's **Correlations** tab shows findings that compare the linked scans with each other, such as a domain name, address or technology **found in more than one scan**, or a value that is rare across them, followed by each scan's own correlations. Single scans never run these rules, because one scan cannot answer "in more than one scan". The findings are recalculated when a scan is linked, unlinked or deleted; **Run Correlations** recalculates them now. They belong to the workspace, so no scan's own results change.`,
+      },
+      {
         title: 'The IaC Map',
         content: `The **IaC Map** tab generates Terraform, Ansible and Docker Compose drafts for every linked scan (untick any to leave it out) and draws **a diagram of the merged infrastructure**. The diagram exists only here: a single scan's **IaC** tab has just the list of files and the result of checking each one. A scan that found no infrastructure gives a generic skeleton. Nothing is deployed; the files are text to review.`,
       },

@@ -127,6 +127,15 @@ export function useWorkspaceMutations(
     onError: () => showToast({ type: 'error', message: 'Failed to unlink scan' }),
   });
 
+  const runCorrelationsMutation = useMutation({
+    mutationFn: () => workspaceApi.runCorrelations(selectedWorkspace!),
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: ['workspace-summary', selectedWorkspace] });
+      showToast({ type: 'success', message: `Cross-scan correlations updated: ${r.results} finding(s) across ${r.scans} scan(s)` });
+    },
+    onError: () => showToast({ type: 'error', message: 'Failed to run cross-scan correlations' }),
+  });
+
   return {
     createMutation,
     deleteMutation,
@@ -138,5 +147,6 @@ export function useWorkspaceMutations(
     multiScanMutation,
     linkScanMutation,
     unlinkScanMutation,
+    runCorrelationsMutation,
   };
 }
