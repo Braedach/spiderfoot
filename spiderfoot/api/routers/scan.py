@@ -19,7 +19,7 @@ from copy import deepcopy
 from io import BytesIO, StringIO
 
 import openpyxl
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -161,6 +161,19 @@ def invasive_modules(names) -> list[str]:
     """The modules of ``names`` whose declared type is invasive (they probe the target the way an attacker would)."""
     from spiderfoot.scan.scan_profile import module_traits
     return sorted(n for n in names if "invasive" in module_traits(n))
+
+
+def _apply_token_module_limit(request: Request, modules: list, explicit: bool) -> list:
+    """An access token with a module list may only start scans with those modules (see auth/token_restrictions.py)."""
+    user = getattr(request.state, "user", None)
+    if user is None or not getattr(user, "api_key_id", ""):
+        return modules
+    from spiderfoot.auth import token_restrictions as tr
+    run, refused = tr.filter_modules(user.metadata or {}, list(modules), explicit)
+    if refused:
+        raise HTTPException(status_code=403, detail="This access token may not use these modules: " + ", ".join(sorted(refused)),
+                            headers={"X-Token-Restriction": "allowed_modules"})
+    return run
 
 
 def _require_authorisation_for_invasive(modules, scan_request: "ScanRequest") -> None:
@@ -1034,6 +1047,7 @@ async def search_scans(
 
 @router.post("/scans", status_code=201, response_model=ScanCreateResponse)
 async def create_scan(
+    request: Request,
     scan_request: ScanRequest,
     background_tasks: BackgroundTasks,
     api_key: str = api_key_dep,
@@ -1138,6 +1152,7 @@ async def create_scan(
             if storage_mod not in modules:
                 modules.append(storage_mod)
 
+        modules = _apply_token_module_limit(request, modules, bool(scan_request.modules or scan_request.engine))
         _require_authorisation_for_invasive(modules, scan_request)
 
         try:

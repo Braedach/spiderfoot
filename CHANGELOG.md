@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: BREAKING, the older `/api/` paths are removed
 
+- **Access token limits are now enforced.** The allowed endpoints, rate limit and allowed modules saved with a token used
+  to do nothing. Now: an address outside the endpoint list answers `403` (a pattern written for the removed `/api/...`
+  paths is read as `/api/v1/...`); over the rate limit answers `429` with `Retry-After` (counted per API process); a scan
+  started with a module-limited token may use only its modules (`POST /scans` with another module answers `403`; the
+  routes that start a scan from a stored list, such as rerun, clone and schedules, are refused for such a token). A limit that cannot be read
+  fails closed. A token never acts above its owner's role (demoting the owner demotes the token), and **a token can no
+  longer create tokens** (it could have shed its own limits). The limits apply even with `SF_RBAC_ENFORCE=false`.
+  **Check existing tokens:** a token that had an endpoint list it never obeyed is now held to it.
+
 - **Security: every `/api/v1/` route now checks the caller's role (default deny).** An audit found that 364 of 429 routes
   checked only that you were signed in, so a viewer (or a viewer token) could start and delete scans, create users' tokens
   and change settings through the API. One rule now maps each route to a permission; a route nobody mapped needs the

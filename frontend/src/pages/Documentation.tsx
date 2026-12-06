@@ -455,7 +455,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Access tokens',
-        content: `**Access Tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. A token is shown once and can be revoked at any time. Its allowed modules, allowed endpoints and rate limit are stored but not enforced yet, so limit a token with its role and an expiry.`,
+        content: `**Access Tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. A token is shown once and can be revoked at any time. Its allowed endpoints (other addresses answer 403), rate limit (over it, 429) and allowed modules (a scan it starts may use only those) are enforced on every request. A token never acts above its owner's role and cannot make other tokens.`,
       },
       {
         title: 'Using the REST API',

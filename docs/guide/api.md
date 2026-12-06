@@ -240,10 +240,6 @@ The interface uses all of the following, so the API can do it too:
 
 Some limits are deliberate and some are gaps:
 
-- **Most scan and workspace routes do not check roles yet** ([Roles](#roles)).
-- **A token's own restrictions are not enforced.** The Access Tokens page lets you set a token's allowed modules,
-  allowed endpoints and rate limit. The server stores them but does not apply them yet, so a token can call every route
-  its role reaches, at the normal rate limit. Use the role and a short expiry to limit a token.
 - **Only Access Tokens sign in.** The `/api/v1/keys` and `/api/v1/config/api-keys` routes in the reference come from upstream.
   Keys made there do not sign in to anything, and the interface does not use them.
 - **No paging on results.** `/events` returns the whole set.

@@ -6,7 +6,7 @@
  * Modules page for those).
  * Create, list, revoke, and delete tokens.
  * Users can manage their own tokens; admins can manage all tokens.
- * The allowed modules, endpoints and rate limit are stored with a token but not enforced yet (the role and expiry are).
+ * The allowed modules, endpoints and rate limit are enforced by the server on every request the token makes.
  */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -498,14 +498,14 @@ function CreateKeyModal({
           </FormField>
         </div>
 
-        <FormField label="Rate Limit (requests/min)" hint="Saved but not enforced yet. 0 = unlimited">
+        <FormField label="Rate Limit (requests/min)" hint="Requests a minute for this token; over it the API answers 429. 0 = unlimited">
           <input type="number" value={rateLimit} onChange={(e) => setRateLimit(parseInt(e.target.value) || 0)} min={0} className={inputClass} />
         </FormField>
 
         <div className="pt-2 border-t border-dark-700/50">
-          <p className="text-xs text-dark-500 font-medium uppercase tracking-wider mb-3">Access Restrictions (saved, not enforced yet)</p>
+          <p className="text-xs text-dark-500 font-medium uppercase tracking-wider mb-3">Access Restrictions</p>
 
-          <FormField label="Allowed Modules" hint="Comma-separated module names (empty = all modules accessible). e.g. sfp_dns,sfp_whois,sfp_shodan">
+          <FormField label="Allowed Modules" hint="Comma-separated module names (empty = all). A scan started with this token may use only these; others answer 403. e.g. sfp_dns,sfp_whois,sfp_shodan">
             <textarea
               value={allowedModules}
               onChange={(e) => setAllowedModules(e.target.value)}
@@ -516,7 +516,7 @@ function CreateKeyModal({
           </FormField>
 
           <div className="mt-3">
-            <FormField label="Allowed API Endpoints" hint="Comma-separated URL patterns (empty = all endpoints). e.g. /api/v1/scans/*, /api/v1/data/*">
+            <FormField label="Allowed API Endpoints" hint="Comma-separated URL patterns (empty = all). Any other address answers 403. e.g. /api/v1/scans/*, /api/v1/data/*">
               <textarea
                 value={allowedEndpoints}
                 onChange={(e) => setAllowedEndpoints(e.target.value)}
