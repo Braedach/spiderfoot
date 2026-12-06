@@ -143,9 +143,9 @@ class SSOManager:
         # Auto-fill SP settings for SAML
         if p.protocol == SSOProtocol.SAML2.value:
             if not p.sp_entity_id:
-                p.sp_entity_id = f"{self._base_url}/api/sso/saml/metadata/{p.provider_id}"
+                p.sp_entity_id = f"{self._base_url}/api/v1/sso/saml/metadata/{p.provider_id}"
             if not p.sp_acs_url:
-                p.sp_acs_url = f"{self._base_url}/api/sso/saml/acs/{p.provider_id}"
+                p.sp_acs_url = f"{self._base_url}/api/v1/sso/saml/acs/{p.provider_id}"
 
         self._providers[p.provider_id] = p
         self._persist_provider(p)
@@ -212,7 +212,7 @@ class SSOManager:
         # Here we build the redirect URL structure
         params = {
             "SAMLRequest": self._build_saml_authn_stub(p, request_id),
-            "RelayState": f"{self._base_url}/api/sso/callback",
+            "RelayState": f"{self._base_url}/api/v1/sso/callback",
         }
         redirect_url = f"{p.sso_url}?{urlencode(params)}"
 
@@ -233,7 +233,7 @@ class SSOManager:
 
         state = uuid.uuid4().hex[:32]
         nonce = uuid.uuid4().hex[:32]
-        redirect_uri = f"{self._base_url}/api/sso/oidc/callback/{provider_id}"
+        redirect_uri = f"{self._base_url}/api/v1/sso/oidc/callback/{provider_id}"
 
         params = {
             "response_type": "code",

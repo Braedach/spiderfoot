@@ -2,7 +2,7 @@
  * The searches the New Scan page offers (domain, IP address, email address, phone number, person name, ASN) and a
  * recogniser for what the user typed, so the page can pick the matching search and warn about a mismatch.
  *
- * The server decides which profile each search runs (GET /api/search-types); this only classifies the typed text.
+ * The server decides which profile each search runs (GET /api/v1/search-types); this only classifies the typed text.
  * It mirrors SpiderFootHelpers.targetTypeFromString, with one difference: a bare run of digits is a phone number when
  * it looks like one (starts with 0, or has 9 or more digits) and an ASN number otherwise.
  */

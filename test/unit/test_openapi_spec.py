@@ -54,40 +54,40 @@ class TestOpenAPIGenerator(unittest.TestCase):
     def test_paths_present(self):
         spec = self.gen.generate()
         paths = spec["paths"]
-        self.assertIn("/api/scans", paths)
-        self.assertIn("/api/scans/{scan_id}", paths)
+        self.assertIn("/api/v1/scans", paths)
+        self.assertIn("/api/v1/scans/{scan_id}", paths)
         self.assertIn("/health", paths)
         self.assertIn("/metrics", paths)
 
     def test_scan_crud_operations(self):
         spec = self.gen.generate()
-        scans_path = spec["paths"]["/api/scans"]
+        scans_path = spec["paths"]["/api/v1/scans"]
         self.assertIn("get", scans_path)
         self.assertIn("post", scans_path)
 
-        scan_detail = spec["paths"]["/api/scans/{scan_id}"]
+        scan_detail = spec["paths"]["/api/v1/scans/{scan_id}"]
         self.assertIn("get", scan_detail)
         self.assertIn("delete", scan_detail)
 
     def test_workspace_endpoints(self):
         spec = self.gen.generate()
-        self.assertIn("/api/workspaces", spec["paths"])
-        self.assertIn("/api/workspaces/{workspace_id}", spec["paths"])
+        self.assertIn("/api/v1/workspaces", spec["paths"])
+        self.assertIn("/api/v1/workspaces/{workspace_id}", spec["paths"])
 
     def test_config_endpoints(self):
         spec = self.gen.generate()
-        self.assertIn("/api/config", spec["paths"])
-        self.assertIn("/api/config/reload", spec["paths"])
+        self.assertIn("/api/v1/config", spec["paths"])
+        self.assertIn("/api/v1/config/reload", spec["paths"])
 
     def test_correlation_endpoints(self):
         spec = self.gen.generate()
-        self.assertIn("/api/correlation-rules", spec["paths"])
-        self.assertIn("/api/correlations/analyze", spec["paths"])
+        self.assertIn("/api/v1/correlation-rules", spec["paths"])
+        self.assertIn("/api/v1/correlations/analyze", spec["paths"])
 
     def test_visualization_endpoints(self):
         spec = self.gen.generate()
-        self.assertIn("/api/visualization/graph/{scan_id}", spec["paths"])
-        self.assertIn("/api/visualization/timeline/{scan_id}", spec["paths"])
+        self.assertIn("/api/v1/visualization/graph/{scan_id}", spec["paths"])
+        self.assertIn("/api/v1/visualization/timeline/{scan_id}", spec["paths"])
 
     def test_gateway_endpoints(self):
         spec = self.gen.generate()
@@ -181,15 +181,15 @@ class TestOpenAPIGenerator(unittest.TestCase):
 
     def test_data_module_endpoints(self):
         spec = self.gen.generate()
-        self.assertIn("/api/data/entity-types", spec["paths"])
-        self.assertIn("/api/data/modules", spec["paths"])
-        self.assertIn("/api/data/modules/{module_name}", spec["paths"])
+        self.assertIn("/api/v1/data/entity-types", spec["paths"])
+        self.assertIn("/api/v1/data/modules", spec["paths"])
+        self.assertIn("/api/v1/data/modules/{module_name}", spec["paths"])
 
     def test_scan_stop_rerun_clone(self):
         spec = self.gen.generate()
-        self.assertIn("/api/scans/{scan_id}/stop", spec["paths"])
-        self.assertIn("/api/scans/{scan_id}/rerun", spec["paths"])
-        self.assertIn("/api/scans/{scan_id}/clone", spec["paths"])
+        self.assertIn("/api/v1/scans/{scan_id}/stop", spec["paths"])
+        self.assertIn("/api/v1/scans/{scan_id}/rerun", spec["paths"])
+        self.assertIn("/api/v1/scans/{scan_id}/clone", spec["paths"])
 
 
 if __name__ == "__main__":

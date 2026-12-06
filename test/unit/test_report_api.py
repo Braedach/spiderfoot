@@ -189,7 +189,7 @@ class TestAPIEndpoints:
         from spiderfoot.api.dependencies import get_scan_service, get_api_key
         from unittest.mock import MagicMock
         app = FastAPI()
-        app.include_router(router, prefix="/api")
+        app.include_router(router, prefix="/api/v1")
         # Override DB-dependent services so tests don't need a real PostgreSQL
         mock_svc = MagicMock()
         mock_svc.get_scan.return_value = None
@@ -218,7 +218,7 @@ class TestAPIEndpoints:
         report_id = "RPT-TEST-1"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}")
+        resp = client.get(f"/api/v1/reports/{report_id}")
         assert resp.status_code == 200
         data = resp.json()
         assert data["report_id"] == report_id
@@ -227,27 +227,27 @@ class TestAPIEndpoints:
         assert len(data["sections"]) == 1
 
     def test_get_report_not_found(self, client):
-        resp = client.get("/api/reports/NOPE")
+        resp = client.get("/api/v1/reports/NOPE")
         assert resp.status_code == 404
 
     def test_get_report_status(self, client):
         report_id = "RPT-TEST-2"
         store_report(report_id, _sample_stored_report(report_id, status="generating"))
 
-        resp = client.get(f"/api/reports/{report_id}/status")
+        resp = client.get(f"/api/v1/reports/{report_id}/status")
         assert resp.status_code == 200
         data = resp.json()
         assert data["status"] == "generating"
 
     def test_get_report_status_not_found(self, client):
-        resp = client.get("/api/reports/NOPE/status")
+        resp = client.get("/api/v1/reports/NOPE/status")
         assert resp.status_code == 404
 
     def test_export_markdown(self, client):
         report_id = "RPT-EXP-1"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=markdown")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=markdown")
         assert resp.status_code == 200
         assert resp.headers["content-type"].startswith("text/markdown")
         assert "Test Report" in resp.text
@@ -256,7 +256,7 @@ class TestAPIEndpoints:
         report_id = "RPT-EXP-2"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=html")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=html")
         assert resp.status_code == 200
         assert resp.headers["content-type"].startswith("text/html")
         assert "<!DOCTYPE html>" in resp.text
@@ -265,7 +265,7 @@ class TestAPIEndpoints:
         report_id = "RPT-EXP-3"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=json")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=json")
         assert resp.status_code == 200
         data = json.loads(resp.text)
         assert data["schema_version"] == "1.0.0"
@@ -274,7 +274,7 @@ class TestAPIEndpoints:
         report_id = "RPT-EXP-4"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=csv")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=csv")
         assert resp.status_code == 200
         assert resp.headers["content-type"].startswith("text/csv")
         assert "Section" in resp.text
@@ -283,23 +283,23 @@ class TestAPIEndpoints:
         report_id = "RPT-EXP-5"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=plain_text")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=plain_text")
         assert resp.status_code == 200
         assert "TEST REPORT" in resp.text
 
     def test_export_not_found(self, client):
-        resp = client.get("/api/reports/NOPE/export?format=markdown")
+        resp = client.get("/api/v1/reports/NOPE/export?format=markdown")
         assert resp.status_code == 404
 
     def test_export_not_ready(self, client):
         report_id = "RPT-EXP-NR"
         store_report(report_id, _sample_stored_report(report_id, status="generating"))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=markdown")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=markdown")
         assert resp.status_code == 409
 
     def test_list_reports_empty(self, client):
-        resp = client.get("/api/reports")
+        resp = client.get("/api/v1/reports")
         assert resp.status_code == 200
         assert resp.json() == []
 
@@ -307,7 +307,7 @@ class TestAPIEndpoints:
         store_report("R-1", _sample_stored_report("R-1"))
         store_report("R-2", _sample_stored_report("R-2"))
 
-        resp = client.get("/api/reports")
+        resp = client.get("/api/v1/reports")
         assert resp.status_code == 200
         data = resp.json()
         assert len(data) == 2
@@ -316,7 +316,7 @@ class TestAPIEndpoints:
         store_report("R-1", _sample_stored_report("R-1", scan_id="S-1"))
         store_report("R-2", _sample_stored_report("R-2", scan_id="S-2"))
 
-        resp = client.get("/api/reports?scan_id=S-1")
+        resp = client.get("/api/v1/reports?scan_id=S-1")
         data = resp.json()
         assert len(data) == 1
         assert data[0]["scan_id"] == "S-1"
@@ -327,28 +327,28 @@ class TestAPIEndpoints:
             r["created_at"] = time.time() + i
             store_report(f"R-{i}", r)
 
-        resp = client.get("/api/reports?limit=2&offset=0")
+        resp = client.get("/api/v1/reports?limit=2&offset=0")
         assert len(resp.json()) == 2
 
-        resp = client.get("/api/reports?limit=2&offset=3")
+        resp = client.get("/api/v1/reports?limit=2&offset=3")
         assert len(resp.json()) == 2
 
     def test_delete_report_endpoint(self, client):
         store_report("R-DEL", _sample_stored_report("R-DEL"))
 
-        resp = client.delete("/api/reports/R-DEL")
+        resp = client.delete("/api/v1/reports/R-DEL")
         assert resp.status_code == 204
         assert get_stored_report("R-DEL") is None
 
     def test_delete_report_not_found(self, client):
-        resp = client.delete("/api/reports/NOPE")
+        resp = client.delete("/api/v1/reports/NOPE")
         assert resp.status_code == 404
 
     def test_export_content_disposition(self, client):
         report_id = "RPT-CD-1"
         store_report(report_id, _sample_stored_report(report_id))
 
-        resp = client.get(f"/api/reports/{report_id}/export?format=html")
+        resp = client.get(f"/api/v1/reports/{report_id}/export?format=html")
         cd = resp.headers.get("content-disposition", "")
         assert "attachment" in cd
         assert report_id[:8] in cd

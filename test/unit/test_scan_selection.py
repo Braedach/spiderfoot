@@ -1,4 +1,4 @@
-"""How POST /api/scans turns a New Scan selection into a module list (rc.35)."""
+"""How POST /api/v1/scans turns a New Scan selection into a module list (rc.35)."""
 import pytest
 
 from spiderfoot.api.routers import scan as scan_router

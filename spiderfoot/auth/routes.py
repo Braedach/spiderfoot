@@ -883,7 +883,7 @@ async def oauth2_login(provider_id: str, request: Request):
             log.warning("Failed to store OAuth2 state in Redis: %s", e)
 
     base_url = _get_external_base_url(request)
-    redirect_uri = f"{base_url}/api/auth/sso/callback/{provider_id}"
+    redirect_uri = f"{base_url}/api/v1/auth/sso/callback/{provider_id}"
     log.info("OAuth2 login redirect_uri=%s", redirect_uri)
 
     url = svc.get_oauth2_login_url(provider, redirect_uri, state)
@@ -959,7 +959,7 @@ async def oauth2_callback(
         )
 
     base_url = _get_external_base_url(request)
-    redirect_uri = f"{base_url}/api/auth/sso/callback/{provider_id}"
+    redirect_uri = f"{base_url}/api/v1/auth/sso/callback/{provider_id}"
     log.info("OAuth2 callback redirect_uri=%s", redirect_uri)
 
     try:
@@ -1063,6 +1063,6 @@ async def saml_login(provider_id: str, request: Request):
         raise HTTPException(status_code=400, detail="Not a SAML provider")
 
     base_url = str(request.base_url).rstrip("/")
-    acs_url = f"{base_url}/api/auth/sso/saml/acs/{provider_id}"
+    acs_url = f"{base_url}/api/v1/auth/sso/saml/acs/{provider_id}"
     url = svc.get_saml_login_url(provider, acs_url)
     return RedirectResponse(url=url, status_code=302)

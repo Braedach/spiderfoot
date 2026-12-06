@@ -154,11 +154,11 @@ class TestFrontendDataRouter(unittest.TestCase):
         app = FastAPI()
         # Remove auth dependencies for testing
         router.dependencies = []
-        app.include_router(router, prefix="/api")
+        app.include_router(router, prefix="/api/v1")
         cls.client = TestClient(app)
 
     def test_module_health_endpoint(self):
-        """POST /api/frontend/module-health returns aggregated data."""
+        """POST /api/v1/frontend/module-health returns aggregated data."""
         payload = {
             "metrics": [
                 {
@@ -179,7 +179,7 @@ class TestFrontendDataRouter(unittest.TestCase):
                 },
             ]
         }
-        resp = self.client.post("/api/frontend/module-health", json=payload)
+        resp = self.client.post("/api/v1/frontend/module-health", json=payload)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["total_modules"], 2)
@@ -187,7 +187,7 @@ class TestFrontendDataRouter(unittest.TestCase):
         self.assertEqual(data["failing"], 1)  # sfp_dns has errors
 
     def test_timeline_endpoint(self):
-        """POST /api/frontend/timeline returns bucketed events."""
+        """POST /api/v1/frontend/timeline returns bucketed events."""
         import time
         now = time.time()
         payload = {
@@ -199,7 +199,7 @@ class TestFrontendDataRouter(unittest.TestCase):
             "page": 1,
             "page_size": 50,
         }
-        resp = self.client.post("/api/frontend/timeline", json=payload)
+        resp = self.client.post("/api/v1/frontend/timeline", json=payload)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["events_ingested"], 2)
@@ -207,7 +207,7 @@ class TestFrontendDataRouter(unittest.TestCase):
         self.assertIn("events", data)
 
     def test_filter_endpoint(self):
-        """POST /api/frontend/results/filter applies multi-dimensional filters."""
+        """POST /api/v1/frontend/results/filter applies multi-dimensional filters."""
         payload = {
             "results": [
                 {"event_type": "IP_ADDRESS", "data": "1.2.3.4", "module": "sfp_dns"},
@@ -218,7 +218,7 @@ class TestFrontendDataRouter(unittest.TestCase):
             "page": 1,
             "page_size": 25,
         }
-        resp = self.client.post("/api/frontend/results/filter", json=payload)
+        resp = self.client.post("/api/v1/frontend/results/filter", json=payload)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         # Should only return IP_ADDRESS events
@@ -226,7 +226,7 @@ class TestFrontendDataRouter(unittest.TestCase):
         self.assertIn("facets", data)
 
     def test_threat_map_endpoint(self):
-        """POST /api/frontend/threat-map clusters geographic data."""
+        """POST /api/v1/frontend/threat-map clusters geographic data."""
         payload = {
             "points": [
                 {"lat": 37.7749, "lng": -122.4194, "label": "SF", "risk_level": "high"},
@@ -235,7 +235,7 @@ class TestFrontendDataRouter(unittest.TestCase):
             ],
             "precision": 2,
         }
-        resp = self.client.post("/api/frontend/threat-map", json=payload)
+        resp = self.client.post("/api/v1/frontend/threat-map", json=payload)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["total_points"], 3)
@@ -244,14 +244,14 @@ class TestFrontendDataRouter(unittest.TestCase):
         self.assertIn("risk_summary", data)
 
     def test_scan_diff_endpoint(self):
-        """POST /api/frontend/scan-diff formats diff data."""
+        """POST /api/v1/frontend/scan-diff formats diff data."""
         payload = {
             "added": [{"event_type": "IP_ADDRESS", "data": "1.2.3.4"}],
             "removed": [{"event_type": "DOMAIN_NAME", "data": "old.com"}],
             "changed": [],
             "unchanged_count": 42,
         }
-        resp = self.client.post("/api/frontend/scan-diff", json=payload)
+        resp = self.client.post("/api/v1/frontend/scan-diff", json=payload)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["stats"]["added"], 1)
@@ -259,8 +259,8 @@ class TestFrontendDataRouter(unittest.TestCase):
         self.assertEqual(data["stats"]["unchanged"], 42)
 
     def test_facets_endpoint(self):
-        """GET /api/frontend/facets returns empty facet structure."""
-        resp = self.client.get("/api/frontend/facets")
+        """GET /api/v1/frontend/facets returns empty facet structure."""
+        resp = self.client.get("/api/v1/frontend/facets")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["total"], 0)

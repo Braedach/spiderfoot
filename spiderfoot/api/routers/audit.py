@@ -3,9 +3,9 @@
 Audit log query router — Search and view security audit events.
 
 Endpoints:
-  GET  /api/audit          - Query audit events with filters
-  GET  /api/audit/actions   - List available audit actions
-  GET  /api/audit/stats     - Audit event statistics
+  GET  /api/v1/audit          - Query audit events with filters
+  GET  /api/v1/audit/actions   - List available audit actions
+  GET  /api/v1/audit/stats     - Audit event statistics
 """
 
 from __future__ import annotations

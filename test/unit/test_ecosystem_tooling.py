@@ -368,7 +368,7 @@ class TestSDKGenerator:
 
     def test_custom_endpoint(self):
         gen = SDKGenerator(endpoints=[
-            SDKEndpoint("GET", "/api/custom", "get_custom", "Custom"),
+            SDKEndpoint("GET", "/api/v1/custom", "get_custom", "Custom"),
         ])
         assert gen.endpoint_count == 1
         code = gen.generate_python()

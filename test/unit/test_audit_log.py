@@ -274,7 +274,7 @@ class TestAuditLogger:
         logger = AuditLogger()
         logger.log_api("access", "user1",
                       source_ip="192.168.1.1",
-                      endpoint="/api/scan")
+                      endpoint="/api/v1/scan")
 
         events = logger.query(category=AuditCategory.API)
         assert len(events) == 1

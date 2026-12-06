@@ -3,14 +3,14 @@ Report API Endpoints for SpiderFoot.
 
 FastAPI router for stored reports: retrieval, listing, deletion, export and PDF.
 
-The AI report itself is written by the agents service (POST /api/agents/report) and saved into the same store. The routes that
+The AI report itself is written by the agents service (POST /api/v1/agents/report) and saved into the same store. The routes that
 used to start a report here (/reports/generate and /reports/preview) used a hard-coded mock model and were removed.
 
 Endpoints:
-  GET  /api/reports/{report_id}    - Retrieve generated report
-  GET  /api/reports/{report_id}/export - Export report in various formats
-  GET  /api/reports                - List generated reports
-  DELETE /api/reports/{report_id}  - Delete a report
+  GET  /api/v1/reports/{report_id}    - Retrieve generated report
+  GET  /api/v1/reports/{report_id}/export - Export report in various formats
+  GET  /api/v1/reports                - List generated reports
+  DELETE /api/v1/reports/{report_id}  - Delete a report
 """
 
 from __future__ import annotations

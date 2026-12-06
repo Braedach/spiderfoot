@@ -70,8 +70,8 @@ class TestChangelogEntry:
             entry.version = "2.0.0"
 
     def test_with_endpoint(self):
-        entry = ChangelogEntry("1.0.0", ChangeType.ADDED, "Test", endpoint="/api/test")
-        assert entry.endpoint == "/api/test"
+        entry = ChangelogEntry("1.0.0", ChangeType.ADDED, "Test", endpoint="/api/v1/test")
+        assert entry.endpoint == "/api/v1/test"
 
     def test_breaking_default_false(self):
         entry = ChangelogEntry("1.0.0", ChangeType.ADDED, "Test")

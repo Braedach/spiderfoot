@@ -33,17 +33,17 @@ call them, with examples: [The REST API](../guide/api.md).
 
 | Route | Does |
 |---|---|
-| `GET /api/workspaces`, `POST /api/workspaces` | list, create |
-| `GET`, `PUT`, `DELETE /api/workspaces/{id}` | read, update, delete |
-| `PATCH /api/workspaces/{id}/metadata` | change the description and metadata |
-| `GET /api/workspaces/{id}/summary` | the combined summary |
-| `GET`, `POST /api/workspaces/{id}/targets`, `DELETE .../targets/{target_id}` | targets |
-| `POST`, `DELETE /api/workspaces/{id}/scans/{scan_id}` | add or remove a scan |
-| `POST /api/workspaces/{id}/correlations/run` | recalculate the cross-scan correlations now |
-| `POST /api/workspaces/{id}/set-active`, `/clone`, `/clear`, `/archive`, `/unarchive` | as named |
-| `GET /api/workspaces/{id}/export`, `POST /api/workspaces/import` | export and import |
-| `POST /api/agents/report/start` with `workspace_id` and the workspace's `scan_ids` | the workspace AI report (a background job; `GET /api/reports?workspace_id=` lists the reports) |
-| `POST /api/workspaces/{id}/multi-scan` | **not available:** answers that launching scans from a workspace is not built |
+| `GET /api/v1/workspaces`, `POST /api/v1/workspaces` | list, create |
+| `GET`, `PUT`, `DELETE /api/v1/workspaces/{id}` | read, update, delete |
+| `PATCH /api/v1/workspaces/{id}/metadata` | change the description and metadata |
+| `GET /api/v1/workspaces/{id}/summary` | the combined summary |
+| `GET`, `POST /api/v1/workspaces/{id}/targets`, `DELETE .../targets/{target_id}` | targets |
+| `POST`, `DELETE /api/v1/workspaces/{id}/scans/{scan_id}` | add or remove a scan |
+| `POST /api/v1/workspaces/{id}/correlations/run` | recalculate the cross-scan correlations now |
+| `POST /api/v1/workspaces/{id}/set-active`, `/clone`, `/clear`, `/archive`, `/unarchive` | as named |
+| `GET /api/v1/workspaces/{id}/export`, `POST /api/v1/workspaces/import` | export and import |
+| `POST /api/v1/agents/report/start` with `workspace_id` and the workspace's `scan_ids` | the workspace AI report (a background job; `GET /api/v1/reports?workspace_id=` lists the reports) |
+| `POST /api/v1/workspaces/{id}/multi-scan` | **not available:** answers that launching scans from a workspace is not built |
 
 ## Examples of use
 
@@ -75,7 +75,7 @@ A workspace does, across all its linked scans:
   its own findings.
 - They are recalculated **automatically when a scan is linked or unlinked, and when a linked scan is deleted** (a
   deleted scan also leaves every workspace that listed it). The **Run Correlations** button on the workspace's
-  Correlations tab, and `POST /api/workspaces/{id}/correlations/run`, run it on demand.
+  Correlations tab, and `POST /api/v1/workspaces/{id}/correlations/run`, run it on demand.
 - Each run replaces the previous findings. With fewer than two scans there is nothing to compare, so there are none.
 
 ## The workspace report

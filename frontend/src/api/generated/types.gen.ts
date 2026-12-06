@@ -1086,7 +1086,7 @@ export type EndpointRateLimitRequest = {
     /**
      * Path
      *
-     * URL path prefix (e.g. /api/scans/bulk/delete)
+     * URL path prefix (e.g. /api/v1/scans/bulk/delete)
      */
     path: string;
     /**
@@ -3341,7 +3341,7 @@ export type ScanRequest = {
     /**
      * Engine
      *
-     * Scan engine profile name (from /api/engines)
+     * Scan engine profile name (from /api/v1/engines)
      */
     engine?: string | null;
     /**
@@ -4945,7 +4945,7 @@ export type HandleHttpGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/graphql';
+    url: '/api/v1/graphql';
 };
 
 export type HandleHttpGetErrors = {
@@ -4966,7 +4966,7 @@ export type HandleHttpPostData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/graphql';
+    url: '/api/v1/graphql';
 };
 
 export type HandleHttpPostResponses = {
@@ -4980,7 +4980,7 @@ export type ListScanProfilesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scan-profiles';
+    url: '/api/v1/scan-profiles';
 };
 
 export type ListScanProfilesResponses = {
@@ -4999,7 +4999,7 @@ export type GetScanProfileData = {
         profile_name: string;
     };
     query?: never;
-    url: '/api/scan-profiles/{profile_name}';
+    url: '/api/v1/scan-profiles/{profile_name}';
 };
 
 export type GetScanProfileErrors = {
@@ -5027,7 +5027,7 @@ export type ExportScanJsonMultiData = {
          */
         ids: string;
     };
-    url: '/api/scans/export-multi';
+    url: '/api/v1/scans/export-multi';
 };
 
 export type ExportScanJsonMultiErrors = {
@@ -5059,7 +5059,7 @@ export type ExportScanVizMultiData = {
          */
         gexf?: string;
     };
-    url: '/api/scans/viz-multi';
+    url: '/api/v1/scans/viz-multi';
 };
 
 export type ExportScanVizMultiErrors = {
@@ -5087,7 +5087,7 @@ export type RerunScanMultiData = {
          */
         ids: string;
     };
-    url: '/api/scans/rerun-multi';
+    url: '/api/v1/scans/rerun-multi';
 };
 
 export type RerunScanMultiErrors = {
@@ -5116,7 +5116,7 @@ export type BulkStopScansData = {
     body: BulkScanRequest;
     path?: never;
     query?: never;
-    url: '/api/scans/bulk/stop';
+    url: '/api/v1/scans/bulk/stop';
 };
 
 export type BulkStopScansErrors = {
@@ -5145,7 +5145,7 @@ export type BulkDeleteScansData = {
     body: BulkScanRequest;
     path?: never;
     query?: never;
-    url: '/api/scans/bulk/delete';
+    url: '/api/v1/scans/bulk/delete';
 };
 
 export type BulkDeleteScansErrors = {
@@ -5174,7 +5174,7 @@ export type BulkArchiveScansData = {
     body: BulkScanRequest;
     path?: never;
     query?: never;
-    url: '/api/scans/bulk/archive';
+    url: '/api/v1/scans/bulk/archive';
 };
 
 export type BulkArchiveScansErrors = {
@@ -5203,7 +5203,7 @@ export type ListSchedulesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scans/schedules';
+    url: '/api/v1/scans/schedules';
 };
 
 export type ListSchedulesResponses = {
@@ -5223,7 +5223,7 @@ export type CreateScheduleData = {
     body: SpiderfootApiRoutersScanScheduleCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/scans/schedules';
+    url: '/api/v1/scans/schedules';
 };
 
 export type CreateScheduleErrors = {
@@ -5257,7 +5257,7 @@ export type DeleteScheduleData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/scans/schedules/{schedule_id}';
+    url: '/api/v1/scans/schedules/{schedule_id}';
 };
 
 export type DeleteScheduleErrors = {
@@ -5291,7 +5291,7 @@ export type GetScheduleData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/scans/schedules/{schedule_id}';
+    url: '/api/v1/scans/schedules/{schedule_id}';
 };
 
 export type GetScheduleErrors = {
@@ -5325,7 +5325,7 @@ export type PauseScheduleData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/scans/schedules/{schedule_id}/pause';
+    url: '/api/v1/scans/schedules/{schedule_id}/pause';
 };
 
 export type PauseScheduleErrors = {
@@ -5359,7 +5359,7 @@ export type ResumeScheduleData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/scans/schedules/{schedule_id}/resume';
+    url: '/api/v1/scans/schedules/{schedule_id}/resume';
 };
 
 export type ResumeScheduleErrors = {
@@ -5425,7 +5425,7 @@ export type ListScansData = {
          */
         sort_order?: string | null;
     };
-    url: '/api/scans';
+    url: '/api/v1/scans';
 };
 
 export type ListScansErrors = {
@@ -5454,7 +5454,7 @@ export type CreateScanData = {
     body: ScanRequest;
     path?: never;
     query?: never;
-    url: '/api/scans';
+    url: '/api/v1/scans';
 };
 
 export type CreateScanErrors = {
@@ -5540,7 +5540,7 @@ export type SearchScansData = {
          */
         offset?: number;
     };
-    url: '/api/scans/search';
+    url: '/api/v1/scans/search';
 };
 
 export type SearchScansErrors = {
@@ -5576,7 +5576,7 @@ export type DeleteScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}';
+    url: '/api/v1/scans/{scan_id}';
 };
 
 export type DeleteScanErrors = {
@@ -5608,7 +5608,7 @@ export type GetScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}';
+    url: '/api/v1/scans/{scan_id}';
 };
 
 export type GetScanErrors = {
@@ -5657,7 +5657,7 @@ export type GetScanEventsData = {
          */
         filter_fp?: boolean;
     };
-    url: '/api/scans/{scan_id}/events';
+    url: '/api/v1/scans/{scan_id}/events';
 };
 
 export type GetScanEventsErrors = {
@@ -5700,7 +5700,7 @@ export type GetScanSummaryData = {
          */
         by?: string;
     };
-    url: '/api/scans/{scan_id}/summary';
+    url: '/api/v1/scans/{scan_id}/summary';
 };
 
 export type GetScanSummaryErrors = {
@@ -5749,7 +5749,7 @@ export type GetScanLogsData = {
          */
         offset?: number;
     };
-    url: '/api/scans/{scan_id}/logs';
+    url: '/api/v1/scans/{scan_id}/logs';
 };
 
 export type GetScanLogsErrors = {
@@ -5785,7 +5785,7 @@ export type GetScanHistoryData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/history';
+    url: '/api/v1/scans/{scan_id}/history';
 };
 
 export type GetScanHistoryErrors = {
@@ -5834,7 +5834,7 @@ export type GetScanEventsUniqueData = {
          */
         filterfp?: boolean;
     };
-    url: '/api/scans/{scan_id}/events/unique';
+    url: '/api/v1/scans/{scan_id}/events/unique';
 };
 
 export type GetScanEventsUniqueErrors = {
@@ -5870,7 +5870,7 @@ export type GetScanCorrelationsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/correlations';
+    url: '/api/v1/scans/{scan_id}/correlations';
 };
 
 export type GetScanCorrelationsErrors = {
@@ -5913,7 +5913,7 @@ export type GetScanCorrelationSummaryData = {
          */
         by?: string;
     };
-    url: '/api/scans/{scan_id}/correlations/summary';
+    url: '/api/v1/scans/{scan_id}/correlations/summary';
 };
 
 export type GetScanCorrelationSummaryErrors = {
@@ -5949,7 +5949,7 @@ export type RunScanCorrelationsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/correlations/run';
+    url: '/api/v1/scans/{scan_id}/correlations/run';
 };
 
 export type RunScanCorrelationsErrors = {
@@ -5985,7 +5985,7 @@ export type DeleteScanFullData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/full';
+    url: '/api/v1/scans/{scan_id}/full';
 };
 
 export type DeleteScanFullErrors = {
@@ -6017,7 +6017,7 @@ export type StopScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/stop';
+    url: '/api/v1/scans/{scan_id}/stop';
 };
 
 export type StopScanErrors = {
@@ -6049,7 +6049,7 @@ export type RetryScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/retry';
+    url: '/api/v1/scans/{scan_id}/retry';
 };
 
 export type RetryScanErrors = {
@@ -6098,7 +6098,7 @@ export type ExportScanEventResultsData = {
          */
         dialect?: string;
     };
-    url: '/api/scans/{scan_id}/events/export';
+    url: '/api/v1/scans/{scan_id}/events/export';
 };
 
 export type ExportScanEventResultsErrors = {
@@ -6145,7 +6145,7 @@ export type ExportScanSearchResultsData = {
          */
         dialect?: string;
     };
-    url: '/api/scans/{scan_id}/search/export';
+    url: '/api/v1/scans/{scan_id}/search/export';
 };
 
 export type ExportScanSearchResultsErrors = {
@@ -6180,7 +6180,7 @@ export type ExportScanVizData = {
          */
         gexf?: string;
     };
-    url: '/api/scans/{scan_id}/viz';
+    url: '/api/v1/scans/{scan_id}/viz';
 };
 
 export type ExportScanVizErrors = {
@@ -6215,7 +6215,7 @@ export type ExportScanLogsData = {
          */
         dialect?: string;
     };
-    url: '/api/scans/{scan_id}/logs/export';
+    url: '/api/v1/scans/{scan_id}/logs/export';
 };
 
 export type ExportScanLogsErrors = {
@@ -6258,7 +6258,7 @@ export type GetScanTimelineData = {
          */
         event_type?: string | null;
     };
-    url: '/api/scans/{scan_id}/timeline';
+    url: '/api/v1/scans/{scan_id}/timeline';
 };
 
 export type GetScanTimelineErrors = {
@@ -6301,7 +6301,7 @@ export type DetectDuplicateEventsData = {
          */
         threshold?: number;
     };
-    url: '/api/scans/{scan_id}/dedup';
+    url: '/api/v1/scans/{scan_id}/dedup';
 };
 
 export type DetectDuplicateEventsErrors = {
@@ -6346,7 +6346,7 @@ export type ExportScanCorrelationsData = {
          */
         dialect?: string;
     };
-    url: '/api/scans/{scan_id}/correlations/export';
+    url: '/api/v1/scans/{scan_id}/correlations/export';
 };
 
 export type ExportScanCorrelationsErrors = {
@@ -6376,7 +6376,7 @@ export type GetScanOptionsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/options';
+    url: '/api/v1/scans/{scan_id}/options';
 };
 
 export type GetScanOptionsErrors = {
@@ -6412,7 +6412,7 @@ export type RerunScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/rerun';
+    url: '/api/v1/scans/{scan_id}/rerun';
 };
 
 export type RerunScanErrors = {
@@ -6444,7 +6444,7 @@ export type CloneScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/clone';
+    url: '/api/v1/scans/{scan_id}/clone';
 };
 
 export type CloneScanErrors = {
@@ -6476,7 +6476,7 @@ export type ListEventAnnotationsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/annotations';
+    url: '/api/v1/scans/{scan_id}/annotations';
 };
 
 export type ListEventAnnotationsErrors = {
@@ -6516,7 +6516,7 @@ export type DeleteEventAnnotationData = {
         result_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/annotations/{result_id}';
+    url: '/api/v1/scans/{scan_id}/annotations/{result_id}';
 };
 
 export type DeleteEventAnnotationErrors = {
@@ -6556,7 +6556,7 @@ export type SetEventAnnotationData = {
         result_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/annotations/{result_id}';
+    url: '/api/v1/scans/{scan_id}/annotations/{result_id}';
 };
 
 export type SetEventAnnotationErrors = {
@@ -6592,7 +6592,7 @@ export type SetResultsFalsePositiveData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/results/falsepositive';
+    url: '/api/v1/scans/{scan_id}/results/falsepositive';
 };
 
 export type SetResultsFalsePositiveErrors = {
@@ -6628,7 +6628,7 @@ export type ClearScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/clear';
+    url: '/api/v1/scans/{scan_id}/clear';
 };
 
 export type ClearScanErrors = {
@@ -6660,7 +6660,7 @@ export type GetScanMetadataData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/metadata';
+    url: '/api/v1/scans/{scan_id}/metadata';
 };
 
 export type GetScanMetadataErrors = {
@@ -6697,7 +6697,7 @@ export type UpdateScanMetadataData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/metadata';
+    url: '/api/v1/scans/{scan_id}/metadata';
 };
 
 export type UpdateScanMetadataErrors = {
@@ -6733,7 +6733,7 @@ export type GetScanNotesData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/notes';
+    url: '/api/v1/scans/{scan_id}/notes';
 };
 
 export type GetScanNotesErrors = {
@@ -6768,7 +6768,7 @@ export type UpdateScanNotesData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/notes';
+    url: '/api/v1/scans/{scan_id}/notes';
 };
 
 export type UpdateScanNotesErrors = {
@@ -6804,7 +6804,7 @@ export type ArchiveScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/archive';
+    url: '/api/v1/scans/{scan_id}/archive';
 };
 
 export type ArchiveScanErrors = {
@@ -6836,7 +6836,7 @@ export type UnarchiveScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/unarchive';
+    url: '/api/v1/scans/{scan_id}/unarchive';
 };
 
 export type UnarchiveScanErrors = {
@@ -6873,7 +6873,7 @@ export type RemoveScanTagsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/tags';
+    url: '/api/v1/scans/{scan_id}/tags';
 };
 
 export type RemoveScanTagsErrors = {
@@ -6905,7 +6905,7 @@ export type GetScanTagsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/tags';
+    url: '/api/v1/scans/{scan_id}/tags';
 };
 
 export type GetScanTagsErrors = {
@@ -6942,7 +6942,7 @@ export type AddScanTagsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/tags';
+    url: '/api/v1/scans/{scan_id}/tags';
 };
 
 export type AddScanTagsErrors = {
@@ -6979,7 +6979,7 @@ export type SetScanTagsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/tags';
+    url: '/api/v1/scans/{scan_id}/tags';
 };
 
 export type SetScanTagsErrors = {
@@ -7017,7 +7017,7 @@ export type CompareScansData = {
          */
         scan_b: string;
     };
-    url: '/api/scans/compare';
+    url: '/api/v1/scans/compare';
 };
 
 export type CompareScansErrors = {
@@ -7083,7 +7083,7 @@ export type ListWorkspacesData = {
          */
         sort_order?: string | null;
     };
-    url: '/api/workspaces';
+    url: '/api/v1/workspaces';
 };
 
 export type ListWorkspacesErrors = {
@@ -7112,7 +7112,7 @@ export type CreateWorkspaceData = {
     body: WorkspaceRequest;
     path?: never;
     query?: never;
-    url: '/api/workspaces';
+    url: '/api/v1/workspaces';
 };
 
 export type CreateWorkspaceErrors = {
@@ -7144,7 +7144,7 @@ export type DeleteWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}';
+    url: '/api/v1/workspaces/{workspace_id}';
 };
 
 export type DeleteWorkspaceErrors = {
@@ -7180,7 +7180,7 @@ export type GetWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}';
+    url: '/api/v1/workspaces/{workspace_id}';
 };
 
 export type GetWorkspaceErrors = {
@@ -7221,7 +7221,7 @@ export type UpdateWorkspaceData = {
          */
         description?: string | null;
     };
-    url: '/api/workspaces/{workspace_id}';
+    url: '/api/v1/workspaces/{workspace_id}';
 };
 
 export type UpdateWorkspaceErrors = {
@@ -7257,7 +7257,7 @@ export type GetWorkspaceSummaryData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/summary';
+    url: '/api/v1/workspaces/{workspace_id}/summary';
 };
 
 export type GetWorkspaceSummaryErrors = {
@@ -7330,7 +7330,7 @@ export type ListTargetsData = {
          */
         sort_order?: string | null;
     };
-    url: '/api/workspaces/{workspace_id}/targets';
+    url: '/api/v1/workspaces/{workspace_id}/targets';
 };
 
 export type ListTargetsErrors = {
@@ -7366,7 +7366,7 @@ export type AddTargetData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/targets';
+    url: '/api/v1/workspaces/{workspace_id}/targets';
 };
 
 export type AddTargetErrors = {
@@ -7406,7 +7406,7 @@ export type RemoveTargetData = {
         target_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/targets/{target_id}';
+    url: '/api/v1/workspaces/{workspace_id}/targets/{target_id}';
 };
 
 export type RemoveTargetErrors = {
@@ -7442,7 +7442,7 @@ export type StartMultiScanData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/multi-scan';
+    url: '/api/v1/workspaces/{workspace_id}/multi-scan';
 };
 
 export type StartMultiScanErrors = {
@@ -7484,7 +7484,7 @@ export type RemoveScanFromWorkspaceData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/scans/{scan_id}';
+    url: '/api/v1/workspaces/{workspace_id}/scans/{scan_id}';
 };
 
 export type RemoveScanFromWorkspaceErrors = {
@@ -7526,7 +7526,7 @@ export type LinkScanToWorkspaceData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/scans/{scan_id}';
+    url: '/api/v1/workspaces/{workspace_id}/scans/{scan_id}';
 };
 
 export type LinkScanToWorkspaceErrors = {
@@ -7562,7 +7562,7 @@ export type SetActiveWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/set-active';
+    url: '/api/v1/workspaces/{workspace_id}/set-active';
 };
 
 export type SetActiveWorkspaceErrors = {
@@ -7603,7 +7603,7 @@ export type UpdateWorkspaceMetadataData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/metadata';
+    url: '/api/v1/workspaces/{workspace_id}/metadata';
 };
 
 export type UpdateWorkspaceMetadataErrors = {
@@ -7639,7 +7639,7 @@ export type CloneWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/clone';
+    url: '/api/v1/workspaces/{workspace_id}/clone';
 };
 
 export type CloneWorkspaceErrors = {
@@ -7675,7 +7675,7 @@ export type ExportWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/export';
+    url: '/api/v1/workspaces/{workspace_id}/export';
 };
 
 export type ExportWorkspaceErrors = {
@@ -7698,7 +7698,7 @@ export type ImportWorkspaceData = {
     body: BodyImportWorkspaceApiWorkspacesImportPost;
     path?: never;
     query?: never;
-    url: '/api/workspaces/import';
+    url: '/api/v1/workspaces/import';
 };
 
 export type ImportWorkspaceErrors = {
@@ -7734,7 +7734,7 @@ export type ClearWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/clear';
+    url: '/api/v1/workspaces/{workspace_id}/clear';
 };
 
 export type ClearWorkspaceErrors = {
@@ -7770,7 +7770,7 @@ export type ArchiveWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/archive';
+    url: '/api/v1/workspaces/{workspace_id}/archive';
 };
 
 export type ArchiveWorkspaceErrors = {
@@ -7806,7 +7806,7 @@ export type UnarchiveWorkspaceData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/api/workspaces/{workspace_id}/unarchive';
+    url: '/api/v1/workspaces/{workspace_id}/unarchive';
 };
 
 export type UnarchiveWorkspaceErrors = {
@@ -7835,7 +7835,7 @@ export type ListEntityTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/entity-types';
+    url: '/api/v1/data/entity-types';
 };
 
 export type ListEntityTypesResponses = {
@@ -7892,7 +7892,7 @@ export type ListModulesData = {
          */
         sort_order?: string | null;
     };
-    url: '/api/data/modules';
+    url: '/api/v1/data/modules';
 };
 
 export type ListModulesErrors = {
@@ -7921,7 +7921,7 @@ export type ListSourcesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/sources';
+    url: '/api/v1/data/sources';
 };
 
 export type ListSourcesResponses = {
@@ -7946,7 +7946,7 @@ export type GetModuleDetailsData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/data/modules/{module_name}';
+    url: '/api/v1/data/modules/{module_name}';
 };
 
 export type GetModuleDetailsErrors = {
@@ -7980,7 +7980,7 @@ export type GetEntityTypeDetailsData = {
         type_name: string;
     };
     query?: never;
-    url: '/api/data/entity-types/{type_name}';
+    url: '/api/v1/data/entity-types/{type_name}';
 };
 
 export type GetEntityTypeDetailsErrors = {
@@ -8009,7 +8009,7 @@ export type ListGlobalOptionsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/global-options';
+    url: '/api/v1/data/global-options';
 };
 
 export type ListGlobalOptionsResponses = {
@@ -8034,7 +8034,7 @@ export type ListModuleOptionsData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/data/modules/{module_name}/options';
+    url: '/api/v1/data/modules/{module_name}/options';
 };
 
 export type ListModuleOptionsErrors = {
@@ -8073,7 +8073,7 @@ export type ValidateModuleConfigData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/data/modules/{module_name}/validate-config';
+    url: '/api/v1/data/modules/{module_name}/validate-config';
 };
 
 export type ValidateModuleConfigErrors = {
@@ -8102,7 +8102,7 @@ export type ListModuleCategoriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/module-categories';
+    url: '/api/v1/data/module-categories';
 };
 
 export type ListModuleCategoriesResponses = {
@@ -8122,7 +8122,7 @@ export type ListModuleTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/module-types';
+    url: '/api/v1/data/module-types';
 };
 
 export type ListModuleTypesResponses = {
@@ -8142,7 +8142,7 @@ export type ListRiskLevelsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/risk-levels';
+    url: '/api/v1/data/risk-levels';
 };
 
 export type ListRiskLevelsResponses = {
@@ -8158,7 +8158,7 @@ export type GetModuleStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/modules/stats';
+    url: '/api/v1/data/modules/stats';
 };
 
 export type GetModuleStatsResponses = {
@@ -8178,7 +8178,7 @@ export type GetModuleDependenciesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/modules/dependencies';
+    url: '/api/v1/data/modules/dependencies';
 };
 
 export type GetModuleDependenciesResponses = {
@@ -8198,7 +8198,7 @@ export type GetModuleStatusData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/data/modules/status';
+    url: '/api/v1/data/modules/status';
 };
 
 export type GetModuleStatusResponses = {
@@ -8223,7 +8223,7 @@ export type DisableModuleData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/data/modules/{module_name}/disable';
+    url: '/api/v1/data/modules/{module_name}/disable';
 };
 
 export type DisableModuleErrors = {
@@ -8257,7 +8257,7 @@ export type EnableModuleData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/data/modules/{module_name}/enable';
+    url: '/api/v1/data/modules/{module_name}/enable';
 };
 
 export type EnableModuleErrors = {
@@ -8286,7 +8286,7 @@ export type BulkDisableModulesData = {
     body?: BodyBulkDisableModulesApiDataModulesBulkDisablePost;
     path?: never;
     query?: never;
-    url: '/api/data/modules/bulk-disable';
+    url: '/api/v1/data/modules/bulk-disable';
 };
 
 export type BulkDisableModulesErrors = {
@@ -8315,7 +8315,7 @@ export type GetConfigEndpointData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config';
+    url: '/api/v1/config';
 };
 
 export type GetConfigEndpointResponses = {
@@ -8331,7 +8331,7 @@ export type UpdateConfigData = {
     body: ConfigUpdateRequest;
     path?: never;
     query?: never;
-    url: '/api/config';
+    url: '/api/v1/config';
 };
 
 export type UpdateConfigErrors = {
@@ -8365,7 +8365,7 @@ export type UpdateConfigEndpointData = {
     };
     path?: never;
     query?: never;
-    url: '/api/config';
+    url: '/api/v1/config';
 };
 
 export type UpdateConfigEndpointErrors = {
@@ -8394,7 +8394,7 @@ export type GetModulesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/modules';
+    url: '/api/v1/modules';
 };
 
 export type GetModulesResponses = {
@@ -8419,7 +8419,7 @@ export type UpdateModuleOptionsData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/modules/{module_name}/options';
+    url: '/api/v1/modules/{module_name}/options';
 };
 
 export type UpdateModuleOptionsErrors = {
@@ -8448,7 +8448,7 @@ export type GetEventTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/event-types';
+    url: '/api/v1/event-types';
 };
 
 export type GetEventTypesResponses = {
@@ -8473,7 +8473,7 @@ export type GetModuleConfigData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/module-config/{module_name}';
+    url: '/api/v1/module-config/{module_name}';
 };
 
 export type GetModuleConfigErrors = {
@@ -8512,7 +8512,7 @@ export type UpdateModuleConfigData = {
         module_name: string;
     };
     query?: never;
-    url: '/api/module-config/{module_name}';
+    url: '/api/v1/module-config/{module_name}';
 };
 
 export type UpdateModuleConfigErrors = {
@@ -8541,7 +8541,7 @@ export type ReloadConfigData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/reload';
+    url: '/api/v1/config/reload';
 };
 
 export type ReloadConfigResponses = {
@@ -8561,7 +8561,7 @@ export type ValidateCurrentConfigData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/validate';
+    url: '/api/v1/config/validate';
 };
 
 export type ValidateCurrentConfigResponses = {
@@ -8581,7 +8581,7 @@ export type ValidateConfigData = {
     body: ConfigValidateRequest;
     path?: never;
     query?: never;
-    url: '/api/config/validate';
+    url: '/api/v1/config/validate';
 };
 
 export type ValidateConfigErrors = {
@@ -8606,7 +8606,7 @@ export type GetScanDefaultsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/scan-defaults';
+    url: '/api/v1/config/scan-defaults';
 };
 
 export type GetScanDefaultsResponses = {
@@ -8626,7 +8626,7 @@ export type UpdateScanDefaultsData = {
     body: ScanDefaultsUpdateRequest;
     path?: never;
     query?: never;
-    url: '/api/config/scan-defaults';
+    url: '/api/v1/config/scan-defaults';
 };
 
 export type UpdateScanDefaultsErrors = {
@@ -8655,7 +8655,7 @@ export type GetWorkspaceDefaultsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/workspace-defaults';
+    url: '/api/v1/config/workspace-defaults';
 };
 
 export type GetWorkspaceDefaultsResponses = {
@@ -8675,7 +8675,7 @@ export type UpdateWorkspaceDefaultsData = {
     body: WorkspaceDefaultsUpdateRequest;
     path?: never;
     query?: never;
-    url: '/api/config/workspace-defaults';
+    url: '/api/v1/config/workspace-defaults';
 };
 
 export type UpdateWorkspaceDefaultsErrors = {
@@ -8704,7 +8704,7 @@ export type ListData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/api-keys';
+    url: '/api/v1/config/api-keys';
 };
 
 export type ListResponses = {
@@ -8724,7 +8724,7 @@ export type AddData = {
     body: ApiKeyCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/config/api-keys';
+    url: '/api/v1/config/api-keys';
 };
 
 export type AddErrors = {
@@ -8758,7 +8758,7 @@ export type DeleteData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/config/api-keys/{key_id}';
+    url: '/api/v1/config/api-keys/{key_id}';
 };
 
 export type DeleteErrors = {
@@ -8792,7 +8792,7 @@ export type RotateData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/config/api-keys/{key_id}/rotate';
+    url: '/api/v1/config/api-keys/{key_id}/rotate';
 };
 
 export type RotateErrors = {
@@ -8821,7 +8821,7 @@ export type ListGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/api-keys/scopes';
+    url: '/api/v1/config/api-keys/scopes';
 };
 
 export type ListGetResponses = {
@@ -8846,7 +8846,7 @@ export type GetData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/config/api-keys/{key_id}/scopes';
+    url: '/api/v1/config/api-keys/{key_id}/scopes';
 };
 
 export type GetErrors = {
@@ -8880,7 +8880,7 @@ export type SetData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/config/api-keys/{key_id}/scopes';
+    url: '/api/v1/config/api-keys/{key_id}/scopes';
 };
 
 export type SetErrors = {
@@ -8909,7 +8909,7 @@ export type ListCredentialsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/credentials';
+    url: '/api/v1/config/credentials';
 };
 
 export type ListCredentialsResponses = {
@@ -8929,7 +8929,7 @@ export type AddCredentialData = {
     body: CredentialCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/config/credentials';
+    url: '/api/v1/config/credentials';
 };
 
 export type AddCredentialErrors = {
@@ -8963,7 +8963,7 @@ export type DeleteCredentialData = {
         cred_id: string;
     };
     query?: never;
-    url: '/api/config/credentials/{cred_id}';
+    url: '/api/v1/config/credentials/{cred_id}';
 };
 
 export type DeleteCredentialErrors = {
@@ -8992,7 +8992,7 @@ export type ExportConfigData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/export';
+    url: '/api/v1/config/export';
 };
 
 export type ExportConfigResponses = {
@@ -9012,7 +9012,7 @@ export type GetConfigSummaryData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/summary';
+    url: '/api/v1/config/summary';
 };
 
 export type GetConfigSummaryResponses = {
@@ -9032,7 +9032,7 @@ export type ImportConfigData = {
     body: ConfigImportRequest;
     path?: never;
     query?: never;
-    url: '/api/config/import';
+    url: '/api/v1/config/import';
 };
 
 export type ImportConfigErrors = {
@@ -9068,7 +9068,7 @@ export type GetConfigSourcesData = {
          */
         source?: string | null;
     };
-    url: '/api/config/sources';
+    url: '/api/v1/config/sources';
 };
 
 export type GetConfigSourcesErrors = {
@@ -9093,7 +9093,7 @@ export type GetConfigEnvironmentData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/environment';
+    url: '/api/v1/config/environment';
 };
 
 export type GetConfigEnvironmentResponses = {
@@ -9109,7 +9109,7 @@ export type GetRateLimitsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/rate-limits';
+    url: '/api/v1/config/rate-limits';
 };
 
 export type GetRateLimitsResponses = {
@@ -9136,7 +9136,7 @@ export type RemoveEndpointRateLimitData = {
          */
         path: string;
     };
-    url: '/api/config/rate-limits/endpoints';
+    url: '/api/v1/config/rate-limits/endpoints';
 };
 
 export type RemoveEndpointRateLimitErrors = {
@@ -9165,7 +9165,7 @@ export type SetEndpointRateLimitData = {
     body: EndpointRateLimitRequest;
     path?: never;
     query?: never;
-    url: '/api/config/rate-limits/endpoints';
+    url: '/api/v1/config/rate-limits/endpoints';
 };
 
 export type SetEndpointRateLimitErrors = {
@@ -9205,7 +9205,7 @@ export type GetConfigHistoryData = {
          */
         section?: string | null;
     };
-    url: '/api/config/history';
+    url: '/api/v1/config/history';
 };
 
 export type GetConfigHistoryErrors = {
@@ -9234,7 +9234,7 @@ export type GetConfigDiffData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/config/diff';
+    url: '/api/v1/config/diff';
 };
 
 export type GetConfigDiffResponses = {
@@ -9279,7 +9279,7 @@ export type GetMultiScanGraphDataData = {
          */
         include_internal?: boolean;
     };
-    url: '/api/visualization/graph/multi';
+    url: '/api/v1/visualization/graph/multi';
 };
 
 export type GetMultiScanGraphDataErrors = {
@@ -9328,7 +9328,7 @@ export type GetScanGraphDataData = {
          */
         include_internal?: boolean;
     };
-    url: '/api/visualization/graph/{scan_id}';
+    url: '/api/v1/visualization/graph/{scan_id}';
 };
 
 export type GetScanGraphDataErrors = {
@@ -9365,7 +9365,7 @@ export type GetScanSummaryDataData = {
          */
         group_by?: string;
     };
-    url: '/api/visualization/summary/{scan_id}';
+    url: '/api/v1/visualization/summary/{scan_id}';
 };
 
 export type GetScanSummaryDataErrors = {
@@ -9414,7 +9414,7 @@ export type GetScanTimelineDataData = {
          */
         event_type?: string | null;
     };
-    url: '/api/visualization/timeline/{scan_id}';
+    url: '/api/v1/visualization/timeline/{scan_id}';
 };
 
 export type GetScanTimelineDataErrors = {
@@ -9463,7 +9463,7 @@ export type GetScanHeatmapDataData = {
          */
         dimension_y?: string;
     };
-    url: '/api/visualization/heatmap/{scan_id}';
+    url: '/api/v1/visualization/heatmap/{scan_id}';
 };
 
 export type GetScanHeatmapDataErrors = {
@@ -9547,7 +9547,7 @@ export type ListCorrelationRulesData = {
          */
         sort_order?: string | null;
     };
-    url: '/api/correlation-rules';
+    url: '/api/v1/correlation-rules';
 };
 
 export type ListCorrelationRulesErrors = {
@@ -9576,7 +9576,7 @@ export type CreateCorrelationRuleData = {
     body: CorrelationRuleRequest;
     path?: never;
     query?: never;
-    url: '/api/correlation-rules';
+    url: '/api/v1/correlation-rules';
 };
 
 export type CreateCorrelationRuleErrors = {
@@ -9610,7 +9610,7 @@ export type DeleteCorrelationRuleData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/correlation-rules/{rule_id}';
+    url: '/api/v1/correlation-rules/{rule_id}';
 };
 
 export type DeleteCorrelationRuleErrors = {
@@ -9644,7 +9644,7 @@ export type GetCorrelationRuleData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/correlation-rules/{rule_id}';
+    url: '/api/v1/correlation-rules/{rule_id}';
 };
 
 export type GetCorrelationRuleErrors = {
@@ -9678,7 +9678,7 @@ export type UpdateCorrelationRuleData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/correlation-rules/{rule_id}';
+    url: '/api/v1/correlation-rules/{rule_id}';
 };
 
 export type UpdateCorrelationRuleErrors = {
@@ -9719,7 +9719,7 @@ export type TestCorrelationRuleData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/correlation-rules/{rule_id}/test';
+    url: '/api/v1/correlation-rules/{rule_id}/test';
 };
 
 export type TestCorrelationRuleErrors = {
@@ -9802,7 +9802,7 @@ export type GetDetailedScanCorrelationsData = {
          */
         sort_order?: string | null;
     };
-    url: '/api/scans/{scan_id}/correlations/detailed';
+    url: '/api/v1/scans/{scan_id}/correlations/detailed';
 };
 
 export type GetDetailedScanCorrelationsErrors = {
@@ -9838,7 +9838,7 @@ export type AnalyzeCorrelationPatternsData = {
     };
     path?: never;
     query?: never;
-    url: '/api/correlations/analyze';
+    url: '/api/v1/correlations/analyze';
 };
 
 export type AnalyzeCorrelationPatternsErrors = {
@@ -9867,7 +9867,7 @@ export type IndexEventsData = {
     body: IndexRequest;
     path?: never;
     query?: never;
-    url: '/api/rag/index';
+    url: '/api/v1/rag/index';
 };
 
 export type IndexEventsErrors = {
@@ -9892,7 +9892,7 @@ export type CorrelateData = {
     body: CorrelateRequest;
     path?: never;
     query?: never;
-    url: '/api/rag/correlate';
+    url: '/api/v1/rag/correlate';
 };
 
 export type CorrelateErrors = {
@@ -9917,7 +9917,7 @@ export type MultidimAnalyzeData = {
     body: MultiDimRequest;
     path?: never;
     query?: never;
-    url: '/api/rag/multidim';
+    url: '/api/v1/rag/multidim';
 };
 
 export type MultidimAnalyzeErrors = {
@@ -9942,7 +9942,7 @@ export type SemanticSearchData = {
     body: SearchRequest;
     path?: never;
     query?: never;
-    url: '/api/rag/search';
+    url: '/api/v1/rag/search';
 };
 
 export type SemanticSearchErrors = {
@@ -9967,7 +9967,7 @@ export type StatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/rag/stats';
+    url: '/api/v1/rag/stats';
 };
 
 export type StatsResponses = {
@@ -9990,7 +9990,7 @@ export type DeleteCollectionData = {
          */
         collection?: string;
     };
-    url: '/api/rag/collection';
+    url: '/api/v1/rag/collection';
 };
 
 export type DeleteCollectionErrors = {
@@ -10019,7 +10019,7 @@ export type ListCollectionsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/rag/collections';
+    url: '/api/v1/rag/collections';
 };
 
 export type ListCollectionsResponses = {
@@ -10035,7 +10035,7 @@ export type CreateWorkspaceCollectionData = {
     body: WorkspaceCollectionRequest;
     path?: never;
     query?: never;
-    url: '/api/rag/collections/workspace';
+    url: '/api/v1/rag/collections/workspace';
 };
 
 export type CreateWorkspaceCollectionErrors = {
@@ -10064,7 +10064,7 @@ export type WorkspaceSearchData = {
     body: WorkspaceSearchRequest;
     path?: never;
     query?: never;
-    url: '/api/rag/collections/workspace/search';
+    url: '/api/v1/rag/collections/workspace/search';
 };
 
 export type WorkspaceSearchErrors = {
@@ -10094,7 +10094,7 @@ export type DeleteScanCollectionData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/rag/collections/scan/{scan_id}';
+    url: '/api/v1/rag/collections/scan/{scan_id}';
 };
 
 export type DeleteScanCollectionErrors = {
@@ -10128,7 +10128,7 @@ export type CollectionStatsData = {
         collection_name: string;
     };
     query?: never;
-    url: '/api/rag/collections/{collection_name}/stats';
+    url: '/api/v1/rag/collections/{collection_name}/stats';
 };
 
 export type CollectionStatsErrors = {
@@ -10157,7 +10157,7 @@ export type GenerateReportData = {
     body: ReportGenerateRequest;
     path?: never;
     query?: never;
-    url: '/api/reports/generate';
+    url: '/api/v1/reports/generate';
 };
 
 export type GenerateReportErrors = {
@@ -10189,7 +10189,7 @@ export type DeleteReportData = {
         report_id: string;
     };
     query?: never;
-    url: '/api/reports/{report_id}';
+    url: '/api/v1/reports/{report_id}';
 };
 
 export type DeleteReportErrors = {
@@ -10221,7 +10221,7 @@ export type GetReportData = {
         report_id: string;
     };
     query?: never;
-    url: '/api/reports/{report_id}';
+    url: '/api/v1/reports/{report_id}';
 };
 
 export type GetReportErrors = {
@@ -10253,7 +10253,7 @@ export type GetReportStatusData = {
         report_id: string;
     };
     query?: never;
-    url: '/api/reports/{report_id}/status';
+    url: '/api/v1/reports/{report_id}/status';
 };
 
 export type GetReportStatusErrors = {
@@ -10278,7 +10278,7 @@ export type PreviewReportData = {
     body: ReportPreviewRequest;
     path?: never;
     query?: never;
-    url: '/api/reports/preview';
+    url: '/api/v1/reports/preview';
 };
 
 export type PreviewReportErrors = {
@@ -10319,7 +10319,7 @@ export type ExportReportData = {
          */
         format?: ReportFormatEnum;
     };
-    url: '/api/reports/{report_id}/export';
+    url: '/api/v1/reports/{report_id}/export';
 };
 
 export type ExportReportErrors = {
@@ -10357,7 +10357,7 @@ export type ListReportsData = {
          */
         offset?: number;
     };
-    url: '/api/reports';
+    url: '/api/v1/reports';
 };
 
 export type ListReportsErrors = {
@@ -10384,7 +10384,7 @@ export type GeneratePdfReportData = {
     body: PdfReportRequest;
     path?: never;
     query?: never;
-    url: '/api/reports/pdf';
+    url: '/api/v1/reports/pdf';
 };
 
 export type GeneratePdfReportErrors = {
@@ -10409,7 +10409,7 @@ export type ExportScanDataData = {
     body: ExportFormatRequest;
     path?: never;
     query?: never;
-    url: '/api/reports/export';
+    url: '/api/v1/reports/export';
 };
 
 export type ExportScanDataErrors = {
@@ -10441,7 +10441,7 @@ export type GetProgressData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/progress';
+    url: '/api/v1/scans/{scan_id}/progress';
 };
 
 export type GetProgressErrors = {
@@ -10477,7 +10477,7 @@ export type GetModuleProgressData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/progress/modules';
+    url: '/api/v1/scans/{scan_id}/progress/modules';
 };
 
 export type GetModuleProgressErrors = {
@@ -10513,7 +10513,7 @@ export type GetProgressHistoryData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/progress/history';
+    url: '/api/v1/scans/{scan_id}/progress/history';
 };
 
 export type GetProgressHistoryErrors = {
@@ -10554,7 +10554,7 @@ export type StreamProgressData = {
          */
         interval?: number;
     };
-    url: '/api/scans/{scan_id}/progress/stream';
+    url: '/api/v1/scans/{scan_id}/progress/stream';
 };
 
 export type StreamProgressErrors = {
@@ -10587,7 +10587,7 @@ export type CreateTrackerData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/progress/start';
+    url: '/api/v1/scans/{scan_id}/progress/start';
 };
 
 export type CreateTrackerErrors = {
@@ -10616,7 +10616,7 @@ export type ListActiveTrackersData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scans/progress/active';
+    url: '/api/v1/scans/progress/active';
 };
 
 export type ListActiveTrackersResponses = {
@@ -10653,7 +10653,7 @@ export type ListTasksData = {
          */
         limit?: number;
     };
-    url: '/api/tasks';
+    url: '/api/v1/tasks';
 };
 
 export type ListTasksErrors = {
@@ -10682,7 +10682,7 @@ export type SubmitTaskData = {
     body: TaskSubmitRequest;
     path?: never;
     query?: never;
-    url: '/api/tasks';
+    url: '/api/v1/tasks';
 };
 
 export type SubmitTaskErrors = {
@@ -10711,7 +10711,7 @@ export type ListActiveTasksData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/tasks/active';
+    url: '/api/v1/tasks/active';
 };
 
 export type ListActiveTasksResponses = {
@@ -10736,7 +10736,7 @@ export type CancelTaskData = {
         task_id: string;
     };
     query?: never;
-    url: '/api/tasks/{task_id}';
+    url: '/api/v1/tasks/{task_id}';
 };
 
 export type CancelTaskErrors = {
@@ -10770,7 +10770,7 @@ export type GetTaskData = {
         task_id: string;
     };
     query?: never;
-    url: '/api/tasks/{task_id}';
+    url: '/api/v1/tasks/{task_id}';
 };
 
 export type GetTaskErrors = {
@@ -10799,7 +10799,7 @@ export type ClearCompletedData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/tasks/completed';
+    url: '/api/v1/tasks/completed';
 };
 
 export type ClearCompletedResponses = {
@@ -10819,7 +10819,7 @@ export type ListWebhooksData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/webhooks';
+    url: '/api/v1/webhooks';
 };
 
 export type ListWebhooksResponses = {
@@ -10839,7 +10839,7 @@ export type CreateWebhookData = {
     body: WebhookCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/webhooks';
+    url: '/api/v1/webhooks';
 };
 
 export type CreateWebhookErrors = {
@@ -10868,7 +10868,7 @@ export type WebhookStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/webhooks/stats';
+    url: '/api/v1/webhooks/stats';
 };
 
 export type WebhookStatsResponses = {
@@ -10897,7 +10897,7 @@ export type WebhookHistoryData = {
          */
         limit?: number;
     };
-    url: '/api/webhooks/history';
+    url: '/api/v1/webhooks/history';
 };
 
 export type WebhookHistoryErrors = {
@@ -10933,7 +10933,7 @@ export type DeleteWebhookData = {
         webhook_id: string;
     };
     query?: never;
-    url: '/api/webhooks/{webhook_id}';
+    url: '/api/v1/webhooks/{webhook_id}';
 };
 
 export type DeleteWebhookErrors = {
@@ -10969,7 +10969,7 @@ export type GetWebhookData = {
         webhook_id: string;
     };
     query?: never;
-    url: '/api/webhooks/{webhook_id}';
+    url: '/api/v1/webhooks/{webhook_id}';
 };
 
 export type GetWebhookErrors = {
@@ -11005,7 +11005,7 @@ export type UpdateWebhookData = {
         webhook_id: string;
     };
     query?: never;
-    url: '/api/webhooks/{webhook_id}';
+    url: '/api/v1/webhooks/{webhook_id}';
 };
 
 export type UpdateWebhookErrors = {
@@ -11041,7 +11041,7 @@ export type TestWebhookData = {
         webhook_id: string;
     };
     query?: never;
-    url: '/api/webhooks/{webhook_id}/test';
+    url: '/api/v1/webhooks/{webhook_id}/test';
 };
 
 export type TestWebhookErrors = {
@@ -11070,7 +11070,7 @@ export type ListEventTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/webhooks/event-types';
+    url: '/api/v1/webhooks/event-types';
 };
 
 export type ListEventTypesResponses = {
@@ -11097,7 +11097,7 @@ export type UpdateEventFilterData = {
         webhook_id: string;
     };
     query?: never;
-    url: '/api/webhooks/{webhook_id}/event-filter';
+    url: '/api/v1/webhooks/{webhook_id}/event-filter';
 };
 
 export type UpdateEventFilterErrors = {
@@ -11150,7 +11150,7 @@ export type ExportScanData = {
          */
         max_events?: number;
     };
-    url: '/api/scans/{scan_id}/export';
+    url: '/api/v1/scans/{scan_id}/export';
 };
 
 export type ExportScanErrors = {
@@ -11188,7 +11188,7 @@ export type ExportScanStixData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/export/stix';
+    url: '/api/v1/scans/{scan_id}/export/stix';
 };
 
 export type ExportScanStixErrors = {
@@ -11218,7 +11218,7 @@ export type ExportScanSarifData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/scans/{scan_id}/export/sarif';
+    url: '/api/v1/scans/{scan_id}/export/sarif';
 };
 
 export type ExportScanSarifErrors = {
@@ -11261,7 +11261,7 @@ export type ExportScanStreamData = {
          */
         chunk_size?: number;
     };
-    url: '/api/scans/{scan_id}/export/stream';
+    url: '/api/v1/scans/{scan_id}/export/stream';
 };
 
 export type ExportScanStreamErrors = {
@@ -11288,7 +11288,7 @@ export type StorageHealthData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/storage/health';
+    url: '/api/v1/storage/health';
 };
 
 export type StorageHealthResponses = {
@@ -11304,7 +11304,7 @@ export type EnsureBucketsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/storage/buckets';
+    url: '/api/v1/storage/buckets';
 };
 
 export type EnsureBucketsResponses = {
@@ -11327,7 +11327,7 @@ export type ListScanReportsData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/storage/reports/{scan_id}';
+    url: '/api/v1/storage/reports/{scan_id}';
 };
 
 export type ListScanReportsErrors = {
@@ -11380,7 +11380,7 @@ export type PresignReportData = {
          */
         expires?: number;
     };
-    url: '/api/storage/reports/{scan_id}/{report_id}/url';
+    url: '/api/v1/storage/reports/{scan_id}/{report_id}/url';
 };
 
 export type PresignReportErrors = {
@@ -11429,7 +11429,7 @@ export type DeleteReportDeleteData = {
          */
         extension?: string;
     };
-    url: '/api/storage/reports/{scan_id}/{report_id}';
+    url: '/api/v1/storage/reports/{scan_id}/{report_id}';
 };
 
 export type DeleteReportDeleteErrors = {
@@ -11465,7 +11465,7 @@ export type DeleteScanDataData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/storage/scans/{scan_id}';
+    url: '/api/v1/storage/scans/{scan_id}';
 };
 
 export type DeleteScanDataErrors = {
@@ -11494,7 +11494,7 @@ export type ListPgBackupsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/storage/backups';
+    url: '/api/v1/storage/backups';
 };
 
 export type ListPgBackupsResponses = {
@@ -11512,7 +11512,7 @@ export type CleanupOldBackupsData = {
     body: BackupCleanupRequest;
     path?: never;
     query?: never;
-    url: '/api/storage/backups/cleanup';
+    url: '/api/v1/storage/backups/cleanup';
 };
 
 export type CleanupOldBackupsErrors = {
@@ -11548,7 +11548,7 @@ export type ListQdrantSnapshotsData = {
          */
         collection?: string;
     };
-    url: '/api/storage/snapshots';
+    url: '/api/v1/storage/snapshots';
 };
 
 export type ListQdrantSnapshotsErrors = {
@@ -11580,7 +11580,7 @@ export type SnapshotCollectionData = {
         collection: string;
     };
     query?: never;
-    url: '/api/storage/snapshots/{collection}';
+    url: '/api/v1/storage/snapshots/{collection}';
 };
 
 export type SnapshotCollectionErrors = {
@@ -11608,7 +11608,7 @@ export type SnapshotAllCollectionsData = {
     body?: SnapshotRequest | null;
     path?: never;
     query?: never;
-    url: '/api/storage/snapshots/all';
+    url: '/api/v1/storage/snapshots/all';
 };
 
 export type SnapshotAllCollectionsErrors = {
@@ -11651,7 +11651,7 @@ export type ListBucketObjectsData = {
          */
         max_results?: number;
     };
-    url: '/api/storage/objects/{bucket}';
+    url: '/api/v1/storage/objects/{bucket}';
 };
 
 export type ListBucketObjectsErrors = {
@@ -11678,7 +11678,7 @@ export type ListEnginesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/engines';
+    url: '/api/v1/api/engines';
 };
 
 export type ListEnginesResponses = {
@@ -11694,7 +11694,7 @@ export type CreateEngineData = {
     body: EngineCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/api/engines';
+    url: '/api/v1/api/engines';
 };
 
 export type CreateEngineErrors = {
@@ -11724,7 +11724,7 @@ export type DeleteEngineData = {
         engine_name: string;
     };
     query?: never;
-    url: '/api/api/engines/{engine_name}';
+    url: '/api/v1/api/engines/{engine_name}';
 };
 
 export type DeleteEngineErrors = {
@@ -11754,7 +11754,7 @@ export type GetEngineData = {
         engine_name: string;
     };
     query?: never;
-    url: '/api/api/engines/{engine_name}';
+    url: '/api/v1/api/engines/{engine_name}';
 };
 
 export type GetEngineErrors = {
@@ -11784,7 +11784,7 @@ export type UpdateEngineData = {
         engine_name: string;
     };
     query?: never;
-    url: '/api/api/engines/{engine_name}';
+    url: '/api/v1/api/engines/{engine_name}';
 };
 
 export type UpdateEngineErrors = {
@@ -11809,7 +11809,7 @@ export type ValidateEngineData = {
     body: EngineValidateRequest;
     path?: never;
     query?: never;
-    url: '/api/api/engines/validate';
+    url: '/api/v1/api/engines/validate';
 };
 
 export type ValidateEngineErrors = {
@@ -11834,7 +11834,7 @@ export type ListSchedulesGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/schedules';
+    url: '/api/v1/api/schedules';
 };
 
 export type ListSchedulesGetResponses = {
@@ -11850,7 +11850,7 @@ export type CreateSchedulePostData = {
     body: SpiderfootApiRoutersSchedulesScheduleCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/api/schedules';
+    url: '/api/v1/api/schedules';
 };
 
 export type CreateSchedulePostErrors = {
@@ -11882,7 +11882,7 @@ export type DeleteScheduleDeleteData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/api/schedules/{schedule_id}';
+    url: '/api/v1/api/schedules/{schedule_id}';
 };
 
 export type DeleteScheduleDeleteErrors = {
@@ -11914,7 +11914,7 @@ export type GetScheduleGetData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/api/schedules/{schedule_id}';
+    url: '/api/v1/api/schedules/{schedule_id}';
 };
 
 export type GetScheduleGetErrors = {
@@ -11946,7 +11946,7 @@ export type UpdateScheduleData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/api/schedules/{schedule_id}';
+    url: '/api/v1/api/schedules/{schedule_id}';
 };
 
 export type UpdateScheduleErrors = {
@@ -11978,7 +11978,7 @@ export type UpdateSchedule2Data = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/api/schedules/{schedule_id}';
+    url: '/api/v1/api/schedules/{schedule_id}';
 };
 
 export type UpdateSchedule2Errors = {
@@ -12010,7 +12010,7 @@ export type TriggerScheduleData = {
         schedule_id: string;
     };
     query?: never;
-    url: '/api/api/schedules/{schedule_id}/trigger';
+    url: '/api/v1/api/schedules/{schedule_id}/trigger';
 };
 
 export type TriggerScheduleErrors = {
@@ -12039,7 +12039,7 @@ export type GetRateLimitsGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/rate-limits';
+    url: '/api/v1/api/rate-limits';
 };
 
 export type GetRateLimitsGetResponses = {
@@ -12055,7 +12055,7 @@ export type GetRateLimitStatisticsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/rate-limits/stats';
+    url: '/api/v1/api/rate-limits/stats';
 };
 
 export type GetRateLimitStatisticsResponses = {
@@ -12078,7 +12078,7 @@ export type UpdateTierLimitData = {
         tier: string;
     };
     query?: never;
-    url: '/api/api/rate-limits/tiers/{tier}';
+    url: '/api/v1/api/rate-limits/tiers/{tier}';
 };
 
 export type UpdateTierLimitErrors = {
@@ -12112,7 +12112,7 @@ export type RemoveEndpointOverrideData = {
         path: string;
     };
     query?: never;
-    url: '/api/api/rate-limits/endpoints/{path}';
+    url: '/api/v1/api/rate-limits/endpoints/{path}';
 };
 
 export type RemoveEndpointOverrideErrors = {
@@ -12146,7 +12146,7 @@ export type SetEndpointOverrideData = {
         path: string;
     };
     query?: never;
-    url: '/api/api/rate-limits/endpoints/{path}';
+    url: '/api/v1/api/rate-limits/endpoints/{path}';
 };
 
 export type SetEndpointOverrideErrors = {
@@ -12175,7 +12175,7 @@ export type ResetStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/rate-limits/stats/reset';
+    url: '/api/v1/api/rate-limits/stats/reset';
 };
 
 export type ResetStatsResponses = {
@@ -12195,7 +12195,7 @@ export type GetRbacConfigData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/rbac';
+    url: '/api/v1/api/rbac';
 };
 
 export type GetRbacConfigResponses = {
@@ -12211,7 +12211,7 @@ export type ListRolesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/rbac/roles';
+    url: '/api/v1/api/rbac/roles';
 };
 
 export type ListRolesResponses = {
@@ -12234,7 +12234,7 @@ export type GetRoleData = {
         role_name: string;
     };
     query?: never;
-    url: '/api/api/rbac/roles/{role_name}';
+    url: '/api/v1/api/rbac/roles/{role_name}';
 };
 
 export type GetRoleErrors = {
@@ -12272,7 +12272,7 @@ export type CheckPermissionData = {
          */
         permission: string;
     };
-    url: '/api/api/rbac/check';
+    url: '/api/v1/api/rbac/check';
 };
 
 export type CheckPermissionErrors = {
@@ -12297,7 +12297,7 @@ export type GetCurrentUserData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/rbac/me';
+    url: '/api/v1/api/rbac/me';
 };
 
 export type GetCurrentUserResponses = {
@@ -12313,7 +12313,7 @@ export type ListKeysData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/keys';
+    url: '/api/v1/api/keys';
 };
 
 export type ListKeysResponses = {
@@ -12329,7 +12329,7 @@ export type CreateKeyData = {
     body: KeyCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/api/keys';
+    url: '/api/v1/api/keys';
 };
 
 export type CreateKeyErrors = {
@@ -12359,7 +12359,7 @@ export type DeleteKeyData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/api/keys/{key_id}';
+    url: '/api/v1/api/keys/{key_id}';
 };
 
 export type DeleteKeyErrors = {
@@ -12389,7 +12389,7 @@ export type GetKeyData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/api/keys/{key_id}';
+    url: '/api/v1/api/keys/{key_id}';
 };
 
 export type GetKeyErrors = {
@@ -12419,7 +12419,7 @@ export type UpdateKeyData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/api/keys/{key_id}';
+    url: '/api/v1/api/keys/{key_id}';
 };
 
 export type UpdateKeyErrors = {
@@ -12449,7 +12449,7 @@ export type RevokeKeyData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/api/keys/{key_id}/revoke';
+    url: '/api/v1/api/keys/{key_id}/revoke';
 };
 
 export type RevokeKeyErrors = {
@@ -12513,7 +12513,7 @@ export type QueryAuditData = {
          */
         limit?: number;
     };
-    url: '/api/api/audit';
+    url: '/api/v1/api/audit';
 };
 
 export type QueryAuditErrors = {
@@ -12538,7 +12538,7 @@ export type ListAuditActionsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/audit/actions';
+    url: '/api/v1/api/audit/actions';
 };
 
 export type ListAuditActionsResponses = {
@@ -12565,7 +12565,7 @@ export type AuditStatsData = {
          */
         since_hours?: number;
     };
-    url: '/api/api/audit/stats';
+    url: '/api/v1/api/audit/stats';
 };
 
 export type AuditStatsErrors = {
@@ -12590,7 +12590,7 @@ export type ListMonitoredDomainsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/api/monitor/domains';
+    url: '/api/v1/api/monitor/domains';
 };
 
 export type ListMonitoredDomainsResponses = {
@@ -12606,7 +12606,7 @@ export type AddMonitoredDomainData = {
     body: MonitorDomainRequest;
     path?: never;
     query?: never;
-    url: '/api/api/monitor/domains';
+    url: '/api/v1/api/monitor/domains';
 };
 
 export type AddMonitoredDomainErrors = {
@@ -12636,7 +12636,7 @@ export type RemoveMonitoredDomainData = {
         domain: string;
     };
     query?: never;
-    url: '/api/api/monitor/domains/{domain}';
+    url: '/api/v1/api/monitor/domains/{domain}';
 };
 
 export type RemoveMonitoredDomainErrors = {
@@ -12666,7 +12666,7 @@ export type GetMonitoredDomainData = {
         domain: string;
     };
     query?: never;
-    url: '/api/api/monitor/domains/{domain}';
+    url: '/api/v1/api/monitor/domains/{domain}';
 };
 
 export type GetMonitoredDomainErrors = {
@@ -12696,7 +12696,7 @@ export type UpdateMonitoredDomainData = {
         domain: string;
     };
     query?: never;
-    url: '/api/api/monitor/domains/{domain}';
+    url: '/api/v1/api/monitor/domains/{domain}';
 };
 
 export type UpdateMonitoredDomainErrors = {
@@ -12731,7 +12731,7 @@ export type GetDomainChangesData = {
          */
         limit?: number;
     };
-    url: '/api/api/monitor/domains/{domain}/changes';
+    url: '/api/v1/api/monitor/domains/{domain}/changes';
 };
 
 export type GetDomainChangesErrors = {
@@ -12763,7 +12763,7 @@ export type TriggerDomainCheckData = {
         domain: string;
     };
     query?: never;
-    url: '/api/api/monitor/domains/{domain}/check';
+    url: '/api/v1/api/monitor/domains/{domain}/check';
 };
 
 export type TriggerDomainCheckErrors = {
@@ -12792,7 +12792,7 @@ export type ExportStixBundleData = {
     body: StixExportRequest;
     path?: never;
     query?: never;
-    url: '/api/stix/export';
+    url: '/api/v1/stix/export';
 };
 
 export type ExportStixBundleErrors = {
@@ -12817,7 +12817,7 @@ export type ListSupportedEventTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/stix/event-types';
+    url: '/api/v1/stix/event-types';
 };
 
 export type ListSupportedEventTypesResponses = {
@@ -12831,7 +12831,7 @@ export type TaxiiDiscoveryData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/taxii2/';
+    url: '/api/v1/taxii2/';
 };
 
 export type TaxiiDiscoveryResponses = {
@@ -12845,7 +12845,7 @@ export type TaxiiData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/taxii2/root/';
+    url: '/api/v1/taxii2/root/';
 };
 
 export type TaxiiResponses = {
@@ -12859,7 +12859,7 @@ export type TaxiiListCollectionsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/taxii2/collections/';
+    url: '/api/v1/taxii2/collections/';
 };
 
 export type TaxiiListCollectionsResponses = {
@@ -12880,7 +12880,7 @@ export type TaxiiGetCollectionData = {
         collection_id: string;
     };
     query?: never;
-    url: '/api/taxii2/collections/{collection_id}/';
+    url: '/api/v1/taxii2/collections/{collection_id}/';
 };
 
 export type TaxiiGetCollectionErrors = {
@@ -12929,7 +12929,7 @@ export type TaxiiGetObjectsData = {
          */
         limit?: number;
     };
-    url: '/api/taxii2/collections/{collection_id}/objects/';
+    url: '/api/v1/taxii2/collections/{collection_id}/objects/';
 };
 
 export type TaxiiGetObjectsErrors = {
@@ -12965,7 +12965,7 @@ export type TaxiiGetObjectData = {
         object_id: string;
     };
     query?: never;
-    url: '/api/taxii2/collections/{collection_id}/objects/{object_id}/';
+    url: '/api/v1/taxii2/collections/{collection_id}/objects/{object_id}/';
 };
 
 export type TaxiiGetObjectErrors = {
@@ -12988,7 +12988,7 @@ export type ExportSarifData = {
     body: SarifExportRequest;
     path?: never;
     query?: never;
-    url: '/api/sarif/export';
+    url: '/api/v1/sarif/export';
 };
 
 export type ExportSarifErrors = {
@@ -13013,7 +13013,7 @@ export type ListSarifRulesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/sarif/rules';
+    url: '/api/v1/sarif/rules';
 };
 
 export type ListSarifRulesResponses = {
@@ -13027,7 +13027,7 @@ export type SarifSchemaInfoData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/sarif/schema';
+    url: '/api/v1/sarif/schema';
 };
 
 export type SarifSchemaInfoResponses = {
@@ -13041,7 +13041,7 @@ export type PrometheusMetricsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/metrics';
+    url: '/api/v1/metrics';
 };
 
 export type PrometheusMetricsResponses = {
@@ -13057,7 +13057,7 @@ export type ScanMetricsJsonData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scan-metrics';
+    url: '/api/v1/scan-metrics';
 };
 
 export type ScanMetricsJsonResponses = {
@@ -13071,7 +13071,7 @@ export type ResetScanMetricsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scan-metrics/reset';
+    url: '/api/v1/scan-metrics/reset';
 };
 
 export type ResetScanMetricsResponses = {
@@ -13118,7 +13118,7 @@ export type ListAssetsData = {
          */
         offset?: number;
     };
-    url: '/api/asm/assets';
+    url: '/api/v1/asm/assets';
 };
 
 export type ListAssetsErrors = {
@@ -13148,7 +13148,7 @@ export type DeleteAssetData = {
         asset_id: string;
     };
     query?: never;
-    url: '/api/asm/assets/{asset_id}';
+    url: '/api/v1/asm/assets/{asset_id}';
 };
 
 export type DeleteAssetErrors = {
@@ -13178,7 +13178,7 @@ export type GetAssetData = {
         asset_id: string;
     };
     query?: never;
-    url: '/api/asm/assets/{asset_id}';
+    url: '/api/v1/asm/assets/{asset_id}';
 };
 
 export type GetAssetErrors = {
@@ -13201,7 +13201,7 @@ export type AssetSummaryData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/asm/summary';
+    url: '/api/v1/asm/summary';
 };
 
 export type AssetSummaryResponses = {
@@ -13215,7 +13215,7 @@ export type IngestEventData = {
     body: IngestEventRequest;
     path?: never;
     query?: never;
-    url: '/api/asm/ingest';
+    url: '/api/v1/asm/ingest';
 };
 
 export type IngestEventErrors = {
@@ -13238,7 +13238,7 @@ export type IngestBatchData = {
     body: IngestBatchRequest;
     path?: never;
     query?: never;
-    url: '/api/asm/ingest/batch';
+    url: '/api/v1/asm/ingest/batch';
 };
 
 export type IngestBatchErrors = {
@@ -13268,7 +13268,7 @@ export type AddTagData = {
         asset_id: string;
     };
     query?: never;
-    url: '/api/asm/assets/{asset_id}/tags';
+    url: '/api/v1/asm/assets/{asset_id}/tags';
 };
 
 export type AddTagErrors = {
@@ -13291,7 +13291,7 @@ export type LinkAssetsData = {
     body: LinkRequest;
     path?: never;
     query?: never;
-    url: '/api/asm/link';
+    url: '/api/v1/asm/link';
 };
 
 export type LinkAssetsErrors = {
@@ -13321,7 +13321,7 @@ export type MarkRemovedData = {
         asset_id: string;
     };
     query?: never;
-    url: '/api/asm/assets/{asset_id}/remove';
+    url: '/api/v1/asm/assets/{asset_id}/remove';
 };
 
 export type MarkRemovedErrors = {
@@ -13344,7 +13344,7 @@ export type ListAssetTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/asm/types';
+    url: '/api/v1/asm/types';
 };
 
 export type ListAssetTypesResponses = {
@@ -13358,7 +13358,7 @@ export type ListRiskLevelsGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/asm/risks';
+    url: '/api/v1/asm/risks';
 };
 
 export type ListRiskLevelsGetResponses = {
@@ -13377,7 +13377,7 @@ export type ListTenantsData = {
          */
         include_disabled?: boolean;
     };
-    url: '/api/tenants';
+    url: '/api/v1/tenants';
 };
 
 export type ListTenantsErrors = {
@@ -13400,7 +13400,7 @@ export type CreateTenantData = {
     body: TenantCreateRequest;
     path?: never;
     query?: never;
-    url: '/api/tenants';
+    url: '/api/v1/tenants';
 };
 
 export type CreateTenantErrors = {
@@ -13430,7 +13430,7 @@ export type DeleteTenantData = {
         tenant_id: string;
     };
     query?: never;
-    url: '/api/tenants/{tenant_id}';
+    url: '/api/v1/tenants/{tenant_id}';
 };
 
 export type DeleteTenantErrors = {
@@ -13460,7 +13460,7 @@ export type GetTenantData = {
         tenant_id: string;
     };
     query?: never;
-    url: '/api/tenants/{tenant_id}';
+    url: '/api/v1/tenants/{tenant_id}';
 };
 
 export type GetTenantErrors = {
@@ -13490,7 +13490,7 @@ export type UpdateTenantData = {
         tenant_id: string;
     };
     query?: never;
-    url: '/api/tenants/{tenant_id}';
+    url: '/api/v1/tenants/{tenant_id}';
 };
 
 export type UpdateTenantErrors = {
@@ -13520,7 +13520,7 @@ export type TenantUsageData = {
         tenant_id: string;
     };
     query?: never;
-    url: '/api/tenants/{tenant_id}/usage';
+    url: '/api/v1/tenants/{tenant_id}/usage';
 };
 
 export type TenantUsageErrors = {
@@ -13543,7 +13543,7 @@ export type PlanInfoData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/tenants/plans/info';
+    url: '/api/v1/tenants/plans/info';
 };
 
 export type PlanInfoResponses = {
@@ -13562,7 +13562,7 @@ export type ListRolesGetData = {
          */
         include_system?: boolean;
     };
-    url: '/api/rbac/v2/roles';
+    url: '/api/v1/rbac/v2/roles';
 };
 
 export type ListRolesGetErrors = {
@@ -13585,7 +13585,7 @@ export type CreateRoleData = {
     body: CreateRoleRequest;
     path?: never;
     query?: never;
-    url: '/api/rbac/v2/roles';
+    url: '/api/v1/rbac/v2/roles';
 };
 
 export type CreateRoleErrors = {
@@ -13615,7 +13615,7 @@ export type DeleteRoleData = {
         role_id: string;
     };
     query?: never;
-    url: '/api/rbac/v2/roles/{role_id}';
+    url: '/api/v1/rbac/v2/roles/{role_id}';
 };
 
 export type DeleteRoleErrors = {
@@ -13645,7 +13645,7 @@ export type GetRoleGetData = {
         role_id: string;
     };
     query?: never;
-    url: '/api/rbac/v2/roles/{role_id}';
+    url: '/api/v1/rbac/v2/roles/{role_id}';
 };
 
 export type GetRoleGetErrors = {
@@ -13675,7 +13675,7 @@ export type UpdateRoleData = {
         role_id: string;
     };
     query?: never;
-    url: '/api/rbac/v2/roles/{role_id}';
+    url: '/api/v1/rbac/v2/roles/{role_id}';
 };
 
 export type UpdateRoleErrors = {
@@ -13698,7 +13698,7 @@ export type AssignRoleData = {
     body: AssignRoleRequest;
     path?: never;
     query?: never;
-    url: '/api/rbac/v2/bindings';
+    url: '/api/v1/rbac/v2/bindings';
 };
 
 export type AssignRoleErrors = {
@@ -13728,7 +13728,7 @@ export type RevokeBindingData = {
         binding_id: string;
     };
     query?: never;
-    url: '/api/rbac/v2/bindings/{binding_id}';
+    url: '/api/v1/rbac/v2/bindings/{binding_id}';
 };
 
 export type RevokeBindingErrors = {
@@ -13763,7 +13763,7 @@ export type UserRolesData = {
          */
         tenant_id?: string;
     };
-    url: '/api/rbac/v2/users/{user_id}/roles';
+    url: '/api/v1/rbac/v2/users/{user_id}/roles';
 };
 
 export type UserRolesErrors = {
@@ -13798,7 +13798,7 @@ export type UserPermissionsData = {
          */
         tenant_id?: string;
     };
-    url: '/api/rbac/v2/users/{user_id}/permissions';
+    url: '/api/v1/rbac/v2/users/{user_id}/permissions';
 };
 
 export type UserPermissionsErrors = {
@@ -13821,7 +13821,7 @@ export type CheckPermissionPostData = {
     body: PermissionCheckRequest;
     path?: never;
     query?: never;
-    url: '/api/rbac/v2/check';
+    url: '/api/v1/rbac/v2/check';
 };
 
 export type CheckPermissionPostErrors = {
@@ -13844,7 +13844,7 @@ export type ListAllPermissionsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/rbac/v2/permissions';
+    url: '/api/v1/rbac/v2/permissions';
 };
 
 export type ListAllPermissionsResponses = {
@@ -13858,7 +13858,7 @@ export type RecommendScanConfigData = {
     body: RecommendRequest;
     path?: never;
     query?: never;
-    url: '/api/ai-config/recommend';
+    url: '/api/v1/ai-config/recommend';
 };
 
 export type RecommendScanConfigErrors = {
@@ -13886,7 +13886,7 @@ export type GetRecommendationData = {
         recommendation_id: string;
     };
     query?: never;
-    url: '/api/ai-config/recommend/{recommendation_id}';
+    url: '/api/v1/ai-config/recommend/{recommendation_id}';
 };
 
 export type GetRecommendationErrors = {
@@ -13909,7 +13909,7 @@ export type CompareObjectivesData = {
     body: SpiderfootApiRoutersAiScanConfigCompareRequest;
     path?: never;
     query?: never;
-    url: '/api/ai-config/compare';
+    url: '/api/v1/ai-config/compare';
 };
 
 export type CompareObjectivesErrors = {
@@ -13932,7 +13932,7 @@ export type SubmitFeedbackData = {
     body: FeedbackRequest;
     path?: never;
     query?: never;
-    url: '/api/ai-config/feedback';
+    url: '/api/v1/ai-config/feedback';
 };
 
 export type SubmitFeedbackErrors = {
@@ -13955,7 +13955,7 @@ export type ListPresetsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/ai-config/presets';
+    url: '/api/v1/ai-config/presets';
 };
 
 export type ListPresetsResponses = {
@@ -13969,7 +13969,7 @@ export type ListTargetTypesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/ai-config/target-types';
+    url: '/api/v1/ai-config/target-types';
 };
 
 export type ListTargetTypesResponses = {
@@ -13983,7 +13983,7 @@ export type ListStealthLevelsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/ai-config/stealth-levels';
+    url: '/api/v1/ai-config/stealth-levels';
 };
 
 export type ListStealthLevelsResponses = {
@@ -14016,7 +14016,7 @@ export type ListModuleCatalogData = {
          */
         target_type?: string | null;
     };
-    url: '/api/ai-config/modules';
+    url: '/api/v1/ai-config/modules';
 };
 
 export type ListModuleCatalogErrors = {
@@ -14072,7 +14072,7 @@ export type SearchPluginsData = {
          */
         page_size?: number;
     };
-    url: '/api/marketplace/plugins';
+    url: '/api/v1/marketplace/plugins';
 };
 
 export type SearchPluginsErrors = {
@@ -14100,7 +14100,7 @@ export type GetPluginData = {
         plugin_id: string;
     };
     query?: never;
-    url: '/api/marketplace/plugins/{plugin_id}';
+    url: '/api/v1/marketplace/plugins/{plugin_id}';
 };
 
 export type GetPluginErrors = {
@@ -14128,7 +14128,7 @@ export type UpdatePluginData = {
         plugin_id: string;
     };
     query?: never;
-    url: '/api/marketplace/plugins/{plugin_id}';
+    url: '/api/v1/marketplace/plugins/{plugin_id}';
 };
 
 export type UpdatePluginErrors = {
@@ -14156,7 +14156,7 @@ export type GetFeaturedData = {
          */
         limit?: number;
     };
-    url: '/api/marketplace/featured';
+    url: '/api/v1/marketplace/featured';
 };
 
 export type GetFeaturedErrors = {
@@ -14179,7 +14179,7 @@ export type GetCategoriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/marketplace/categories';
+    url: '/api/v1/marketplace/categories';
 };
 
 export type GetCategoriesResponses = {
@@ -14193,7 +14193,7 @@ export type GetStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/marketplace/stats';
+    url: '/api/v1/marketplace/stats';
 };
 
 export type GetStatsResponses = {
@@ -14215,7 +14215,7 @@ export type InstallPluginData = {
         plugin_id: string;
     };
     query?: never;
-    url: '/api/marketplace/plugins/{plugin_id}/install';
+    url: '/api/v1/marketplace/plugins/{plugin_id}/install';
 };
 
 export type InstallPluginErrors = {
@@ -14243,7 +14243,7 @@ export type UninstallPluginData = {
         plugin_id: string;
     };
     query?: never;
-    url: '/api/marketplace/plugins/{plugin_id}/uninstall';
+    url: '/api/v1/marketplace/plugins/{plugin_id}/uninstall';
 };
 
 export type UninstallPluginErrors = {
@@ -14266,7 +14266,7 @@ export type GetInstalledData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/marketplace/installed';
+    url: '/api/v1/marketplace/installed';
 };
 
 export type GetInstalledResponses = {
@@ -14280,7 +14280,7 @@ export type CheckUpdatesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/marketplace/updates';
+    url: '/api/v1/marketplace/updates';
 };
 
 export type CheckUpdatesResponses = {
@@ -14304,7 +14304,7 @@ export type GetReviewsData = {
          */
         limit?: number;
     };
-    url: '/api/marketplace/plugins/{plugin_id}/reviews';
+    url: '/api/v1/marketplace/plugins/{plugin_id}/reviews';
 };
 
 export type GetReviewsErrors = {
@@ -14332,7 +14332,7 @@ export type AddReviewData = {
         plugin_id: string;
     };
     query?: never;
-    url: '/api/marketplace/plugins/{plugin_id}/reviews';
+    url: '/api/v1/marketplace/plugins/{plugin_id}/reviews';
 };
 
 export type AddReviewErrors = {
@@ -14355,7 +14355,7 @@ export type RegisterPluginData = {
     body: RegisterPluginRequest;
     path?: never;
     query?: never;
-    url: '/api/marketplace/register';
+    url: '/api/v1/marketplace/register';
 };
 
 export type RegisterPluginErrors = {
@@ -14395,7 +14395,7 @@ export type ListDeliveriesData = {
          */
         limit?: number;
     };
-    url: '/api/webhook-delivery/deliveries';
+    url: '/api/v1/webhook-delivery/deliveries';
 };
 
 export type ListDeliveriesErrors = {
@@ -14418,7 +14418,7 @@ export type CreateDeliveryData = {
     body: CreateDeliveryRequest;
     path?: never;
     query?: never;
-    url: '/api/webhook-delivery/deliveries';
+    url: '/api/v1/webhook-delivery/deliveries';
 };
 
 export type CreateDeliveryErrors = {
@@ -14448,7 +14448,7 @@ export type GetDeliveryData = {
         delivery_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/deliveries/{delivery_id}';
+    url: '/api/v1/webhook-delivery/deliveries/{delivery_id}';
 };
 
 export type GetDeliveryErrors = {
@@ -14478,7 +14478,7 @@ export type RecordAttemptData = {
         delivery_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/deliveries/{delivery_id}/attempt';
+    url: '/api/v1/webhook-delivery/deliveries/{delivery_id}/attempt';
 };
 
 export type RecordAttemptErrors = {
@@ -14508,7 +14508,7 @@ export type CancelDeliveryData = {
         delivery_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/deliveries/{delivery_id}/cancel';
+    url: '/api/v1/webhook-delivery/deliveries/{delivery_id}/cancel';
 };
 
 export type CancelDeliveryErrors = {
@@ -14531,7 +14531,7 @@ export type GetPendingRetriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/webhook-delivery/retries';
+    url: '/api/v1/webhook-delivery/retries';
 };
 
 export type GetPendingRetriesResponses = {
@@ -14550,7 +14550,7 @@ export type GetDeadLetterQueueData = {
          */
         limit?: number;
     };
-    url: '/api/webhook-delivery/dead-letter';
+    url: '/api/v1/webhook-delivery/dead-letter';
 };
 
 export type GetDeadLetterQueueErrors = {
@@ -14580,7 +14580,7 @@ export type ReplayDeadLetterData = {
         delivery_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/dead-letter/{delivery_id}/replay';
+    url: '/api/v1/webhook-delivery/dead-letter/{delivery_id}/replay';
 };
 
 export type ReplayDeadLetterErrors = {
@@ -14610,7 +14610,7 @@ export type GetCircuitStateData = {
         endpoint_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/circuits/{endpoint_id}';
+    url: '/api/v1/webhook-delivery/circuits/{endpoint_id}';
 };
 
 export type GetCircuitStateErrors = {
@@ -14640,7 +14640,7 @@ export type ResetCircuitData = {
         endpoint_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/circuits/{endpoint_id}/reset';
+    url: '/api/v1/webhook-delivery/circuits/{endpoint_id}/reset';
 };
 
 export type ResetCircuitErrors = {
@@ -14663,7 +14663,7 @@ export type GetStatsGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/webhook-delivery/stats';
+    url: '/api/v1/webhook-delivery/stats';
 };
 
 export type GetStatsGetResponses = {
@@ -14684,7 +14684,7 @@ export type GetEndpointStatsData = {
         endpoint_id: string;
     };
     query?: never;
-    url: '/api/webhook-delivery/stats/{endpoint_id}';
+    url: '/api/v1/webhook-delivery/stats/{endpoint_id}';
 };
 
 export type GetEndpointStatsErrors = {
@@ -14707,7 +14707,7 @@ export type GetEventTypesGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/webhook-delivery/event-types';
+    url: '/api/v1/webhook-delivery/event-types';
 };
 
 export type GetEventTypesGetResponses = {
@@ -14721,7 +14721,7 @@ export type ListRulesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/retention/rules';
+    url: '/api/v1/retention/rules';
 };
 
 export type ListRulesResponses = {
@@ -14735,7 +14735,7 @@ export type CreateRuleData = {
     body: SpiderfootApiRoutersDataRetentionRuleCreate;
     path?: never;
     query?: never;
-    url: '/api/retention/rules';
+    url: '/api/v1/retention/rules';
 };
 
 export type CreateRuleErrors = {
@@ -14763,7 +14763,7 @@ export type DeleteRuleData = {
         name: string;
     };
     query?: never;
-    url: '/api/retention/rules/{name}';
+    url: '/api/v1/retention/rules/{name}';
 };
 
 export type DeleteRuleErrors = {
@@ -14791,7 +14791,7 @@ export type GetRuleData = {
         name: string;
     };
     query?: never;
-    url: '/api/retention/rules/{name}';
+    url: '/api/v1/retention/rules/{name}';
 };
 
 export type GetRuleErrors = {
@@ -14819,7 +14819,7 @@ export type UpdateRuleData = {
         name: string;
     };
     query?: never;
-    url: '/api/retention/rules/{name}';
+    url: '/api/v1/retention/rules/{name}';
 };
 
 export type UpdateRuleErrors = {
@@ -14849,7 +14849,7 @@ export type PreviewEnforcementData = {
          */
         rule_name?: string | null;
     };
-    url: '/api/retention/preview';
+    url: '/api/v1/retention/preview';
 };
 
 export type PreviewEnforcementErrors = {
@@ -14879,7 +14879,7 @@ export type EnforcePoliciesData = {
          */
         rule_name?: string | null;
     };
-    url: '/api/retention/enforce';
+    url: '/api/v1/retention/enforce';
 };
 
 export type EnforcePoliciesErrors = {
@@ -14907,7 +14907,7 @@ export type EnforcementHistoryData = {
          */
         limit?: number;
     };
-    url: '/api/retention/history';
+    url: '/api/v1/retention/history';
 };
 
 export type EnforcementHistoryErrors = {
@@ -14930,7 +14930,7 @@ export type RetentionStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/retention/stats';
+    url: '/api/v1/retention/stats';
 };
 
 export type RetentionStatsResponses = {
@@ -14944,7 +14944,7 @@ export type SetDirectoryData = {
     body: DirectoryMapping;
     path?: never;
     query?: never;
-    url: '/api/retention/directories';
+    url: '/api/v1/retention/directories';
 };
 
 export type SetDirectoryErrors = {
@@ -14967,7 +14967,7 @@ export type ListActionsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/retention/actions';
+    url: '/api/v1/retention/actions';
 };
 
 export type ListActionsResponses = {
@@ -14981,7 +14981,7 @@ export type ListResourcesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/retention/resources';
+    url: '/api/v1/retention/resources';
 };
 
 export type ListResourcesResponses = {
@@ -14995,7 +14995,7 @@ export type CompareScansPostData = {
     body: SpiderfootApiRoutersScanComparisonCompareRequest;
     path?: never;
     query?: never;
-    url: '/api/scan-comparison/compare';
+    url: '/api/v1/scan-comparison/compare';
 };
 
 export type CompareScansPostErrors = {
@@ -15018,7 +15018,7 @@ export type QuickCompareData = {
     body: QuickCompareRequest;
     path?: never;
     query?: never;
-    url: '/api/scan-comparison/quick';
+    url: '/api/v1/scan-comparison/quick';
 };
 
 export type QuickCompareErrors = {
@@ -15046,7 +15046,7 @@ export type ComparisonHistoryData = {
          */
         limit?: number;
     };
-    url: '/api/scan-comparison/history';
+    url: '/api/v1/scan-comparison/history';
 };
 
 export type ComparisonHistoryErrors = {
@@ -15076,7 +15076,7 @@ export type GetComparisonData = {
         comparison_id: string;
     };
     query?: never;
-    url: '/api/scan-comparison/{comparison_id}';
+    url: '/api/v1/scan-comparison/{comparison_id}';
 };
 
 export type GetComparisonErrors = {
@@ -15099,7 +15099,7 @@ export type ListEventCategoriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scan-comparison/categories';
+    url: '/api/v1/scan-comparison/categories';
 };
 
 export type ListEventCategoriesResponses = {
@@ -15113,7 +15113,7 @@ export type ListSeverityLevelsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/scan-comparison/severity-levels';
+    url: '/api/v1/scan-comparison/severity-levels';
 };
 
 export type ListSeverityLevelsResponses = {
@@ -15134,7 +15134,7 @@ export type ListWorkersData = {
          */
         status?: string | null;
     };
-    url: '/api/distributed/workers';
+    url: '/api/v1/distributed/workers';
 };
 
 export type ListWorkersErrors = {
@@ -15157,7 +15157,7 @@ export type RegisterWorkerData = {
     body: WorkerRegister;
     path?: never;
     query?: never;
-    url: '/api/distributed/workers';
+    url: '/api/v1/distributed/workers';
 };
 
 export type RegisterWorkerErrors = {
@@ -15187,7 +15187,7 @@ export type DeregisterWorkerData = {
         worker_id: string;
     };
     query?: never;
-    url: '/api/distributed/workers/{worker_id}';
+    url: '/api/v1/distributed/workers/{worker_id}';
 };
 
 export type DeregisterWorkerErrors = {
@@ -15217,7 +15217,7 @@ export type GetWorkerData = {
         worker_id: string;
     };
     query?: never;
-    url: '/api/distributed/workers/{worker_id}';
+    url: '/api/v1/distributed/workers/{worker_id}';
 };
 
 export type GetWorkerErrors = {
@@ -15247,7 +15247,7 @@ export type WorkerHeartbeatData = {
         worker_id: string;
     };
     query?: never;
-    url: '/api/distributed/workers/{worker_id}/heartbeat';
+    url: '/api/v1/distributed/workers/{worker_id}/heartbeat';
 };
 
 export type WorkerHeartbeatErrors = {
@@ -15277,7 +15277,7 @@ export type DrainWorkerData = {
         worker_id: string;
     };
     query?: never;
-    url: '/api/distributed/workers/{worker_id}/drain';
+    url: '/api/v1/distributed/workers/{worker_id}/drain';
 };
 
 export type DrainWorkerErrors = {
@@ -15305,7 +15305,7 @@ export type ListDistributedScansData = {
          */
         status?: string | null;
     };
-    url: '/api/distributed/scans';
+    url: '/api/v1/distributed/scans';
 };
 
 export type ListDistributedScansErrors = {
@@ -15328,7 +15328,7 @@ export type DistributeScanData = {
     body: DistributeRequest;
     path?: never;
     query?: never;
-    url: '/api/distributed/scans';
+    url: '/api/v1/distributed/scans';
 };
 
 export type DistributeScanErrors = {
@@ -15358,7 +15358,7 @@ export type GetDistributedScanData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/distributed/scans/{scan_id}';
+    url: '/api/v1/distributed/scans/{scan_id}';
 };
 
 export type GetDistributedScanErrors = {
@@ -15388,7 +15388,7 @@ export type ScanProgressData = {
         scan_id: string;
     };
     query?: never;
-    url: '/api/distributed/scans/{scan_id}/progress';
+    url: '/api/v1/distributed/scans/{scan_id}/progress';
 };
 
 export type ScanProgressErrors = {
@@ -15418,7 +15418,7 @@ export type UpdateChunkData = {
         chunk_id: string;
     };
     query?: never;
-    url: '/api/distributed/chunks/{chunk_id}';
+    url: '/api/v1/distributed/chunks/{chunk_id}';
 };
 
 export type UpdateChunkErrors = {
@@ -15441,7 +15441,7 @@ export type PoolStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/distributed/pool/stats';
+    url: '/api/v1/distributed/pool/stats';
 };
 
 export type PoolStatsResponses = {
@@ -15455,7 +15455,7 @@ export type ListStrategiesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/distributed/strategies';
+    url: '/api/v1/distributed/strategies';
 };
 
 export type ListStrategiesResponses = {
@@ -15482,7 +15482,7 @@ export type ListProvidersData = {
          */
         active_only?: boolean;
     };
-    url: '/api/sso/providers';
+    url: '/api/v1/sso/providers';
 };
 
 export type ListProvidersErrors = {
@@ -15505,7 +15505,7 @@ export type CreateProviderData = {
     body: ProviderCreate;
     path?: never;
     query?: never;
-    url: '/api/sso/providers';
+    url: '/api/v1/sso/providers';
 };
 
 export type CreateProviderErrors = {
@@ -15533,7 +15533,7 @@ export type DeleteProviderData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/providers/{provider_id}';
+    url: '/api/v1/sso/providers/{provider_id}';
 };
 
 export type DeleteProviderErrors = {
@@ -15561,7 +15561,7 @@ export type GetProviderData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/providers/{provider_id}';
+    url: '/api/v1/sso/providers/{provider_id}';
 };
 
 export type GetProviderErrors = {
@@ -15589,7 +15589,7 @@ export type UpdateProviderData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/providers/{provider_id}';
+    url: '/api/v1/sso/providers/{provider_id}';
 };
 
 export type UpdateProviderErrors = {
@@ -15617,7 +15617,7 @@ export type SamlLoginData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/saml/login/{provider_id}';
+    url: '/api/v1/sso/saml/login/{provider_id}';
 };
 
 export type SamlLoginErrors = {
@@ -15645,7 +15645,7 @@ export type SamlAcsData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/saml/acs/{provider_id}';
+    url: '/api/v1/sso/saml/acs/{provider_id}';
 };
 
 export type SamlAcsErrors = {
@@ -15673,7 +15673,7 @@ export type SamlMetadataData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/saml/metadata/{provider_id}';
+    url: '/api/v1/sso/saml/metadata/{provider_id}';
 };
 
 export type SamlMetadataErrors = {
@@ -15701,7 +15701,7 @@ export type OidcLoginData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/oidc/login/{provider_id}';
+    url: '/api/v1/sso/oidc/login/{provider_id}';
 };
 
 export type OidcLoginErrors = {
@@ -15729,7 +15729,7 @@ export type OidcCallbackData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/sso/oidc/callback/{provider_id}';
+    url: '/api/v1/sso/oidc/callback/{provider_id}';
 };
 
 export type OidcCallbackErrors = {
@@ -15757,7 +15757,7 @@ export type ListSessionsData = {
          */
         active_only?: boolean;
     };
-    url: '/api/sso/sessions';
+    url: '/api/v1/sso/sessions';
 };
 
 export type ListSessionsErrors = {
@@ -15785,7 +15785,7 @@ export type RevokeSessionData = {
         session_id: string;
     };
     query?: never;
-    url: '/api/sso/sessions/{session_id}';
+    url: '/api/v1/sso/sessions/{session_id}';
 };
 
 export type RevokeSessionErrors = {
@@ -15813,7 +15813,7 @@ export type GetSessionData = {
         session_id: string;
     };
     query?: never;
-    url: '/api/sso/sessions/{session_id}';
+    url: '/api/v1/sso/sessions/{session_id}';
 };
 
 export type GetSessionErrors = {
@@ -15836,7 +15836,7 @@ export type SsoStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/sso/stats';
+    url: '/api/v1/sso/stats';
 };
 
 export type SsoStatsResponses = {
@@ -15850,7 +15850,7 @@ export type ListProtocolsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/sso/protocols';
+    url: '/api/v1/sso/protocols';
 };
 
 export type ListProtocolsResponses = {
@@ -15864,7 +15864,7 @@ export type LoginData = {
     body: LoginRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/login';
+    url: '/api/v1/auth/login';
 };
 
 export type LoginErrors = {
@@ -15887,7 +15887,7 @@ export type LdapLoginData = {
     body: LdapLoginRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/ldap/login';
+    url: '/api/v1/auth/ldap/login';
 };
 
 export type LdapLoginErrors = {
@@ -15910,7 +15910,7 @@ export type RefreshTokenData = {
     body: RefreshRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/refresh';
+    url: '/api/v1/auth/refresh';
 };
 
 export type RefreshTokenErrors = {
@@ -15933,7 +15933,7 @@ export type LogoutData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/logout';
+    url: '/api/v1/auth/logout';
 };
 
 export type LogoutResponses = {
@@ -15947,7 +15947,7 @@ export type GetCurrentUserGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/me';
+    url: '/api/v1/auth/me';
 };
 
 export type GetCurrentUserGetResponses = {
@@ -15961,7 +15961,7 @@ export type AuthStatusData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/status';
+    url: '/api/v1/auth/status';
 };
 
 export type AuthStatusResponses = {
@@ -15984,7 +15984,7 @@ export type ListUsersData = {
          */
         offset?: number;
     };
-    url: '/api/auth/users';
+    url: '/api/v1/auth/users';
 };
 
 export type ListUsersErrors = {
@@ -16007,7 +16007,7 @@ export type CreateUserData = {
     body: CreateUserRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/users';
+    url: '/api/v1/auth/users';
 };
 
 export type CreateUserErrors = {
@@ -16035,7 +16035,7 @@ export type DeleteUserData = {
         user_id: string;
     };
     query?: never;
-    url: '/api/auth/users/{user_id}';
+    url: '/api/v1/auth/users/{user_id}';
 };
 
 export type DeleteUserErrors = {
@@ -16065,7 +16065,7 @@ export type GetUserData = {
         user_id: string;
     };
     query?: never;
-    url: '/api/auth/users/{user_id}';
+    url: '/api/v1/auth/users/{user_id}';
 };
 
 export type GetUserErrors = {
@@ -16093,7 +16093,7 @@ export type UpdateUserData = {
         user_id: string;
     };
     query?: never;
-    url: '/api/auth/users/{user_id}';
+    url: '/api/v1/auth/users/{user_id}';
 };
 
 export type UpdateUserErrors = {
@@ -16121,7 +16121,7 @@ export type AdminChangePasswordData = {
         user_id: string;
     };
     query?: never;
-    url: '/api/auth/users/{user_id}/password';
+    url: '/api/v1/auth/users/{user_id}/password';
 };
 
 export type AdminChangePasswordErrors = {
@@ -16144,7 +16144,7 @@ export type ChangeOwnPasswordData = {
     body: ChangePasswordRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/password';
+    url: '/api/v1/auth/password';
 };
 
 export type ChangeOwnPasswordErrors = {
@@ -16167,7 +16167,7 @@ export type ListSessionsGetData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/sessions';
+    url: '/api/v1/auth/sessions';
 };
 
 export type ListSessionsGetResponses = {
@@ -16186,7 +16186,7 @@ export type RevokeSessionDeleteData = {
         session_id: string;
     };
     query?: never;
-    url: '/api/auth/sessions/{session_id}';
+    url: '/api/v1/auth/sessions/{session_id}';
 };
 
 export type RevokeSessionDeleteErrors = {
@@ -16216,7 +16216,7 @@ export type ListGet2Data = {
          */
         user_id?: string;
     };
-    url: '/api/auth/api-keys';
+    url: '/api/v1/auth/api-keys';
 };
 
 export type ListGet2Errors = {
@@ -16239,7 +16239,7 @@ export type CreateData = {
     body: CreateApiKeyRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/api-keys';
+    url: '/api/v1/auth/api-keys';
 };
 
 export type CreateErrors = {
@@ -16262,7 +16262,7 @@ export type ListMyData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/api-keys/mine';
+    url: '/api/v1/auth/api-keys/mine';
 };
 
 export type ListMyResponses = {
@@ -16281,7 +16281,7 @@ export type CreatePostData = {
         target_user_id: string;
     };
     query?: never;
-    url: '/api/auth/api-keys/for-user/{target_user_id}';
+    url: '/api/v1/auth/api-keys/for-user/{target_user_id}';
 };
 
 export type CreatePostErrors = {
@@ -16309,7 +16309,7 @@ export type DeleteDeleteData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/auth/api-keys/{key_id}';
+    url: '/api/v1/auth/api-keys/{key_id}';
 };
 
 export type DeleteDeleteErrors = {
@@ -16339,7 +16339,7 @@ export type GetGetData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/auth/api-keys/{key_id}';
+    url: '/api/v1/auth/api-keys/{key_id}';
 };
 
 export type GetGetErrors = {
@@ -16367,7 +16367,7 @@ export type UpdateData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/auth/api-keys/{key_id}';
+    url: '/api/v1/auth/api-keys/{key_id}';
 };
 
 export type UpdateErrors = {
@@ -16395,7 +16395,7 @@ export type RevokeData = {
         key_id: string;
     };
     query?: never;
-    url: '/api/auth/api-keys/{key_id}/revoke';
+    url: '/api/v1/auth/api-keys/{key_id}/revoke';
 };
 
 export type RevokeErrors = {
@@ -16418,7 +16418,7 @@ export type ListSsoProvidersData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/sso/providers';
+    url: '/api/v1/auth/sso/providers';
 };
 
 export type ListSsoProvidersResponses = {
@@ -16432,7 +16432,7 @@ export type CreateSsoProviderData = {
     body: SsoProviderRequest;
     path?: never;
     query?: never;
-    url: '/api/auth/sso/providers';
+    url: '/api/v1/auth/sso/providers';
 };
 
 export type CreateSsoProviderErrors = {
@@ -16455,7 +16455,7 @@ export type ListAllSsoProvidersData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/auth/sso/providers/all';
+    url: '/api/v1/auth/sso/providers/all';
 };
 
 export type ListAllSsoProvidersResponses = {
@@ -16474,7 +16474,7 @@ export type DeleteSsoProviderData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/auth/sso/providers/{provider_id}';
+    url: '/api/v1/auth/sso/providers/{provider_id}';
 };
 
 export type DeleteSsoProviderErrors = {
@@ -16504,7 +16504,7 @@ export type GetSsoProviderData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/auth/sso/providers/{provider_id}';
+    url: '/api/v1/auth/sso/providers/{provider_id}';
 };
 
 export type GetSsoProviderErrors = {
@@ -16537,7 +16537,7 @@ export type UpdateSsoProviderData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/auth/sso/providers/{provider_id}';
+    url: '/api/v1/auth/sso/providers/{provider_id}';
 };
 
 export type UpdateSsoProviderErrors = {
@@ -16565,7 +16565,7 @@ export type Oauth2LoginData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/auth/sso/oauth2/login/{provider_id}';
+    url: '/api/v1/auth/sso/oauth2/login/{provider_id}';
 };
 
 export type Oauth2LoginErrors = {
@@ -16610,7 +16610,7 @@ export type Oauth2CallbackData = {
          */
         error_description?: string;
     };
-    url: '/api/auth/sso/callback/{provider_id}';
+    url: '/api/v1/auth/sso/callback/{provider_id}';
 };
 
 export type Oauth2CallbackErrors = {
@@ -16638,7 +16638,7 @@ export type SamlAcsPostData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/auth/sso/saml/acs/{provider_id}';
+    url: '/api/v1/auth/sso/saml/acs/{provider_id}';
 };
 
 export type SamlAcsPostErrors = {
@@ -16666,7 +16666,7 @@ export type SamlLoginGetData = {
         provider_id: string;
     };
     query?: never;
-    url: '/api/auth/sso/saml/login/{provider_id}';
+    url: '/api/v1/auth/sso/saml/login/{provider_id}';
 };
 
 export type SamlLoginGetErrors = {
@@ -16702,7 +16702,7 @@ export type ListTemplatesData = {
          */
         builtin_only?: boolean;
     };
-    url: '/api/report-templates';
+    url: '/api/v1/report-templates';
 };
 
 export type ListTemplatesErrors = {
@@ -16725,7 +16725,7 @@ export type CreateTemplateData = {
     body: TemplateCreate;
     path?: never;
     query?: never;
-    url: '/api/report-templates';
+    url: '/api/v1/report-templates';
 };
 
 export type CreateTemplateErrors = {
@@ -16753,7 +16753,7 @@ export type DeleteTemplateData = {
         template_id: string;
     };
     query?: never;
-    url: '/api/report-templates/{template_id}';
+    url: '/api/v1/report-templates/{template_id}';
 };
 
 export type DeleteTemplateErrors = {
@@ -16781,7 +16781,7 @@ export type GetTemplateData = {
         template_id: string;
     };
     query?: never;
-    url: '/api/report-templates/{template_id}';
+    url: '/api/v1/report-templates/{template_id}';
 };
 
 export type GetTemplateErrors = {
@@ -16809,7 +16809,7 @@ export type UpdateTemplateData = {
         template_id: string;
     };
     query?: never;
-    url: '/api/report-templates/{template_id}';
+    url: '/api/v1/report-templates/{template_id}';
 };
 
 export type UpdateTemplateErrors = {
@@ -16837,7 +16837,7 @@ export type CloneTemplateData = {
         template_id: string;
     };
     query?: never;
-    url: '/api/report-templates/{template_id}/clone';
+    url: '/api/v1/report-templates/{template_id}/clone';
 };
 
 export type CloneTemplateErrors = {
@@ -16860,7 +16860,7 @@ export type RenderReportData = {
     body: RenderRequest;
     path?: never;
     query?: never;
-    url: '/api/report-templates/render';
+    url: '/api/v1/report-templates/render';
 };
 
 export type RenderReportErrors = {
@@ -16888,7 +16888,7 @@ export type RenderHistoryData = {
          */
         limit?: number;
     };
-    url: '/api/report-templates/history';
+    url: '/api/v1/report-templates/history';
 };
 
 export type RenderHistoryErrors = {
@@ -16916,7 +16916,7 @@ export type ExportTemplateData = {
         template_id: string;
     };
     query?: never;
-    url: '/api/report-templates/{template_id}/export';
+    url: '/api/v1/report-templates/{template_id}/export';
 };
 
 export type ExportTemplateErrors = {
@@ -16944,7 +16944,7 @@ export type ImportTemplateData = {
     };
     path?: never;
     query?: never;
-    url: '/api/report-templates/import';
+    url: '/api/v1/report-templates/import';
 };
 
 export type ImportTemplateErrors = {
@@ -16967,7 +16967,7 @@ export type ListVariablesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/report-templates/variables';
+    url: '/api/v1/report-templates/variables';
 };
 
 export type ListVariablesResponses = {
@@ -16981,7 +16981,7 @@ export type ListCategoriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/report-templates/categories';
+    url: '/api/v1/report-templates/categories';
 };
 
 export type ListCategoriesResponses = {
@@ -16995,7 +16995,7 @@ export type ListFormatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/report-templates/formats';
+    url: '/api/v1/report-templates/formats';
 };
 
 export type ListFormatsResponses = {
@@ -17018,7 +17018,7 @@ export type ListTagsData = {
          */
         tenant_id?: string | null;
     };
-    url: '/api/tags';
+    url: '/api/v1/tags';
 };
 
 export type ListTagsErrors = {
@@ -17041,7 +17041,7 @@ export type CreateTagData = {
     body: TagCreate;
     path?: never;
     query?: never;
-    url: '/api/tags';
+    url: '/api/v1/tags';
 };
 
 export type CreateTagErrors = {
@@ -17064,7 +17064,7 @@ export type TagTreeData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/tags/tree';
+    url: '/api/v1/tags/tree';
 };
 
 export type TagTreeResponses = {
@@ -17085,7 +17085,7 @@ export type DeleteTagData = {
         tag_id: string;
     };
     query?: never;
-    url: '/api/tags/{tag_id}';
+    url: '/api/v1/tags/{tag_id}';
 };
 
 export type DeleteTagErrors = {
@@ -17115,7 +17115,7 @@ export type GetTagData = {
         tag_id: string;
     };
     query?: never;
-    url: '/api/tags/{tag_id}';
+    url: '/api/v1/tags/{tag_id}';
 };
 
 export type GetTagErrors = {
@@ -17145,7 +17145,7 @@ export type UpdateTagData = {
         tag_id: string;
     };
     query?: never;
-    url: '/api/tags/{tag_id}';
+    url: '/api/v1/tags/{tag_id}';
 };
 
 export type UpdateTagErrors = {
@@ -17173,7 +17173,7 @@ export type ListGroupsData = {
          */
         tenant_id?: string | null;
     };
-    url: '/api/groups';
+    url: '/api/v1/groups';
 };
 
 export type ListGroupsErrors = {
@@ -17196,7 +17196,7 @@ export type CreateGroupData = {
     body: GroupCreate;
     path?: never;
     query?: never;
-    url: '/api/groups';
+    url: '/api/v1/groups';
 };
 
 export type CreateGroupErrors = {
@@ -17226,7 +17226,7 @@ export type DeleteGroupData = {
         group_id: string;
     };
     query?: never;
-    url: '/api/groups/{group_id}';
+    url: '/api/v1/groups/{group_id}';
 };
 
 export type DeleteGroupErrors = {
@@ -17256,7 +17256,7 @@ export type GetGroupData = {
         group_id: string;
     };
     query?: never;
-    url: '/api/groups/{group_id}';
+    url: '/api/v1/groups/{group_id}';
 };
 
 export type GetGroupErrors = {
@@ -17286,7 +17286,7 @@ export type UpdateGroupData = {
         group_id: string;
     };
     query?: never;
-    url: '/api/groups/{group_id}';
+    url: '/api/v1/groups/{group_id}';
 };
 
 export type UpdateGroupErrors = {
@@ -17316,7 +17316,7 @@ export type AddMemberData = {
         group_id: string;
     };
     query?: never;
-    url: '/api/groups/{group_id}/members';
+    url: '/api/v1/groups/{group_id}/members';
 };
 
 export type AddMemberErrors = {
@@ -17352,7 +17352,7 @@ export type RemoveMemberData = {
         member: string;
     };
     query?: never;
-    url: '/api/groups/{group_id}/members/{member}';
+    url: '/api/v1/groups/{group_id}/members/{member}';
 };
 
 export type RemoveMemberErrors = {
@@ -17375,7 +17375,7 @@ export type AssignTagData = {
     body: AssignRequest;
     path?: never;
     query?: never;
-    url: '/api/tags/assign';
+    url: '/api/v1/tags/assign';
 };
 
 export type AssignTagErrors = {
@@ -17398,7 +17398,7 @@ export type UnassignTagData = {
     body: AssignRequest;
     path?: never;
     query?: never;
-    url: '/api/tags/unassign';
+    url: '/api/v1/tags/unassign';
 };
 
 export type UnassignTagErrors = {
@@ -17432,7 +17432,7 @@ export type GetTagsForResourceData = {
         resource_id: string;
     };
     query?: never;
-    url: '/api/tags/for/{resource_type}/{resource_id}';
+    url: '/api/v1/tags/for/{resource_type}/{resource_id}';
 };
 
 export type GetTagsForResourceErrors = {
@@ -17467,7 +17467,7 @@ export type GetResourcesByTagData = {
          */
         resource_type?: string | null;
     };
-    url: '/api/tags/{tag_id}/resources';
+    url: '/api/v1/tags/{tag_id}/resources';
 };
 
 export type GetResourcesByTagErrors = {
@@ -17502,7 +17502,7 @@ export type AutoTagEventData = {
          */
         event_type: string;
     };
-    url: '/api/tags/auto-tag';
+    url: '/api/v1/tags/auto-tag';
 };
 
 export type AutoTagEventErrors = {
@@ -17525,7 +17525,7 @@ export type TagStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/tags/stats';
+    url: '/api/v1/tags/stats';
 };
 
 export type TagStatsResponses = {
@@ -17539,7 +17539,7 @@ export type ListColorsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/tags/colors';
+    url: '/api/v1/tags/colors';
 };
 
 export type ListColorsResponses = {
@@ -17566,7 +17566,7 @@ export type ListRulesGetData = {
          */
         tenant_id?: string | null;
     };
-    url: '/api/notification-rules';
+    url: '/api/v1/notification-rules';
 };
 
 export type ListRulesGetErrors = {
@@ -17589,7 +17589,7 @@ export type CreateRulePostData = {
     body: SpiderfootApiRoutersNotificationRulesRuleCreate;
     path?: never;
     query?: never;
-    url: '/api/notification-rules';
+    url: '/api/v1/notification-rules';
 };
 
 export type CreateRulePostErrors = {
@@ -17617,7 +17617,7 @@ export type DeleteRuleDeleteData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/notification-rules/{rule_id}';
+    url: '/api/v1/notification-rules/{rule_id}';
 };
 
 export type DeleteRuleDeleteErrors = {
@@ -17645,7 +17645,7 @@ export type GetRuleGetData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/notification-rules/{rule_id}';
+    url: '/api/v1/notification-rules/{rule_id}';
 };
 
 export type GetRuleGetErrors = {
@@ -17673,7 +17673,7 @@ export type UpdateRulePatchData = {
         rule_id: string;
     };
     query?: never;
-    url: '/api/notification-rules/{rule_id}';
+    url: '/api/v1/notification-rules/{rule_id}';
 };
 
 export type UpdateRulePatchErrors = {
@@ -17696,7 +17696,7 @@ export type EvaluateEventData = {
     body: EvaluateRequest;
     path?: never;
     query?: never;
-    url: '/api/notification-rules/evaluate';
+    url: '/api/v1/notification-rules/evaluate';
 };
 
 export type EvaluateEventErrors = {
@@ -17732,7 +17732,7 @@ export type NotificationHistoryData = {
          */
         severity?: string | null;
     };
-    url: '/api/notification-rules/history';
+    url: '/api/v1/notification-rules/history';
 };
 
 export type NotificationHistoryErrors = {
@@ -17755,7 +17755,7 @@ export type NotificationStatsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/notification-rules/stats';
+    url: '/api/v1/notification-rules/stats';
 };
 
 export type NotificationStatsResponses = {
@@ -17769,7 +17769,7 @@ export type ListOperatorsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/notification-rules/operators';
+    url: '/api/v1/notification-rules/operators';
 };
 
 export type ListOperatorsResponses = {
@@ -17783,7 +17783,7 @@ export type ListChannelsData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/notification-rules/channels';
+    url: '/api/v1/notification-rules/channels';
 };
 
 export type ListChannelsResponses = {

@@ -1,9 +1,8 @@
 """
 Main FastAPI app instance for SpiderFoot API (modular)
 
-Routes are mounted under both /api/v1/... (canonical) and /api/... (legacy,
-backwards-compatible).  The ApiVersionMiddleware adds X-API-Version and
-Deprecation headers so clients can migrate at their own pace.
+Routes are mounted under /api/v1/... only. The older unversioned /api/... paths were removed and answer
+410 Gone (LegacyApiPathMiddleware). The ApiVersionMiddleware adds the X-API-Version header.
 """
 from __future__ import annotations
 
@@ -57,7 +56,7 @@ from spiderfoot.api.compression_middleware import install_compression
 from spiderfoot.api.csrf_middleware import install_csrf_protection
 
 # API versioning
-from spiderfoot.api.versioning import mount_versioned_routers, install_api_versioning
+from spiderfoot.api.versioning import mount_versioned_routers, install_api_versioning, install_legacy_path_gone
 
 # Graceful shutdown
 from spiderfoot.ops.graceful_shutdown import get_shutdown_coordinator
@@ -120,8 +119,8 @@ app = FastAPI(
         "## Authentication\n"
         "Endpoints accept an `api_key` query parameter or `Authorization: Bearer <key>` header.\n\n"
         "## Versioning\n"
-        "Canonical routes live under `/api/v1/`. Legacy `/api/` paths continue to work "
-        "but include `Deprecation` headers — migrate when ready.\n\n"
+        "Every route lives under `/api/v1/`. The older unversioned `/api/` paths were removed "
+        "and answer 410 Gone.\n\n"
         "## Error Responses\n"
         "All errors return a structured `{\"error\": {...}}` envelope with a "
         "machine-readable `code`, the originating `request_id`, and a `timestamp`."
@@ -161,7 +160,7 @@ def initialize_security(config: dict) -> object | None:
 
 # ── Router configuration ──────────────────────────────────────────────
 # Each tuple: (router, prefix, tags)
-# Versioned routers are mounted under /api/v1/ AND legacy /api/
+# Versioned routers are mounted under /api/v1/ only
 _VERSIONED_ROUTERS = [
     (scan.router,             "/api", ["scans"]),
     (workspace.router,        "/api", ["workspaces"]),
@@ -205,19 +204,19 @@ _VERSIONED_ROUTERS = [
     (websocket.router,        "/ws",  ["websockets"]),
 ]
 
-# Mount GraphQL endpoint at /api/graphql BEFORE versioned routers
+# Mount GraphQL endpoint at /api/v1/graphql BEFORE versioned routers
 # (must be before scan router's /{scan_id} to avoid path capture)
 try:
     from spiderfoot.api.graphql.router import graphql_router
-    app.include_router(graphql_router, prefix="/api", tags=["graphql"])
-    _log.info("GraphQL endpoint mounted at /api/graphql")
+    app.include_router(graphql_router, prefix="/api/v1", tags=["graphql"])
+    _log.info("GraphQL endpoint mounted at /api/v1/graphql")
 except ImportError:
     _log.warning("strawberry-graphql not installed — GraphQL endpoint disabled. "
                  "Install with: pip install strawberry-graphql[fastapi]")
 except Exception as _gql_err:
     _log.warning("GraphQL init failed: %s", _gql_err)
 
-# Mount versioned routers: /api/v1/... + legacy /api/...
+# Mount versioned routers: /api/v1/... only (WebSockets also keep /ws/)
 mount_versioned_routers(app, _VERSIONED_ROUTERS, keep_legacy=True)
 
 # Health/metrics are unversioned (Kubernetes probes expect stable paths)
@@ -250,6 +249,9 @@ install_compression(app)
 
 # Install auth middleware (validates JWT, sets request.state.user)
 install_auth_middleware(app, AuthCfg())
+
+# The removed /api/ paths answer 410 before anything asks them to sign in (added after auth, so it runs before it)
+install_legacy_path_gone(app)
 
 # Install CORS (must be last middleware added — runs first in ASGI onion)
 install_cors(app)

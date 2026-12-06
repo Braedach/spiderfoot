@@ -3,12 +3,12 @@
 API Key management router — CRUD operations for API keys.
 
 Endpoints:
-  GET    /api/keys          - List all API keys
-  POST   /api/keys          - Create a new API key
-  GET    /api/keys/{id}     - Get key details
-  PUT    /api/keys/{id}     - Update key metadata
-  DELETE /api/keys/{id}     - Delete a key
-  POST   /api/keys/{id}/revoke - Revoke (disable) a key
+  GET    /api/v1/keys          - List all API keys
+  POST   /api/v1/keys          - Create a new API key
+  GET    /api/v1/keys/{id}     - Get key details
+  PUT    /api/v1/keys/{id}     - Update key metadata
+  DELETE /api/v1/keys/{id}     - Delete a key
+  POST   /api/v1/keys/{id}/revoke - Revoke (disable) a key
 """
 
 from __future__ import annotations

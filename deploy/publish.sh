@@ -65,7 +65,7 @@
 #       minutes. Build cache is pruned before and after to stop it filling
 #       the disk (found the hard way, 2026-08-06).
 #     - The 3 patches an older build script applied at build time (nginx
-#       DNS resolver, nginx /api/agents/ timeout, frontend client timeout)
+#       DNS resolver, nginx /api/v1/agents/ timeout, frontend client timeout)
 #       are committed in the fork's source now. Nothing is patched here.
 #     - The 5 builds run here so labels, tags and :latest can be controlled.
 #       Every Dockerfile is in deploy/docker/ (api and scanner moved there

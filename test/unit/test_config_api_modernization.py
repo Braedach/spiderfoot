@@ -53,7 +53,7 @@ def _make_test_client(config_instance):
     from test.unit.utils.as_user import as_user
 
     app = as_user(FastAPI())
-    app.include_router(config_router.router, prefix="/api")
+    app.include_router(config_router.router, prefix="/api/v1")
 
     original = deps.app_config
     deps.app_config = config_instance
@@ -436,7 +436,7 @@ class TestConfigEndpoints:
         self.deps.app_config = None
 
     def test_get_config(self):
-        resp = self.client.get("/api/config")
+        resp = self.client.get("/api/v1/config")
         assert resp.status_code == 200
         data = resp.json()
         assert 'summary' in data
@@ -444,7 +444,7 @@ class TestConfigEndpoints:
         assert 'version' in data
 
     def test_get_config_no_dunder_keys(self):
-        resp = self.client.get("/api/config")
+        resp = self.client.get("/api/v1/config")
         data = resp.json()
         config = data['config']
         for key in config:
@@ -453,7 +453,7 @@ class TestConfigEndpoints:
 
     def test_patch_config_valid(self):
         resp = self.client.patch(
-            "/api/config",
+            "/api/v1/config",
             json={"options": {"_debug": True}},
         )
         assert resp.status_code == 200
@@ -462,7 +462,7 @@ class TestConfigEndpoints:
 
     def test_patch_config_invalid(self):
         resp = self.client.patch(
-            "/api/config",
+            "/api/v1/config",
             json={"options": {"_maxthreads": -5}},
         )
         assert resp.status_code == 200
@@ -472,7 +472,7 @@ class TestConfigEndpoints:
 
     def test_validate_config_valid(self):
         resp = self.client.post(
-            "/api/config/validate",
+            "/api/v1/config/validate",
             json={"options": {"_maxthreads": 5}},
         )
         assert resp.status_code == 200
@@ -482,7 +482,7 @@ class TestConfigEndpoints:
 
     def test_validate_config_invalid(self):
         resp = self.client.post(
-            "/api/config/validate",
+            "/api/v1/config/validate",
             json={"options": {"_maxthreads": 0, "_fetchtimeout": 0}},
         )
         assert resp.status_code == 200
@@ -494,7 +494,7 @@ class TestConfigEndpoints:
         assert 'message' in err
 
     def test_get_modules(self):
-        resp = self.client.get("/api/modules")
+        resp = self.client.get("/api/v1/modules")
         assert resp.status_code == 200
         data = resp.json()
         assert 'modules' in data
@@ -502,22 +502,22 @@ class TestConfigEndpoints:
         assert data['modules'][0]['name'] == 'sfp_dns'
 
     def test_get_scan_defaults(self):
-        resp = self.client.get("/api/config/scan-defaults")
+        resp = self.client.get("/api/v1/config/scan-defaults")
         assert resp.status_code == 200
         assert resp.json()['scan_defaults'] == {'scope': 'full'}
 
     def test_get_workspace_defaults(self):
-        resp = self.client.get("/api/config/workspace-defaults")
+        resp = self.client.get("/api/v1/config/workspace-defaults")
         assert resp.status_code == 200
         assert resp.json()['workspace_defaults'] == {'theme': 'dark'}
 
     def test_get_api_keys(self):
-        resp = self.client.get("/api/config/api-keys")
+        resp = self.client.get("/api/v1/config/api-keys")
         assert resp.status_code == 200
         assert len(resp.json()['api_keys']) == 1
 
     def test_get_credentials(self):
-        resp = self.client.get("/api/config/credentials")
+        resp = self.client.get("/api/v1/config/credentials")
         assert resp.status_code == 200
         assert len(resp.json()['credentials']) == 1
 
@@ -530,14 +530,14 @@ class TestConfigEndpoints:
         mock_sf = MagicMock()
         mock_sf.configUnserialize.return_value = {'__version__': '1.0'}
         mock_sf_cls.return_value = mock_sf
-        resp = self.client.post("/api/config/reload")
+        resp = self.client.post("/api/v1/config/reload")
         assert resp.status_code == 200
         data = resp.json()
         assert data['status'] == 'reloaded'
         assert 'summary' in data
 
     def test_export_config(self):
-        resp = self.client.get("/api/config/export")
+        resp = self.client.get("/api/v1/config/export")
         assert resp.status_code == 200
         data = resp.json()
         assert '__modules__' in data
@@ -547,14 +547,14 @@ class TestConfigEndpoints:
         mock_db = MagicMock()
         mock_db_cls.return_value = mock_db
         resp = self.client.post(
-            "/api/config/import",
+            "/api/v1/config/import",
             json={"config": {"_debug": True, "__version__": "99.0", "__modules__": {}}},
         )
         assert resp.status_code == 200
         assert resp.json()['success'] is True
 
     def test_get_config_summary_endpoint(self):
-        resp = self.client.get("/api/config/summary")
+        resp = self.client.get("/api/v1/config/summary")
         assert resp.status_code == 200
         data = resp.json()
         assert 'sections' in data

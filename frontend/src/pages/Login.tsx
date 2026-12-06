@@ -113,11 +113,11 @@ export default function LoginPage() {
   };
 
   const handleOAuthLogin = (provider: SSOProvider) => {
-    window.location.href = `/api/auth/sso/oauth2/login/${provider.id}`;
+    window.location.href = `/api/v1/auth/sso/oauth2/login/${provider.id}`;
   };
 
   const handleSamlLogin = (provider: SSOProvider) => {
-    window.location.href = `/api/auth/sso/saml/login/${provider.id}`;
+    window.location.href = `/api/v1/auth/sso/saml/login/${provider.id}`;
   };
 
   // URL error from SSO callback — sanitize to known error codes only

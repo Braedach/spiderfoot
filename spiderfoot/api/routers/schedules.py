@@ -6,12 +6,12 @@ Provides REST endpoints for creating, listing, updating, and deleting
 recurring scan schedules that are executed by Celery Beat.
 
 Endpoints:
-  GET    /api/schedules         - List all schedules
-  POST   /api/schedules         - Create a new schedule
-  GET    /api/schedules/{id}    - Get schedule details
-  PUT    /api/schedules/{id}    - Update a schedule
-  DELETE /api/schedules/{id}    - Delete a schedule
-  POST   /api/schedules/{id}/trigger - Manually trigger a scheduled scan
+  GET    /api/v1/schedules         - List all schedules
+  POST   /api/v1/schedules         - Create a new schedule
+  GET    /api/v1/schedules/{id}    - Get schedule details
+  PUT    /api/v1/schedules/{id}    - Update a schedule
+  DELETE /api/v1/schedules/{id}    - Delete a schedule
+  POST   /api/v1/schedules/{id}/trigger - Manually trigger a scheduled scan
 """
 
 from __future__ import annotations

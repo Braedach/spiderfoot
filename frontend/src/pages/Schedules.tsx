@@ -1,7 +1,7 @@
 /**
  * Schedules page — manage recurring scan schedules.
  *
- * Full CRUD backed by /api/schedules endpoints.
+ * Full CRUD backed by /api/v1/schedules endpoints.
  * Supports create, edit, toggle, delete, and manual trigger.
  */
 import { useState } from 'react';

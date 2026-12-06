@@ -22,7 +22,7 @@ class TestCSRFMiddleware(unittest.TestCase):
     def test_config_from_env_enabled_by_default(self):
         cfg = self.CSRFConfig.from_env()
         self.assertTrue(cfg.enabled)
-        self.assertIn("/api/graphql", cfg.protected_paths)
+        self.assertIn("/api/v1/graphql", cfg.protected_paths)
 
     def test_config_from_env_disabled(self):
         os.environ["SF_CSRF_ENABLED"] = "false"
@@ -101,7 +101,7 @@ class TestCSRFMiddleware(unittest.TestCase):
 
 
 class TestAuthRateLimitTier(unittest.TestCase):
-    """Verify /api/auth maps to the 'auth' rate-limit tier."""
+    """Verify /api/v1/auth maps to the 'auth' rate-limit tier."""
 
     def test_auth_in_route_tier_map(self):
         from spiderfoot.api.rate_limit_middleware import ROUTE_TIER_MAP

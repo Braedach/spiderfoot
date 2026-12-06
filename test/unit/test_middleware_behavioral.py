@@ -33,16 +33,16 @@ def _make_app() -> "FastAPI":
     """Return a minimal FastAPI with a catch-all echo endpoint."""
     app = FastAPI()
 
-    @app.api_route("/api/data", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    @app.api_route("/api/v1/data", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     async def echo(request: Request):
         body = await request.body()
         return JSONResponse({"method": request.method, "body_len": len(body)})
 
-    @app.get("/api/health")
+    @app.get("/api/v1/health")
     async def health():
         return {"ok": True}
 
-    @app.post("/api/auth/login")
+    @app.post("/api/v1/auth/login")
     async def login():
         return {"token": "fake"}
 
@@ -73,14 +73,14 @@ class TestCSRFMiddleware:
     async def test_get_always_passes(self, csrf_app):
         """Safe methods should not require CSRF headers."""
         async with await _client(csrf_app) as c:
-            r = await c.get("/api/data")
+            r = await c.get("/api/v1/data")
             assert r.status_code == 200
 
     @pytest.mark.asyncio
     async def test_post_without_header_rejected(self, csrf_app):
         """POST without X-Requested-With or X-SF-CSRF must be 403."""
         async with await _client(csrf_app) as c:
-            r = await c.post("/api/data", json={"x": 1})
+            r = await c.post("/api/v1/data", json={"x": 1})
             assert r.status_code == 403
             body = r.json()
             assert body["error"]["code"] == "CSRF_VALIDATION_FAILED"
@@ -90,7 +90,7 @@ class TestCSRFMiddleware:
         """POST with X-Requested-With header should succeed."""
         async with await _client(csrf_app) as c:
             r = await c.post(
-                "/api/data",
+                "/api/v1/data",
                 json={"x": 1},
                 headers={"X-Requested-With": "XMLHttpRequest"},
             )
@@ -101,7 +101,7 @@ class TestCSRFMiddleware:
         """POST with X-SF-CSRF header should succeed."""
         async with await _client(csrf_app) as c:
             r = await c.post(
-                "/api/data",
+                "/api/v1/data",
                 json={"x": 1},
                 headers={"X-SF-CSRF": "1"},
             )
@@ -111,26 +111,26 @@ class TestCSRFMiddleware:
     async def test_put_without_header_rejected(self, csrf_app):
         """PUT without CSRF header must be 403."""
         async with await _client(csrf_app) as c:
-            r = await c.put("/api/data", json={"x": 1})
+            r = await c.put("/api/v1/data", json={"x": 1})
             assert r.status_code == 403
 
     @pytest.mark.asyncio
     async def test_delete_without_header_rejected(self, csrf_app):
         """DELETE without CSRF header must be 403."""
         async with await _client(csrf_app) as c:
-            r = await c.delete("/api/data")
+            r = await c.delete("/api/v1/data")
             assert r.status_code == 403
 
     @pytest.mark.asyncio
     async def test_exempt_path_passes(self, csrf_app):
-        """Exempt paths (e.g. /api/auth/login) should bypass CSRF."""
+        """Exempt paths (e.g. /api/v1/auth/login) should bypass CSRF."""
         async with await _client(csrf_app) as c:
-            r = await c.post("/api/auth/login", json={"user": "a"})
+            r = await c.post("/api/v1/auth/login", json={"user": "a"})
             assert r.status_code == 200
 
     @pytest.mark.asyncio
     async def test_unprotected_path_passes(self, csrf_app):
-        """Paths outside /api/ prefix are not protected."""
+        """Paths outside /api/v1/ prefix are not protected."""
         from spiderfoot.api.csrf_middleware import CSRFMiddleware, CSRFConfig
         app = _make_app()
 
@@ -152,7 +152,7 @@ class TestCSRFMiddleware:
         cfg = CSRFConfig(enabled=False)
         app.add_middleware(CSRFMiddleware, config=cfg)
         async with await _client(app) as c:
-            r = await c.post("/api/data", json={"x": 1})
+            r = await c.post("/api/v1/data", json={"x": 1})
             assert r.status_code == 200
 
 
@@ -176,7 +176,7 @@ class TestBodyLimitMiddleware:
         """Bodies within the limit should pass."""
         async with await _client(limit_app) as c:
             r = await c.post(
-                "/api/data",
+                "/api/v1/data",
                 content=b"x" * 100,
                 headers={"Content-Type": "application/octet-stream"},
             )
@@ -187,7 +187,7 @@ class TestBodyLimitMiddleware:
         """Bodies exceeding the limit should be rejected with 413."""
         async with await _client(limit_app) as c:
             r = await c.post(
-                "/api/data",
+                "/api/v1/data",
                 content=b"x" * 2048,
                 headers={
                     "Content-Type": "application/octet-stream",
@@ -200,7 +200,7 @@ class TestBodyLimitMiddleware:
     async def test_get_ignores_limit(self, limit_app):
         """GET requests should bypass body-size checks."""
         async with await _client(limit_app) as c:
-            r = await c.get("/api/data")
+            r = await c.get("/api/v1/data")
             assert r.status_code == 200
 
     @pytest.mark.asyncio
@@ -208,7 +208,7 @@ class TestBodyLimitMiddleware:
         """Invalid Content-Length header should return 400."""
         async with await _client(limit_app) as c:
             r = await c.post(
-                "/api/data",
+                "/api/v1/data",
                 content=b"x",
                 headers={
                     "Content-Type": "application/octet-stream",
@@ -233,7 +233,7 @@ class TestRequestTracingMiddleware:
         )
         app = _make_app()
 
-        @app.get("/api/trace-check")
+        @app.get("/api/v1/trace-check")
         async def trace_check():
             return {"request_id": get_request_id()}
 
@@ -248,7 +248,7 @@ class TestRequestTracingMiddleware:
     async def test_generates_request_id(self, tracing_app):
         """Response should include a generated X-Request-ID when none supplied."""
         async with await _client(tracing_app) as c:
-            r = await c.get("/api/health")
+            r = await c.get("/api/v1/health")
             rid = r.headers.get("x-request-id")
             assert rid is not None
             # Should look like a UUID
@@ -259,7 +259,7 @@ class TestRequestTracingMiddleware:
         """Middleware should echo a valid client-supplied X-Request-ID."""
         custom_id = "my-trace-id-12345"
         async with await _client(tracing_app) as c:
-            r = await c.get("/api/health", headers={"X-Request-ID": custom_id})
+            r = await c.get("/api/v1/health", headers={"X-Request-ID": custom_id})
             assert r.headers.get("x-request-id") == custom_id
 
     @pytest.mark.asyncio
@@ -267,7 +267,7 @@ class TestRequestTracingMiddleware:
         """Malicious IDs (newlines, control chars) should be replaced."""
         async with await _client(tracing_app) as c:
             r = await c.get(
-                "/api/health",
+                "/api/v1/health",
                 headers={"X-Request-ID": "evil\nHeader-Injection: bad"},
             )
             rid = r.headers.get("x-request-id")
@@ -280,7 +280,7 @@ class TestRequestTracingMiddleware:
         """Request IDs longer than 128 chars should be replaced."""
         async with await _client(tracing_app) as c:
             r = await c.get(
-                "/api/health",
+                "/api/v1/health",
                 headers={"X-Request-ID": "x" * 200},
             )
             rid = r.headers.get("x-request-id")
@@ -290,7 +290,7 @@ class TestRequestTracingMiddleware:
     async def test_request_id_available_in_handler(self, tracing_app):
         """get_request_id() should return the current ID inside a handler."""
         async with await _client(tracing_app) as c:
-            r = await c.get("/api/trace-check")
+            r = await c.get("/api/v1/trace-check")
             body = r.json()
             header_id = r.headers.get("x-request-id")
             assert body["request_id"] == header_id
@@ -361,13 +361,13 @@ class TestRateLimitDetection:
     def test_detect_tier_auth(self):
         """Auth paths should map to the 'auth' tier."""
         from spiderfoot.api.rate_limit_middleware import detect_tier
-        assert detect_tier("/api/auth/login") == "auth"
-        assert detect_tier("/api/auth/register") == "auth"
+        assert detect_tier("/api/v1/auth/login") == "auth"
+        assert detect_tier("/api/v1/auth/register") == "auth"
 
     def test_detect_tier_scan(self):
         """Scan paths should map to the 'scan' tier."""
         from spiderfoot.api.rate_limit_middleware import detect_tier
-        tier = detect_tier("/api/scans")
+        tier = detect_tier("/api/v1/scans")
         assert tier in ("scan", "data", "default")
 
     def test_tier_limits_exist(self):

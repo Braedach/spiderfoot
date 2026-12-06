@@ -303,7 +303,7 @@ class TestSpiderFootHelpersEnhanced:
         Sitemap: https://example.com/news-sitemap.xml
         # Comments should be ignored
         Disallow: /api/v1/
-        Allow: /api/v2/
+        Allow: /api/v1/v2/
         '''
         result = SpiderFootHelpers.extractUrlsFromRobotsTxt(complex_robots)
         # This function might return empty list if it only looks for specific patterns

@@ -128,11 +128,11 @@ def _no_dns_server_set():
 
 def test_endpoint_answers_one_word_only():
     app = FastAPI()
-    app.include_router(tc.router, prefix="/api")
+    app.include_router(tc.router, prefix="/api/v1")
     app.dependency_overrides[get_api_key] = lambda: None
     with mock.patch.object(tc.socket, "getaddrinfo", return_value=infos("203.0.113.9")), \
          mock.patch.object(tc, "_connects", return_value=True):
-        r = TestClient(app).get("/api/target/online", params={"target": "example.com", "contact": "true"})
+        r = TestClient(app).get("/api/v1/target/online", params={"target": "example.com", "contact": "true"})
     assert r.status_code == 200 and r.json() == {"status": "online"}
 
 
@@ -145,20 +145,20 @@ def test_without_contact_only_the_name_is_looked_up_and_nothing_is_connected_to(
 
 def test_endpoint_defaults_to_no_contact():
     app = FastAPI()
-    app.include_router(tc.router, prefix="/api")
+    app.include_router(tc.router, prefix="/api/v1")
     app.dependency_overrides[get_api_key] = lambda: None
     probe = mock.Mock(return_value=True)
     with mock.patch.object(tc.socket, "getaddrinfo", return_value=infos("203.0.113.9")), mock.patch.object(tc, "_connects", probe):
-        r = TestClient(app).get("/api/target/online", params={"target": "example.com"})
+        r = TestClient(app).get("/api/v1/target/online", params={"target": "example.com"})
     assert r.json() == {"status": "resolves"}
     probe.assert_not_called()
 
 
 def test_endpoint_passes_the_scope_and_the_dns_server():
     app = FastAPI()
-    app.include_router(tc.router, prefix="/api")
+    app.include_router(tc.router, prefix="/api/v1")
     app.dependency_overrides[get_api_key] = lambda: None
     with mock.patch.object(tc, "_configured_dnsserver", return_value="tls://9.9.9.9"), \
          mock.patch.object(tc, "check_online", return_value={"status": "resolves"}) as check:
-        TestClient(app).get("/api/target/online", params={"target": "nas.example.com", "scope": "internal"})
+        TestClient(app).get("/api/v1/target/online", params={"target": "nas.example.com", "scope": "internal"})
     check.assert_called_once_with("nas.example.com", contact=False, internal=True, dnsserver="tls://9.9.9.9")

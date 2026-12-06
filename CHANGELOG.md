@@ -3,6 +3,29 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: BREAKING, the older `/api/` paths are removed
+
+- **Every REST route now lives under `/api/v1/` only.** The unversioned `/api/...` paths had been kept "for a while"
+  with a `Deprecation` header whose sunset date (2026-01-01) had long passed. They doubled every route that has to be
+  protected, so they are gone. A request to one answers **410 Gone**, before any sign-in check, with the new path in the
+  message and in a `Link` header. **Scripts and integrations must add `v1`**: `/api/scans` becomes `/api/v1/scans`.
+  Unchanged: `/api/docs`, `/api/redoc`, `/api/openapi.json`, `/health`, `/version` and the `/ws/` WebSockets.
+- **Also moved by this:**
+  - GraphQL is at `/api/v1/graphql`;
+  - the AI agents service, reached through the interface's proxy, is at `/api/v1/agents/` (the bundled nginx is updated;
+    **a Traefik or other proxy of your own must route `/api/v1/agents/` instead of `/api/agents/`**);
+  - **single sign-on:** the callback addresses are now `/api/v1/auth/sso/callback/<provider>` (OAuth2/OIDC) and
+    `/api/v1/auth/sso/saml/acs/<provider>` (SAML). **Update the redirect URI / ACS URL registered at your identity
+    provider**, or sign-in through it fails. The SSO settings page shows the new addresses.
+- The interface was moved to `/api/v1/` throughout. A new test reads every address the interface calls and checks that it
+  is a real route.
+- **Found by that test, not changed here:** the interface calls 20 addresses that have no route behind them, and they
+  answered 404 before this change too. Features affected: the scan page's filter, timeline, threat map, scan comparison
+  and module health data (`/frontend-data/...`; the route is `/frontend/...`), the rate-limit tiers and reset buttons,
+  report PDF and preview, tag assign and unassign, retention preview and enforce on a single rule, notification rule
+  evaluate and history, webhook history, template render and an ASM asset link. They are listed, and can only be removed from the
+  list once fixed, in `test/unit/test_frontend_urls_resolve.py`.
+
 ## Unreleased: security fix, agents service
 
 - **The AI agents service now requires a sign-in.** It had no authentication at all, and the frontend's proxy passes

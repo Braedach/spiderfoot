@@ -74,12 +74,12 @@ class TestContextVariables(unittest.TestCase):
     def test_get_request_context_populated(self):
         set_request_id("req-1")
         _request_method_var.set("GET")
-        _request_path_var.set("/api/health")
+        _request_path_var.set("/api/v1/health")
 
         ctx = get_request_context()
         self.assertEqual(ctx["request_id"], "req-1")
         self.assertEqual(ctx["request_method"], "GET")
-        self.assertEqual(ctx["request_path"], "/api/health")
+        self.assertEqual(ctx["request_path"], "/api/v1/health")
 
 
 # =====================================================================
@@ -112,7 +112,7 @@ class TestRequestIdFilter(unittest.TestCase):
     def test_filter_adds_context_when_set(self):
         set_request_id("ctx-123")
         _request_method_var.set("POST")
-        _request_path_var.set("/api/scan")
+        _request_path_var.set("/api/v1/scan")
 
         record = logging.LogRecord(
             "test", logging.INFO, "", 0, "msg", (), None,
@@ -120,7 +120,7 @@ class TestRequestIdFilter(unittest.TestCase):
         self.filter.filter(record)
         self.assertEqual(record.request_id, "ctx-123")
         self.assertEqual(record.request_method, "POST")
-        self.assertEqual(record.request_path, "/api/scan")
+        self.assertEqual(record.request_path, "/api/v1/scan")
 
     def test_filter_always_returns_true(self):
         record = logging.LogRecord(
@@ -186,11 +186,11 @@ class TestStructuredFormatterRequestId(unittest.TestCase):
         )
         record.request_id = "r1"
         record.request_method = "GET"
-        record.request_path = "/api/health"
+        record.request_path = "/api/v1/health"
         output = fmt.format(record)
         data = json.loads(output)
         self.assertEqual(data["request_method"], "GET")
-        self.assertEqual(data["request_path"], "/api/health")
+        self.assertEqual(data["request_path"], "/api/v1/health")
 
 
 # =====================================================================

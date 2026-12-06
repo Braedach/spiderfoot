@@ -77,7 +77,7 @@ def _client(role="admin"):
     async def user(request, call_next):
         request.state.user = MagicMock(role=role)
         return await call_next(request)
-    app.include_router(r.router, prefix="/api")
+    app.include_router(r.router, prefix="/api/v1")
     cfg = MagicMock()
     state = json.loads(json.dumps(MODS))
     cfg.get_config.return_value = {"__modules__": state}
@@ -91,13 +91,13 @@ def _client(role="admin"):
 def test_only_administrators():
     c, cfg, state, r = _client(role="viewer")
     with patch.object(r, "get_app_config", return_value=cfg):
-        assert c.post("/api/settings/api-keys/export", json={"passphrase": PASS}).status_code == 403
+        assert c.post("/api/v1/settings/api-keys/export", json={"passphrase": PASS}).status_code == 403
 
 
 def test_export_then_preview_then_apply_into_a_blank_install():
     src, cfg_src, _, r = _client()
     with patch.object(r, "get_app_config", return_value=cfg_src):
-        out = src.post("/api/settings/api-keys/export", json={"passphrase": PASS}).json()
+        out = src.post("/api/v1/settings/api-keys/export", json={"passphrase": PASS}).json()
     assert out["count"] == 2 and "ABUSE-KEY-1" not in json.dumps(out)
 
     dst, cfg_dst, state, r = _client()
@@ -105,11 +105,11 @@ def test_export_then_preview_then_apply_into_a_blank_install():
         for k in list(m["opts"]):
             if k.endswith("_key"): m["opts"][k] = ""
     with patch.object(r, "get_app_config", return_value=cfg_dst):
-        pre = dst.post("/api/settings/api-keys/import", json={"bundle": out["bundle"], "passphrase": PASS}).json()
+        pre = dst.post("/api/v1/settings/api-keys/import", json={"bundle": out["bundle"], "passphrase": PASS}).json()
         assert pre["dry_run"] is True and pre["applied"] == 0 and pre["counts"] == {"add": 2}
         assert state["sfp_abusech"]["opts"]["api_key"] == ""           # a preview changes nothing
         assert "ABUSE-KEY-1" not in json.dumps(pre)
-        done = dst.post("/api/settings/api-keys/import", json={"bundle": out["bundle"], "passphrase": PASS, "apply": True}).json()
+        done = dst.post("/api/v1/settings/api-keys/import", json={"bundle": out["bundle"], "passphrase": PASS, "apply": True}).json()
     assert done["applied"] == 2 and state["sfp_abusech"]["opts"]["api_key"] == "ABUSE-KEY-1"
     assert state["sfp_hunter"]["opts"]["api_key"] == "HUNTER-KEY"
 
@@ -117,27 +117,27 @@ def test_export_then_preview_then_apply_into_a_blank_install():
 def test_existing_keys_are_kept_unless_overwrite_and_nothing_is_deleted():
     src, cfg_src, _, r = _client()
     with patch.object(r, "get_app_config", return_value=cfg_src):
-        bundle = src.post("/api/settings/api-keys/export", json={"passphrase": PASS}).json()["bundle"]
+        bundle = src.post("/api/v1/settings/api-keys/export", json={"passphrase": PASS}).json()["bundle"]
     dst, cfg_dst, state, r = _client()
     state["sfp_abusech"]["opts"]["api_key"] = "MY-OWN-KEY"
     state["sfp_spamhaus"]["opts"]["dqs_key"] = "KEEP-ME"
     with patch.object(r, "get_app_config", return_value=cfg_dst):
-        res = dst.post("/api/settings/api-keys/import", json={"bundle": bundle, "passphrase": PASS, "apply": True}).json()
+        res = dst.post("/api/v1/settings/api-keys/import", json={"bundle": bundle, "passphrase": PASS, "apply": True}).json()
         assert res["counts"].get("keep") == 1 and state["sfp_abusech"]["opts"]["api_key"] == "MY-OWN-KEY"
         assert state["sfp_spamhaus"]["opts"]["dqs_key"] == "KEEP-ME"
-        res = dst.post("/api/settings/api-keys/import", json={"bundle": bundle, "passphrase": PASS, "apply": True, "overwrite": True}).json()
+        res = dst.post("/api/v1/settings/api-keys/import", json={"bundle": bundle, "passphrase": PASS, "apply": True, "overwrite": True}).json()
     assert state["sfp_abusech"]["opts"]["api_key"] == "ABUSE-KEY-1"
 
 
 def test_wrong_passphrase_is_a_clear_422_with_no_value_in_it():
     src, cfg_src, _, r = _client()
     with patch.object(r, "get_app_config", return_value=cfg_src):
-        bundle = src.post("/api/settings/api-keys/export", json={"passphrase": PASS}).json()["bundle"]
-        res = src.post("/api/settings/api-keys/import", json={"bundle": bundle, "passphrase": "not the passphrase"})
+        bundle = src.post("/api/v1/settings/api-keys/export", json={"passphrase": PASS}).json()["bundle"]
+        res = src.post("/api/v1/settings/api-keys/import", json={"bundle": bundle, "passphrase": "not the passphrase"})
     assert res.status_code == 422 and "Wrong passphrase" in res.text and "ABUSE" not in res.text
 
 
 def test_audit_log_never_records_the_body_of_a_key_request():
     from spiderfoot.api.audit_middleware import _is_sensitive_path
-    assert _is_sensitive_path("/api/settings/api-keys/export") and _is_sensitive_path("/api/settings/api-keys/import")
-    assert _is_sensitive_path("/api/config/credentials") and not _is_sensitive_path("/api/scans")
+    assert _is_sensitive_path("/api/v1/settings/api-keys/export") and _is_sensitive_path("/api/v1/settings/api-keys/import")
+    assert _is_sensitive_path("/api/v1/config/credentials") and not _is_sensitive_path("/api/v1/scans")

@@ -457,8 +457,8 @@ def reset_app_config() -> None:
 #
 # Rather than reload the whole Config() (expensive — see its __init__)
 # or restructure worker config sharing (a bigger change than this
-# warrants), the callers that show live values (GET /api/config,
-# GET /api/data/modules) overlay a fresh, cheap read straight from
+# warrants), the callers that show live values (GET /api/v1/config,
+# GET /api/v1/data/modules) overlay a fresh, cheap read straight from
 # tbl_config on top of the possibly-stale in-memory snapshot, so a save
 # is visible on the very next read regardless of which worker serves it.
 

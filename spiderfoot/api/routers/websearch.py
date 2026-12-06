@@ -1,6 +1,6 @@
 """Web Search settings: a connection test for the administrator's own SearXNG server.
 
-POST /api/websearch/test checks that an address answers a SearXNG search in JSON and says what is wrong when it does not.
+POST /api/v1/websearch/test checks that an address answers a SearXNG search in JSON and says what is wrong when it does not.
 It exists so Settings > Web Search can show the problem next to the address (the usual one: the json format is not enabled
 in the server's settings.yml).
 

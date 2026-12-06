@@ -3,11 +3,11 @@
 RBAC info router — View role hierarchy and permission configuration.
 
 Endpoints:
-  GET  /api/rbac            - Full RBAC configuration summary
-  GET  /api/rbac/roles      - List all roles with permissions
-  GET  /api/rbac/roles/{r}  - Get a specific role's permissions
-  GET  /api/rbac/check      - Check if a role has a permission
-  GET  /api/rbac/me         - Current user's role and permissions
+  GET  /api/v1/rbac            - Full RBAC configuration summary
+  GET  /api/v1/rbac/roles      - List all roles with permissions
+  GET  /api/v1/rbac/roles/{r}  - Get a specific role's permissions
+  GET  /api/v1/rbac/check      - Check if a role has a permission
+  GET  /api/v1/rbac/me         - Current user's role and permissions
 """
 
 from __future__ import annotations

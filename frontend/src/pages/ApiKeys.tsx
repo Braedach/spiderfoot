@@ -516,13 +516,13 @@ function CreateKeyModal({
           </FormField>
 
           <div className="mt-3">
-            <FormField label="Allowed API Endpoints" hint="Comma-separated URL patterns (empty = all endpoints). e.g. /api/scans/*, /api/data/*">
+            <FormField label="Allowed API Endpoints" hint="Comma-separated URL patterns (empty = all endpoints). e.g. /api/v1/scans/*, /api/v1/data/*">
               <textarea
                 value={allowedEndpoints}
                 onChange={(e) => setAllowedEndpoints(e.target.value)}
                 rows={2}
                 className={clsx(inputClass, 'font-mono text-xs')}
-                placeholder="/api/scans/*, /api/data/*"
+                placeholder="/api/v1/scans/*, /api/v1/data/*"
               />
             </FormField>
           </div>
@@ -619,7 +619,7 @@ function KeyCreatedModal({ apiKey, onClose }: { apiKey: ApiKeyRecord; onClose: (
           <p className="font-medium text-dark-300 mb-1">Usage Example:</p>
           <code className="block text-dark-500 whitespace-pre-wrap">
 {`curl -H "Authorization: Bearer ${apiKey.key || 'sf_xxxx_...'}" \\
-     ${window.location.origin}/api/scans`}
+     ${window.location.origin}/api/v1/scans`}
           </code>
         </div>
 

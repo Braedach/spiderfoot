@@ -2,8 +2,8 @@
 
 A canary value is planted in every kind of secret the configuration holds (a module API key, the database password, the
 AI provider key, a proxy password, a credentialed Redis address). Every GET route of the assembled application is then
-called, as an administrator, and no response may contain the canary. Before this, ``GET /api/config``,
-``/api/config/export`` and ``/api/data/modules/{name}`` returned the keys in plain text to any signed-in user.
+called, as an administrator, and no response may contain the canary. Before this, ``GET /api/v1/config``,
+``/api/v1/config/export`` and ``/api/v1/data/modules/{name}`` returned the keys in plain text to any signed-in user.
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def test_the_sweep_reaches_the_routes(client):
     """Guard for the sweep itself: it must see the whole API and get real answers from the module and config routes."""
     paths = _get_paths()
     assert len(paths) > 200
-    for p in ("/api/config", "/api/config/export", "/api/data/modules/sfp_canary", "/api/module-config/sfp_canary"):
+    for p in ("/api/v1/config", "/api/v1/config/export", "/api/v1/data/modules/sfp_canary", "/api/v1/module-config/sfp_canary"):
         assert p in paths or p.replace("sfp_canary", "{module_name}") in paths, p
         assert client.get(p).status_code == 200, p
 
@@ -156,18 +156,18 @@ def _role_client(role: str):
         request.state.user = UserContext(user_id="u", username="u", role=Role(role))
         return await call_next(request)
 
-    app.include_router(config_router.router, prefix="/api")
+    app.include_router(config_router.router, prefix="/api/v1")
     return TestClient(app, raise_server_exceptions=False)
 
 
 @pytest.mark.parametrize("method,path,body", [
-    ("get", "/api/config", None),
-    ("get", "/api/config/export", None),
-    ("get", "/api/module-config/sfp_canary", None),
-    ("patch", "/api/config", {"options": {"_debug": True}}),
-    ("put", "/api/config", {"_debug": True}),
-    ("post", "/api/config/import", {"config": {"_debug": True}}),
-    ("patch", "/api/modules/sfp_canary/options", {"options": {"delay": 2}}),
+    ("get", "/api/v1/config", None),
+    ("get", "/api/v1/config/export", None),
+    ("get", "/api/v1/module-config/sfp_canary", None),
+    ("patch", "/api/v1/config", {"options": {"_debug": True}}),
+    ("put", "/api/v1/config", {"_debug": True}),
+    ("post", "/api/v1/config/import", {"config": {"_debug": True}}),
+    ("patch", "/api/v1/modules/sfp_canary/options", {"options": {"delay": 2}}),
 ])
 def test_viewer_is_refused(monkeypatch, method, path, body):
     monkeypatch.setenv("SF_RBAC_ENFORCE", "true")
@@ -183,8 +183,8 @@ def test_viewer_is_refused(monkeypatch, method, path, body):
 
 
 @pytest.mark.parametrize("method,path,body", [
-    ("patch", "/api/config", {"options": {"_debug": True}}),
-    ("get", "/api/config/export", None),
+    ("patch", "/api/v1/config", {"options": {"_debug": True}}),
+    ("get", "/api/v1/config/export", None),
 ])
 def test_analyst_can_read_but_not_write(monkeypatch, method, path, body):
     monkeypatch.setenv("SF_RBAC_ENFORCE", "true")
@@ -192,7 +192,7 @@ def test_analyst_can_read_but_not_write(monkeypatch, method, path, body):
     from spiderfoot.api.routers import config as config_router
     with patch.object(config_router, "get_app_config", return_value=fake):
         c = _role_client("analyst")
-        assert c.get("/api/config").status_code == 200
+        assert c.get("/api/v1/config").status_code == 200
         r = getattr(c, method)(path, json=body) if body is not None else getattr(c, method)(path)
     assert r.status_code == 403
 
@@ -206,20 +206,20 @@ def test_admin_reads_masked_and_saves_without_overwriting_keys(monkeypatch):
     from spiderfoot.api.routers import config as config_router
     with patch.object(config_router, "get_app_config", return_value=fake):
         c = _role_client("admin")
-        r = c.get("/api/config")
+        r = c.get("/api/v1/config")
         assert r.status_code == 200 and CANARY not in r.text
         assert r.json()["config"]["_pgpassword"] == SECRET_MASK
 
-        assert c.patch("/api/config", json={"options": {"_pgpassword": SECRET_MASK, "_debug": True}}).status_code == 200
+        assert c.patch("/api/v1/config", json={"options": {"_pgpassword": SECRET_MASK, "_debug": True}}).status_code == 200
         fake.set_config_option.assert_called_once_with("_debug", True)
 
-        assert c.patch("/api/modules/sfp_canary/options",
+        assert c.patch("/api/v1/modules/sfp_canary/options",
                        json={"options": {"api_key": SECRET_MASK, "delay": 3}}).status_code == 200
         fake.set_module_options.assert_called_once_with("sfp_canary", {"delay": 3})
 
-        exported = c.get("/api/config/export").json()
+        exported = c.get("/api/v1/config/export").json()
         assert CANARY not in str(exported)
-        assert c.post("/api/config/import", json={"config": exported}).status_code == 200
+        assert c.post("/api/v1/config/import", json={"config": exported}).status_code == 200
         fake.replace_config.assert_called_once_with(CONFIG)
 
 
@@ -232,10 +232,10 @@ def test_rbac_is_enforced_when_the_variable_is_unset(monkeypatch):
 
 
 @pytest.mark.parametrize("path", [
-    "/api/data/modules/sfp_canary/test-key",
-    "/api/data/modules/sfp_canary/enable",
-    "/api/data/modules/sfp_canary/disable",
-    "/api/data/modules/sfp_canary/validate-config",
+    "/api/v1/data/modules/sfp_canary/test-key",
+    "/api/v1/data/modules/sfp_canary/enable",
+    "/api/v1/data/modules/sfp_canary/disable",
+    "/api/v1/data/modules/sfp_canary/validate-config",
 ])
 def test_viewer_cannot_test_keys_or_switch_modules(monkeypatch, path):
     monkeypatch.setenv("SF_RBAC_ENFORCE", "true")
@@ -253,7 +253,7 @@ def test_viewer_cannot_test_keys_or_switch_modules(monkeypatch, path):
             request.state.user = UserContext(user_id="u", username="u", role=Role(role))
             return await call_next(request)
 
-        app.include_router(data_router.router, prefix="/api")
+        app.include_router(data_router.router, prefix="/api/v1")
         with patch.object(data_router, "get_app_config", return_value=_fake_config()):
             r = TestClient(app, raise_server_exceptions=False).post(path, json={})
         assert r.status_code == 403, (role, path, r.status_code)

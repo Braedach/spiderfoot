@@ -234,5 +234,5 @@ def test_admin_reset(svc):
 
 def test_login_mfa_route_is_public():
     from spiderfoot.auth.middleware import _is_public_path
-    assert _is_public_path("/api/auth/login/mfa")
-    assert not _is_public_path("/api/auth/mfa/setup")
+    assert _is_public_path("/api/v1/auth/login/mfa")
+    assert not _is_public_path("/api/v1/auth/mfa/setup")

@@ -3,13 +3,13 @@
 Subdomain monitoring router — Manage and query monitored domains.
 
 Endpoints:
-  GET    /api/monitor/domains           - List monitored domains
-  POST   /api/monitor/domains           - Add a domain to monitor
-  GET    /api/monitor/domains/{domain}  - Get domain details + snapshot
-  PUT    /api/monitor/domains/{domain}  - Update domain settings
-  DELETE /api/monitor/domains/{domain}  - Remove domain from monitoring
-  GET    /api/monitor/domains/{domain}/changes - Get change history
-  POST   /api/monitor/domains/{domain}/check   - Trigger immediate check
+  GET    /api/v1/monitor/domains           - List monitored domains
+  POST   /api/v1/monitor/domains           - Add a domain to monitor
+  GET    /api/v1/monitor/domains/{domain}  - Get domain details + snapshot
+  PUT    /api/v1/monitor/domains/{domain}  - Update domain settings
+  DELETE /api/v1/monitor/domains/{domain}  - Remove domain from monitoring
+  GET    /api/v1/monitor/domains/{domain}/changes - Get change history
+  POST   /api/v1/monitor/domains/{domain}/check   - Trigger immediate check
 """
 
 from __future__ import annotations
