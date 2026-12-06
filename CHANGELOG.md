@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: BREAKING, the older `/api/` paths are removed
 
+- **Security: every `/api/v1/` route now checks the caller's role (default deny).** An audit found that 364 of 429 routes
+  checked only that you were signed in, so a viewer (or a viewer token) could start and delete scans, create users' tokens
+  and change settings through the API. One rule now maps each route to a permission; a route nobody mapped needs the
+  admin role; a route's own stricter check is kept. A refused request answers `403` naming the permission, with an
+  `X-Required-Permission` header; `/api/docs` shows the permission on every route. GraphQL mutations check it too.
+  **Everyone signed in may read the audit log.** Administrators are not affected. **Emergency switch:** `SF_RBAC_ENFORCE=false`
+  turns the rule off (every signed-in user is then effectively an administrator); documented in the accounts page and
+  the API guide. **Check your scripts' tokens:** a token that relied on the gap, a viewer token that writes, now gets `403`.
+
 - **Every REST route now lives under `/api/v1/` only.** The unversioned `/api/...` paths had been kept "for a while"
   with a `Deprecation` header whose sunset date (2026-01-01) had long passed. They doubled every route that has to be
   protected, so they are gone. A request to one answers **410 Gone**, before any sign-in check, with the new path in the

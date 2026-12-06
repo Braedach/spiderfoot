@@ -447,7 +447,7 @@ const GUIDES: Guide[] = [
     sections: [
       {
         title: 'Roles',
-        content: `Every user has one role, and each can do everything the one before it can:\n\n**viewer**: read scans, results and reports.\n\n**analyst**: also start and stop scans, make reports and export data.\n\n**operator**: also delete scans and schedules.\n\n**admin**: also change the configuration and module keys, and manage users.\n\nThe configuration, module and key pages, data export and user management check the role on the server. Most scan routes do not yet, so give accounts only to people you would trust with scanning.`,
+        content: `Every user has one role, and each can do everything the one before it can:\n\n**viewer**: read scans, results and reports.\n\n**analyst**: also start and stop scans, make reports and export data.\n\n**operator**: also delete scans and schedules.\n\n**admin**: also change the configuration and module keys, and manage users.\n\nEvery route checks the role on the server (a route with no assigned permission needs admin), and a refused request says which permission it needed. Everyone signed in can read the audit log. Emergency switch: if the rule locks the wrong people out, set SF_RBAC_ENFORCE=false on the API and restart it; every signed-in user can then do what an administrator can until you set it back, so use it only to get back in.`,
       },
       {
         title: 'Two-factor sign-in',
@@ -459,7 +459,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Using the REST API',
-        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif).\n\nMost scan and workspace routes do not check the role yet, and each client has a limit per minute for each group of routes (30 for scans, for example). The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
+        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif).\n\nEvery route checks the role (a refused request answers 403 and names the permission; /api/docs shows it on each route), and each client has a limit per minute for each group of routes (30 for scans, for example). The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
       },
     ],
   },

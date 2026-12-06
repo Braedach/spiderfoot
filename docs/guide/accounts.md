@@ -12,9 +12,18 @@ before it can, and more.
 | **operator** | also delete scans and schedules; manage scan engines; change notification settings |
 | **admin** | also change the configuration and module keys, change rate limits, manage users, and the system pages |
 
-**Where roles are enforced today:** the configuration, module and key pages, data export and user management check the
-role on the server. Most scan routes do not check it yet: any signed-in user can start or stop a scan through the API.
-Give accounts only to people you would trust with scanning.
+**Where roles are enforced:** on every REST route, by one rule on the server (default deny): a route nobody has assigned a
+permission needs the **admin** role, so a new route can never be open to a viewer by accident. A request the role does not
+allow answers `403` and names the permission, for example `Permission denied: requires 'scan:delete'`, with the same
+permission in an `X-Required-Permission` header. Two things are open to every signed-in user: your own profile, password,
+sessions and tokens, and **reading the audit log** (a log can be read, not changed). Administrators are not affected.
+The permission each route needs is shown in the API documentation (`/api/docs`) and listed in the
+[REST API guide](api.md#roles).
+
+**Emergency switch.** If the rule ever locks the wrong people out, set `SF_RBAC_ENFORCE=false` on the API and restart it.
+**What that exposes:** every signed-in user, a viewer included, can then do what an administrator can (create users, change
+settings, delete scans) until you set it back to `true` (the default). Sign-in is still required. Use it only to get back in,
+then fix the cause and remove it.
 
 The first account is `admin`, with the password the setup script printed. Change it after the first sign-in.
 
