@@ -634,13 +634,31 @@ class Query:
             return []
 
 
+def _require(permission: str):
+    """Strawberry permission class: the signed-in user's role must hold ``permission`` (unless roles are switched off)."""
+    from strawberry.permission import BasePermission
+
+    class _Perm(BasePermission):
+        message = f"Permission denied: requires '{permission}'"
+
+        def has_permission(self, source, info, **kwargs) -> bool:
+            from spiderfoot.auth.rbac import rbac_enforced
+            if not rbac_enforced():
+                return True
+            request = (info.context or {}).get("request") if isinstance(info.context, dict) else getattr(info.context, "request", None)
+            user = getattr(getattr(request, "state", None), "user", None)
+            return user is None or user.has_permission(permission)
+
+    return _Perm
+
+
 # ── Mutation Root ───────────────────────────────────────────────────
 
 @strawberry.type
 class Mutation:
     """Root mutation type for SpiderFoot GraphQL API."""
 
-    @strawberry.mutation(description="Start a new scan")
+    @strawberry.mutation(description="Start a new scan", permission_classes=[_require("scan:create")])
     def start_scan(self, input: ScanCreateInput) -> ScanCreateResult:
         """Create and start a new OSINT scan."""
         try:
@@ -678,7 +696,7 @@ class Mutation:
                 message="Failed to start scan",
             )
 
-    @strawberry.mutation(description="Stop a running scan")
+    @strawberry.mutation(description="Stop a running scan", permission_classes=[_require("scan:abort")])
     def stop_scan(self, scan_id: str) -> MutationResult:
         """Stop a running scan by setting its status to ABORTED."""
         try:
@@ -697,7 +715,7 @@ class Mutation:
             _log.error("GraphQL stopScan() error: %s", e, exc_info=True)
             return MutationResult(success=False, message="An internal error occurred")
 
-    @strawberry.mutation(description="Delete a scan and all its data")
+    @strawberry.mutation(description="Delete a scan and all its data", permission_classes=[_require("scan:delete")])
     def delete_scan(self, scan_id: str) -> MutationResult:
         """Delete a scan, its results, config, and logs."""
         try:
@@ -732,7 +750,7 @@ class Mutation:
             _log.error("GraphQL deleteScan() error: %s", e, exc_info=True)
             return MutationResult(success=False, message="An internal error occurred")
 
-    @strawberry.mutation(description="Mark scan results as false positive (or unmark)")
+    @strawberry.mutation(description="Mark scan results as false positive (or unmark)", permission_classes=[_require("scan:update")])
     def set_false_positive(
         self, input: FalsePositiveInput,
     ) -> FalsePositiveResult:

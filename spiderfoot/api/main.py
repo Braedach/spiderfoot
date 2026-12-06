@@ -26,6 +26,8 @@ from spiderfoot import __version__
 # Auth & RBAC
 from spiderfoot.auth.routes import router as auth_router
 from spiderfoot.auth.middleware import install_auth_middleware
+from spiderfoot.auth.role_policy_middleware import install_role_policy
+from spiderfoot.auth.route_policy import install_openapi_permissions
 from spiderfoot.auth.models import AuthConfig as AuthCfg
 
 # Security imports
@@ -246,6 +248,10 @@ install_audit_logging(app)
 
 # Install response compression (compress large JSON responses)
 install_compression(app)
+
+# Role rule for every /api/v1/ route (default deny); added before auth so it runs after it
+install_role_policy(app)
+install_openapi_permissions(app)
 
 # Install auth middleware (validates JWT, sets request.state.user)
 install_auth_middleware(app, AuthCfg())

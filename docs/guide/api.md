@@ -63,10 +63,26 @@ own, an access token is simpler.
 
 ### Roles
 
-A request can do what its role allows ([Accounts and sign-in](accounts.md#users-and-roles)), with one gap: the server
-checks the role on settings, module keys, users and single sign-on, but **not yet on most scan and workspace routes**. A
-viewer token can start or delete a scan through the API. Give tokens only to people and scripts you would trust with
-scanning.
+Every route checks the role of the token ([Accounts and sign-in](accounts.md#users-and-roles)). A request the role does not
+allow answers `403`:
+
+```json
+{"detail": "Permission denied: requires 'scan:delete'", "required_permission": "scan:delete", "your_role": "viewer"}
+```
+
+The same permission is in the `X-Required-Permission` header. `/api/docs` shows the permission each route needs (and the
+lowest role that has it), also as `x-required-permission` in `/api/openapi.json`. In short:
+
+| Needs | Examples |
+|---|---|
+| any signed-in user | your own profile, password, sessions and tokens; reading the audit log |
+| **viewer** | every `GET` on scans, workspaces, results, reports, engines, schedules; queries sent as `POST` (`/frontend/...`, exports to STIX/SARIF) |
+| **analyst** | start, change, stop scans; workspaces and tags; reports; read the configuration |
+| **operator** | delete scans, workspaces and schedules; engines; webhooks and notification rules |
+| **admin** | configuration, modules, keys, users, SSO, tenants, rate limits, roles, and any route not listed |
+
+A route with no assigned permission needs the admin role. If the rule locks the wrong people out, `SF_RBAC_ENFORCE=false`
+switches it off (see the warning in [Accounts](accounts.md#users-and-roles)).
 
 ## Common jobs
 
@@ -192,7 +208,7 @@ answer has `items`, `total`, `pages`, `has_next` and `has_previous`.
 | Status | Means |
 |---|---|
 | `401` | no token, or a token that is wrong, expired or revoked |
-| `403` | the role does not allow it (on the routes that check roles) |
+| `403` | the role does not allow it; the answer names the permission |
 | `404` | no such scan, workspace or other item |
 | `409` | it cannot be done in the current state, such as stopping a finished scan |
 | `413` | the request body is too large |

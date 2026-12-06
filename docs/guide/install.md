@@ -42,6 +42,10 @@ It writes `/srv/spiderfoot/stack-spiderfoot-env.env` (readable by root only) and
 Never change `SF_JWT_SECRET_KEY` afterwards: the AI provider keys you save later are encrypted with it.
 Running the script again is safe; it never overwrites an existing file.
 
+Every API route checks the caller's role (default deny). If that ever locks the wrong people out, add
+`SF_RBAC_ENFORCE=false` to this file and restart the API: sign-in is still required, but every signed-in user can then do
+what an administrator can. Use it only to get back in, then remove it ([Accounts](accounts.md#users-and-roles)).
+
 ## 4. Tell it which release to run
 
 ```bash
