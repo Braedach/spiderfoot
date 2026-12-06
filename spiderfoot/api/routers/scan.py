@@ -1856,6 +1856,32 @@ async def retry_scan(
 # -----------------------------------------------------------------------
 
 
+_EXPORT_HEADINGS = ["Updated", "Type", "Module", "Source", "F/P", "Data"]
+
+
+def _export_rows(svc: ScanService, scan_id: str, events: list, all_events: list | None = None) -> list[list]:
+    """The rows of a results download: Updated, Type, Module, Source, F/P, Data.
+
+    Each event row is (generated, data, module, hash, type, source_event_hash, confidence, visibility, risk), the 9
+    columns scanResultEvent() and search() select. Source is the data of the result this one was found from (the
+    target for the first results), as in upstream's download. It used to hold the module name, with the event hash
+    under Module. ``all_events`` is every event of the scan, to look the sources up in; it is read when not given.
+    The F/P column stays empty: neither query selects the false positive flag.
+    """
+    if all_events is None:
+        all_events = svc.get_events(scan_id, "ALL")
+    source_data = {str(r[3]): str(r[1]) for r in all_events if len(r) > 3}
+    rows = []
+    for row in events:
+        if row[4] == "ROOT":
+            continue
+        updated = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row[0]))
+        source = source_data.get(str(row[5]), str(row[5]))
+        clean = lambda v: str(v).replace("<SFURL>", "").replace("</SFURL>", "")  # noqa: E731
+        rows.append([updated, str(row[4]), str(row[2]), clean(source), "", clean(row[1])])
+    return rows
+
+
 @router.get("/scans/{scan_id}/events/export")
 async def export_scan_event_results(
     scan_id: SafeId,
@@ -1871,20 +1897,9 @@ async def export_scan_event_results(
         raise HTTPException(status_code=404, detail="Scan not found")
 
     data = svc.get_events(scan_id, event_type if event_type else "ALL")
-    rows = []
-    for row in data:
-        if row[4] == "ROOT":
-            continue
-        lastseen = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row[0]))
-        datafield = str(row[1]).replace("<SFURL>", "").replace("</SFURL>", "")
-        # row[13] never existed: scanResultEvent() only returns 9 columns
-        # (generated, data, module, hash, type, source_event_hash,
-        # confidence, visibility, risk - see db_event.py's own SQL comment).
-        # No false_positive column is selected, so there's nothing real to
-        # put here; this endpoint doesn't call get_events(filter_fp=...).
-        rows.append([lastseen, str(row[4]), str(row[3]), str(row[2]), "", datafield])
+    rows = _export_rows(svc, scan_id, data, all_events=None if event_type else data)
 
-    headings = ["Updated", "Type", "Module", "Source", "F/P", "Data"]
+    headings = _EXPORT_HEADINGS
 
     if filetype.lower() in ("xlsx", "excel"):
         wb = openpyxl.Workbook()
@@ -1964,17 +1979,10 @@ async def export_scan_search_results(
     svc: ScanService = Depends(get_scan_service),
 ) -> StreamingResponse:
     """Export search result data as CSV or Excel."""
-    data = []
-    for row in svc.search_events(scan_id, event_type=event_type or "", value=value or ""):
-        # Same wrong assumption as export_scan_event_results above: dbh.search()
-        # only returns 9 columns (see db_event.py's own SQL comment), never 12+,
-        # so this always skipped every row and silently reported zero results.
-        if len(row) < 9 or row[4] == "ROOT":
-            continue
-        datafield = str(row[1]).replace("<SFURL>", "").replace("</SFURL>", "")
-        data.append([row[0], str(row[4]), str(row[3]), str(row[2]), "", datafield])
+    found = [row for row in svc.search_events(scan_id, event_type=event_type or "", value=value or "") if len(row) >= 9]
+    data = _export_rows(svc, scan_id, found)
 
-    headings = ["Updated", "Type", "Module", "Source", "F/P", "Data"]
+    headings = _EXPORT_HEADINGS
 
     if not data:
         raise HTTPException(status_code=404, detail="No search results found for this scan")

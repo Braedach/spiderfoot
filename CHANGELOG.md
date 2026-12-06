@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): results download columns
+
+- **The CSV and Excel download of a scan's results has the right columns again.** The Module column held each result's
+  internal hash and the Source column held the module name. Module now holds the module, and Source holds the result it
+  was found from (the target, for the first results), as upstream's download did. The same fix applies to the download
+  of search results, which also now shows the date in the same form.
+
 ## Unreleased (6.2.1): REST API guide
 
 - **New guide, [The REST API](docs/guide/api.md):** signing in with an access token or a password, starting a scan,
