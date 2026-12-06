@@ -6,7 +6,7 @@
  * Modules page for those).
  * Create, list, revoke, and delete tokens.
  * Users can manage their own tokens; admins can manage all tokens.
- * Supports fine-grained permissions: allowed modules/endpoints, rate limits.
+ * The allowed modules, endpoints and rate limit are stored with a token but not enforced yet (the role and expiry are).
  */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -171,7 +171,7 @@ export default function ApiKeysPage() {
             Access Tokens
           </h1>
           <p className="text-dark-400 text-sm mt-1">
-            Bearer tokens for programmatic access to the SpiderFoot API, with fine-grained permissions.
+            Bearer tokens for scripts that use the SpiderFoot REST API. A token acts with its owner's role.
             A scan module&apos;s own third-party API key is set on the Modules page, not here.
           </p>
         </div>
@@ -498,12 +498,12 @@ function CreateKeyModal({
           </FormField>
         </div>
 
-        <FormField label="Rate Limit (requests/min)" hint="0 = unlimited">
+        <FormField label="Rate Limit (requests/min)" hint="Saved but not enforced yet. 0 = unlimited">
           <input type="number" value={rateLimit} onChange={(e) => setRateLimit(parseInt(e.target.value) || 0)} min={0} className={inputClass} />
         </FormField>
 
         <div className="pt-2 border-t border-dark-700/50">
-          <p className="text-xs text-dark-500 font-medium uppercase tracking-wider mb-3">Fine-Grained Access Control</p>
+          <p className="text-xs text-dark-500 font-medium uppercase tracking-wider mb-3">Access Restrictions (saved, not enforced yet)</p>
 
           <FormField label="Allowed Modules" hint="Comma-separated module names (empty = all modules accessible). e.g. sfp_dns,sfp_whois,sfp_shodan">
             <textarea
