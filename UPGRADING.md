@@ -10,6 +10,19 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 The first public release is **6.2.0**, tag `v6.2.0-bd.1`, which also moves `:latest`. Later builds are release
 candidates of the next version, tagged `v6.2.1-bd.1-rc.N` and up; only a release moves `:latest`.
 
+## Upgrading to the next build after `v6.2.1-bd.1` (not yet released)
+
+Security changes; **there is no database change**, but scripts and single sign-on need attention.
+
+- **Every route is under `/api/v1/`.** The older `/api/...` paths answer `410 Gone`. Add `v1` in scripts and integrations.
+- **Single sign-on:** the callback addresses are now `/api/v1/auth/sso/callback/<provider>` and `/api/v1/auth/sso/saml/acs/<provider>`.
+  **Update the redirect URI / ACS URL at your identity provider** before or at the deploy, or sign-in through it fails.
+- **A reverse proxy that routes `/api/agents/` itself** (a Traefik rule) must route `/api/v1/agents/` instead. A proxy that forwards the whole host (Zoraxy) needs no change; the bundled nginx is updated.
+- **Every route checks the role** (default deny). A viewer or analyst token that wrote data now gets `403` naming the permission; everyone signed in may read the audit log. Administrators are unaffected. Emergency switch: `SF_RBAC_ENFORCE=false` ([Accounts](docs/guide/accounts.md#users-and-roles)).
+- **Access token limits are enforced** (endpoints, requests a minute, modules), a token never exceeds its owner's role, and a token cannot create tokens. Check existing tokens that carry such limits.
+- **The AI agents service requires a sign-in**; start one AI report after the deploy to check it.
+- **Workspace correlations:** the Workspaces page has **Run Correlations**; deleting a scan updates its workspaces. Old cross-scan findings stored on single scans are no longer shown; run the correlations again on a workspace.
+
 ## Upgrading to 6.2.0 (`v6.2.0-bd.1`)
 
 - **From 6.2.0 rc.1 or rc.2:** no stack-file, database or environment change. Set `SPIDERFOOT_TAG=v6.2.0-bd.1`, then
