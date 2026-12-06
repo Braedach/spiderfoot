@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased (6.2.1): IaC checks and documentation
 
+- **Dependabot alert 265 (low).** The lint tooling's `minimatch` is now 11.0.10 (the override was `^11.0.1`, which resolved to the
+  affected 11.0.8). Development dependency only; it is not in the images.
+
 - **The IaC generator's own files now pass its own checks.** Every generated bundle failed validation (12 of 24 files
   for any provider), for three reasons:
   - `playbook.yml` and `group_vars/all.yml` were really invalid: a template trick (`textwrap.dedent` with a multi-line
