@@ -1,8 +1,6 @@
 """Tests for security hardening — Cycles 42-50.
 
 Covers:
-    - Cycle 42: MinIO TLS defaults in Docker compose files
-    - Cycle 43: read_only filesystem on security-sensitive containers
     - Cycle 46: CSRF protection on GraphQL endpoint
     - Cycle 47: Auth rate-limit tier mapping
 """
@@ -10,91 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import os
-import re
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock
-
-# ---------------------------------------------------------------------------
-# Cycle 42 & 43: Docker Compose hardening
-# ---------------------------------------------------------------------------
-
-
-class TestDockerMinIOTLS(unittest.TestCase):
-    """Verify SF_MINIO_SECURE defaults to 'true' in all compose files."""
-
-    COMPOSE_DIR = Path(__file__).resolve().parents[2] / "docker" / "compose"
-
-    def _read(self, name: str) -> str:
-        return (self.COMPOSE_DIR / name).read_text(encoding="utf-8")
-
-    def test_core_api_minio_secure(self):
-        content = self._read("core.yml")
-        matches = re.findall(r'SF_MINIO_SECURE:\s*"([^"]*)"', content)
-        for m in matches:
-            self.assertIn("true", m.lower(),
-                          f"SF_MINIO_SECURE should default to true, got: {m}")
-
-    def test_scan_worker_minio_secure(self):
-        content = self._read("scan.yml")
-        matches = re.findall(r'SF_MINIO_SECURE:\s*"([^"]*)"', content)
-        for m in matches:
-            self.assertIn("true", m.lower(),
-                          f"SF_MINIO_SECURE should default to true, got: {m}")
-
-
-class TestDockerReadOnly(unittest.TestCase):
-    """Verify security-sensitive containers have read_only: true."""
-
-    COMPOSE_DIR = Path(__file__).resolve().parents[2] / "docker" / "compose"
-
-    def _read(self, name: str) -> str:
-        return (self.COMPOSE_DIR / name).read_text(encoding="utf-8")
-
-    def _service_has_read_only(self, content: str, service_name: str) -> bool:
-        """Check if a service block contains 'read_only: true'."""
-        # Find the service block and check for read_only
-        pattern = rf'^\s+{re.escape(service_name)}:\s*$'
-        match = re.search(pattern, content, re.MULTILINE)
-        if not match:
-            return False
-        # Get text from service definition to next top-level service
-        start = match.start()
-        rest = content[start:]
-        lines = rest.split('\n')
-        for line in lines[1:]:
-            # Stop at next service definition (non-indented key)
-            if line and not line.startswith(' ') and not line.startswith('#'):
-                break
-            if 'read_only: true' in line:
-                return True
-        return False
-
-    def test_postgres_read_only(self):
-        content = self._read("core.yml")
-        self.assertTrue(self._service_has_read_only(content, "postgres"),
-                        "postgres container must have read_only: true")
-
-    def test_minio_read_only(self):
-        content = self._read("storage.yml")
-        self.assertTrue(self._service_has_read_only(content, "minio"),
-                        "minio container must have read_only: true")
-
-    def test_grafana_read_only(self):
-        content = self._read("monitor.yml")
-        self.assertTrue(self._service_has_read_only(content, "grafana"),
-                        "grafana container must have read_only: true")
-
-    def test_keycloak_read_only(self):
-        content = self._read("sso.yml")
-        self.assertTrue(self._service_has_read_only(content, "keycloak"),
-                        "keycloak container must have read_only: true")
-
-
-# ---------------------------------------------------------------------------
-# Cycle 46: CSRF protection
-# ---------------------------------------------------------------------------
-
 
 class TestCSRFMiddleware(unittest.TestCase):
     """Verify CSRF middleware logic."""

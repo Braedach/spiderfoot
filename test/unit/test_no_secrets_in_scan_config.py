@@ -9,7 +9,7 @@ from spiderfoot.db.secret_options import is_secret_option, without_secrets
 
 
 @pytest.mark.parametrize("name", [
-    "_llm_api_key", "_pgpassword", "_socks5pwd", "_minio_secret_key", "sfp_abusech:api_key", "sfp_spamhaus:dqs_key",
+    "_llm_api_key", "_pgpassword", "_socks5pwd", "sfp_abusech:api_key", "sfp_spamhaus:dqs_key",
     "sfp_apileak:github_token", "sfp__stor_db:postgresql_password", "sfp_censys:censys_api_key_secret",
     "sfp_bugbounty:hackerone_api_token", "_redis_url", "_cache_redis_url", "_eventbus_nats_url", "sfp_bluesky:access_token",
 ])

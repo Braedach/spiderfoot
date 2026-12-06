@@ -1,7 +1,7 @@
 """
 Structured logging for SpiderFoot microservices.
 
-Provides JSON-structured log output compatible with Vector.dev, Loki,
+Provides JSON-structured log output compatible with log collectors such as Loki,
 Elasticsearch, and other log aggregation systems. Wraps the standard
 logging module to emit structured JSON on stdout/stderr while preserving
 backward compatibility with the existing SpiderFoot logging setup.
@@ -20,8 +20,8 @@ from typing import Any
 class StructuredFormatter(logging.Formatter):
     """JSON log formatter for structured output.
 
-    Produces one JSON object per log line, compatible with Vector.dev's
-    `stdin` and `file` sources. Includes standard log fields plus
+    Produces one JSON object per log line, compatible with log collectors that read
+    from stdin or files. Includes standard log fields plus
     SpiderFoot-specific context (scan_id, module, event_type).
 
     Example output:
@@ -183,7 +183,7 @@ class StructuredLogHandler(logging.Handler):
     """Logging handler that writes structured JSON to a stream.
 
     This handler can replace the standard StreamHandler in SpiderFoot's
-    logging pipeline to produce Vector.dev-compatible output.
+    logging pipeline to produce collector-friendly JSON output.
     """
 
     def __init__(
@@ -215,10 +215,10 @@ class StructuredLogHandler(logging.Handler):
 
 
 class EventLogEmitter:
-    """Emits scan events as structured log entries for Vector.dev ingestion.
+    """Emits scan events as structured log entries for a log collector.
 
     This class bridges SpiderFoot scan events and the structured logging
-    pipeline, allowing Vector.dev to capture scan data alongside logs.
+    pipeline, allowing a log collector to capture scan data alongside logs.
     """
 
     def __init__(self, logger_name: str = "spiderfoot.events") -> None:

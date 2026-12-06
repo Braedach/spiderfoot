@@ -30,7 +30,6 @@ SERVICE_DATA = "data"
 SERVICE_HTTP = "http"
 SERVICE_DNS = "dns"
 SERVICE_CACHE = "cache"
-SERVICE_VECTOR = "vector"
 SERVICE_RESULT_CACHE = "result_cache"
 SERVICE_RETRY = "retry"
 SERVICE_SCHEDULER = "scheduler"
@@ -289,18 +288,6 @@ def initialize_services(sf_config: dict[str, Any]) -> ServiceRegistry:
         return create_cache_from_config(sf_config)
 
     registry.register_factory(SERVICE_CACHE, _create_cache_service)
-
-    # --- Vector Sink ---
-    def _create_vector_sink():
-        from spiderfoot.observability.vector_sink import VectorSink, VectorConfig
-        config = VectorConfig.from_sf_config(sf_config)
-        if config.enabled:
-            sink = VectorSink(config)
-            sink.start()
-            return sink
-        return None
-
-    registry.register_factory(SERVICE_VECTOR, _create_vector_sink)
 
     # --- Result Cache ---
     def _create_result_cache():

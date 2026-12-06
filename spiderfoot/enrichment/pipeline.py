@@ -6,7 +6,6 @@ Coordinates: Ingestion → Conversion → Extraction → Analysis → Storage �
 
 import hashlib
 import logging
-import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -31,7 +30,6 @@ class EnrichmentResult:
     metadata: Dict[str, Any] = field(default_factory=dict)
     processing_time_ms: float = 0.0
     errors: List[str] = field(default_factory=list)
-    stored_path: str = ""
 
     @property
     def is_success(self) -> bool:
@@ -52,7 +50,6 @@ class EnrichmentResult:
             "metadata": self.metadata,
             "processing_time_ms": self.processing_time_ms,
             "errors": self.errors,
-            "stored_path": self.stored_path,
         }
 
 
@@ -65,25 +62,9 @@ class EnrichmentPipeline:
         result = pipeline.process(file_bytes, "report.pdf")
     """
 
-    def __init__(
-        self,
-        minio_endpoint: str = "",
-        minio_bucket: str = "sf-enrichment",
-        minio_access_key: str = "",
-        minio_secret_key: str = "",
-    ):
+    def __init__(self):
         self.converter = DocumentConverter()
         self.extractor = EntityExtractor()
-        self.minio_endpoint = minio_endpoint or os.environ.get(
-            "SF_MINIO_ENDPOINT", "minio:9000"
-        )
-        self.minio_bucket = minio_bucket
-        self.minio_access_key = minio_access_key or os.environ.get(
-            "SF_MINIO_ACCESS_KEY", "spiderfoot"
-        )
-        self.minio_secret_key = minio_secret_key or os.environ.get(
-            "SF_MINIO_SECRET_KEY", ""
-        )
 
     def process(
         self,
@@ -92,7 +73,6 @@ class EnrichmentPipeline:
         content_type: str = "",
         scan_id: str = "",
         target: str = "",
-        store: bool = True,
     ) -> EnrichmentResult:
         """
         Process a document through the full enrichment pipeline.
@@ -103,7 +83,6 @@ class EnrichmentPipeline:
             content_type: MIME type (auto-detected if empty)
             scan_id: Associated scan ID
             target: Investigation target
-            store: Whether to store in MinIO
 
         Returns:
             EnrichmentResult with all extracted data
@@ -152,26 +131,6 @@ class EnrichmentPipeline:
                 result.errors.append(f"Extraction failed: {exc}")
                 logger.error("Extraction failed for %s: %s", filename, exc)
 
-        # Stage 3: Store in MinIO
-        if store and result.is_success:
-            try:
-                stored_path = self._store_to_minio(content, filename, doc_id, file_hash)
-                result.stored_path = stored_path
-
-                # Also store extracted text
-                if result.conversion and result.conversion.text:
-                    self._store_to_minio(
-                        result.conversion.text.encode("utf-8"),
-                        f"{doc_id}.txt",
-                        doc_id,
-                        file_hash,
-                        prefix="extracted-text",
-                    )
-
-            except Exception as exc:
-                result.errors.append(f"Storage failed: {exc}")
-                logger.warning("MinIO storage failed for %s: %s", filename, exc)
-
         result.processing_time_ms = (time.monotonic() - start_time) * 1000
         logger.info(
             "Enrichment complete for %s: %d entities, %.1fms",
@@ -182,42 +141,3 @@ class EnrichmentPipeline:
 
         return result
 
-    def _store_to_minio(
-        self,
-        content: bytes,
-        filename: str,
-        doc_id: str,
-        file_hash: str,
-        prefix: str = "documents",
-    ) -> str:
-        """Store file in MinIO and return the object path."""
-        try:
-            from minio import Minio
-
-            client = Minio(
-                self.minio_endpoint,
-                access_key=self.minio_access_key,
-                secret_key=self.minio_secret_key,
-                secure=False,
-            )
-
-            # Ensure bucket exists
-            if not client.bucket_exists(self.minio_bucket):
-                client.make_bucket(self.minio_bucket)
-
-            import io
-
-            object_path = f"{prefix}/{doc_id}/{filename}"
-            client.put_object(
-                self.minio_bucket,
-                object_path,
-                io.BytesIO(content),
-                length=len(content),
-            )
-
-            logger.info("Stored %s → %s/%s", filename, self.minio_bucket, object_path)
-            return f"{self.minio_bucket}/{object_path}"
-
-        except ImportError:
-            logger.warning("minio package not installed — storage skipped")
-            return ""

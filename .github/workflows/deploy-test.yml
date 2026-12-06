@@ -9,7 +9,6 @@ on:
       - "deploy/docker/**"
       - "deploy/requirements.lock"
       - "deploy/docker/Dockerfile.api"
-      - "docker/**"
       - "frontend/**"
       - "cli/**"
       - ".github/workflows/deploy-test.yml"

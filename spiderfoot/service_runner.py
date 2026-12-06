@@ -23,7 +23,6 @@ Environment variables:
     SF_SERVICE_ROLE      Service to run (scanner|api|all)
     SF_REDIS_URL         Redis connection URL
     SF_POSTGRES_DSN      PostgreSQL DSN
-    SF_VECTOR_ENDPOINT   Vector.dev HTTP source endpoint
     SF_LOG_LEVEL         Log level (DEBUG|INFO|WARNING|ERROR)
 """
 from __future__ import annotations
@@ -137,12 +136,6 @@ def _build_sf_config() -> dict:
         config["__dbtype"] = "postgresql"
         config["_dataservice_backend"] = "postgresql"
         config["_dataservice_url"] = pg_dsn
-
-    # Vector.dev
-    vector_ep = os.environ.get("SF_VECTOR_ENDPOINT", "")
-    if vector_ep:
-        config["_vector_enabled"] = "1"
-        config["_vector_endpoint"] = vector_ep
 
     # Scanner settings
     config["_scheduler_max_scans"] = os.environ.get("SF_SCANNER_MAX_SCANS", "3")

@@ -116,9 +116,6 @@ ENV_MAP: dict[str, str] = {
     "SF_CACHE_MAX_SIZE": "_cache_max_size",
     "SF_CACHE_REDIS_URL": "_cache_redis_url",
 
-    # Vector.dev
-    "SF_VECTOR_ENABLED": "_vector_enabled",
-    "SF_VECTOR_ENDPOINT": "_vector_endpoint",
 
     # Worker pool
     "SF_WORKER_MAX": "_worker_max",

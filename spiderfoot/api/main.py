@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from .routers import (
     scan, workspace, config, data, websocket,
     visualization, correlations, rag_correlation, reports,
-    health, scan_progress, tasks, webhooks, export, storage,
+    health, scan_progress, tasks, webhooks, export,
     engines, schedules, rate_limits, rbac, keys, audit, monitor,
     stix, sarif, scan_metrics, asm, tenants, rbac_roles,
     ai_scan_config, webhook_delivery,
@@ -145,7 +145,6 @@ app = FastAPI(
         {"name": "scan-progress", "description": "SSE scan progress streaming"},
         {"name": "tasks", "description": "Background task management"},
         {"name": "webhooks", "description": "Outbound webhook configuration"},
-        {"name": "storage", "description": "MinIO object storage management (reports, backups, snapshots)"},
         {"name": "websockets", "description": "Real-time event streaming via WebSocket"},
     ],
 )
@@ -176,7 +175,6 @@ _VERSIONED_ROUTERS = [
     (tasks.router,            "/api", ["tasks"]),
     (webhooks.router,         "/api", ["webhooks"]),
     (export.router,           "/api", ["scans"]),
-    (storage.router,          "/api/storage", ["storage"]),
     (engines.router,          "/api", ["engines"]),
     (schedules.router,        "/api", ["schedules"]),
     (rate_limits.router,      "/api", ["rate-limits"]),

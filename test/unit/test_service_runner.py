@@ -48,15 +48,13 @@ class TestBuildSfConfig(unittest.TestCase):
 
     @patch.dict(os.environ, {
         "SF_REDIS_URL": "redis://myhost:6379/1",
-        "SF_VECTOR_ENDPOINT": "http://vector:8686",
     })
-    def test_redis_and_vector(self):
+    def test_redis(self):
         config = _build_sf_config()
         self.assertEqual(config["_eventbus_backend"], "redis")
         self.assertEqual(config["_eventbus_redis_url"], "redis://myhost:6379/1")
         self.assertEqual(config["_cache_backend"], "redis")
-        self.assertEqual(config["_vector_enabled"], "1")
-        self.assertEqual(config["_vector_endpoint"], "http://vector:8686")
+        self.assertNotIn("_vector_enabled", config)          # Vector.dev was removed in 6.2.1
 
     @patch.dict(os.environ, {
         "SF_POSTGRES_DSN": "postgresql://u:p@host/db",

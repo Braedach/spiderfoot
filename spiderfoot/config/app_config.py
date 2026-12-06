@@ -191,13 +191,6 @@ class EventBusSettings:
 
 
 @dataclass
-class VectorConfig:
-    """Vector.dev log-pipeline settings."""
-    enabled: bool = False
-    endpoint: str = ""
-
-
-@dataclass
 class WorkerConfig:
     """Worker / scanner pool settings."""
     max_workers: int = 4
@@ -286,22 +279,6 @@ class VectorCorrelationSettings:
     auto_index: bool = True
 
 
-@dataclass
-class MinIOConfig:
-    """MinIO / S3-compatible object storage settings."""
-    enabled: bool = True
-    endpoint: str = "localhost:9000"
-    access_key: str = "spiderfoot"
-    secret_key: str = ""
-    secure: bool = False
-    region: str = "us-east-1"
-    reports_bucket: str = "sf-reports"
-    logs_bucket: str = "sf-logs"
-    pg_backups_bucket: str = "sf-pg-backups"
-    qdrant_snapshots_bucket: str = "sf-qdrant-snapshots"
-    data_bucket: str = "sf-data"
-
-
 # ---------------------------------------------------------------------------
 # Field-key mappings  (section_attr, field_attr) <-> legacy flat key
 # ---------------------------------------------------------------------------
@@ -372,9 +349,6 @@ _KEY_TO_FIELD: dict[str, tuple[str, str]] = {
     "_eventbus_redis_url": ("eventbus", "redis_url"),
     "_eventbus_nats_url": ("eventbus", "nats_url"),
 
-    # Vector.dev
-    "_vector_enabled": ("vector", "enabled"),
-    "_vector_endpoint": ("vector", "endpoint"),
 
     # Worker
     "_worker_max": ("worker", "max_workers"),
@@ -435,18 +409,6 @@ _KEY_TO_FIELD: dict[str, tuple[str, str]] = {
     "_vcorr_rerank_accuracy": ("vector_correlation", "rerank_accuracy"),
     "_vcorr_auto_index": ("vector_correlation", "auto_index"),
 
-    # MinIO / S3 object storage
-    "_minio_enabled": ("minio", "enabled"),
-    "_minio_endpoint": ("minio", "endpoint"),
-    "_minio_access_key": ("minio", "access_key"),
-    "_minio_secret_key": ("minio", "secret_key"),
-    "_minio_secure": ("minio", "secure"),
-    "_minio_region": ("minio", "region"),
-    "_minio_reports_bucket": ("minio", "reports_bucket"),
-    "_minio_logs_bucket": ("minio", "logs_bucket"),
-    "_minio_pg_backups_bucket": ("minio", "pg_backups_bucket"),
-    "_minio_qdrant_bucket": ("minio", "qdrant_snapshots_bucket"),
-    "_minio_data_bucket": ("minio", "data_bucket"),
 }
 
 # Reverse mapping: (section, field) -> legacy key  (first occurrence wins)
@@ -503,8 +465,6 @@ _ENV_TO_KEY: dict[str, str] = {
     "SF_CACHE_TTL": "_cache_ttl",
     "SF_CACHE_MAX_SIZE": "_cache_max_size",
     "SF_CACHE_REDIS_URL": "_cache_redis_url",
-    "SF_VECTOR_ENABLED": "_vector_enabled",
-    "SF_VECTOR_ENDPOINT": "_vector_endpoint",
     "SF_WORKER_MAX": "_worker_max",
     "SF_WORKER_STRATEGY": "_worker_strategy",
     "SF_SCANNER_MAX_SCANS": "_scheduler_max_scans",
@@ -553,18 +513,6 @@ _ENV_TO_KEY: dict[str, str] = {
     "SF_VECTOR_RERANK_ACCURACY": "_vcorr_rerank_accuracy",
     "SF_VECTOR_AUTO_INDEX": "_vcorr_auto_index",
 
-    # MinIO / S3
-    "SF_MINIO_ENABLED": "_minio_enabled",
-    "SF_MINIO_ENDPOINT": "_minio_endpoint",
-    "SF_MINIO_ACCESS_KEY": "_minio_access_key",
-    "SF_MINIO_SECRET_KEY": "_minio_secret_key",
-    "SF_MINIO_SECURE": "_minio_secure",
-    "SF_MINIO_REGION": "_minio_region",
-    "SF_MINIO_REPORTS_BUCKET": "_minio_reports_bucket",
-    "SF_MINIO_LOGS_BUCKET": "_minio_logs_bucket",
-    "SF_MINIO_PG_BACKUPS_BUCKET": "_minio_pg_backups_bucket",
-    "SF_MINIO_QDRANT_BUCKET": "_minio_qdrant_bucket",
-    "SF_MINIO_DATA_BUCKET": "_minio_data_bucket",
 }
 
 
@@ -700,18 +648,6 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "Automatically index scan events into Qdrant at scan completion."
     ),
 
-    # MinIO / S3 object storage
-    "_minio_enabled": "Enable MinIO/S3 object storage for reports, logs, and backups.",
-    "_minio_endpoint": "MinIO server endpoint (host:port, without scheme).",
-    "_minio_access_key": "MinIO access key (username).",
-    "_minio_secret_key": "MinIO secret key (password).",
-    "_minio_secure": "Use HTTPS to connect to MinIO.",
-    "_minio_region": "S3 region for MinIO (default: us-east-1).",
-    "_minio_reports_bucket": "Bucket name for scan reports.",
-    "_minio_logs_bucket": "Bucket name for logs and event archives.",
-    "_minio_pg_backups_bucket": "Bucket name for PostgreSQL backups.",
-    "_minio_qdrant_bucket": "Bucket name for Qdrant snapshots.",
-    "_minio_data_bucket": "Bucket name for general data artefacts.",
 }
 
 
@@ -759,7 +695,6 @@ class AppConfig:
     api: ApiConfig = field(default_factory=ApiConfig)
     cache: CacheSettings = field(default_factory=CacheSettings)
     eventbus: EventBusSettings = field(default_factory=EventBusSettings)
-    vector: VectorConfig = field(default_factory=VectorConfig)
     worker: WorkerConfig = field(default_factory=WorkerConfig)
     redis: RedisConfig = field(default_factory=RedisConfig)
     elasticsearch: ElasticsearchConfig = field(
@@ -778,7 +713,6 @@ class AppConfig:
     vector_correlation: VectorCorrelationSettings = field(
         default_factory=VectorCorrelationSettings
     )
-    minio: MinIOConfig = field(default_factory=MinIOConfig)
 
     # Opaque containers for module / correlation data (no typed schema)
     modules: dict[str, Any] | None = None
@@ -1110,7 +1044,6 @@ class AppConfig:
             "proxy": self.network.proxy_type or "none",
             "cache": self.cache.backend,
             "eventbus": self.eventbus.backend,
-            "vector": self.vector.enabled,
             "workers": f"{self.worker.max_workers} ({self.worker.strategy})",
             "extra_keys": len(self._extra),
         }

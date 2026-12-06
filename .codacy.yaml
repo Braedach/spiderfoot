@@ -24,7 +24,6 @@ exclude_paths:
   - "**/*.test.ts"
   - "**/*.test.tsx"
   - "frontend/src/api/generated/**"   # auto-generated OpenAPI SDK
-  - "proto/**"                         # generated protobuf stubs
   - "**/*.gen.ts"
   - "**/migrations/**"
   - "**/node_modules/**"

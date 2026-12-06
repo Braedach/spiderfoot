@@ -128,7 +128,7 @@ async def upload_document(
     The document is processed through:
       1. Enrichment pipeline (text extraction, entity extraction)
       2. Document analyzer agent (LLM-powered analysis)
-      3. Results stored in MinIO and linked to scan if provided
+      3. Results linked to the scan if one is given (nothing is stored)
     """
     content = await file.read()
 
@@ -176,7 +176,6 @@ async def upload_document(
             "content_type": file.content_type,
             "hash": hashlib.sha256(content).hexdigest(),
             "entities": enrichment_result.get("entities", {}),
-            "stored_path": enrichment_result.get("stored_path", ""),
             "classification": classification,
             "tags": tag_list,
         },
@@ -245,7 +244,6 @@ async def submit_report(request: ReportInput):
       1. Processed through entity extraction
       2. Analyzed by the document analyzer agent
       3. Entities cross-referenced with scan data
-      4. Report stored in MinIO
     """
     submission_id = _generate_id()
 
@@ -254,13 +252,6 @@ async def submit_report(request: ReportInput):
 
     extractor = EntityExtractor()
     extraction = extractor.extract(request.content)
-
-    # Store report in MinIO
-    store_path = await _store_report(
-        request.content.encode("utf-8"),
-        f"report-{submission_id}.txt",
-        submission_id,
-    )
 
     # Forward to document analyzer
     asyncio.create_task(
@@ -290,7 +281,6 @@ async def submit_report(request: ReportInput):
             "author": request.author,
             "classification": request.classification,
             "entities": extraction.to_dict(),
-            "stored_path": store_path,
             "tags": request.tags,
         },
     )
@@ -468,32 +458,6 @@ async def _forward_to_agent(agent_name: str, event: Dict[str, Any]):
         logger.warning("Agent forwarding failed: %s", exc)
 
     return {}
-
-
-async def _store_report(
-    content: bytes, filename: str, submission_id: str
-) -> str:
-    """Store report content in MinIO."""
-    try:
-        from minio import Minio
-        import io
-
-        endpoint = os.environ.get("SF_MINIO_ENDPOINT", "minio:9000")
-        access_key = os.environ.get("SF_MINIO_ACCESS_KEY", "spiderfoot")
-        secret_key = os.environ.get("SF_MINIO_SECRET_KEY", "")
-        bucket = "sf-enrichment"
-
-        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=False)
-        if not client.bucket_exists(bucket):
-            client.make_bucket(bucket)
-
-        path = f"user-reports/{submission_id}/{filename}"
-        client.put_object(bucket, path, io.BytesIO(content), length=len(content))
-        return f"{bucket}/{path}"
-
-    except Exception as exc:
-        logger.warning("MinIO storage failed: %s", exc)
-        return ""
 
 
 def main():

@@ -51,8 +51,8 @@ output filter.
 **Database** and **Cache & Queue** show how the services reach PostgreSQL and Redis. The stack sets them from the
 settings file; change them there, not here.
 
-Options for MinIO, Elasticsearch and Vector.dev are not shown: those services are not part of this stack and the
-options had no effect.
+Options for MinIO, Elasticsearch and Vector.dev are not shown: those services are not part of this stack. The MinIO
+and Vector.dev code is removed (6.2.1); a value saved by an older install is ignored.
 
 ## AI & Search
 
