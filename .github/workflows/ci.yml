@@ -60,46 +60,6 @@ jobs:
           name: bandit-report
           path: bandit-report.json
 
-  cli:
-    name: CLI (Go ${{ matrix.go-version }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        go-version: ["1.22", "1.23"]
-    defaults:
-      run:
-        working-directory: cli
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go ${{ matrix.go-version }}
-        uses: actions/setup-go@v5
-        with:
-          go-version: ${{ matrix.go-version }}
-          cache-dependency-path: cli/go.sum
-
-      - name: Verify dependencies
-        run: go mod verify
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Run tests
-        run: go test -v -race ./...
-
-      - name: Build CLI binary
-        run: go build -trimpath -o build/sf .
-
-      - name: Verify binary runs
-        run: ./build/sf version
-
-      - name: Cross-compile smoke test
-        run: |
-          GOOS=windows GOARCH=amd64 go build -trimpath -o /dev/null .
-          GOOS=darwin GOARCH=arm64 go build -trimpath -o /dev/null .
-
   test:
     # The production images run Python 3.12 with the exact packages in deploy/requirements.lock. The tests run in an image
     # built from that lock (deploy/docker/Dockerfile.test), with a time limit per test (scripts/run-tests.sh).

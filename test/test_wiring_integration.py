@@ -199,7 +199,7 @@ def test_integrate_services_runs() -> None:
 
 
 # ===================================================================
-# 6–7. CLI tests removed — CLI is now a Go binary (cli/)
+# 6–7. CLI tests removed — the Go CLI was removed in 6.2.1
 # ===================================================================
 
 

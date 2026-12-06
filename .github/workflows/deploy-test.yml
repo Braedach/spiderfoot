@@ -10,7 +10,6 @@ on:
       - "deploy/requirements.lock"
       - "deploy/docker/Dockerfile.api"
       - "frontend/**"
-      - "cli/**"
       - ".github/workflows/deploy-test.yml"
   pull_request:
     branches: [main]
@@ -161,105 +160,6 @@ jobs:
         if: always()
         run: docker rm -f sf-api || true
 
-  # ─── Job 3: Python CLI integration test against running API ──────────────────
-  cli-integration:
-    name: CLI Integration
-    runs-on: ubuntu-latest
-    needs: build-image
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_USER: spiderfoot
-          POSTGRES_PASSWORD: testpass
-          POSTGRES_DB: spiderfoot
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-
-      - name: Install SpiderFoot
-        run: |
-          pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -e .
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.22"
-          cache-dependency-path: cli/go.sum
-
-      - name: Build CLI
-        working-directory: cli
-        run: |
-          go build -trimpath \
-            -ldflags "-s -w -X github.com/spiderfoot/spiderfoot-cli/cmd.version=$(cat ../VERSION)" \
-            -o /usr/local/bin/sf .
-
-      - name: Download image
-        uses: actions/download-artifact@v4
-        with:
-          name: spiderfoot-image
-          path: /tmp
-
-      - name: Load image
-        run: docker load < /tmp/spiderfoot-test.tar.gz
-
-      - name: Start API server
-        run: |
-          docker run -d \
-            --name sf-api \
-            --network host \
-            -e SF_POSTGRES_DSN=postgresql://spiderfoot:testpass@localhost:5432/spiderfoot \
-            -e SF_REDIS_URL=redis://localhost:6379/0 \
-            -e SF_AUTH_REQUIRED=false \
-            spiderfoot:test
-
-      - name: Wait for API
-        run: |
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:8001/health > /dev/null 2>&1; then
-              echo "API ready"
-              exit 0
-            fi
-            sleep 1
-          done
-          docker logs sf-api
-          exit 1
-
-      - name: CLI version
-        run: sf version
-
-      - name: CLI status
-        run: sf status -o json || true
-
-      - name: CLI modules
-        run: sf modules -o json | head -20
-
-      - name: CLI stealth levels
-        run: sf stealth levels -o json
-
-      - name: Cleanup
-        if: always()
-        run: docker rm -f sf-api || true
-
   # ─── Job 4: Frontend build validation ───────────────────────────────────────
   frontend-build:
     name: Frontend Build Validation
@@ -307,7 +207,7 @@ jobs:
   deployment-summary:
     name: Deployment Readiness Summary
     runs-on: ubuntu-latest
-    needs: [build-image, api-smoke-test, cli-integration, frontend-build]
+    needs: [build-image, api-smoke-test, frontend-build]
     if: always()
     steps:
       - name: Summary
@@ -318,7 +218,6 @@ jobs:
           echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| Docker Build | ${{ needs.build-image.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| API Smoke Test | ${{ needs.api-smoke-test.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Go CLI Integration | ${{ needs.cli-integration.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build | ${{ needs.frontend-build.result == 'success' && '✅' || '❌' }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Version: ${{ needs.build-image.outputs.version }}" >> $GITHUB_STEP_SUMMARY
@@ -327,7 +226,6 @@ jobs:
         if: |
           needs.build-image.result != 'success' ||
           needs.api-smoke-test.result != 'success' ||
-          needs.cli-integration.result != 'success' ||
           needs.frontend-build.result != 'success'
         run: |
           echo "One or more deployment checks failed"

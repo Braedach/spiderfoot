@@ -6,7 +6,7 @@ callers and function correctly through their integration points:
 1. stealth_integration.py → core.py → scan task pipeline
 2. frontend_data.py → API router → FastAPI endpoints
 3. request_orchestration.py + adaptive_stealth.py → stealth context
-4. CLI → consolidated Go binary (cli/)
+4. CLI → removed (the Go CLI was removed in 6.2.1)
 """
 from __future__ import annotations
 
@@ -353,7 +353,7 @@ class TestRequestOrchestrationWiring(unittest.TestCase):
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# 4. CLI Service — removed (CLI is now a Go binary, see cli/)
+# 4. CLI Service — removed (the Go CLI was removed in 6.2.1)
 # ═══════════════════════════════════════════════════════════════════════
 
 
@@ -413,17 +413,17 @@ class TestStealthStatsAPI(unittest.TestCase):
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# 6. Replicate CLI — removed (CLI is now a Go binary, see cli/)
+# 6. Replicate CLI — removed (the Go CLI was removed in 6.2.1)
 # ═══════════════════════════════════════════════════════════════════════
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# 7. Audit CLI — removed (CLI is now a Go binary, see cli/)
+# 7. Audit CLI — removed (the Go CLI was removed in 6.2.1)
 # ═══════════════════════════════════════════════════════════════════════
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# 8. Devtools CLI — removed (CLI is now a Go binary, see cli/)
+# 8. Devtools CLI — removed (the Go CLI was removed in 6.2.1)
 # ═══════════════════════════════════════════════════════════════════════
 
 
