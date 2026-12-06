@@ -1381,7 +1381,7 @@ class AnsibleGenerator:
                 target_domain: "{self._profile.domain or "replica.local"}"
                 detected_os: "{self._profile.operating_system or "Unknown"}"
                 firewall_rules:
-            {firewall_rules}
+            {_embed(firewall_rules)}
               pre_tasks:
                 - name: Update package cache
                   ansible.builtin.apt:
@@ -1403,7 +1403,7 @@ class AnsibleGenerator:
                   when: ansible_os_family == "Debian"
 
               roles:
-            {role_list}
+            {_embed(role_list)}
         ''')
 
     def generate_inventory(self) -> str:
@@ -1444,13 +1444,13 @@ class AnsibleGenerator:
             operating_system: "{self._profile.operating_system}"
 
             discovered_services:
-            {services_list or "  []"}
+            {_embed(services_list or "  []")}
 
             discovered_web_technologies:
-            {web_techs_list or "  []"}
+            {_embed(web_techs_list or "  []")}
 
             open_ports:
-            {self._format_ports_yaml()}
+            {_embed(self._format_ports_yaml())}
         ''')
 
     def generate_ansible_cfg(self) -> str:
@@ -3510,6 +3510,17 @@ class TerraformBackendGenerator:
 # ============================================================================
 # Target Replicator — Unified Façade
 # ============================================================================
+
+
+def _embed(block: str, base: int = 12) -> str:
+    """Make a multi-line block safe to interpolate into a ``textwrap.dedent`` template.
+
+    ``dedent`` removes the indentation common to every line *after* the f-string is filled in, so an inserted block whose
+    lines are less indented than the template (or not indented at all) stops it from dedenting anything, and the
+    generated YAML starts with the template's own indentation. The template supplies ``base`` spaces before the first
+    line of the block; this adds the same to every following line.
+    """
+    return textwrap.indent(block, " " * base)[base:]
 
 
 class TargetReplicator:

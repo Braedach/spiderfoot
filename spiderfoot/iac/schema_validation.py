@@ -328,6 +328,50 @@ def validate_ansible_playbook(content: str | dict | list, filename: str = "playb
     return result
 
 
+def _ansible_file_kind(filename: str) -> str:
+    """What an Ansible file in a bundle is: ``playbook``, ``tasks`` (a role's tasks or handlers), or ``vars``.
+
+    Only a playbook is a list of plays with ``hosts``. A role's ``tasks/`` and ``handlers/`` files are plain lists of
+    tasks, and ``defaults/``, ``vars/`` and ``group_vars/`` files are mappings of variables.
+    """
+    parts = filename.replace("\\", "/").split("/")
+    if len(parts) > 1 and parts[-2] in ("tasks", "handlers"):
+        return "tasks"
+    if (len(parts) > 1 and parts[-2] in ("defaults", "vars", "meta")) or parts[0] in ("group_vars", "host_vars"):
+        return "vars"
+    return "playbook"
+
+
+def validate_ansible_role_file(content: str | dict | list, filename: str) -> SchemaValidationResult:
+    """Validate a role file that is not a playbook: a task or handler list, or a mapping of variables."""
+    kind = _ansible_file_kind(filename)
+    result = SchemaValidationResult(
+        artifact_type="ansible_tasks" if kind == "tasks" else "ansible_vars", file_name=filename
+    )
+    data = content
+    if isinstance(content, str):
+        try:
+            import yaml
+            data = yaml.safe_load(content)
+        except Exception as e:
+            result.valid = False
+            result.errors.append(f"Invalid YAML: {e}")
+            return result
+
+    if kind == "tasks":
+        if data is None:
+            result.warnings.append("No tasks")
+        elif not isinstance(data, list):
+            result.valid = False
+            result.errors.append("Must be a YAML list of tasks")
+        else:
+            _validate_ansible_tasks(0, filename.rsplit("/", 2)[-2] if "/" in filename else "tasks", data, result)
+    elif data is not None and not isinstance(data, dict):
+        result.valid = False
+        result.errors.append("Must be a YAML mapping of variables")
+    return result
+
+
 def _validate_ansible_tasks(
     play_idx: int, key: str, tasks: list, result: SchemaValidationResult
 ) -> None:
@@ -613,13 +657,17 @@ def validate_iac_bundle(bundle: dict[str, Any]) -> list[SchemaValidationResult]:
     # Terraform
     tf_files = bundle.get("terraform", {})
     if isinstance(tf_files, dict):
+        # Terraform reads every .tf file in a folder as one module, so a variable declared in variables.tf is declared
+        # for main.tf too.
+        from spiderfoot.iac.hcl_validator import declared_variables as _declared_variables
+        module_vars = _declared_variables(c for f, c in tf_files.items() if f.endswith(".tf") and isinstance(c, str))
         for fname, content in tf_files.items():
             if fname.endswith(".tf.json") or fname == "main.tf.json":
                 results.append(validate_terraform_json(content, fname))
             elif fname.endswith(".tf") and isinstance(content, str):
                 # HCL text — delegate to the full HCL validator
                 from spiderfoot.iac.hcl_validator import validate_hcl as _validate_hcl
-                hcl_res = _validate_hcl(fname, content)
+                hcl_res = _validate_hcl(fname, content, extra_declared_vars=module_vars)
                 # Wrap into SchemaValidationResult so callers see a uniform type
                 r = SchemaValidationResult(
                     artifact_type="terraform_hcl", file_name=fname
@@ -633,8 +681,11 @@ def validate_iac_bundle(bundle: dict[str, Any]) -> list[SchemaValidationResult]:
     ansible_files = bundle.get("ansible", {})
     if isinstance(ansible_files, dict):
         for fname, content in ansible_files.items():
-            if "playbook" in fname or fname.endswith(".yml") and "inventory" not in fname:
-                results.append(validate_ansible_playbook(content, fname))
+            if fname.endswith((".yml", ".yaml")) and "inventory" not in fname:
+                if _ansible_file_kind(fname) == "playbook":
+                    results.append(validate_ansible_playbook(content, fname))
+                else:
+                    results.append(validate_ansible_role_file(content, fname))
             elif "inventory" in fname:
                 results.append(validate_ansible_inventory(content, fname))
 

@@ -11,7 +11,7 @@ A scan's page has these tabs:
 | **Correlations** | findings that the correlation rules link together, highest risk first |
 | **Graph**, **GeoMap** | how findings connect, and where addresses are |
 | **AI Report** | the AI-written report (below) |
-| **IaC** | Terraform, Ansible or Docker Compose drafts that rebuild what was found, with a check of each draft (for test labs; not tested in this project) |
+| **IaC** | Terraform, Ansible or Docker Compose drafts that rebuild what was found, with a check of each draft: a list of files and their results, with no diagram (see [Infrastructure as Code](#infrastructure-as-code)) |
 | **Scan Settings** | the target, modules and options the scan ran with (keys masked) |
 | **Log** | what each module did, including what it **could not check**: a refused key, a used-up quota, a service that did not answer |
 
@@ -21,6 +21,32 @@ says which.
 **Export** saves a scan's findings as CSV, Excel, JSON, GEXF (for graph tools such as Gephi) or a STIX 2.1 bundle.
 
 Settings for all of this are in [`deploy/REFERENCE.md`](../../deploy/REFERENCE.md#ai-report-and-search-indexing).
+
+
+## Infrastructure as Code
+
+The IaC feature turns what a scan found (open ports, services, web server, operating system) into drafts for rebuilding
+that environment in a test lab: **Terraform**, **Ansible**, **Docker Compose**, and Packer if you tick it. Pick a cloud
+provider, tick the file types and press **Generate**. Nothing is deployed or contacted; the files are only text for you
+to review and download. A scan that found no infrastructure (an email, phone or name search, for example) produces a
+generic skeleton with placeholder values, not a copy of anything real.
+
+It appears in two places, and they differ:
+
+| | A scan's **IaC** tab | A workspace's **IaC Map** tab |
+|---|---|---|
+| Runs on | that one scan | every scan linked to the workspace (untick any to leave it out) |
+| Shows | the list of generated files, and the result of checking each one | **a diagram of the merged infrastructure**, then the same file list and checks |
+| Diagram | **no** | yes: the **map exists only in the workspace** |
+
+The workspace tab runs the single-scan generator once for each linked scan and merges the answers, so a scan that fails
+is listed as failed while the others still appear on the map. A single scan's tab can look as if nothing happened,
+because it has only the file list and the check results.
+
+**The checks** parse each file and look for faults: Terraform variables that are used but never declared, Ansible
+playbooks with no `hosts`, tasks with no module, compose files with bad ports. A file marked failed needs a fix before
+you use it. These are drafts: review them, and test them in an isolated lab. The AI review of a bundle (the IaC advisor)
+needs the AI provider set on AI Connections.
 
 ## The AI report
 

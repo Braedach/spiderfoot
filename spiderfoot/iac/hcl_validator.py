@@ -120,12 +120,25 @@ def _strip_comments(line: str) -> str:
 # Main validator
 # ---------------------------------------------------------------------------
 
-def validate_hcl(filename: str, content: str) -> HCLValidationResult:
+_RE_VARIABLE_DECL = re.compile(r'^\s*variable\s+"([^"]+)"', re.MULTILINE)
+
+
+def declared_variables(contents) -> set[str]:
+    """The names of the variables declared (``variable "x" {``) in any of the given .tf file contents."""
+    names: set[str] = set()
+    for text in contents:
+        names.update(_RE_VARIABLE_DECL.findall(text))
+    return names
+
+
+def validate_hcl(filename: str, content: str, extra_declared_vars: set[str] | None = None) -> HCLValidationResult:
     """Validate a single HCL file content.
 
     Args:
         filename: Name of the file (for error messages).
         content:  Raw text content of the ``.tf`` file.
+        extra_declared_vars: Variables declared in the module's other ``.tf`` files (Terraform treats the files in
+            a folder as one module).
 
     Returns:
         :class:`HCLValidationResult` with all issues found.
@@ -143,7 +156,7 @@ def validate_hcl(filename: str, content: str) -> HCLValidationResult:
     blocks = _extract_blocks(lines, res)
 
     # Pass 3 — semantic checks using extracted blocks
-    _check_variable_references(content, blocks, res)
+    _check_variable_references(content, blocks, res, extra_declared_vars)
     _check_resource_references(content, blocks, res)
     _check_provider_required_attrs(blocks, res)
     _check_port_ranges(content, res)
@@ -330,11 +343,13 @@ def _extract_blocks(lines: list[str], res: HCLValidationResult) -> list[_Block]:
 # Pass 3 — semantic checks
 # ---------------------------------------------------------------------------
 
-def _check_variable_references(content: str, blocks: list[_Block], res: HCLValidationResult) -> None:
+def _check_variable_references(
+    content: str, blocks: list[_Block], res: HCLValidationResult, extra_declared: set[str] | None = None
+) -> None:
     """Ensure every var.X reference has a matching variable "X" block."""
     declared_vars: set[str] = {
         b.label1 for b in blocks if b.block_type == "variable" and b.label1
-    }
+    } | (extra_declared or set())
     referenced_vars: set[str] = set()
     for m in _RE_VAR_REF.finditer(content):
         name = m.group(1) or m.group(2)

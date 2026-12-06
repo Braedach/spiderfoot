@@ -427,6 +427,10 @@ const GUIDES: Guide[] = [
         content: `A workspace groups scans: for example every scan of yourself (email address, phone number, name), run again each month. Add scans from the scan list.`,
       },
       {
+        title: 'The IaC Map',
+        content: `The **IaC Map** tab generates Terraform, Ansible and Docker Compose drafts for every linked scan (untick any to leave it out) and draws **a diagram of the merged infrastructure**. The diagram exists only here: a single scan's **IaC** tab has just the list of files and the result of checking each one. A scan that found no infrastructure gives a generic skeleton. Nothing is deployed; the files are text to review.`,
+      },
+      {
         title: 'The workspace report',
         content: `The workspace's AI report reads the **newest finished scan of each target**, each judged against its own target. It lists the identifiers and findings that more than one target's scan found, once, and compares each target with its **previous finished scan**: what is new, what is no longer found, and a note when the two scans ran different modules.`,
       },
