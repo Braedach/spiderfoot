@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): REST API guide
+
+- **New guide, [The REST API](docs/guide/api.md):** signing in with an access token or a password, starting a scan,
+  following it, getting and exporting the results, workspaces, paging, errors and rate limits, and what the API can and
+  cannot do. Every example was run against a 6.2.0 install. It is linked from the README, the documentation index, the
+  accounts and workspaces pages and the in-app Documentation page.
+- [Accounts and sign-in](docs/guide/accounts.md) now says that a token's allowed modules, allowed endpoints and rate
+  limit are stored but not enforced yet.
+
 ## Unreleased (6.2.1): gRPC removed
 
 - **The gRPC data-service backend and the gRPC side of the service client are removed.** The stubs they needed were

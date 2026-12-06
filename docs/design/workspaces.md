@@ -27,7 +27,8 @@ in `scans_missing`, because a scan's results cannot be imported. A **clone** cop
 
 ## API
 
-Every route needs a signed-in user or an access token, like the rest of the API (`/api/docs` lists the fields).
+Every route needs a signed-in user or an access token, like the rest of the API (`/api/docs` lists the fields). How to
+call them, with examples: [The REST API](../guide/api.md).
 
 | Route | Does |
 |---|---|

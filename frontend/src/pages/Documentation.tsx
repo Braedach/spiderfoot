@@ -434,7 +434,7 @@ const GUIDES: Guide[] = [
   },
   {
     title: 'Accounts and security',
-    desc: 'Roles, two-factor sign-in and access tokens.',
+    desc: 'Roles, two-factor sign-in, access tokens and the REST API.',
     icon: Shield,
     sections: [
       {
@@ -447,7 +447,11 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Access tokens',
-        content: `**Access Tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. A token is shown once and can be revoked at any time.`,
+        content: `**Access Tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. A token is shown once and can be revoked at any time. Its allowed modules, allowed endpoints and rate limit are stored but not enforced yet, so limit a token with its role and an expiry.`,
+      },
+      {
+        title: 'Using the REST API',
+        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif).\n\nMost scan and workspace routes do not check the role yet, and each client may send 60 requests a minute. The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
       },
     ],
   },
