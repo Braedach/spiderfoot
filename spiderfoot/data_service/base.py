@@ -18,7 +18,6 @@ class DataServiceBackend(str, Enum):
     """Supported data service backends."""
     LOCAL = "local"        # Direct DB access (same process)
     HTTP = "http"          # REST API client (microservice)
-    GRPC = "grpc"          # gRPC client (high-performance microservice)
 
 
 @dataclass
@@ -27,7 +26,7 @@ class DataServiceConfig:
 
     Attributes:
         backend: Which backend to use
-        api_url: URL for HTTP/gRPC backend
+        api_url: URL for the HTTP backend
         api_key: Authentication key for remote backends
         timeout: Request timeout in seconds
         max_retries: Maximum retry attempts

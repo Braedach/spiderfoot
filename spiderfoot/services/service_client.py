@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 # -------------------------------------------------------------------------------
-# Name:         grpc_service
-# Purpose:      gRPC service shim for SpiderFoot microservices.
-#               Provides service stubs and a lightweight JSON-over-HTTP
-#               fallback for environments without grpcio.
+# Name:         service_client
+# Purpose:      JSON-over-HTTP calls between SpiderFoot services.
 #
-# Author:       Van1sh 
+# Author:       Van1sh
 # Created:      2025-07-08
 # Copyright:    (c) Van1sh  2025
 # Licence:      MIT
@@ -14,31 +12,15 @@
 from __future__ import annotations
 
 """
-SpiderFoot gRPC Service Layer
+SpiderFoot service client and server: JSON over HTTP between services.
 
-Provides both gRPC and JSON-over-HTTP interfaces for inter-service
-communication. The JSON-HTTP fallback ensures the system works without
-grpcio installed (e.g., in development or resource-constrained envs).
-
-Architecture::
-
-    ┌──────────┐  gRPC/HTTP  ┌──────────┐
-    │  WebUI   │ ──────────→ │   API    │
-    └──────────┘             └────┬─────┘
-                                  │ gRPC/HTTP
-                            ┌─────▼─────┐
-                            │  Scanner   │
-                            └─────┬─────┘
-                                  │ gRPC/HTTP
-                            ┌─────▼─────┐
-                            │   Data     │
-                            └───────────┘
+Upstream also had a gRPC path; its stubs were never generated in this project, so every call already used HTTP. The
+gRPC code was removed in 6.2.1 (this module was ``grpc_service``).
 
 Usage (client)::
 
-    from spiderfoot.services.grpc_service import ServiceClient
+    from spiderfoot.services.service_client import ServiceClient
 
-    # Auto-detects gRPC or HTTP
     scanner = ServiceClient("scanner", "sf-scanner:5003")
     result = scanner.call("SubmitScan", {
         "scan_name": "Test",
@@ -47,7 +29,7 @@ Usage (client)::
 
 Usage (server)::
 
-    from spiderfoot.services.grpc_service import ServiceServer
+    from spiderfoot.services.service_client import ServiceServer
 
     server = ServiceServer("scanner", port=5003)
     server.register("SubmitScan", handle_submit_scan)
@@ -62,50 +44,26 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-log = logging.getLogger("spiderfoot.grpc_service")
-
-# Try to import grpcio; fall back to HTTP if unavailable
-_GRPC_AVAILABLE = False
-_STUBS_AVAILABLE = False
-try:
-    import grpc
-    from concurrent import futures
-    _GRPC_AVAILABLE = True
-    try:
-        from spiderfoot import spiderfoot_pb2
-        from spiderfoot import spiderfoot_pb2_grpc
-        _STUBS_AVAILABLE = True
-    except (ImportError, Exception):
-        log.debug("gRPC stubs not available — protobuf version mismatch or stubs not generated")
-except ImportError:
-    log.debug("grpcio not installed — using JSON-over-HTTP fallback")
-
+log = logging.getLogger("spiderfoot.service_client")
 
 # ---------------------------------------------------------------------------
 # Service Client — calls remote services
 # ---------------------------------------------------------------------------
 
 class ServiceClient:
-    """Client for calling remote SpiderFoot services.
-
-    Automatically uses gRPC if available, otherwise falls back to
-    JSON-over-HTTP.
-    """
+    """Client for calling remote SpiderFoot services over JSON-over-HTTP."""
 
     def __init__(self, service_name: str, endpoint: str,
-                 timeout: float = 30.0,
-                 use_grpc: bool | None = None) -> None:
+                 timeout: float = 30.0) -> None:
         """
         Args:
             service_name: Logical service name (scanner, data, etc.).
             endpoint: Host:port of the remote service.
             timeout: Default call timeout in seconds.
-            use_grpc: Force gRPC (True) or HTTP (False). None = auto-detect.
         """
         self.service_name = service_name
         self.endpoint = endpoint
         self.timeout = timeout
-        self._use_grpc = use_grpc if use_grpc is not None else _GRPC_AVAILABLE
 
     def call(self, method: str, payload: dict[str, Any] = None,
              timeout: float | None = None) -> dict[str, Any]:
@@ -125,10 +83,7 @@ class ServiceClient:
         payload = payload or {}
         timeout = timeout or self.timeout
 
-        if self._use_grpc:
-            return self._call_grpc(method, payload, timeout)
-        else:
-            return self._call_http(method, payload, timeout)
+        return self._call_http(method, payload, timeout)
 
     def _call_http(self, method: str, payload: dict,
                    timeout: float) -> dict:
@@ -163,63 +118,6 @@ class ServiceClient:
             raise ServiceCallError(
                 f"Failed to call {self.service_name}.{method}: {e}") from e
 
-    def _call_grpc(self, method: str, payload: dict,
-                   timeout: float) -> dict:
-        """Make a gRPC call (simplified unary-unary)."""
-        if not _GRPC_AVAILABLE:
-            raise ServiceCallError("grpcio not installed")
-
-        if not _STUBS_AVAILABLE:
-            log.debug("gRPC stubs not compiled, falling back to HTTP for %s.%s",
-                      self.service_name, method)
-            return self._call_http(method, payload, timeout)
-
-        try:
-            channel = grpc.insecure_channel(self.endpoint)
-            # Use reflection to find the correct stub based on service name
-            stub_class_name = f"{self.service_name.title().replace('_', '')}ServiceStub"
-            stub_class = getattr(spiderfoot_pb2_grpc, stub_class_name, None)
-            if stub_class is None:
-                log.debug("No gRPC stub found for %s, falling back to HTTP",
-                          self.service_name)
-                return self._call_http(method, payload, timeout)
-
-            stub = stub_class(channel)
-            rpc_method = getattr(stub, method, None)
-            if rpc_method is None:
-                log.debug("No gRPC method %s on %s, falling back to HTTP",
-                          method, stub_class_name)
-                return self._call_http(method, payload, timeout)
-
-            # Build request message from payload
-            request_class_name = f"{method}Request"
-            request_class = getattr(spiderfoot_pb2, request_class_name, None)
-            if request_class is None:
-                # Try ScanIdRequest as a common fallback
-                request_class = getattr(spiderfoot_pb2, 'ScanIdRequest', None)
-
-            if request_class and payload:
-                request = request_class(**payload)
-            elif request_class:
-                request = request_class()
-            else:
-                return self._call_http(method, payload, timeout)
-
-            response = rpc_method(request, timeout=timeout)
-
-            # Convert protobuf response to dict
-            from google.protobuf.json_format import MessageToDict
-            return MessageToDict(response, preserving_proto_field_name=True)
-
-        except grpc.RpcError as e:
-            log.warning("gRPC call %s.%s failed (%s), falling back to HTTP",
-                        self.service_name, method, e.code())
-            return self._call_http(method, payload, timeout)
-        except Exception as e:
-            log.debug("gRPC call error for %s.%s: %s - falling back to HTTP",
-                      self.service_name, method, e)
-            return self._call_http(method, payload, timeout)
-
     def health_check(self) -> dict:
         """Check the health of the remote service."""
         try:
@@ -240,8 +138,7 @@ class ServiceCallError(Exception):
 class ServiceServer:
     """Lightweight RPC server for SpiderFoot services.
 
-    Registers method handlers and serves them over HTTP (with gRPC
-    support when stubs are compiled).
+    Registers method handlers and serves them over HTTP.
     """
 
     def __init__(self, service_name: str, port: int = 5003) -> None:
@@ -309,7 +206,7 @@ def _make_handler_factory(service_name: str,
     """Create an HTTP request handler class with bound handlers."""
 
     class _RPCHandler(BaseHTTPRequestHandler):
-        """HTTP request handler for gRPC-over-HTTP bridge."""
+        """HTTP request handler for service calls."""
 
         def do_POST(self) -> None:  # noqa: N802
             """Handle incoming POST requests for RPC method dispatch."""

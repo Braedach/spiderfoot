@@ -1,7 +1,7 @@
 """
 Resilient DataService wrapper with circuit breaker and fallback.
 
-Wraps any remote DataService backend (HTTP, gRPC) with:
+Wraps any remote DataService backend (HTTP) with:
 - Circuit breaker to prevent cascading failures
 - Optional local fallback when the remote is unavailable
 - Request metrics (success/failure counts, latency)

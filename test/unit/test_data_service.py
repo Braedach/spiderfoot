@@ -33,7 +33,7 @@ class TestDataServiceConfig(unittest.TestCase):
     def test_backend_enum(self):
         self.assertEqual(DataServiceBackend.LOCAL.value, "local")
         self.assertEqual(DataServiceBackend.HTTP.value, "http")
-        self.assertEqual(DataServiceBackend.GRPC.value, "grpc")
+        self.assertNotIn("grpc", [b.value for b in DataServiceBackend])     # removed in 6.2.1
 
     def test_custom_config(self):
         config = DataServiceConfig(

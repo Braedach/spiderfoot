@@ -129,17 +129,11 @@ ENV_MAP: dict[str, str] = {
     "SF_DATASERVICE_BACKEND": "_dataservice_backend",
     "SF_DATASERVICE_API_URL": "_dataservice_api_url",
     "SF_DATASERVICE_API_KEY": "_dataservice_api_key",
-    "SF_DATASERVICE_GRPC_HOST": "_dataservice_grpc_host",
-    "SF_DATASERVICE_GRPC_PORT": "_dataservice_grpc_port",
 
     # WebUI (microservice mode)
     "SF_WEBUI_API_MODE": "_webui_api_mode",
     "SF_WEBUI_API_URL": "_webui_api_url",
     "SF_WEBUI_API_KEY": "_webui_api_key",
-
-    # gRPC
-    "SF_GRPC_HOST": "_grpc_host",
-    "SF_GRPC_PORT": "_grpc_port",
 
     # Service discovery
     "SF_SERVICE_NAME": "_service_name",
