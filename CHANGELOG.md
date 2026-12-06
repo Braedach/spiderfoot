@@ -8,6 +8,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A workspace's AI Report can be exported.** The workspace report card had no Export menu. It now offers Markdown
   (.md) and PDF (print), the same as a scan's report. Both screens share one export helper.
 
+## Unreleased (6.2.1): interface wording
+
+- Settings > Data & Storage no longer mentions an object storage service (MinIO was removed in 6.2.1).
+- Access Tokens no longer promises fine-grained permissions: the page says a token acts with its owner's role, and the
+  allowed modules, allowed endpoints and rate limit fields are marked as saved but not enforced yet.
+
 ## Unreleased (6.2.1): results download columns
 
 - **The CSV and Excel download of a scan's results has the right columns again.** The Module column held each result's

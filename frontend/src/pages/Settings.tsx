@@ -205,7 +205,7 @@ export default function SettingsPage() {
           <p>How the scan engine behaves, how outbound lookups and requests are made, and where the web UI and API listen. The DNS server set under Network &amp; Proxy is used only to look up scan targets and other public names; the stack&apos;s own services are always found through the container network&apos;s built-in DNS.</p>
         )}
         {tab === 'data' && (
-          <p>Where scan results, cache, queues and files are stored. These point at the database, Redis and object storage services the stack runs; change them only if you move those services.</p>
+          <p>Where scan results, cache, queues and files are stored. These point at the database and Redis services the stack runs; change them only if you move those services.</p>
         )}
         {tab === 'ai' && (
           <p>The embedding, reranking and vector-search settings behind correlation and AI reports. The LLM provider itself (and its API key) is set on AI Connections.</p>
