@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: BREAKING, the older `/api/` paths are removed
 
+- **Fixed 20 unused client calls that pointed at addresses with no route.** None of these is used by a page yet, but each
+  would have answered 404. Now they call the real routes: `frontend-data/*` became `frontend/*` (POST with the data in the
+  body, `GET /frontend/facets`); tags assign/unassign, ASM asset link, report-template render, notification-rule evaluate
+  and history, retention preview and enforce, webhook history and the three rate-limit calls use the existing routes with
+  their real bodies. The report `preview` and `pdf` calls were removed: the backend has no such route (use export).
+  `KNOWN_NO_ROUTE` in `test_frontend_urls_resolve.py` is now empty.
 - **Access token limits are now enforced.** The allowed endpoints, rate limit and allowed modules saved with a token used
   to do nothing. Now: an address outside the endpoint list answers `403` (a pattern written for the removed `/api/...`
   paths is read as `/api/v1/...`); over the rate limit answers `429` with `Retry-After` (counted per API process); a scan

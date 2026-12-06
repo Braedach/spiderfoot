@@ -22,19 +22,9 @@ SKIP = ("/api/v1/agents/",)
 # The generated client (src/api/generated) is not used by any page and was generated against an older route table.
 GENERATED = "api/generated"
 
-# Addresses the real client (src/lib/api.ts) calls that have NO route behind them. They answered 404 before the unversioned
-# /api/ paths were removed as well: the backend names the route differently or never had it. Each is a feature that does not
-# work yet. The list may only shrink: fix the call or the route and delete the entry (the second test enforces it).
-KNOWN_NO_ROUTE = {
-    "/api/v1/asm/assets/x/link/x",
-    "/api/v1/frontend-data/facets", "/api/v1/frontend-data/module-health", "/api/v1/frontend-data/results/filter",
-    "/api/v1/frontend-data/scan-diff", "/api/v1/frontend-data/threat-map", "/api/v1/frontend-data/timeline",
-    "/api/v1/notification-rules/x/evaluate", "/api/v1/notification-rules/x/history",
-    "/api/v1/rate-limits/endpoint-overrides", "/api/v1/rate-limits/reset", "/api/v1/rate-limits/tiers",
-    "/api/v1/report-templates/x/render", "/api/v1/reports/x/pdf", "/api/v1/reports/x/preview",
-    "/api/v1/retention/rules/x/enforce", "/api/v1/retention/rules/x/preview",
-    "/api/v1/tags/x/assign", "/api/v1/tags/x/unassign", "/api/v1/webhooks/x/history",
-}
+# Addresses the real client (src/lib/api.ts) may call although no route answers them. Empty since every such call was fixed;
+# add an entry only with a reason. The list may only shrink (the second test enforces it).
+KNOWN_NO_ROUTE: set[str] = set()
 
 
 def _route_regexes():

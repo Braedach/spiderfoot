@@ -1112,9 +1112,6 @@ export const reportApi = {
   status: (id: string, signal?: AbortSignal) =>
     api.get<{ status: string; progress?: number }>(`/api/v1/reports/${id}/status`, { signal }).then((r) => r.data),
 
-  preview: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/v1/reports/${id}/preview`, { signal }).then((r) => r.data),
-
   exportReport: (id: string, format?: string, signal?: AbortSignal) =>
     api.get(`/api/v1/reports/${id}/export`, { params: { format }, responseType: 'blob' as const, signal }),
 
@@ -1123,9 +1120,6 @@ export const reportApi = {
 
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/reports/${id}`, { signal }).then((r) => r.data),
-
-  pdf: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/v1/reports/${id}/pdf`, { responseType: 'blob' as const, signal }),
 };
 
 /* ── Report Templates API ─────────────────────────────────── */
@@ -1149,8 +1143,8 @@ export const reportTemplateApi = {
   clone: (id: string, signal?: AbortSignal) =>
     api.post(`/api/v1/report-templates/${id}/clone`, null, { signal }).then((r) => r.data),
 
-  render: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post(`/api/v1/report-templates/${id}/render`, data, { signal }).then((r) => r.data),
+  render: (id: string, data: { scan_data?: Record<string, unknown>; variables?: Record<string, unknown> } = {}, signal?: AbortSignal) =>
+    api.post('/api/v1/report-templates/render', { template_id: id, ...data }, { signal }).then((r) => r.data),
 
   variables: (signal?: AbortSignal) =>
     api.get('/api/v1/report-templates/variables', { signal }).then((r) => r.data),
@@ -1291,8 +1285,8 @@ export const webhookApi = {
   test: (id: string, signal?: AbortSignal) =>
     api.post(`/api/v1/webhooks/${id}/test`, null, { signal }).then((r) => r.data),
 
-  history: (id: string, params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
-    api.get(`/api/v1/webhooks/${id}/history`, { params, signal }).then((r) => r.data),
+  history: (id?: string, params?: { limit?: number }, signal?: AbortSignal) =>
+    api.get('/api/v1/webhooks/history', { params: { webhook_id: id, ...params }, signal }).then((r) => r.data),
 
   eventFilter: (id: string, signal?: AbortSignal) =>
     api.get(`/api/v1/webhooks/${id}/event-filter`, { signal }).then((r) => r.data),
@@ -1343,10 +1337,10 @@ export const tagApi = {
     api.get<{ colors: string[] }>('/api/v1/tags/colors', { signal }).then((r) => r.data),
 
   assign: (tagId: string, data: { resource_type: string; resource_id: string }, signal?: AbortSignal) =>
-    api.post(`/api/v1/tags/${tagId}/assign`, data, { signal }).then((r) => r.data),
+    api.post('/api/v1/tags/assign', { tag_id: tagId, ...data }, { signal }).then((r) => r.data),
 
   unassign: (tagId: string, data: { resource_type: string; resource_id: string }, signal?: AbortSignal) =>
-    api.post(`/api/v1/tags/${tagId}/unassign`, data, { signal }).then((r) => r.data),
+    api.post('/api/v1/tags/unassign', { tag_id: tagId, ...data }, { signal }).then((r) => r.data),
 
   // Groups
   groups: (signal?: AbortSignal) =>
@@ -1439,7 +1433,7 @@ export const asmApi = {
     api.post(`/api/v1/asm/assets/${assetId}/tags`, { tags }, { signal }).then((r) => r.data),
 
   link: (sourceId: string, targetId: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/asm/assets/${sourceId}/link/${targetId}`, null, { signal }).then((r) => r.data),
+    api.post('/api/v1/asm/link', { asset_id_1: sourceId, asset_id_2: targetId }, { signal }).then((r) => r.data),
 };
 
 /* ── Notification Rules API ────────────────────────────────── */
@@ -1460,11 +1454,11 @@ export const notificationApi = {
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/notification-rules/${id}`, { signal }).then((r) => r.data),
 
-  evaluate: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/notification-rules/${id}/evaluate`, null, { signal }).then((r) => r.data),
+  evaluate: (event: Record<string, unknown>, scanId?: string, signal?: AbortSignal) =>
+    api.post('/api/v1/notification-rules/evaluate', { event, scan_id: scanId }, { signal }).then((r) => r.data),
 
-  history: (id: string, params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
-    api.get(`/api/v1/notification-rules/${id}/history`, { params, signal }).then((r) => r.data),
+  history: (params?: { limit?: number; rule_id?: string; severity?: string }, signal?: AbortSignal) =>
+    api.get('/api/v1/notification-rules/history', { params, signal }).then((r) => r.data),
 
   stats: (signal?: AbortSignal) =>
     api.get('/api/v1/notification-rules/stats', { signal }).then((r) => r.data),
@@ -1495,10 +1489,10 @@ export const retentionApi = {
     api.delete(`/api/v1/retention/rules/${id}`, { signal }).then((r) => r.data),
 
   preview: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/v1/retention/rules/${id}/preview`, { signal }).then((r) => r.data),
+    api.post('/api/v1/retention/preview', null, { params: { rule_name: id }, signal }).then((r) => r.data),
 
   enforce: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/retention/rules/${id}/enforce`, null, { signal }).then((r) => r.data),
+    api.post('/api/v1/retention/enforce', null, { params: { rule_name: id }, signal }).then((r) => r.data),
 
   history: (signal?: AbortSignal) =>
     api.get('/api/v1/retention/history', { signal }).then((r) => r.data),
@@ -1672,23 +1666,23 @@ export const authApi = {
 /* ── Frontend Data API (aggregated dashboard endpoints) ────── */
 
 export const frontendDataApi = {
-  moduleHealth: (signal?: AbortSignal) =>
-    api.get('/api/v1/frontend-data/module-health', { signal }).then((r) => r.data),
+  moduleHealth: (metrics: Record<string, unknown>[], signal?: AbortSignal) =>
+    api.post('/api/v1/frontend/module-health', { metrics }, { signal }).then((r) => r.data),
 
-  timeline: (signal?: AbortSignal) =>
-    api.get('/api/v1/frontend-data/timeline', { signal }).then((r) => r.data),
+  timeline: (body: { events: Record<string, unknown>[]; bucket_seconds?: number; start?: number; end?: number; event_type?: string; page?: number; page_size?: number }, signal?: AbortSignal) =>
+    api.post('/api/v1/frontend/timeline', body, { signal }).then((r) => r.data),
 
-  resultsFilter: (params: Record<string, unknown>, signal?: AbortSignal) =>
-    api.get('/api/v1/frontend-data/results/filter', { params, signal }).then((r) => r.data),
+  resultsFilter: (body: { results: Record<string, unknown>[] } & Record<string, unknown>, signal?: AbortSignal) =>
+    api.post('/api/v1/frontend/results/filter', body, { signal }).then((r) => r.data),
 
-  threatMap: (signal?: AbortSignal) =>
-    api.get('/api/v1/frontend-data/threat-map', { signal }).then((r) => r.data),
+  threatMap: (points: Record<string, unknown>[], precision?: number, signal?: AbortSignal) =>
+    api.post('/api/v1/frontend/threat-map', { points, precision }, { signal }).then((r) => r.data),
 
-  scanDiff: (scanA: string, scanB: string, signal?: AbortSignal) =>
-    api.get('/api/v1/frontend-data/scan-diff', { params: { scan_a: scanA, scan_b: scanB }, signal }).then((r) => r.data),
+  scanDiff: (body: { added?: Record<string, unknown>[]; removed?: Record<string, unknown>[]; changed?: Record<string, unknown>[]; unchanged_count?: number }, signal?: AbortSignal) =>
+    api.post('/api/v1/frontend/scan-diff', body, { signal }).then((r) => r.data),
 
-  facets: (params?: Record<string, unknown>, signal?: AbortSignal) =>
-    api.get('/api/v1/frontend-data/facets', { params, signal }).then((r) => r.data),
+  facets: (signal?: AbortSignal) =>
+    api.get('/api/v1/frontend/facets', { signal }).then((r) => r.data),
 };
 
 /* ── Rate Limits API ───────────────────────────────────────── */
@@ -1701,11 +1695,11 @@ export const rateLimitApi = {
     api.get('/api/v1/rate-limits/stats', { signal }).then((r) => r.data),
 
   tiers: (signal?: AbortSignal) =>
-    api.get('/api/v1/rate-limits/tiers', { signal }).then((r) => r.data),
+    api.get('/api/v1/rate-limits', { signal }).then((r) => r.data.tiers),
 
   endpointOverrides: (signal?: AbortSignal) =>
-    api.get('/api/v1/rate-limits/endpoint-overrides', { signal }).then((r) => r.data),
+    api.get('/api/v1/rate-limits', { signal }).then((r) => r.data.endpoint_overrides),
 
   reset: (signal?: AbortSignal) =>
-    api.post('/api/v1/rate-limits/reset', null, { signal }).then((r) => r.data),
+    api.post('/api/v1/rate-limits/stats/reset', null, { signal }).then((r) => r.data),
 };
