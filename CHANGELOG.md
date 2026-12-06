@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): Go CLI removed
+
+- **`cli/`, upstream's Go command-line client, is removed**, with its two CI jobs (the Go build in `ci.yml` and the CLI
+  integration job in `deploy-test.yml`). This project never built, released or tested it against this stack. Use the
+  interface or the REST API (`/api/docs`); git history keeps the client.
+
 ## Unreleased (6.2.1): upstream leftovers, MinIO and Vector.dev removed
 
 Nothing that this stack builds, runs or shows is removed. Git history keeps all of it.
