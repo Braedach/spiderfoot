@@ -624,6 +624,18 @@ async def list_my_api_keys(request: Request):
     return {"items": [k.to_dict() for k in keys]}
 
 
+def _validate_token_limits(body) -> None:
+    """Refuse a token whose endpoint or module list cannot be read (it would be unusable: malformed limits fail closed)."""
+    from spiderfoot.auth import token_restrictions as tr
+    for field in ("allowed_endpoints", "allowed_modules"):
+        value = getattr(body, field, None)
+        if value and tr.parse_list(value) is None:
+            raise HTTPException(status_code=422, detail=f"{field} must be a JSON array or comma-separated names")
+    for pat in tr.parse_list(getattr(body, "allowed_endpoints", "")) or []:
+        if not pat.startswith("/"):
+            raise HTTPException(status_code=422, detail=f"Endpoint pattern '{pat}' must start with /, for example /api/v1/scans/*")
+
+
 @router.post("/api-keys", status_code=201)
 async def create_api_key(
     body: CreateApiKeyRequest,
@@ -634,7 +646,12 @@ async def create_api_key(
     if not ctx or not ctx.user_id:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
+    if ctx.api_key_id:
+        # A token that makes tokens could shed its own limits (endpoints, modules, rate): tokens come from a signed-in session.
+        raise HTTPException(status_code=403, detail="An access token cannot create access tokens; sign in to make one")
+
     svc = _get_auth_svc()
+    _validate_token_limits(body)
 
     # Validate role: user can only create keys with their role or lower
     from spiderfoot.auth.rbac import parse_role
@@ -676,6 +693,7 @@ async def create_api_key_for_user(
 ):
     """Create an API key for another user (admin only)."""
     svc = _get_auth_svc()
+    _validate_token_limits(body)
     expires_at = 0.0
     if body.expires_in_days > 0:
         expires_at = time.time() + body.expires_in_days * 86400

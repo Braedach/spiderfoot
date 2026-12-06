@@ -58,6 +58,10 @@ Single sign-on has not been tested against a live provider in this project yet.
 ## Access tokens
 
 The **Access Tokens** page (administrators only) makes tokens for scripts that use the REST API. A token acts with its owner's role. It is shown
-once when it is made: store it like a password, and delete it when it is no longer needed. The allowed modules, allowed
-endpoints and rate limit fields are stored but not enforced yet, so limit a token with its role and an expiry. How to
-use a token: [The REST API](api.md).
+once when it is made: store it like a password, and delete it when it is no longer needed. A token can be limited
+further, and the server enforces each limit on every request: **allowed endpoints** (URL patterns such as
+`/api/v1/scans/*`; any other address answers `403`), **rate limit** (requests a minute for this token; over it answers `429`
+with `Retry-After`; counted per API process) and **allowed modules** (a scan the token starts may use only those modules;
+`POST /scans` with a module outside the list answers `403`, and the routes that start a scan from a stored list, such as
+rerun, clone and schedules, are refused for it). A token never acts above its owner's role (demote the owner and the token
+drops too), and a token cannot make other tokens. How to use a token: [The REST API](api.md).

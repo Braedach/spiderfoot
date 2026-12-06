@@ -1773,7 +1773,14 @@ class AuthService:
         if not user or not user.is_active():
             raise ValueError("API key owner account is inactive")
 
+        # A token never acts above its owner: demote the owner and the token drops with them.
         role = parse_role(api_key.role)
+        try:
+            owner_role = parse_role(user.role)
+            if owner_role.level < role.level:
+                role = owner_role
+        except ValueError:
+            role = parse_role("viewer")
         return UserContext(
             user_id=user.id,
             username=user.username,
