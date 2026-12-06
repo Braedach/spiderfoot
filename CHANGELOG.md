@@ -3,6 +3,20 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (6.2.1): IaC checks and documentation
+
+- **The IaC generator's own files now pass its own checks.** Every generated bundle failed validation (12 of 24 files
+  for any provider), for three reasons:
+  - `playbook.yml` and `group_vars/all.yml` were really invalid: a template trick (`textwrap.dedent` with a multi-line
+    block inserted) left them indented, so Ansible could not read them. Fixed in the generator.
+  - Terraform variables declared in `variables.tf` were reported as undeclared in `main.tf`. Terraform reads a folder's
+    files as one module, and the check now does too.
+  - Ansible role files (`tasks/`, `handlers/`, `defaults/`) were judged as playbooks ("missing hosts"). They are now
+    checked as what they are: a list of tasks, or a mapping of variables. Real faults are still reported.
+- **Documented:** [Results](docs/guide/results.md#infrastructure-as-code) and the in-app Documentation page now say what
+  IaC produces, and that the diagram exists only on a workspace's IaC Map tab; a single scan's IaC tab has the file
+  list and the checks, with no map.
+
 ## Unreleased (6.2.1): results download columns
 
 - **The CSV and Excel download of a scan's results has the right columns again.** The Module column held each result's
