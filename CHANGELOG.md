@@ -3,6 +3,17 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: security fix, agents service
+
+- **The AI agents service now requires a sign-in.** It had no authentication at all, and the frontend's proxy passes
+  `/api/agents/` straight to it, so anyone who could reach the interface's port could start an AI report (which spends LLM
+  tokens), run analysis, index scans and read report results without signing in. It now uses the same sign-in as the main
+  API (password sign-in or access token) and checks the role: starting reports, analysis and indexing need `report:create`
+  (analyst and above); reading status and results needs `report:read`; `/status` and `/metrics` need `system:health`.
+  Only `/health` stays open. The interface is not affected (it already sends its token). The search indexing call from the
+  main API passes the caller's own credentials on.
+  **If you run the agents service on a network others can reach, treat earlier builds as exposed.**
+
 ## Unreleased (6.2.1): cross-scan correlations, IaC checks and documentation
 
 - **Cross-scan correlations now work.** The rules that compare scans (`scope: workspace`: the `cross_scan_*` and
