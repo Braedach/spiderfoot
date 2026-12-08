@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Have I Been Pwned module
+
+- **Works without a key** (it used to need one): lists known breaches of the target's own website, with date, size and
+  what was exposed (free public API).
+- **Domain search** (paid key, domain verified on your HIBP dashboard; option, on by default): reports every breached
+  address on the target domain, including addresses the scan never found.
+- Account lookups now also report each breach's date and exposed data; addresses are URL-encoded (`+` and `#` were sent
+  raw); `429` waits for `Retry-After`; error answers are no longer parsed as results; the retired v2 fallback is gone.
+- Because the key is now optional, the module can be selected on installs without one.
+
 ## Unreleased: BREAKING, the older `/api/` paths are removed
 
 - **Fixed 20 unused client calls that pointed at addresses with no route.** None of these is used by a page yet, but each

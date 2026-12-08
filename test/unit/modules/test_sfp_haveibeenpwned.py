@@ -42,9 +42,9 @@ class TestModuleHaveibeenpwned(TestModuleBase):
         self.assertIsInstance(module.producedEvents(), list)
 
     @safe_recursion(max_depth=5)
-    def test_handleEvent_no_api_key_should_set_errorState(self):
+    def test_handleEvent_no_api_key_is_not_an_error(self):
         """
-        Test handleEvent(self, event) with no API key should set errorState
+        With no API key the module still works for domains, so it is not an error
         """
         sf = SpiderFoot(self.default_options)
 
@@ -66,7 +66,7 @@ class TestModuleHaveibeenpwned(TestModuleBase):
         result = module.handleEvent(evt)
 
         self.assertIsNone(result)
-        self.assertTrue(module.errorState)
+        self.assertFalse(module.errorState)
 
     def setUp(self):
         """Set up before each test."""

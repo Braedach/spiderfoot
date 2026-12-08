@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -28,14 +29,14 @@ from spiderfoot.module_type import (
 
 class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
 
-    """Check HaveIBeenPwned.com for hacked e-mail addresses identified in breaches."""
+    """Check HaveIBeenPwned.com for breaches of the target domain and its e-mail addresses."""
 
     module_type = ModuleType(
         category=Category.LEAKS_DUMPS_AND_BREACHES,
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        key=Key(KeyNeed.OPTIONAL, ('api_key',)),
         speed=Speed.FAST,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
@@ -45,7 +46,7 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "HaveIBeenPwned",
-        'summary': "Check HaveIBeenPwned.com for hacked e-mail addresses identified in breaches.",
+        'summary': "Check HaveIBeenPwned.com for breaches of the target domain and its e-mail addresses.",
         'dataSource': {
             'website': "https://haveibeenpwned.com/",
             'model': "COMMERCIAL_ONLY",
@@ -60,18 +61,22 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
             ],
             'favIcon': "https://haveibeenpwned.com/favicon.ico",
             'logo': "https://haveibeenpwned.com/favicon.ico",
-            'description': "Check if you have an account that has been compromised in a data breach.",
+            'description': "Without a key: lists known breaches of the target's own website. With a paid key: checks "
+                           "e-mail addresses and phone numbers found by the scan, their pastes, and (for domains verified "
+                           "on your HIBP dashboard) every breached address on the domain.",
         }
     }
 
     # Default options
     opts = {
-        "api_key": ""
+        "api_key": "",
+        "domain_search": True,
     }
 
     # Option descriptions
     optdescs = {
-        "api_key": "HaveIBeenPwned.com API key."
+        "api_key": "HaveIBeenPwned.com API key. Optional: without it only breaches of the target's own website are listed.",
+        "domain_search": "With a key, list every breached address on the target domain (the domain must be verified on your HIBP dashboard).",
     }
 
     # Be sure to completely clear any class variables in setup()
@@ -84,7 +89,9 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
-        self.errorState = False
+        self.reported = set()         # "address [breach]" already reported, by either lookup
+        self.errorState = False       # the key was rejected: no more authenticated requests
+        self.noted_no_key = False
 
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
@@ -96,144 +103,140 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
-        return ["EMAILADDR", "PHONE_NUMBER"]
+        return ["DOMAIN_NAME", "EMAILADDR", "PHONE_NUMBER"]
 
     # What events this module produces
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
-        return ["EMAILADDR_COMPROMISED", "PHONE_NUMBER_COMPROMISED", "LEAKSITE_CONTENT", "LEAKSITE_URL"]
+        return ["EMAILADDR_COMPROMISED", "PHONE_NUMBER_COMPROMISED", "LEAKSITE_CONTENT", "LEAKSITE_URL", "RAW_RIR_DATA"]
 
-    def query(self, qry: str) -> dict | None:
-        """Query the data source."""
-        if self.opts['api_key']:
-            version = "3"
-        else:
-            version = "2"
+    API = "https://haveibeenpwned.com/api/v3"
 
-        url = f"https://haveibeenpwned.com/api/v{version}/breachedaccount/{qry}"
-        hdrs = {"Accept": f"application/vnd.haveibeenpwned.v{version}+json"}
-        retry = 0
+    def _get(self, path: str, authenticated: bool = True):
+        """GET an API v3 path.  Returns ``(status, parsed JSON or None)``; honours ``Retry-After`` on 429."""
+        headers = {"Accept": "application/json"}
+        if authenticated:
+            headers["hibp-api-key"] = self.opts["api_key"]
 
-        if self.opts['api_key']:
-            hdrs['hibp-api-key'] = self.opts['api_key']
-
-        while retry < 2:
-            # https://haveibeenpwned.com/API/v2#RateLimiting
-            time.sleep(1.5)
-            res = self.fetch_url(url, timeout=self.opts['_fetchtimeout'],
-                                   useragent="SpiderFoot", headers=hdrs)
-
-            if res['code'] == "200":
+        status = ""
+        for _ in range(3):
+            if authenticated:
+                time.sleep(1.5)       # stays inside the smallest plan's rate limit
+            res = self.fetch_url(self.API + path, timeout=self.opts["_fetchtimeout"], useragent="SpiderFoot", headers=headers)
+            status = str(res.get("code") or "")
+            if status != "429":
                 break
+            if self.checkForStop():
+                return status, None
+            try:
+                wait = int((res.get("headers") or {}).get("retry-after", 2))
+            except (TypeError, ValueError):
+                wait = 2
+            time.sleep(min(max(wait, 1), 60))
 
-            if res['code'] == "404":
-                return None
-
-            if res['code'] == "429":
-                # Back off a little further
-                time.sleep(2)
-            retry += 1
-
-            if res['code'] == "401":
-                self.error(
-                    "Failed to authenticate key with HaveIBeenPwned.com.")
-                self.errorState = True
-                return None
-
+        if status == "401":
+            self.error("Failed to authenticate key with HaveIBeenPwned.com.")
+            self.errorState = True
+            return status, None
+        if status != "200":
+            if status not in ("403", "404"):
+                self.error(f"HaveIBeenPwned.com answered HTTP {status or 'nothing'}; this lookup was skipped.")
+            return status, None
         try:
-            return json.loads(res['content'])
+            return status, json.loads(res["content"])
         except Exception as e:
-            self.error(
-                f"Error processing JSON response from HaveIBeenPwned?: {e}")
+            self.error(f"Error processing JSON response from HaveIBeenPwned: {e}")
+            return status, None
 
-        return None
+    def query(self, qry: str) -> list | None:
+        """Breaches containing an address or phone number (full breach records)."""
+        data = self._get(f"/breachedaccount/{quote(qry, safe='')}?truncateResponse=false")[1]
+        return data if isinstance(data, list) else None
 
-    def queryPaste(self, qry: str) -> dict | None:
-        """Query Paste."""
-        url = f"https://haveibeenpwned.com/api/v3/pasteaccount/{qry}"
-        headers = {
-            'Accept': "application/json",
-            'hibp-api-key': self.opts['api_key']
-        }
+    def queryPaste(self, qry: str) -> list | None:
+        """Pastes containing an e-mail address."""
+        data = self._get(f"/pasteaccount/{quote(qry, safe='')}")[1]
+        return data if isinstance(data, list) else None
 
-        retry = 0
+    @staticmethod
+    def _describe(breach: dict) -> str:
+        """One readable line about a breach record."""
+        parts = [str(breach.get("Title") or breach.get("Name") or "unknown breach")]
+        if breach.get("BreachDate"):
+            parts.append(f"breached {breach['BreachDate']}")
+        if breach.get("PwnCount"):
+            parts.append(f"{breach['PwnCount']:,} accounts")
+        if breach.get("DataClasses"):
+            parts.append("exposed: " + ", ".join(breach["DataClasses"]))
+        if breach.get("IsVerified") is False:
+            parts.append("unverified")
+        return "; ".join(parts)
 
-        while retry < 2:
-            # https://haveibeenpwned.com/API/v2#RateLimiting
-            time.sleep(1.5)
-            res = self.fetch_url(url, timeout=self.opts['_fetchtimeout'],
-                                   useragent="SpiderFoot", headers=headers)
+    def _compromised(self, kind: str, value: str, site: str, parent: SpiderFootEvent) -> None:
+        data = f"{value} [{site}]"
+        if data.lower() in self.reported:
+            return
+        self.reported.add(data.lower())
+        self.notifyListeners(SpiderFootEvent(kind, data, self.__name__, parent))
 
-            if res['code'] == "200":
-                break
+    def _handle_domain(self, event: SpiderFootEvent) -> None:
+        domain = event.data.strip().lower().rstrip(".")
 
-            if res['code'] == "404":
-                return None
+        # Free, no key: was this website itself breached?
+        data = self._get(f"/breaches?domain={quote(domain, safe='')}", authenticated=False)[1]
+        for breach in data if isinstance(data, list) else []:
+            if isinstance(breach, dict):
+                self.notifyListeners(SpiderFootEvent(
+                    "LEAKSITE_CONTENT", f"Known breach of {domain} (Have I Been Pwned): {self._describe(breach)}",
+                    self.__name__, event))
 
-            if res['code'] == "429":
-                # Back off a little further
-                time.sleep(2)
-            retry += 1
-
-            if res['code'] == "401":
-                self.error(
-                    "Failed to authenticate key with HaveIBeenPwned.com.")
-                self.errorState = True
-                return None
-
-        try:
-            return json.loads(res['content'])
-        except Exception as e:
-            self.error(
-                f"Error processing JSON response from HaveIBeenPwned?: {e}")
-
-        return None
+        if not self.opts["api_key"] or not self.opts["domain_search"] or self.errorState:
+            return
+        status, found = self._get(f"/breacheddomain/{quote(domain, safe='')}")
+        if status == "403":
+            self.info(f"HIBP domain search is not available for {domain}: verify the domain on your HIBP dashboard "
+                      "(and check your plan covers its size).")
+        if not isinstance(found, dict):
+            return
+        for alias, breaches in found.items():
+            for site in breaches or []:
+                self._compromised("EMAILADDR_COMPROMISED", f"{alias}@{domain}", site, event)
 
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         eventName = event.eventType
-        srcModuleName = event.module
         eventData = event.data
+
+        self.debug(f"Received event, {eventName}, from {event.module}")
+
+        if f"{eventName}:{eventData}" in self.results:
+            return
+        self.results[f"{eventName}:{eventData}"] = True
+
+        if eventName == "DOMAIN_NAME":
+            self._handle_domain(event)
+            return
 
         if self.errorState:
             return
-
-        if self.opts['api_key'] == "":
-            self.error(
-                "You enabled sfp_haveibeenpwned but did not set an API key!")
-            self.errorState = True
+        if not self.opts["api_key"]:
+            if not self.noted_no_key:
+                self.noted_no_key = True
+                self.info("No HIBP API key: e-mail addresses and phone numbers are not checked (paid feature).")
             return
 
-        self.debug(f"Received event, {eventName}, from {srcModuleName}")
-
-        if eventData in self.results:
-            self.debug(f"Skipping {eventData}, already checked.")
-            return
-
-        self.results[eventData] = True
-
-        data = self.query(eventData)
-        if data is not None:
-            for n in data:
-                try:
-                    site = n["Name"]
-                except Exception as e:
-                    self.debug(
-                        f"Unable to parse result from HaveIBeenPwned?: {e}")
-                    continue
-
-                # Notify other modules of what you've found
-                if eventName == 'EMAILADDR':
-                    e = SpiderFootEvent("EMAILADDR_COMPROMISED", eventData + " [" + site + "]",
-                                        self.__name__, event)
-                else:
-                    e = SpiderFootEvent("PHONE_NUMBER_COMPROMISED", eventData + " [" + site + "]",
-                                        self.__name__, event)
-                self.notifyListeners(e)
+        breaches = [b for b in self.query(eventData) or [] if isinstance(b, dict) and b.get("Name")]
+        kind = "EMAILADDR_COMPROMISED" if eventName == "EMAILADDR" else "PHONE_NUMBER_COMPROMISED"
+        for breach in breaches:
+            self._compromised(kind, eventData, breach["Name"], event)
+        if breaches:
+            lines = "\n".join(self._describe(b) for b in breaches)
+            self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", f"Breaches containing {eventData}:\n{lines}",
+                                                 self.__name__, event))
 
         # This API endpoint doesn't support phone numbers
-        if eventName == "PHONE_NUMBER":
+        if eventName == "PHONE_NUMBER" or self.errorState:
             return
         pasteData = self.queryPaste(eventData)
         if pasteData is None:
