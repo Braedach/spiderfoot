@@ -292,7 +292,10 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
     in_scope = make_scope_check(target, target_type, all_rows)     # the root event is a parent: keep it for lookups
     person_scan = target_type in PERSON_TARGETS
     internal = _is_internal(target, target_type, scan_scope)
-    modules_seen = set(modules_run or []) or {str(r[_MODULE]) for r in rows}
+    # Have I Been Pwned lists breaches of the target's own website without a key. That is not a check of any address,
+    # so on its own it must not silence "no breach or leak database was consulted".
+    modules_seen = set(modules_run or []) or {str(r[_MODULE]) for r in rows if not (
+        r[_MODULE] == "sfp_haveibeenpwned" and str(r[_DATA]).startswith("Known breach of "))}
 
     by_type = Counter(str(r[_TYPE]) for r in rows)
     by_module = Counter(str(r[_MODULE]) for r in rows)

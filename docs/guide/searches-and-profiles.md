@@ -66,7 +66,7 @@ profiles without a list being edited.
 | **Dark Web Scan** | Mentions on Tor hidden services, through sf-tor (Settings > System > Tor). | none |
 | **Infrastructure Analysis** | The DNS and passive DNS modules. | none |
 | **Investigation Mode** | Every module except unreliable ones, Tor and invasive modules included. Asks for authorisation. | none |
-| **API-Powered Scan** | Only modules that need an API key. | none |
+| **API-Powered Scan** | Modules that need an API key, and Have I Been Pwned once its key is saved. | none |
 | **External Tools Only** | Every external tool (nmap, nuclei, testssl.sh, whatweb, httpx, subfinder, naabu, katana, nikto and more). | 240 |
 | **Minimal Scan** | DNS resolution and basic web checks: a quick check that scanning works. | 10 |
 | **Web Application Test** (authorised) | Crawls one web application, finds its parameters and hidden paths, and tests them for cross-site scripting, SQL injection (detection only), known vulnerabilities, misconfigurations and weak TLS. | 240 |

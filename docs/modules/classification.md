@@ -30,12 +30,12 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | Kind | Passive 225, Active 25, Invasive 13, Storage 3 |
 | Contacts (a module may have more than one) | third party 199, DNS 52, target 38, none 25 |
 | Reach | public 200, any 64, internal 2 |
-| Key | none 161, required 99, optional 6 |
+| Key | none 161, required 98, optional 7 |
 | Runs an external tool | 32 |
-| Speed | normal 214, slow 36, fast 16 |
+| Speed | normal 214, slow 37, fast 15 |
 | Network | direct 263, Tor 3 |
 | Reliability | normal 260, unreliable 6 |
-| Results | general 254, identifier check 6, person record 6 |
+| Results | general 253, identifier check 7, person record 6 |
 | Service cost (third-party modules) | free 97, free with a key 88, paid 14; 6 ask many sites |
 
 Categories: Reputation Systems 65, Search Engines 53, Crawling and Scanning 33, Content Analysis 29, Social Media 20,

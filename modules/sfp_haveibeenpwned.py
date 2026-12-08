@@ -37,10 +37,10 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         reach=Reach.PUBLIC,
         invasive=False,
         key=Key(KeyNeed.OPTIONAL, ('api_key',)),
-        speed=Speed.FAST,
+        speed=Speed.SLOW,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
-        results=Results.GENERAL,
+        results=Results.IDENTIFIER_CHECK,
         service=Service('HaveIBeenPwned', 'https://haveibeenpwned.com/', ReachOut.ONE, Cost.PAID),
     )
 

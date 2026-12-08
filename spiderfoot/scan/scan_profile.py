@@ -729,6 +729,9 @@ class ProfileManager:
             ),
             category=ProfileCategory.RECONNAISSANCE,
             include_traits=["keyed"],
+            # Its key is optional (website breaches are free to list), so the trait does not pick it; with a key saved
+            # it is one of the premium sources this profile is for
+            optional_modules=["sfp_haveibeenpwned"],
             exclude_traits=["tor", "unreliable"],
             tags=["api", "premium", "comprehensive"],
         ))

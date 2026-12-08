@@ -87,3 +87,11 @@ def test_rejected_key_stops_authenticated_requests(monkeypatch):
     m.handleEvent(_event("EMAILADDR", "a@example.com"))
     m.handleEvent(_event("EMAILADDR", "b@example.com"))
     assert m.errorState and len(calls) == 1
+
+
+def test_website_breach_list_alone_is_not_a_breach_check():
+    from spiderfoot.agents.report_digest import build_digest
+    row = (0, "Known breach of example.com (Have I Been Pwned): x", "sfp_haveibeenpwned", "h", "LEAKSITE_CONTENT",
+           "ROOT", 100, 100, 0)
+    d = build_digest([row], target="example.com", target_type="INTERNET_NAME")
+    assert any("No breach or leak database" in line for line in d["not_tested"])

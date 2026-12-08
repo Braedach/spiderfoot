@@ -12,6 +12,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Account lookups now also report each breach's date and exposed data; addresses are URL-encoded (`+` and `#` were sent
   raw); `429` waits for `Retry-After`; error answers are no longer parsed as results; the retired v2 fallback is gone.
 - Because the key is now optional, the module can be selected on installs without one.
+- Classified as an identifier check and as slow (rate limited): it runs in Full Footprint, Passive Only and
+  Investigation Mode without a key, and with a key also in the Email, Phone and API-Powered scans. Quick
+  Reconnaissance no longer includes it. A website breach list alone does not count as a breach check in the AI report.
 
 ## Unreleased: BREAKING, the older `/api/` paths are removed
 
