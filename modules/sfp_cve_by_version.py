@@ -236,6 +236,12 @@ class sfp_cve_by_version(SpiderFootPlugin):
         for opt in list(userOpts or {}):
             self.opts[opt] = userOpts[opt]
 
+    def fetch_url(self, url: str, method: str = "GET", headers: dict | None = None, data=None, timeout: int = 30,
+                  useragent: str = "SpiderFoot", **_ignored) -> dict | None:
+        """What the "Test key" button calls (this module reads the web through ``self.sf``, not the modern plugin)."""
+        return self.sf.fetchUrl(url, timeout=timeout, useragent=useragent, headers=headers,
+                                postData=data if method == "POST" else None)
+
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one CVE lookup at NVD and GitHub's rate-limit endpoint, for each key that is entered."""
         checks = []

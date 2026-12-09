@@ -82,8 +82,8 @@ class sfp_dnsdumpster(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
 
     def testApiKey(self) -> KeyCheck:
-        """The "Test key" button: DNSDumpster has no account endpoint, so this looks up example.com."""
-        return http_check(self, self._API + "example.com", headers={"X-API-Key": self.opts["api_key"]},
+        """The "Test key" button: DNSDumpster has no account endpoint, so this looks up a real domain (it answers "Invalid domain" for example.com)."""
+        return http_check(self, self._API + "github.com", headers={"X-API-Key": self.opts["api_key"]},
                           service="DNSDumpster", spends_quota=True)
 
     def watchedEvents(self) -> list:

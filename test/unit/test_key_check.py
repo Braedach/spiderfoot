@@ -95,7 +95,7 @@ def test_an_exception_never_carries_the_key_out(monkeypatch):
 # --- each module asks its account or status endpoint, with the key where the service wants it -----------------
 
 ENDPOINTS = {
-    "sfp_dnsdumpster": ("https://api.dnsdumpster.com/domain/example.com", "X-API-Key"),
+    "sfp_dnsdumpster": ("https://api.dnsdumpster.com/domain/github.com", "X-API-Key"),
     "sfp_opencorporates": ("https://api.opencorporates.com/v0.4/account_status?api_token=" + KEY, None),
     "sfp_shodan": ("https://api.shodan.io/api-info?key=" + KEY, None),
     "sfp_securitytrails": ("https://api.securitytrails.com/v1/ping", "APIKEY"),

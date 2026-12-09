@@ -131,3 +131,22 @@ def test_http_check_passes_post_data_and_uses_the_judge():
     out = http_check(m, "https://api.example.com/x", method="POST", data="a=b", judge=error_field_judge("Example"))
     assert m.kw["data"] == "a=b" and m.kw["method"] == "POST"
     assert out.status == "refused"
+
+
+def test_cve_by_version_key_test_can_fetch_without_a_stub():
+    """The live button crashed: this module had no fetch_url of its own (the tests above stub it)."""
+    m = _module("sfp_cve_by_version")
+    m.opts["nvd_api_key"] = KEY
+    seen = []
+    m.sf.fetchUrl = lambda url, **kw: seen.append((url, kw)) or {"code": "200", "content": "{}"}
+    assert m.testApiKey().status == "ok"
+    url, kw = seen[0]
+    assert url.startswith("https://services.nvd.nist.gov/") and kw["headers"]["apiKey"] == KEY
+
+
+def test_dnsdumpster_key_test_does_not_use_a_domain_the_service_rejects():
+    m = _module("sfp_dnsdumpster")
+    urls = []
+    m.fetch_url = lambda url, **kw: urls.append(url) or {"code": "200", "content": "{}"}
+    m.testApiKey()
+    assert urls and "example.com" not in urls[0]
