@@ -641,7 +641,7 @@ class ProfileManager:
                 "sfp_intelx", "sfp_haveibeenpwned", "sfp_leakcheck", "sfp_dehashed", "sfp_apileak",   # leaks
                 "sfp_pastebin", "sfp_binaryedge", "sfp_seon",
                 "sfp_fullcontact", "sfp_rocketreach", "sfp_sociallinks", "sfp_c99",                   # who owns it
-                "sfp_socialprofiles", "sfp_tiktok_osint",
+                "sfp_socialprofiles", "sfp_tiktok_osint", "sfp_youtube",
                 "sfp_whoisfreaks", "sfp_viewdns", "sfp_zetalytics", "sfp_securitytrails",             # domains it registered
                 "sfp_whoisology", "sfp_whoxy",
             ],
@@ -674,7 +674,7 @@ class ProfileManager:
                 "sfp_searxng",             # web search for the name, through YOUR SearXNG (off until set up in Settings > Web Search)
             ],
             optional_modules=[
-                "sfp_socialprofiles", "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99",
+                "sfp_socialprofiles", "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99", "sfp_youtube",
             ],
             exclude_traits=["unreliable"],
             max_threads=3,
@@ -953,7 +953,7 @@ class ProfileManager:
                 "sfp_shodan", "sfp_censys", "sfp_greynoise", "sfp_abuseipdb", "sfp_virustotal", "sfp_alienvault",
                 "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_netlas", "sfp_zoomeye",
                 "sfp_fofa", "sfp_ipqualityscore", "sfp_pulsedive", "sfp_securitytrails", "sfp_spur", "sfp_xforce",
-                "sfp_hybrid_analysis", "sfp_leakix",
+                "sfp_hybrid_analysis", "sfp_leakix", "sfp_googlewebrisk",
             ],
             exclude_traits=["unreliable", "tor"],
             module_options={"sfp_tool_nikto": dict(NIKTO_COVERAGE),

@@ -68,9 +68,9 @@ def test_the_active_modules_are_those_that_contact_the_target_and_include_every_
 def test_the_report_queries_return_what_the_old_lists_named(classes):
     assert record_modules() == {"sfp_phone", "sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint",
                                 "sfp_hudsonrock", "sfp_gravatar", "sfp_venmo", "sfp_github", "sfp_keybase",
-                                "sfp_emailformat", "sfp_debounce", "sfp_myspace", "sfp_haveibeenpwned"}
+                                "sfp_emailformat", "sfp_debounce", "sfp_myspace", "sfp_haveibeenpwned", "sfp_youtube"}
     assert identifier_checks() == {"sfp_tool_user_scanner", "sfp_gravatar", "sfp_myspace", "sfp_venmo",
-                                   "sfp_keybase", "sfp_tool_phonsint", "sfp_haveibeenpwned"}
+                                   "sfp_keybase", "sfp_tool_phonsint", "sfp_haveibeenpwned", "sfp_youtube"}
     assert profile_record_modules() == {"sfp_tool_maigret", "sfp_tool_user_scanner", "sfp_tool_phonsint"}
 
 

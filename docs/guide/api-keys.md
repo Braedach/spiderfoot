@@ -30,11 +30,11 @@ search type:
 
 | Search type | Free keys, best first | Worth paying for |
 |---|---|---|
-| **Email address** | Have I Been Pwned (its own small fee), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
+| **Email address** | Have I Been Pwned (its own small fee), YouTube (for the usernames found), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
 | **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | Twilio Lookup (pay per lookup) |
-| **Domain** | SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains |
+| **Domain** | Google Safe Browsing (non-commercial use only), SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains; Google Web Risk (Safe Browsing for commercial use, needs Google Cloud billing) |
 | **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive | Shodan membership or Censys paid |
-| **Person name** | IntelligenceX; Google Custom Search if you already have one (closed to new customers) | Social Links (broad account discovery; commercial and costly) |
+| **Person name** | IntelligenceX, YouTube; Google Custom Search if you already have one (closed to new customers) | Social Links (broad account discovery; commercial and costly) |
 | **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo | none needed |
 
 Also free and useful for any search: abuse.ch (one Auth-Key covers the abuse.ch and ThreatFox modules), Netlas and

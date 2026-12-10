@@ -1,7 +1,7 @@
 # SpiderFoot (braedach)
 
 A self-hosted OSINT and reconnaissance platform: give it a domain, an IP address or range, an email address, a phone
-number, a person's name or an ASN, and it gathers what can be found about it from 266 modules (32 of them run external
+number, a person's name or an ASN, and it gathers what can be found about it from 268 modules (32 of them run external
 tools such as nmap, nuclei and testssl.sh), then shows the results, a graph, a map and an optional AI-written report.
 
 This is an independent continuation of SpiderFoot. SpiderFoot was created by Steve Micallef
