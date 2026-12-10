@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: YouTube and Google Web Risk modules
+
+- **New: YouTube.** Finds the channel whose handle is a username in the scan (name, description, country, age, counts). Needs a free Google API key with the YouTube Data API v3 enabled.
+- **New: Google Web Risk.** Checks hosts and addresses against Google's unsafe-site lists, for commercial use. Needs a Google API key on a project with billing.
+- Both join profiles once their key is saved.
+
 ## Unreleased: Safe Browsing fix
 
 - **Google Safe Browsing works with a valid key again.** The v5 upgrade asked for JSON, which Google refuses ("Unsupported Output Format"); the module now reads the binary answer.
