@@ -1,8 +1,8 @@
 # Workspaces
 
 Status: **partly built.** Creating workspaces, adding targets and finished scans, the summary and the workspace AI
-report work, from the Workspaces page and the API, and are tested against PostgreSQL. Launching scans from a workspace
-is switched off: start each scan from New Scan and add it to the workspace.
+report work, from the Workspaces page and the API, and are tested against PostgreSQL. Scans can be launched from a
+workspace or run from New Scan and added to it.
 
 ## What a workspace is
 
@@ -18,6 +18,17 @@ It holds:
 
 **Where the data lives:** in the database (`tbl_workspaces`, created with the schema), so workspaces survive a
 redeploy and are in the database backup. An export is a download from the API, not a file on the server.
+
+## Launching scans
+
+**Launch Scan** lists the workspace's targets with the search each would run (the search New Scan uses for that kind of
+target) and how many modules. Tick the ones to scan, up to 20 at a time. If any search tests its target actively (a
+domain or an IP address), one confirmation of authorisation names those targets, and nothing starts without it. Each
+scan is created exactly as New Scan creates it and is added to the workspace as it starts. Bitcoin and Ethereum
+addresses have no search, so they cannot be launched.
+
+Removing a target also unlinks its scans from the workspace (the scans are not deleted). A deleted scan leaves every
+workspace. When a linked scan finishes, the workspace's cross-scan correlations are recalculated.
 
 **Targets** are matched ignoring quote marks and case, so `"Pat Example"` (how a name scan stores its target) and
 `Pat Example` are one target; adding a target the workspace already has returns the existing one.
@@ -43,7 +54,8 @@ call them, with examples: [The REST API](../guide/api.md).
 | `POST /api/v1/workspaces/{id}/set-active`, `/clone`, `/clear`, `/archive`, `/unarchive` | as named |
 | `GET /api/v1/workspaces/{id}/export`, `POST /api/v1/workspaces/import` | export and import |
 | `POST /api/v1/agents/report/start` with `workspace_id` and the workspace's `scan_ids` | the workspace AI report (a background job; `GET /api/v1/reports?workspace_id=` lists the reports) |
-| `POST /api/v1/workspaces/{id}/multi-scan` | **not available:** answers that launching scans from a workspace is not built |
+| `GET /api/v1/workspaces/{id}/launch-plan?scope=external` | for each target, the search a launch would run and whether it tests the target actively |
+| `POST /api/v1/workspaces/{id}/multi-scan` with `target_ids`, `scope`, `authorised_to_test` | start one scan per target and add it to the workspace (needs the permission to create scans; refused for a token limited to some modules) |
 
 ## Examples of use
 
@@ -99,9 +111,6 @@ The code is `spiderfoot/agents/workspace_digest.py`; the per-target digests are 
 
 ## Not built yet
 
-- **Launching scans from a workspace.** The route answers that it is not available, and the button is off. The old
-  code behind it (`SpiderFootWorkspace.start_multiscan`) would bypass everything New Scan does (the profile, the
-  authorisation statement, the scope choice and guard, the scan workers), so it is not wired up.
 - **Search across a workspace's scans** and **merging workspaces** exist in the workspace code but have no API route or
   page.
 
@@ -109,10 +118,7 @@ The code is `spiderfoot/agents/workspace_digest.py`; the per-target digests are 
 
 1. **Done.** The table is created with the schema; create, add target, add a scan, summary, export and delete are
    tested against PostgreSQL (`SF_TEST_POSTGRES=1 scripts/run-tests.sh test/unit/test_workspace_postgres.py`).
-2. **Launch scans the New Scan way** (medium): "Launch Scan" asks for a search type or profile per target (the six search
-   types are suggested from each target's type), shows the authorisation confirmation once for the active profiles, and
-   starts each scan through the same path as New Scan (`dispatch_scan`: profile options, the scope choice and guard, the scan
-   workers). Each scan is added to the workspace as it starts. One limit per workspace launch (number of scans at once).
+2. **Done.** **Launch scans the New Scan way:** see Launching scans above.
 3. **Done.** **Workspace report** (medium): one AI report and one per-host and per-target summary over all the workspace's scans,
    using the multi-scan support the report generator already has; the coverage section lists which scans it covers.
 4. **Inside and outside in a workspace** (large, follows `docs/design/internal-network-plan.md`): a workspace can hold an internal

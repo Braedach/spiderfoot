@@ -645,6 +645,23 @@ export interface WorkspaceTarget {
   metadata?: Record<string, unknown>;
 }
 
+export interface WorkspaceLaunchTarget {
+  target_id: string;
+  value: string;
+  type: string;
+  search: string | null;
+  profile: string | null;
+  module_count: number;
+  invasive_modules: string[];
+  requires_authorisation: boolean;
+}
+
+export interface WorkspaceLaunchResult {
+  started: Array<{ target_id: string; value: string; scan_id: string; warning?: string }>;
+  failed: Array<{ target_id: string; value: string; error: string }>;
+  message: string;
+}
+
 export const workspaceApi = {
   list: (params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
     api.get<PaginatedResponse<Workspace>>('/api/v1/workspaces', { params, signal }).then((r) => r.data),
@@ -679,8 +696,11 @@ export const workspaceApi = {
   clone: (id: string, signal?: AbortSignal) =>
     api.post(`/api/v1/workspaces/${id}/clone`, null, { signal }).then((r) => r.data),
 
-  multiScan: (id: string, modules: string[], signal?: AbortSignal) =>
-    api.post(`/api/v1/workspaces/${id}/multi-scan`, { modules }, { signal }).then((r) => r.data),
+  launchPlan: (id: string, scope: 'external' | 'internal', signal?: AbortSignal) =>
+    api.get<{ targets: WorkspaceLaunchTarget[]; max_targets: number }>(`/api/v1/workspaces/${id}/launch-plan`, { params: { scope }, signal }).then((r) => r.data),
+
+  multiScan: (id: string, body: { target_ids: string[]; scope: 'external' | 'internal'; authorised_to_test?: boolean }, signal?: AbortSignal) =>
+    api.post<WorkspaceLaunchResult>(`/api/v1/workspaces/${id}/multi-scan`, body, { signal }).then((r) => r.data),
 
   runCorrelations: (workspaceId: string, signal?: AbortSignal) =>
     api.post<{ message: string; scans: number; results: number }>(`/api/v1/workspaces/${workspaceId}/correlations/run`, null, { signal }).then((r) => r.data),

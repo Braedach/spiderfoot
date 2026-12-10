@@ -1174,11 +1174,8 @@ class SpiderFootWorkspace:
         return timing
 
 
-def unlink_scan_from_workspaces(config: dict, scan_id: str) -> int:
-    """Take a deleted scan out of every workspace that lists it and refresh their cross-scan correlations.
-
-    Returns the number of workspaces changed. Never raises: a scan's deletion must not fail because of this.
-    """
+def workspaces_of_scan(config: dict, scan_id: str) -> list[str]:
+    """The workspaces that list a scan. Never raises."""
     log = logging.getLogger("spiderfoot.workspace")
     try:
         db = SpiderFootDb(config)
@@ -1192,7 +1189,27 @@ def unlink_scan_from_workspaces(config: dict, scan_id: str) -> int:
             db.close()
     except Exception as e:
         log.warning("Could not look up the workspaces of scan %s: %s", scan_id, e)
-        return 0
+        return []
+    return workspace_ids
+
+
+def refresh_workspaces_of_scan(config: dict, scan_id: str) -> None:
+    """A scan ended: recalculate the cross-scan correlations of the workspaces that list it. Never raises."""
+    for workspace_id in workspaces_of_scan(config, scan_id):
+        try:
+            SpiderFootWorkspace(config, workspace_id)._auto_refresh_correlations()
+        except Exception as e:
+            logging.getLogger("spiderfoot.workspace").warning(
+                "Could not refresh workspace %s after scan %s: %s", workspace_id, scan_id, e)
+
+
+def unlink_scan_from_workspaces(config: dict, scan_id: str) -> int:
+    """Take a deleted scan out of every workspace that lists it and refresh their cross-scan correlations.
+
+    Returns the number of workspaces changed. Never raises: a scan's deletion must not fail because of this.
+    """
+    log = logging.getLogger("spiderfoot.workspace")
+    workspace_ids = workspaces_of_scan(config, scan_id)
     changed = 0
     for workspace_id in workspace_ids:
         try:

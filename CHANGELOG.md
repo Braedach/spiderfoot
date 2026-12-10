@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Workspaces
+
+- **Launch Scan works.** It starts one scan per chosen target, using the search for that kind of target, with the same authorisation check as New Scan.
+- **Usernames, "AS13335" style ASNs and IPv6 addresses can be added** as targets; they were refused.
+- **IaC no longer hangs** on "Generating" when a scan has no results. A deleted or unlinked scan leaves the list and map, an out-of-date bundle is cleared, newly linked scans are included, and two scans of one target no longer overwrite each other's files.
+- Removing a target asks first and says its scans will be unlinked. Linking, unlinking and removing update the page at once, and name scans sit under their target.
+- Cross-scan correlations are recalculated when a linked scan finishes.
+
 ## Unreleased: YouTube and Google Web Risk modules
 
 - **New: YouTube.** Finds the channel whose handle is a username in the scan (name, description, country, age, counts). Needs a free Google API key with the YouTube Data API v3 enabled.

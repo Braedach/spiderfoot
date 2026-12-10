@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { workspaceApi } from '../lib/api';
 import type { ToastType } from '../components/ui';
+import { getErrorMessage } from '../lib/errors';
 
 type ShowToast = (toast: { type: ToastType; message: string }) => void;
 
@@ -13,12 +14,20 @@ export function useWorkspaceMutations(
   showToast: ShowToast,
   callbacks?: {
     onCreateSuccess?: () => void;
-    onDeleteSuccess?: () => void;
+    onDeleteSuccess?: (id: string) => void;
     onUpdateSuccess?: () => void;
-    onMultiScanSuccess?: () => void;
   },
 ) {
   const queryClient = useQueryClient();
+
+  /* Targets and scans change each other (linking a scan adds its target; removing a target drops its scans), so every
+   * such change refreshes all of them, and the counts in the list of workspaces. */
+  const refreshContents = () => {
+    for (const key of ['workspace', 'workspace-targets', 'workspace-summary', 'workspace-scans']) {
+      queryClient.invalidateQueries({ queryKey: [key, selectedWorkspace] });
+    }
+    queryClient.invalidateQueries({ queryKey: ['workspaces'] });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: { name: string; description?: string }) => workspaceApi.create(data),
@@ -32,9 +41,9 @@ export function useWorkspaceMutations(
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => workspaceApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_r, id) => {
       queryClient.invalidateQueries({ queryKey: ['workspaces'] });
-      callbacks?.onDeleteSuccess?.();
+      callbacks?.onDeleteSuccess?.(id);
       showToast({ type: 'success', message: 'Workspace deleted' });
     },
     onError: () => showToast({ type: 'error', message: 'Failed to delete workspace' }),
@@ -74,43 +83,27 @@ export function useWorkspaceMutations(
     mutationFn: (data: { target: string; target_type: string }) =>
       workspaceApi.addTarget(selectedWorkspace!, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspace-targets', selectedWorkspace] });
-      queryClient.invalidateQueries({ queryKey: ['workspace-summary', selectedWorkspace] });
+      refreshContents();
       showToast({ type: 'success', message: 'Target added' });
     },
-    onError: () => showToast({ type: 'error', message: 'Failed to add target. Check the target value and type.' }),
+    onError: (e) => showToast({ type: 'error', message: getErrorMessage(e, 'Failed to add target. Check the target value and type.') }),
   });
 
   const deleteTargetMutation = useMutation({
     mutationFn: (targetId: string) =>
       workspaceApi.deleteTarget(selectedWorkspace!, targetId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspace-targets', selectedWorkspace] });
-      queryClient.invalidateQueries({ queryKey: ['workspace-summary', selectedWorkspace] });
+      refreshContents();
       showToast({ type: 'success', message: 'Target removed' });
     },
     onError: () => showToast({ type: 'error', message: 'Failed to remove target' }),
-  });
-
-  const multiScanMutation = useMutation({
-    mutationFn: (modules: string[]) =>
-      workspaceApi.multiScan(selectedWorkspace!, modules),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspace-summary', selectedWorkspace] });
-      queryClient.invalidateQueries({ queryKey: ['scans'] });
-      queryClient.invalidateQueries({ queryKey: ['workspace-scans', selectedWorkspace] });
-      callbacks?.onMultiScanSuccess?.();
-      showToast({ type: 'success', message: 'Workspace scan launched! Scans will appear below once started.' });
-    },
-    onError: () => showToast({ type: 'error', message: 'Failed to launch workspace scan' }),
   });
 
   const linkScanMutation = useMutation({
     mutationFn: (scanId: string) =>
       workspaceApi.linkScan(selectedWorkspace!, scanId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspace', selectedWorkspace] });
-      queryClient.invalidateQueries({ queryKey: ['workspace-summary', selectedWorkspace] });
+      refreshContents();
       showToast({ type: 'success', message: 'Scan linked to workspace' });
     },
     onError: () => showToast({ type: 'error', message: 'Failed to link scan' }),
@@ -120,8 +113,7 @@ export function useWorkspaceMutations(
     mutationFn: (scanId: string) =>
       workspaceApi.unlinkScan(selectedWorkspace!, scanId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspace', selectedWorkspace] });
-      queryClient.invalidateQueries({ queryKey: ['workspace-summary', selectedWorkspace] });
+      refreshContents();
       showToast({ type: 'success', message: 'Scan unlinked from workspace' });
     },
     onError: () => showToast({ type: 'error', message: 'Failed to unlink scan' }),
@@ -137,6 +129,7 @@ export function useWorkspaceMutations(
   });
 
   return {
+    refreshContents,
     createMutation,
     deleteMutation,
     cloneMutation,
@@ -144,7 +137,6 @@ export function useWorkspaceMutations(
     updateMutation,
     addTargetMutation,
     deleteTargetMutation,
-    multiScanMutation,
     linkScanMutation,
     unlinkScanMutation,
     runCorrelationsMutation,

@@ -107,6 +107,7 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     # --- things that change shared data ---
     (None, r"correlation-rules(/.*)?$", "config:write"),
     (frozenset({"DELETE"}), r"(workspaces|asm|rag|tags|tasks|monitor)(/.*)?$", "scan:delete"),
+    (frozenset({"POST"}), r"workspaces/[^/]+/multi-scan$", "scan:create"),       # it starts scans
     (None, r"(workspaces|asm|rag|tags|correlations|tasks|ai-config|websearch)(/.*)?$", "scan:update"),
     (None, r"monitor(/.*)?$", "schedule:update"),
     # --- GraphQL: reading here; each mutation checks its own permission ---

@@ -4,6 +4,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useWorkspaceMutations } from '../hooks/useWorkspaceMutations';
 import WorkspaceReportCard from '../components/workspace/WorkspaceReportCard';
 import WorkspaceIaCTab from '../components/workspace/WorkspaceIaCTab';
+import WorkspaceLaunchDialog from '../components/workspace/WorkspaceLaunchDialog';
+import { workspaceScans } from '../lib/workspaceScans';
 import { Loader2, RefreshCw, Briefcase, Plus, Trash2, Target, Copy, CheckCircle2, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
 import { useState } from 'react';
 import { StatusBadge, Toast, Tabs, ConfirmDialog, ModalShell, InfoNote, type ToastType } from '../components/ui';
@@ -36,6 +38,7 @@ function detectTargetType(target: string): string {
     return t.includes('/') ? 'NETBLOCK_OWNER' : 'IP_ADDRESS';
   }
   if (/^[a-f0-9:]+$/i.test(t) && t.includes(':')) return 'IPV6_ADDRESS';
+  if (/^[a-f0-9:]+\/\d{1,3}$/i.test(t) && t.includes(':')) return 'NETBLOCKV6_OWNER';
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return 'EMAILADDR';
   if (/^(\+?\d[\d\s-]{6,})$/.test(t)) return 'PHONE_NUMBER';
   if (/^AS\d+$/i.test(t)) return 'BGP_AS_OWNER';
@@ -50,13 +53,14 @@ export default function WorkspacesPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showImportScans, setShowImportScans] = useState(false);
+  const [showLaunch, setShowLaunch] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<string | null>(null);
   const [createForm, setCreateForm] = useState({ name: '', description: '' });
   const [editForm, setEditForm] = useState({ name: '', description: '' });
   const [targetForm, setTargetForm] = useState({ target: '', target_type: '' });
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
   const [confirm, setConfirm] = useState<{
-    title: string; message: string; action: () => void; danger?: boolean;
+    title: string; message: string; action: () => void; danger?: boolean; confirmLabel?: string;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
 
@@ -81,6 +85,7 @@ export default function WorkspacesPage() {
     queryKey: ['workspace', selectedWorkspace],
     queryFn: ({ signal }) => workspaceApi.get(selectedWorkspace!, signal),
     enabled: !!selectedWorkspace,
+    refetchOnMount: 'always',   // scans are deleted and finish on other pages
   });
 
   const { data: targets } = useQuery({
@@ -93,6 +98,7 @@ export default function WorkspacesPage() {
     queryKey: ['workspace-summary', selectedWorkspace],
     queryFn: ({ signal }) => workspaceApi.summary(selectedWorkspace!, signal),
     enabled: !!selectedWorkspace,
+    refetchOnMount: 'always',
   });
 
   /* Fetch scans list to show workspace-associated scans */
@@ -100,6 +106,9 @@ export default function WorkspacesPage() {
     queryKey: ['workspace-scans', selectedWorkspace, { page: 1, page_size: 200 }],
     queryFn: ({ signal }) => scanApi.list({ page: 1, page_size: 200 }, signal),
     enabled: !!selectedWorkspace,
+    refetchOnMount: 'always',
+    // while a scan is under way, keep its status current
+    refetchInterval: (q) => (q.state.data?.items ?? []).some((s: Scan) => ['CREATED', 'QUEUED', 'STARTING', 'STARTED', 'RUNNING'].includes((s.status ?? '').toUpperCase())) ? 10_000 : false,
   });
   const allScans: Scan[] = scansData?.items ?? [];
 
@@ -108,15 +117,18 @@ export default function WorkspacesPage() {
   const {
     createMutation, deleteMutation, cloneMutation, setActiveMutation,
     updateMutation, addTargetMutation, deleteTargetMutation,
-    multiScanMutation, linkScanMutation, unlinkScanMutation, runCorrelationsMutation,
+    refreshContents, linkScanMutation, unlinkScanMutation, runCorrelationsMutation,
   } = useWorkspaceMutations(selectedWorkspace, showToast, {
     onCreateSuccess: () => { setShowCreate(false); setCreateForm({ name: '', description: '' }); },
-    onDeleteSuccess: () => { if (selectedWorkspace) setSelectedWorkspace(null); },
+    onDeleteSuccess: (id) => { if (id === selectedWorkspace) setSelectedWorkspace(null); },
     onUpdateSuccess: () => setShowEdit(false),
-    onMultiScanSuccess: () => setShowImportScans(false),
   });
 
   const targetList: WorkspaceTarget[] = targets?.items ?? [];
+  const linkedScanIds = new Set(
+    (workspaceDetail?.scans as Array<{ scan_id: string }> ?? []).map((s) => s.scan_id)
+  );
+  const displayScans = workspaceScans(allScans, linkedScanIds, targetList);
 
   return (
     <div>
@@ -127,11 +139,10 @@ export default function WorkspacesPage() {
         </button>
       </div>
 
-      <InfoNote className="mb-6" title="Workspaces are being reviewed">
+      <InfoNote className="mb-6" title="What a workspace is for">
         <p>A workspace groups the targets and scans of one investigation (a client, a person, your own network) so they can
-          be summarised, searched and reported on together. You can create workspaces, add targets and add finished scans.</p>
-        <p>Launching scans from a workspace is not available yet: start each scan from New Scan, then add it here. See
-          docs/design/workspaces.md for examples and the plan.</p>
+          be compared, searched and reported on together. Add targets and press Launch Scan, or link scans you have
+          already run.</p>
       </InfoNote>
 
       {/* Create Dialog */}
@@ -256,15 +267,13 @@ export default function WorkspacesPage() {
                   }}>
                     <Edit2 className="h-3.5 w-3.5" /> Edit
                   </button>
-                  <button className="btn-secondary text-sm" onClick={() => {
-                    if (targetList.length === 0) {
-                      setToast({ type: 'error', message: 'Add targets first' });
-                      return;
-                    }
-                    const mods: string[] = [];
-                    multiScanMutation.mutate(mods);
-                  }} disabled title="Not available yet: start scans from New Scan and add them to the workspace">
-                    <Radar className="h-3.5 w-3.5" /> {multiScanMutation.isPending ? 'Launching...' : 'Launch Scan'}
+                  <button
+                    className="btn-primary text-sm flex items-center gap-2"
+                    onClick={() => setShowLaunch(true)}
+                    disabled={targetList.length === 0}
+                    title={targetList.length === 0 ? 'Add a target first' : 'Start a scan for each target'}
+                  >
+                    <Radar className="h-3.5 w-3.5" /> Launch Scan
                   </button>
                 </div>
               </div>
@@ -298,7 +307,8 @@ export default function WorkspacesPage() {
               <Tabs<WorkspaceTab>
                 tabs={workspaceTabs}
                 active={activeTab}
-                onChange={setActiveTab}
+                // re-read on every switch: scans are deleted and finish elsewhere while this page stays open
+                onChange={(t) => { setActiveTab(t); refreshContents(); }}
               />
 
               {/* Tab Content */}
@@ -352,14 +362,6 @@ export default function WorkspacesPage() {
 
                   {/* Quick linked scans overview */}
                   {(() => {
-                    const linkedScanIds = new Set(
-                      (workspaceDetail?.scans as Array<{ scan_id: string }> ?? []).map((s) => s.scan_id)
-                    );
-                    const implicitScans = allScans.filter(
-                      (s) => !linkedScanIds.has(s.scan_id) && targetList.some((t) => s.target === t.value)
-                    );
-                    const linkedScans = allScans.filter((s) => linkedScanIds.has(s.scan_id));
-                    const displayScans = [...linkedScans, ...implicitScans];
                     if (displayScans.length === 0) return null;
                     return (
                       <div className="card">
@@ -436,7 +438,17 @@ export default function WorkspacesPage() {
                           </div>
                           <button
                             className="text-red-400 hover:text-red-300"
-                            onClick={() => deleteTargetMutation.mutate(t.target_id)}
+                            title={`Remove ${t.value}`}
+                            aria-label={`Remove target ${t.value}`}
+                            onClick={() => {
+                              const scans = (workspaceDetail?.scans as Array<{ target_id?: string }> ?? []).filter((s) => s.target_id === t.target_id).length;
+                              setConfirm({
+                                title: 'Remove Target',
+                                message: `Remove "${t.value}" from this workspace?${scans ? ` Its ${scans} linked scan(s) are unlinked too. The scans themselves are not deleted.` : ''}`,
+                                confirmLabel: 'Remove',
+                                action: () => { deleteTargetMutation.mutate(t.target_id); setConfirm(null); },
+                              });
+                            }}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -462,15 +474,6 @@ export default function WorkspacesPage() {
                   </div>
 
                   {(() => {
-                    const linkedScanIds = new Set(
-                      (workspaceDetail?.scans as Array<{ scan_id: string }> ?? []).map((s) => s.scan_id)
-                    );
-                    const implicitScans = allScans.filter(
-                      (s) => !linkedScanIds.has(s.scan_id) && targetList.some((t) => s.target === t.value)
-                    );
-                    const linkedScans = allScans.filter((s) => linkedScanIds.has(s.scan_id));
-                    const displayScans = [...linkedScans, ...implicitScans];
-
                     if (displayScans.length === 0) {
                       return (
                         <p className="text-dark-400 text-sm">
@@ -671,28 +674,19 @@ export default function WorkspacesPage() {
                 </div>
               )}
 
-              {activeTab === 'iac' && selectedWorkspace && (() => {
-                const linkedScanIds = new Set(
-                  (workspaceDetail?.scans as Array<{ scan_id: string }> ?? []).map((s) => s.scan_id)
-                );
-                const implicitScans = allScans.filter(
-                  (s) => !linkedScanIds.has(s.scan_id) && targetList.some((t) => s.target === t.value)
-                );
-                const linkedScans = allScans.filter((s) => linkedScanIds.has(s.scan_id));
-                const displayScans = [...linkedScans, ...implicitScans];
-                return (
-                  <WorkspaceIaCTab
-                    workspaceId={selectedWorkspace}
-                    workspace={workspaces.find((w) => w.workspace_id === selectedWorkspace)}
-                    targets={targetList}
-                    scans={displayScans}
-                  />
-                );
-              })()}
+              {activeTab === 'iac' && selectedWorkspace && (
+                <WorkspaceIaCTab
+                  key={selectedWorkspace}
+                  workspaceId={selectedWorkspace}
+                  workspace={workspaces.find((w) => w.workspace_id === selectedWorkspace)}
+                  targets={targetList}
+                  scans={displayScans}
+                />
+              )}
 
               {activeTab === 'report' && selectedWorkspace && (
                 <div className="animate-fade-in">
-                  <WorkspaceReportCard workspaceId={selectedWorkspace} workspace={workspaces.find((w) => w.workspace_id === selectedWorkspace)} summary={summary} scanIds={(workspaceDetail?.scans as Array<{ scan_id: string }> ?? []).map((s) => s.scan_id)} />
+                  <WorkspaceReportCard key={selectedWorkspace} workspaceId={selectedWorkspace} workspace={workspaces.find((w) => w.workspace_id === selectedWorkspace)} summary={summary} scanIds={(workspaceDetail?.scans as Array<{ scan_id: string }> ?? []).map((s) => s.scan_id)} />
                 </div>
               )}
             </div>
@@ -779,6 +773,22 @@ export default function WorkspacesPage() {
         </ModalShell>
       )}
 
+      {showLaunch && selectedWorkspace && (
+        <WorkspaceLaunchDialog
+          workspaceId={selectedWorkspace}
+          onClose={() => setShowLaunch(false)}
+          onStarted={(r) => {
+            refreshContents();
+            const problems = [...r.failed.map((f) => `${f.value}: ${f.error}`), ...r.started.filter((s) => s.warning).map((s) => `${s.value}: ${s.warning}`)];
+            setToast(problems.length
+              ? { type: 'error', message: `${r.message}. ${problems.join('; ')}` }
+              : { type: 'success', message: r.message });
+            setShowLaunch(false);
+            setActiveTab('scans');
+          }}
+        />
+      )}
+
       {/* Confirm Dialog */}
       {confirm && (
         <ConfirmDialog
@@ -786,7 +796,7 @@ export default function WorkspacesPage() {
           title={confirm.title}
           message={confirm.message}
           danger={confirm.danger}
-          confirmLabel={confirm.danger ? 'Delete' : 'Confirm'}
+          confirmLabel={confirm.confirmLabel ?? (confirm.danger ? 'Delete' : 'Confirm')}
           onConfirm={confirm.action}
           onCancel={() => setConfirm(null)}
         />
