@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Twilio and Safe Browsing terms
+
+- **Twilio** is now labelled as a paid service. It was shown as free with a key, but Twilio charges for each lookup.
+- **Google Safe Browsing** now says its free key is for non-commercial use only (Google's terms).
+
 ## Unreleased: Twilio, ipstack and Google Safe Browsing
 
 - **Twilio** uses Lookup v2 (v1 is legacy). A number Twilio calls invalid reports nothing; a refused key stops the module.

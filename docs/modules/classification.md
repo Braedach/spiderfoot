@@ -36,7 +36,7 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | Network | direct 263, Tor 3 |
 | Reliability | normal 260, unreliable 6 |
 | Results | general 253, identifier check 7, person record 6 |
-| Service cost (third-party modules) | free 97, free with a key 88, paid 14; 6 ask many sites |
+| Service cost (third-party modules) | free 97, free with a key 87, paid 15; 6 ask many sites |
 
 Categories: Reputation Systems 65, Search Engines 53, Crawling and Scanning 33, Content Analysis 29, Social Media 20,
 Passive DNS 13, Leaks, Dumps and Breaches 12, DNS 12, Real World 11, Public Registries 9, Secondary Networks 6,
