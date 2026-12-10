@@ -16,6 +16,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import json
+from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -76,19 +77,42 @@ class sfp_ipstack(SpiderFootAsyncPlugin):
     }
     results = None
     errorState = False
+    plain_http = False
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
+        self.plain_http = False
         self.results = self.tempStorage()
         self.errorState = False
+    def _lookup(self, address: str, key: str, **fetch) -> dict | None:
+        """One ipstack request, over HTTPS. Free plans may not include HTTPS (error 105); only then plain HTTP."""
+        path = f"api.ipstack.com/{quote(address, safe=':')}?access_key={quote(key, safe='')}"
+        fetch.setdefault("useragent", self.opts.get("_useragent", "SpiderFoot"))
+        if not self.plain_http:
+            res = self.fetch_url("https://" + path, **fetch)
+            if "https_access_restricted" not in str((res or {}).get("content") or ""):
+                return res
+            self.plain_http = True
+            self.info("Your ipstack plan does not include HTTPS: using plain HTTP, so the API key travels unencrypted.")
+        return self.fetch_url("http://" + path, **fetch)
+
     # What events is this module interested in for input
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one lookup of a fixed address (uses one request of the monthly quota)."""
-        from urllib.parse import quote, urlencode
+        path = f"api.ipstack.com/8.8.8.8?access_key={quote(opt(self, 'api_key'), safe='')}"
 
-        return http_check(self, f"http://api.ipstack.com/8.8.8.8?access_key={quote(opt(self, 'api_key'), safe='')}",
-                          service="ipstack", spends_quota=True, judge=apilayer_judge("ipstack"))
+        def check(url):
+            return http_check(self, url, service="ipstack", spends_quota=True, judge=apilayer_judge("ipstack"))
+
+        result = check("https://" + path)
+        if result.status == "ok":
+            return result
+        # a free plan without HTTPS is not a bad key: ask again the way the scan will
+        res = self.fetch_url("https://" + path, timeout=20, use_cache=False)
+        if "https_access_restricted" in str((res or {}).get("content") or ""):
+            return check("http://" + path)
+        return result
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -125,10 +149,10 @@ class sfp_ipstack(SpiderFootAsyncPlugin):
 
         self.results[eventData] = True
 
-        res = self.fetch_url("http://api.ipstack.com/" + eventData + "?access_key=" + self.opts['api_key'],
-                               timeout=self.opts['_fetchtimeout'], useragent=self.opts['_useragent'])
-        if res['content'] is None:
+        res = self._lookup(eventData, self.opts['api_key'], timeout=self.opts['_fetchtimeout'])
+        if not res or not res.get('content'):
             self.info("No GeoIP info found for " + eventData)
+            return
 
         try:
             hostip = json.loads(res['content'])

@@ -16,6 +16,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import json
+from urllib.parse import urlencode
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -40,17 +41,17 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('Google SafeBrowsing', 'https://developers.google.com/safe-browsing/v4/lookup-api', ReachOut.ONE, Cost.FREE_WITH_KEY),
+        service=Service('Google SafeBrowsing', 'https://developers.google.com/safe-browsing/reference', ReachOut.ONE, Cost.FREE_WITH_KEY),
     )
 
     meta = {
         "name": "Google SafeBrowsing",
         "summary": "Check if the URL is included on any of the Safe Browsing lists.",
         "dataSource": {
-            "website": "https://developers.google.com/safe-browsing/v4/lookup-api",
+            "website": "https://developers.google.com/safe-browsing/reference",
             "model": "FREE_AUTH_UNLIMITED",
             "references": [
-                "https://developers.google.com/safe-browsing/v4/reference/rest"
+                "https://developers.google.com/safe-browsing/reference/rest/v5/urls/search"
             ],
             "apiKeyInstructions": [
                 "Visit https://console.developers.google.com/",
@@ -66,7 +67,7 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
             ],
             "favIcon": "https://www.gstatic.com/devrel-devsite/prod/v1241c04ebcb2127897d6c18221acbd64e7ed5c46e5217fd83dd808e592c47bf6/developers/images/favicon.png",
             "logo": "https://developers.google.com/safe-browsing/images/SafeBrowsing_Icon.png",
-            "description": "The Safe Browsing APIs (v4) let your client applications check URLs "
+            "description": "The Safe Browsing API (v5) lets your client applications check URLs "
             "against Google's constantly updated lists of unsafe web resources. "
             "Any URL found on a Safe Browsing list is considered unsafe.",
         },
@@ -86,17 +87,15 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
-    # What events is this module interested in for input
+    SEARCH = "https://safebrowsing.googleapis.com/v5/urls:search"
+
+    def _search_url(self, address: str, key: str) -> str:
+        # alt=json: v5 answers in protocol buffers unless JSON is asked for
+        return f"{self.SEARCH}?{urlencode({'urls': address, 'alt': 'json', 'key': key})}"
+
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one lookup of a fixed address."""
-        from urllib.parse import quote, urlencode
-
-        import json
-        body = {"client": {"clientId": "spiderfoot", "clientVersion": "1"}, "threatInfo": {
-            "threatTypes": ["MALWARE"], "platformTypes": ["ANY_PLATFORM"], "threatEntryTypes": ["URL"],
-            "threatEntries": [{"url": "http://example.com/"}]}}
-        return http_check(self, f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={quote(opt(self, 'api_key'), safe='')}",
-                          method="POST", data=json.dumps(body), headers={"Content-Type": "application/json"},
+        return http_check(self, self._search_url("http://example.com/", opt(self, "api_key")),
                           service="Google Safe Browsing", refused_codes=("400", "401", "403"))
 
     def watchedEvents(self) -> list:
@@ -123,82 +122,34 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
             "RAW_RIR_DATA",
         ]
 
-    def query(self, qry: str) -> dict | None:
-
-        """Query the data source."""
-        headers = {"Content-Type": "application/json"}
-        url = (
-            "https://safebrowsing.googleapis.com/v4/threatMatches"
-            f":find?key={self.opts['api_key']}"
-        )
-        payload = {
-            "client": {"clientId": "SpiderFoot", "clientVersion": "3.2"},
-            "threatInfo": {
-                "threatTypes": [
-                    "THREAT_TYPE_UNSPECIFIED",
-                    "MALWARE",
-                    "SOCIAL_ENGINEERING",
-                    "UNWANTED_SOFTWARE",
-                    "POTENTIALLY_HARMFUL_APPLICATION",
-                ],
-                "platformTypes": ["PLATFORM_TYPE_UNSPECIFIED", "ANY_PLATFORM"],
-                "threatEntryTypes": [
-                    "THREAT_ENTRY_TYPE_UNSPECIFIED",
-                    "URL",
-                    "EXECUTABLE",
-                ],
-                "threatEntries": [
-                    {
-                        "url": qry.encode("raw_unicode_escape").decode(
-                            "ascii", errors="replace"
-                        )
-                    }
-                ],
-            },
-        }
+    def query(self, qry: str) -> list | None:
+        """The threats Safe Browsing lists for a host name or address; None when there are none or it was not checked."""
+        host = f"[{qry}]" if ":" in qry else qry
         res = self.fetch_url(
-            url,
+            self._search_url(f"http://{host}/", self.opts["api_key"]),
             timeout=self.opts["_fetchtimeout"],
             useragent=self.opts["_useragent"],
-            headers=headers,
-            postData=json.dumps(payload),
-        )
+        ) or {}
+        code = str(res.get("code") or "")
 
-        if res["code"] == "400":
-            self.error("Invalid request payload on Google Safe Browsing API")
-            self.errorState = True
-            return None
-
-        if res["code"] == "429":
-            self.error("Reaching rate limit on Google Safe Browsing API")
-            self.errorState = True
-            return None
-
-        if res["code"] == "403":
-            self.error(
-                "Permission denied, invalid API key on Google Safe Browsing API"
-            )
-            self.errorState = True
-            return None
-
-        if res["code"] in ["500", "503", "504"]:
-            self.error(
-                "Google Safe Browsing API is having some troubles or unavailable."
-            )
+        if code != "200":
+            reason = {"400": "refused the request (check the API key)", "401": "refused the API key",
+                      "403": "refused the API key (is the Safe Browsing API enabled for it?)",
+                      "429": "says the rate limit is reached"}.get(code, f"answered HTTP {code or 'nothing'}")
+            self.error(f"Google Safe Browsing {reason}; {qry} was not checked.")
             self.errorState = True
             return None
 
         try:
-            info = json.loads(res["content"])
-            if info == {}:
-                self.info("No Google Safe Browsing matches found for " + qry)
-                return None
-
-        except Exception as e:
-            self.error(f"Error processing JSON response from SHODAN: {e}")
+            threats = json.loads(res.get("content") or "{}").get("threats") or []
+        except (ValueError, AttributeError) as e:
+            self.error(f"Error reading the Google Safe Browsing answer, {qry} was not checked: {e}")
             return None
 
-        return info
+        if not threats:
+            self.info("No Google Safe Browsing matches found for " + qry)
+            return None
+        return threats
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""

@@ -16,7 +16,7 @@ NO_TEST_NEEDED = {"sfp__stor_db", "sfp_tool_gobuster"}  # a database password, a
 OWN_TESTS = {"sfp_spamhaus"}  # a DNS test with its own cases in test_key_check.py
 NOT_KEYS_BUT_NEEDED = {"api_email": "someone@example.com", "user_id": "someone", "hackerone_api_user": "someone",
                        "api_key_username": "someone"}
-PLAIN_HTTP = {"sfp_ipapicom", "sfp_ipstack", "sfp_numverify", "sfp_malwarepatrol"}  # the services' free plans
+PLAIN_HTTP = {"sfp_ipapicom", "sfp_numverify", "sfp_malwarepatrol"}  # the services' free plans
 
 
 def _keyed_modules() -> list[str]:
