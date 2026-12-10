@@ -29,7 +29,7 @@ from spiderfoot.module_type import (
 
 class sfp_twilio(SpiderFootAsyncPlugin):
 
-    """Obtain information from Twilio about phone numbers. Ensure you have the Caller Name add-on installed in Twilio."""
+    """Look up a phone number's caller name with Twilio. Paid: Twilio charges for each lookup."""
 
     module_type = ModuleType(
         category=Category.SEARCH_ENGINES,
@@ -41,22 +41,22 @@ class sfp_twilio(SpiderFootAsyncPlugin):
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('Twilio', 'https://www.twilio.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+        service=Service('Twilio', 'https://www.twilio.com/', ReachOut.ONE, Cost.PAID),
     )
 
     meta = {
         'name': "Twilio",
-        'summary': "Obtain information from Twilio about phone numbers. Ensure you have the Caller Name add-on installed in Twilio.",
+        'summary': "Look up a phone number's caller name with Twilio. Paid: Twilio charges for each lookup.",
         'dataSource': {
             'website': "https://www.twilio.com/",
-            'model': "FREE_AUTH_LIMITED",
+            'model': "COMMERCIAL_ONLY",
             'references': [
                 "https://www.twilio.com/docs/all",
                 "https://www.twilio.com/blog/what-does-twilio-do"
             ],
             'apiKeyInstructions': [
                 "Visit https://www.twilio.com",
-                "Register a free account",
+                "Register an account. Twilio charges for each caller name lookup (US numbers only); the 'Test key' button is free",
                 "Navigate to https://www.twilio.com/console",
                 "The API key combination is listed under 'Account SID' and 'Auth Token'"
             ],

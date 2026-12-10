@@ -46,7 +46,7 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
 
     meta = {
         "name": "Google SafeBrowsing",
-        "summary": "Check if the URL is included on any of the Safe Browsing lists.",
+        "summary": "Check if the URL is included on any of the Safe Browsing lists. Free for non-commercial use only.",
         "dataSource": {
             "website": "https://developers.google.com/safe-browsing/reference",
             "model": "FREE_AUTH_UNLIMITED",
@@ -54,6 +54,7 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
                 "https://developers.google.com/safe-browsing/reference/rest/v5/urls/search"
             ],
             "apiKeyInstructions": [
+                "The key is free, but Google allows the Safe Browsing API for non-commercial use only (commercial use needs Google's Web Risk API, which this module does not use)",
                 "Visit https://console.developers.google.com/",
                 "Register a free Google account or sign in",
                 "Create or select existing Google Developer Console project",
