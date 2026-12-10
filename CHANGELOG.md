@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Key tests
+
+- **"Test key" for CVE by Version no longer crashes** (the module had no request method for the test to call) and **for DNSDumpster no longer fails** (it looked up example.com, which the service rejects as an invalid domain; it now looks up github.com). Found by running every saved key test on baden.
+
 ## Unreleased: Have I Been Pwned module
 
 - **Works without a key** (it used to need one): lists known breaches of the target's own website, with date, size and
