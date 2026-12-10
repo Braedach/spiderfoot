@@ -380,6 +380,13 @@ def run_scan(
                 pass
         # ───────────────────────────────────────────────────────────────
 
+        # Workspaces listing this scan compare its results now that it has them
+        try:
+            from spiderfoot.workspace import refresh_workspaces_of_scan
+            refresh_workspaces_of_scan(global_opts, scan_id)
+        except Exception as we:
+            logger.debug("Workspace refresh failed for scan %s: %s", scan_id, we)
+
         duration = time.time() - start_time
 
         # Collect final stats (include stealth metrics when available)

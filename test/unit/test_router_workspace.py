@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 import spiderfoot.api.routers.workspace as ws_mod
 from spiderfoot.api.routers.workspace import router
-from spiderfoot.api.dependencies import get_api_key
+from spiderfoot.api.dependencies import get_api_key, get_scan_service
 
 
 class _FakeConfig:
@@ -132,6 +132,7 @@ def client(monkeypatch):
     monkeypatch.setattr(ws_mod, "SpiderFootWorkspace", _FakeWorkspace)
     app = FastAPI()
     app.dependency_overrides[get_api_key] = lambda: "test-key"
+    app.dependency_overrides[get_scan_service] = lambda: None
     app.include_router(router)
     return TestClient(app)
 
@@ -276,18 +277,10 @@ class TestNotFoundStatusPreserved:
     'except Exception' and returned as 500. They must keep their status."""
 
     def test_multi_scan_no_targets_400(self, client):
-        # A workspace with no targets and an empty request -> 400, not 500.
+        # nothing chosen -> 400, not 500
         wid = _create(client).json()["workspace_id"]
-        resp = client.post(f"/workspaces/{wid}/multi-scan",
-                          json={"targets": [], "modules": []})
+        resp = client.post(f"/workspaces/{wid}/multi-scan", json={"target_ids": []})
         assert resp.status_code == 400
-
-    def test_multi_scan_does_not_claim_to_start_anything(self, client):
-        """It answered "Multi-target scan started" without starting a scan (found 2026-12-02)."""
-        wid = _create(client).json()["workspace_id"]
-        resp = client.post(f"/workspaces/{wid}/multi-scan", json={"targets": ["example.com"], "modules": ["sfp_dnsresolve"]})
-        assert resp.status_code == 501
-        assert "not available yet" in resp.text and "started" not in resp.text.lower()
 
     def test_remove_unknown_scan_404(self, client):
         wid = _create(client).json()["workspace_id"]

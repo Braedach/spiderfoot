@@ -13,6 +13,7 @@ import {
   Code2, RefreshCw, Bot, Shield, ThumbsUp,
 } from 'lucide-react';
 import { sanitizeSVG } from '../../lib/sanitize';
+import { targetKey } from '../../lib/workspaceScans';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -74,7 +75,7 @@ function buildDiagram(
   // Group scans by their target value
   const scansByTarget = new Map<string, Scan[]>();
   for (const s of scans) {
-    const key = s.target ?? '__orphan__';
+    const key = s.target ? targetKey(s.target) : '__orphan__';
     if (!scansByTarget.has(key)) scansByTarget.set(key, []);
     scansByTarget.get(key)!.push(s);
   }
@@ -87,7 +88,7 @@ function buildDiagram(
     lines.push(`  ${tid}["📌 ${val}\\n${typ}"]:::sfTarget`);
     lines.push(`  WS --> ${tid}`);
 
-    const tScans = scansByTarget.get(t.value) ?? [];
+    const tScans = scansByTarget.get(targetKey(t.value)) ?? [];
     tScans.forEach((s, si) => {
       const sid        = `S${ti}_${si}`;
       const statusRaw  = (s.status ?? '').toUpperCase();
@@ -100,7 +101,7 @@ function buildDiagram(
     });
 
     // mark target as consumed
-    scansByTarget.delete(t.value);
+    scansByTarget.delete(targetKey(t.value));
   });
 
   // Orphan scans (linked but target not in workspace targets)
@@ -343,17 +344,17 @@ function FileCard({ category, filename, content }: { category: string; filename:
   const [open, setOpen] = useState(false);
   return (
     <div className="border border-dark-700 rounded-lg overflow-hidden">
-      <button className="w-full flex items-center justify-between px-3 py-2 text-sm bg-dark-800 hover:bg-dark-750 transition-colors" onClick={() => setOpen(o => !o)}>
-        <span className="flex items-center gap-2">
+      <div className="w-full flex items-center justify-between px-3 py-2 text-sm bg-dark-800 hover:bg-dark-750 transition-colors">
+        <button className="flex items-center gap-2 flex-1 text-left" aria-expanded={open} onClick={() => setOpen(o => !o)}>
           {open ? <ChevronDown className="h-4 w-4 text-dark-400" /> : <ChevronRight className="h-4 w-4 text-dark-400" />}
           <span className={`font-mono text-xs font-medium ${CATEGORY_COLORS[category] ?? 'text-dark-300'}`}>{category}/</span>
           <span className="font-mono text-xs text-dark-200">{filename}</span>
-        </span>
+        </button>
         <button className="text-dark-400 hover:text-dark-100 p-1 rounded" title={`Download ${filename}`}
-          onClick={(e) => { e.stopPropagation(); downloadText(filename, content); }}>
+          onClick={() => downloadText(filename, content)}>
           <Download className="h-3.5 w-3.5" />
         </button>
-      </button>
+      </div>
       {open && (
         <pre className="p-3 text-xs text-dark-200 bg-dark-900 overflow-x-auto max-h-96 font-mono whitespace-pre leading-relaxed">{content}</pre>
       )}
@@ -393,8 +394,12 @@ function buildMerged(pairs: ScanPair[], provider: string): MergedResult {
   const validations: IaCValidationResult[] = [];
   const summaries: IaCResponse['profile_summary'][] = [];
 
+  const used = new Map<string, number>();
   for (const { scan, data } of pairs) {
-    const pfx = sanitizeTarget(scan.target ?? scan.name ?? scan.scan_id);
+    const base = sanitizeTarget(scan.target ?? scan.name ?? scan.scan_id);
+    const n = (used.get(base) ?? 0) + 1;
+    used.set(base, n);
+    const pfx = n > 1 ? `${base}_${n}` : base;
     for (const [cat, catFiles] of Object.entries(data.bundle ?? {})) {
       bundle[cat] ??= {};
       files[cat]  ??= [];
@@ -436,15 +441,15 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
   const [includeDocker,    setIncludeDocker]    = useState(true);
   const [includePacker,    setIncludePacker]    = useState(false);
   const [runValidate,      setRunValidate]      = useState(true);
-  const [includedIds,      setIncludedIds]      = useState<Set<string>>(
-    () => new Set(scans.map(s => s.scan_id))
-  );
+  // What was unticked, not what was ticked: a scan that is linked (or loads) later is then included like the others
+  const [excludedIds,      setExcludedIds]      = useState<Set<string>>(new Set());
   const [generating, setGenerating] = useState(false);
   const [progress,   setProgress]   = useState({ done: 0, total: 0 });
   const [result,     setResult]     = useState<MergedResult | null>(null);
   const [successes,  setSuccesses]  = useState<ScanPair[]>([]);
   const [failures,   setFailures]   = useState<ScanFail[]>([]);
   const [review,     setReview]     = useState<IaCReviewData | null>(null);
+  const [removed,    setRemoved]    = useState(false);
 
   const reviewMut = useMutation({
     mutationFn: (r: MergedResult) => iacApi.review({
@@ -453,13 +458,23 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
     onSuccess: (data) => setReview(data.data),
   });
 
-  const included = scans.filter(s => includedIds.has(s.scan_id));
+  const included = scans.filter(s => !excludedIds.has(s.scan_id));
+  const exclude = (keep: (s: Scan) => boolean) => setExcludedIds(new Set(scans.filter(s => !keep(s)).map(s => s.scan_id)));
+
+  // A bundle describes the scans it was made from. When one of them is unlinked or deleted it no longer applies.
+  const stale = successes.some(({ scan }) => !scans.some(s => s.scan_id === scan.scan_id));
+  const { reset: resetReview } = reviewMut;
+  useEffect(() => {
+    if (!stale) return;
+    setResult(null); setSuccesses([]); setFailures([]); setReview(null); resetReview();
+    setRemoved(true);
+  }, [stale, resetReview]);
 
   const handleGenerate = useCallback(async () => {
     if (included.length === 0) return;
     setGenerating(true);
     setProgress({ done: 0, total: included.length });
-    setResult(null); setSuccesses([]); setFailures([]); setReview(null);
+    setResult(null); setSuccesses([]); setFailures([]); setReview(null); setRemoved(false);
 
     const req: IaCRequest = {
       provider, include_terraform: includeTerraform, include_ansible: includeAnsible,
@@ -478,17 +493,22 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
     const ok: ScanPair[] = [];
     const err: ScanFail[] = [];
     settled.forEach((r, i) => {
-      if (r.status === 'fulfilled') ok.push(r.value);
-      else err.push({ scan: included[i], error: (r.reason as Error)?.message ?? 'Generation failed' });
+      if (r.status !== 'fulfilled') err.push({ scan: included[i], error: (r.reason as Error)?.message ?? 'Generation failed' });
+      // A scan with no results (it failed, or is still running) answers with a message and no profile
+      else if (!r.value.data.profile_summary) err.push({ scan: included[i], error: 'No results to build from' });
+      else ok.push(r.value);
     });
 
     setSuccesses(ok); setFailures(err);
-    if (ok.length > 0) setResult(buildMerged(ok, provider));
-    setGenerating(false);
+    try {
+      if (ok.length > 0) setResult(buildMerged(ok, provider));
+    } finally {
+      setGenerating(false);
+    }
   }, [included, provider, includeTerraform, includeAnsible, includeDocker, includePacker, runValidate]);
 
   const toggleScan = (scanId: string) =>
-    setIncludedIds(prev => { const n = new Set(prev); if (n.has(scanId)) n.delete(scanId); else n.add(scanId); return n; });
+    setExcludedIds(prev => { const n = new Set(prev); if (n.has(scanId)) n.delete(scanId); else n.add(scanId); return n; });
 
   const allFiles = result
     ? Object.entries(result.bundle).flatMap(([cat, catFiles]) =>
@@ -521,7 +541,7 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
                 <label key={s.scan_id} className="flex items-center gap-2.5 cursor-pointer text-sm py-1.5 px-2 rounded hover:bg-dark-800 transition-colors">
                   <input
                     type="checkbox"
-                    checked={includedIds.has(s.scan_id)}
+                    checked={!excludedIds.has(s.scan_id)}
                     onChange={() => toggleScan(s.scan_id)}
                     className="accent-spider-500 flex-shrink-0"
                   />
@@ -536,18 +556,16 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
           </div>
           <div className="flex gap-3 mt-2 text-xs">
             <button className="text-spider-400 hover:text-spider-300"
-              onClick={() => setIncludedIds(new Set(scans.map(s => s.scan_id)))}>
+              onClick={() => setExcludedIds(new Set())}>
               Select all
             </button>
             <span className="text-dark-600">·</span>
             <button className="text-spider-400 hover:text-spider-300"
-              onClick={() => setIncludedIds(new Set(
-                scans.filter(s => ['FINISHED','COMPLETE','COMPLETED'].includes((s.status ?? '').toUpperCase())).map(s => s.scan_id)
-              ))}>
+              onClick={() => exclude(s => ['FINISHED','COMPLETE','COMPLETED'].includes((s.status ?? '').toUpperCase()))}>
               Completed only
             </button>
             <span className="text-dark-600">·</span>
-            <button className="text-dark-500 hover:text-dark-400" onClick={() => setIncludedIds(new Set())}>Clear</button>
+            <button className="text-dark-500 hover:text-dark-400" onClick={() => exclude(() => false)}>Clear</button>
           </div>
         </div>
 
@@ -615,6 +633,12 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
           </div>
         )}
       </div>
+
+      {removed && !generating && (
+        <div className="card p-4 text-sm text-yellow-400" role="status">
+          A scan in the last bundle was removed from this workspace, so the bundle was cleared. Generate it again.
+        </div>
+      )}
 
       {/* Per-scan result badges */}
       {(successes.length > 0 || failures.length > 0) && !generating && (
@@ -748,6 +772,7 @@ function WorkspaceIaCPanel({ scans }: { scans: Scan[] }) {
 
 function WorkspaceIaCTab({ workspace, workspaceId, targets, scans }: WorkspaceIaCTabProps) {
   const containerRef              = useRef<HTMLDivElement>(null);
+  const renderCount               = useRef(0);
   const [svgContent, setSvgContent] = useState('');
   const [renderErr, setRenderErr]   = useState<string | null>(null);
   const [loading, setLoading]       = useState(true);
@@ -770,7 +795,8 @@ function WorkspaceIaCTab({ workspace, workspaceId, targets, scans }: WorkspaceIa
     });
 
     // mermaid v10+ returns a Promise<{ svg }>
-    const diagramId = `ws-iac-${workspaceId.replace(/[^a-zA-Z0-9]/g, '')}`;
+    renderCount.current += 1;
+    const diagramId = `ws-iac-${workspaceId.replace(/[^a-zA-Z0-9]/g, '')}-${renderCount.current}`;
     (mermaid.render(diagramId, source) as Promise<{ svg: string }>)
       .then(({ svg }) => {
         if (alive) { setSvgContent(sanitizeSVG(svg)); setLoading(false); }

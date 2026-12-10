@@ -2,14 +2,19 @@ from __future__ import annotations
 
 """FastAPI router for workspace management, target handling, and multi-scan operations."""
 
-from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Body, UploadFile, File
+from typing import Literal
+
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Body, Request, UploadFile, File
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+import ipaddress
 import json
+import re
 from io import BytesIO
 from spiderfoot.workspace import SpiderFootWorkspace
 from spiderfoot import SpiderFootHelpers
-from ..dependencies import get_app_config, get_api_key, optional_auth, safe_filename, SafeId
-from ..models import WorkspaceRequest, TargetRequest, MultiScanRequest
+from ..dependencies import get_app_config, get_api_key, optional_auth, safe_filename, SafeId, get_scan_service
+from ..models import WorkspaceRequest, TargetRequest
 from ..pagination import PaginationParams, paginate
 from ..schemas import (
     WorkspaceCreateResponse, WorkspaceDetailResponse,
@@ -23,6 +28,83 @@ api_key_dep = Depends(get_api_key)
 optional_auth_dep = Depends(optional_auth)
 
 metadata_body = Body(...)
+
+MAX_LAUNCH_TARGETS = 20
+
+
+class WorkspaceLaunchRequest(BaseModel):
+    """Which of a workspace's targets to scan. Each runs the search built for its type, as New Scan does."""
+
+    target_ids: list[str] = Field(..., description="Target IDs of this workspace to scan", max_length=MAX_LAUNCH_TARGETS)
+    scope: Literal["external", "internal"] = Field("external", description="Where the targets are (as on New Scan)")
+    authorised_to_test: bool | None = Field(
+        None, description="Required (true) when any of the searches runs a module that tests the target actively.")
+
+
+def _normalise_target(value: str, target_type: str) -> tuple[str, str] | None:
+    """The value and type to store for a target, or None when the value is not of that type.
+
+    A username or an AS number is not recognisable from the bare text (``jdoe`` reads as a host name, ``AS13335`` too),
+    so those are checked against the type the person chose.
+    """
+    v = (value or "").strip()
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        v = v[1:-1].strip()
+    if not v or len(v) > 1024 or '"' in v:
+        return None
+    if target_type == "USERNAME":
+        v = v.removeprefix("@")
+        return (v, target_type) if re.fullmatch(r"[^\s@/\\]{1,100}", v) else None
+    if target_type == "HUMAN_NAME":
+        ok = len(v) <= 100 and any(c.isalpha() for c in v) and not re.search(r"[\d@/\\:]", v)
+        return (v, target_type) if ok else None
+    if target_type == "BGP_AS_OWNER":
+        m = re.fullmatch(r"(?i)(?:AS)?(\d{1,10})", v)
+        return (m.group(1), target_type) if m else None
+    if target_type == "IPV6_ADDRESS":
+        try:
+            return (v, target_type) if ipaddress.ip_address(v).version == 6 else None
+        except ValueError:
+            return None
+    if target_type in ("NETBLOCK_OWNER", "NETBLOCKV6_OWNER"):
+        try:
+            net = ipaddress.ip_network(v, strict=False)
+        except ValueError:
+            return None
+        return (v, "NETBLOCKV6_OWNER" if net.version == 6 else "NETBLOCK_OWNER") if "/" in v else None
+    return (v, target_type) if SpiderFootHelpers.targetTypeFromString(v) == target_type else None
+
+
+def _scan_target(target: dict) -> str:
+    """A workspace target written the way a scan takes it (a name or username goes in quote marks)."""
+    value = str(target.get("value") or "").strip()
+    if target.get("type") in ("HUMAN_NAME", "USERNAME"):
+        return '"' + value.strip('"') + '"'
+    return value
+
+
+def _launch_plan(workspace, scope: str) -> list[dict]:
+    """For each target: the search a launch would run, how many modules, and which of them test the target actively."""
+    from spiderfoot.scan.scan_profile import apply_reach_rule, get_profile_manager, search_type_for_target_type
+    from .scan import _configured_modules, _get_all_modules_dict, invasive_modules
+
+    sf_config = get_app_config().get_config()
+    all_modules, configured = _get_all_modules_dict(), _configured_modules()
+    plan = []
+    for t in workspace.get_targets():
+        item = {"target_id": t["target_id"], "value": t["value"], "type": t["type"], "search": None, "profile": None,
+                "module_count": 0, "invasive_modules": [], "requires_authorisation": False}
+        search = search_type_for_target_type(t["type"])
+        profile = get_profile_manager().get(search["profile"]) if search else None
+        if profile:
+            modules = profile.resolve_modules(all_modules, configured)
+            modules, _ = apply_reach_rule(sf_config.get("__modules__") or {}, modules, scope == "internal")
+            invasive = invasive_modules(modules)
+            item.update(search=search["label"], profile=profile.name, module_count=len(modules),
+                        invasive_modules=invasive,
+                        requires_authorisation=bool(invasive) or bool(getattr(profile, "requires_authorisation", False)))
+        plan.append(item)
+    return plan
 
 
 @router.get("/workspaces")
@@ -168,17 +250,15 @@ async def add_target(workspace_id: SafeId, target_request: TargetRequest, api_ke
     try:
         config = get_app_config()
         workspace = SpiderFootWorkspace(config.get_config(), workspace_id)
-        valid_type = SpiderFootHelpers.targetTypeFromString(target_request.target)
-        if not valid_type or valid_type != target_request.target_type:
-            raise HTTPException(status_code=422, detail="Invalid target type")
-        existing = workspace.find_target(target_request.target)
+        normalised = _normalise_target(target_request.target, target_request.target_type)
+        if not normalised:
+            raise HTTPException(status_code=422, detail=f"'{target_request.target}' is not a valid "
+                                                        f"{target_request.target_type} target")
+        value, target_type = normalised
+        existing = workspace.find_target(value)
         if existing:
             return {"target_id": existing["target_id"], "message": "Target already in workspace"}
-        target_id = workspace.add_target(
-            target_request.target,
-            target_request.target_type,
-            target_request.metadata
-        )
+        target_id = workspace.add_target(value, target_type, target_request.metadata)
         return {
             "target_id": target_id,
             "message": "Target added successfully"
@@ -230,37 +310,79 @@ async def remove_target(workspace_id: SafeId, target_id: str, api_key: str = api
         raise HTTPException(status_code=500, detail="Failed to remove target") from e
 
 
-@router.post("/workspaces/{workspace_id}/multi-scan")
-async def start_multi_scan(
-    workspace_id: SafeId,
-    multi_scan_request: MultiScanRequest,
-    background_tasks: BackgroundTasks,
-    api_key: str = api_key_dep
-) -> dict:
-    """Start a multi-target scan for all targets in the workspace."""
+@router.get("/workspaces/{workspace_id}/launch-plan")
+def get_launch_plan(workspace_id: SafeId, scope: Literal["external", "internal"] = "external",
+                    api_key: str = optional_auth_dep) -> dict:
+    """What launching a scan of each target would run."""
     try:
-        config = get_app_config()
-        workspace = SpiderFootWorkspace(config.get_config(), workspace_id)
-        targets = multi_scan_request.targets
-        if not targets:
-            workspace_targets = workspace.get_targets()
-            targets = [t['value'] for t in workspace_targets]
-        if not targets:
-            raise HTTPException(status_code=400, detail="No targets available for scanning")
-        # This endpoint answered "Multi-target scan started" without starting anything (found 2026-12-02). Until it starts
-        # scans the way New Scan does (profile, authorisation, scope guard, scan workers: docs/design/workspaces.md), it says so.
-        raise HTTPException(
-            status_code=501,
-            detail="Launching scans from a workspace is not available yet. Start each scan from New Scan and add it to "
-                   "the workspace (Add scans).",
-        )
-    except HTTPException:
-        raise
+        workspace = SpiderFootWorkspace(get_app_config().get_config(), workspace_id)
+        return {"targets": _launch_plan(workspace, scope), "max_targets": MAX_LAUNCH_TARGETS}
     except ValueError as e:
         raise HTTPException(status_code=404, detail="Workspace not found") from e
     except Exception as e:
-        log.error("Failed to start multi-scan: %s", e)
-        raise HTTPException(status_code=500, detail="Failed to start multi-scan") from e
+        log.error("Failed to plan a launch for workspace %s: %s", workspace_id, e)
+        raise HTTPException(status_code=500, detail="Failed to plan the launch") from e
+
+
+@router.post("/workspaces/{workspace_id}/multi-scan")
+async def start_multi_scan(
+    workspace_id: SafeId,
+    launch: WorkspaceLaunchRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    api_key: str = api_key_dep,
+    svc=Depends(get_scan_service),
+) -> dict:
+    """Start one scan for each chosen target and add it to the workspace.
+
+    Each scan is created exactly as New Scan creates it (the search for the target's type, its profile settings, the
+    scope and the authorisation check). Nothing starts unless every chosen target can be scanned.
+    """
+    from .scan import ScanRequest, create_scan
+
+    try:
+        workspace = SpiderFootWorkspace(get_app_config().get_config(), workspace_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail="Workspace not found") from e
+    chosen_ids = list(dict.fromkeys(launch.target_ids))
+    if not chosen_ids:
+        raise HTTPException(status_code=400, detail="Choose at least one target to scan")
+    plan = {p["target_id"]: p for p in _launch_plan(workspace, launch.scope)}
+    unknown = [i for i in chosen_ids if i not in plan]
+    if unknown:
+        raise HTTPException(status_code=422, detail="Not a target of this workspace: " + ", ".join(unknown))
+    chosen = [plan[i] for i in chosen_ids]
+    no_search = [p["value"] for p in chosen if not p["profile"]]
+    if no_search:
+        raise HTTPException(status_code=422, detail="There is no search for this kind of target: " + ", ".join(no_search))
+    active = [p["value"] for p in chosen if p["requires_authorisation"]]
+    if active and launch.authorised_to_test is not True:
+        raise HTTPException(status_code=422, detail="These searches test the target actively: " + ", ".join(active) +
+                                                    ". Confirm that you are authorised to test them "
+                                                    "(authorised_to_test = true).")
+
+    workspace.auto_correlate = False        # the new scans have no results yet
+    targets = {t["target_id"]: t for t in workspace.get_targets()}
+    started, failed = [], []
+    for p in chosen:
+        target = targets[p["target_id"]]
+        try:
+            scan = await create_scan(request, ScanRequest(
+                name=f"{workspace.name}: {p['value']}"[:256], target=_scan_target(target), profile=p["profile"],
+                scope=launch.scope, authorised_to_test=True if p["requires_authorisation"] else None,
+            ), background_tasks, api_key, svc)
+        except HTTPException as e:
+            failed.append({"target_id": p["target_id"], "value": p["value"], "error": str(e.detail)})
+            continue
+        entry = {"target_id": p["target_id"], "value": p["value"], "scan_id": scan.id}
+        try:
+            workspace.add_scan(scan.id, p["target_id"], {"launched_from_workspace": True})
+        except Exception as e:
+            log.error("Scan %s started but could not be added to workspace %s: %s", scan.id, workspace_id, e)
+            entry["warning"] = "Started, but not added to the workspace: link it from the Scans tab"
+        started.append(entry)
+    return {"started": started, "failed": failed,
+            "message": f"{len(started)} scan(s) started" + (f", {len(failed)} could not start" if failed else "")}
 
 
 @router.delete("/workspaces/{workspace_id}/scans/{scan_id}")
