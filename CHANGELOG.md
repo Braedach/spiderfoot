@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Safe Browsing fix
+
+- **Google Safe Browsing works with a valid key again.** The v5 upgrade asked for JSON, which Google refuses ("Unsupported Output Format"); the module now reads the binary answer.
+
 ## Unreleased: Twilio and Safe Browsing terms
 
 - **Twilio** is now labelled as a paid service. It was shown as free with a key, but Twilio charges for each lookup.

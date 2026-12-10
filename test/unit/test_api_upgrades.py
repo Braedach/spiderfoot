@@ -79,24 +79,49 @@ def test_ipstack_key_test_accepts_a_key_on_a_plan_without_https():
     assert urlsplit(m.calls[-1]).scheme == "http"
 
 
+# Real v5 answers (protocol buffers) for a listed and a clean address
+LISTED = b"\n1\n+testsafebrowsing.appspot.com/s/malware.html\x12\x02\x01\x04\x12\x03\x08\xac\x02"
+CLEAN = b"\x12\x03\x08\xac\x02"
+
+
+def _safebrowsing(body, code="200"):
+    m = _module("sfp_googlesafebrowsing", [(code, "")], api_key="k")
+    m.downloads = []
+
+    def fetch_bytes(url, **kw):
+        m.downloads.append(url)
+        return body
+    m.sf.fetchBytes = fetch_bytes
+    return m
+
+
 def test_safebrowsing_uses_v5_and_reports_a_listed_host():
-    listed = {"threats": [{"url": "http://bad.test/", "threatTypes": ["MALWARE"]}], "cacheDuration": "300s"}
-    m = _module("sfp_googlesafebrowsing", [("200", listed)], api_key="k")
+    m = _safebrowsing(LISTED)
     out = _send(m, "INTERNET_NAME", "bad.test")
-    url = urlsplit(m.calls[0])
+    url = urlsplit(m.downloads[0])
     assert url.path == "/v5/urls:search"
-    assert parse_qs(url.query) == {"urls": ["http://bad.test/"], "alt": ["json"], "key": ["k"]}
-    assert out["MALICIOUS_INTERNET_NAME"] == "Google SafeBrowsing [bad.test]" and "MALWARE" in out["RAW_RIR_DATA"]
+    assert parse_qs(url.query) == {"urls": ["http://bad.test/"], "key": ["k"]}   # no alt=json: v5 refuses it
+    assert out["MALICIOUS_INTERNET_NAME"] == "Google SafeBrowsing [bad.test]"
+    assert "'MALWARE', 'POTENTIALLY_HARMFUL_APPLICATION'" in out["RAW_RIR_DATA"]
+    assert m.calls == []   # one request when it works
 
 
 def test_safebrowsing_brackets_an_ipv6_address():
-    m = _module("sfp_googlesafebrowsing", [("200", {})], api_key="k")
+    m = _safebrowsing(CLEAN)
     _send(m, "IP_ADDRESS", "2001:db8::1")
-    assert parse_qs(urlsplit(m.calls[0]).query)["urls"] == ["http://[2001:db8::1]/"]
+    assert parse_qs(urlsplit(m.downloads[0]).query)["urls"] == ["http://[2001:db8::1]/"]
 
 
-def test_safebrowsing_reports_nothing_for_a_clean_host_and_stops_on_a_refused_key():
-    clean = _module("sfp_googlesafebrowsing", [("200", {"cacheDuration": "300s"})], api_key="k")
-    assert _send(clean, "INTERNET_NAME", "example.com") == {} and not clean.errorState
-    refused = _module("sfp_googlesafebrowsing", [("400", {"error": {}})], api_key="k")
-    assert _send(refused, "INTERNET_NAME", "example.com") == {} and refused.errorState
+def test_safebrowsing_reports_nothing_for_a_clean_host():
+    m = _safebrowsing(CLEAN)
+    assert _send(m, "INTERNET_NAME", "example.com") == {} and not m.errorState
+
+
+def test_safebrowsing_stops_on_a_refused_key():
+    m = _safebrowsing(None, code="400")
+    assert _send(m, "INTERNET_NAME", "example.com") == {} and m.errorState
+
+
+def test_safebrowsing_does_not_crash_on_a_damaged_answer():
+    m = _safebrowsing(LISTED[:10])
+    assert _send(m, "INTERNET_NAME", "example.com") == {}

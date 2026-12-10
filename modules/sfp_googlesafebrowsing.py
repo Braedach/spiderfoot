@@ -15,7 +15,6 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 from urllib.parse import urlencode
 
 from spiderfoot import SpiderFootEvent
@@ -25,6 +24,60 @@ from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
 )
+
+
+THREAT_TYPES = {1: "MALWARE", 2: "SOCIAL_ENGINEERING", 3: "UNWANTED_SOFTWARE", 4: "POTENTIALLY_HARMFUL_APPLICATION"}
+
+
+def _varint(buf: bytes, pos: int) -> tuple[int, int]:
+    value = shift = 0
+    while pos < len(buf) and shift < 64:
+        byte = buf[pos]
+        pos += 1
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return value, pos
+        shift += 7
+    raise ValueError("truncated number")
+
+
+def _fields(buf: bytes):
+    """(field number, value) for each field of a protocol buffers message: an int or the field's bytes."""
+    pos = 0
+    while pos < len(buf):
+        tag, pos = _varint(buf, pos)
+        kind = tag & 7
+        if kind == 0:
+            value, pos = _varint(buf, pos)
+        elif kind in (1, 2, 5):
+            size, pos = _varint(buf, pos) if kind == 2 else (8 if kind == 1 else 4, pos)
+            if pos + size > len(buf):
+                raise ValueError("truncated field")
+            value, pos = buf[pos:pos + size], pos + size
+        else:
+            raise ValueError(f"unknown field type {kind}")
+        yield tag >> 3, value
+
+
+def parse_threats(body: bytes) -> list:
+    """The threats in a v5 SearchUrlsResponse (field 1: ThreatUrl {1: url, 2: threat types})."""
+    threats = []
+    for number, value in _fields(body):
+        if number != 1 or not isinstance(value, bytes):
+            continue
+        url, types = "", []
+        for field, item in _fields(value):
+            if field == 1 and isinstance(item, bytes):
+                url = item.decode("utf-8", errors="replace")
+            elif field == 2 and isinstance(item, int):
+                types.append(item)
+            elif field == 2:  # packed
+                pos = 0
+                while pos < len(item):
+                    number_, pos = _varint(item, pos)
+                    types.append(number_)
+        threats.append({"url": url, "threatTypes": [THREAT_TYPES.get(t, f"THREAT_TYPE_{t}") for t in types]})
+    return threats
 
 
 class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
@@ -91,8 +144,8 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
     SEARCH = "https://safebrowsing.googleapis.com/v5/urls:search"
 
     def _search_url(self, address: str, key: str) -> str:
-        # alt=json: v5 answers in protocol buffers unless JSON is asked for
-        return f"{self.SEARCH}?{urlencode({'urls': address, 'alt': 'json', 'key': key})}"
+        # v5 answers only in protocol buffers: asking for JSON gets "400 Unsupported Output Format"
+        return f"{self.SEARCH}?{urlencode({'urls': address, 'key': key})}"
 
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one lookup of a fixed address."""
@@ -126,14 +179,16 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
     def query(self, qry: str) -> list | None:
         """The threats Safe Browsing lists for a host name or address; None when there are none or it was not checked."""
         host = f"[{qry}]" if ":" in qry else qry
-        res = self.fetch_url(
-            self._search_url(f"http://{host}/", self.opts["api_key"]),
-            timeout=self.opts["_fetchtimeout"],
-            useragent=self.opts["_useragent"],
-        ) or {}
-        code = str(res.get("code") or "")
+        url = self._search_url(f"http://{host}/", self.opts["api_key"])
+        if self._scope_egress_blocked(url):
+            return None
+        # fetchBytes: the answer is binary, and fetch_url would decode it as text
+        body = self.sf.fetchBytes(url, timeout=self.opts["_fetchtimeout"], useragent=self.opts["_useragent"])
 
-        if code != "200":
+        if body is None:
+            # fetchBytes gives no reason, so ask once more for the status
+            res = self.fetch_url(url, timeout=self.opts["_fetchtimeout"], useragent=self.opts["_useragent"]) or {}
+            code = str(res.get("code") or "")
             reason = {"400": "refused the request (check the API key)", "401": "refused the API key",
                       "403": "refused the API key (is the Safe Browsing API enabled for it?)",
                       "429": "says the rate limit is reached"}.get(code, f"answered HTTP {code or 'nothing'}")
@@ -142,8 +197,8 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
             return None
 
         try:
-            threats = json.loads(res.get("content") or "{}").get("threats") or []
-        except (ValueError, AttributeError) as e:
+            threats = parse_threats(body)
+        except ValueError as e:
             self.error(f"Error reading the Google Safe Browsing answer, {qry} was not checked: {e}")
             return None
 
