@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -118,11 +119,16 @@ class sfp_twilio(SpiderFootAsyncPlugin):
         }
 
         res = self.fetch_url(
-            f"https://lookups.twilio.com/v1/PhoneNumbers/{phoneNumber}?Type=caller-name",
+            f"https://lookups.twilio.com/v2/PhoneNumbers/{quote(phoneNumber, safe='')}?Fields=caller_name",
             headers=headers,
             timeout=15,
             useragent=self.opts['_useragent']
         )
+
+        if res['code'] in ('401', '403'):
+            self.error("Twilio refused the Account SID and Auth Token.")
+            self.errorState = True
+            return None
 
         if res['code'] == '400':
             self.error("Bad request.")
@@ -181,6 +187,11 @@ class sfp_twilio(SpiderFootAsyncPlugin):
             data = json.loads(content)
         except json.JSONDecodeError:
             self.error("Failed to parse Twilio response as JSON")
+            return
+
+        # Lookup v2 answers 200 for a number it does not know, with "valid": false
+        if data.get('valid') is False:
+            self.debug(f"Twilio says {eventData} is not a valid phone number.")
             return
 
         evt = SpiderFootEvent("RAW_RIR_DATA", str(data), self.__name__, event)

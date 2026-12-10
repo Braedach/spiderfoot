@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Twilio, ipstack and Google Safe Browsing
+
+- **Twilio** uses Lookup v2 (v1 is legacy). A number Twilio calls invalid reports nothing; a refused key stops the module.
+- **ipstack** uses HTTPS, so the API key is no longer sent in the clear. A plan without HTTPS falls back to HTTP and says so
+  in the scan log.
+- **Google Safe Browsing** uses the v5 `urls:search` API. The same API key works.
+
 ## Unreleased: Key tests
 
 - **"Test key" for CVE by Version no longer crashes** (the module had no request method for the test to call) and **for DNSDumpster no longer fails** (it looked up example.com, which the service rejects as an invalid domain; it now looks up github.com). Found by running every saved key test on baden.
