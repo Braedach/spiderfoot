@@ -83,6 +83,39 @@ class TestModuleMyspace(TestModuleBase):
 
         self.assertIsNone(result)
 
+    def _run(self, answer, email="pat+news@example.com"):
+        module = sfp_myspace()
+        module.setup(SpiderFoot(self.default_options), {'_useragent': 'x'})
+        module.__name__ = 'sfp_myspace'
+        module.setTarget(SpiderFootTarget(email, 'EMAILADDR'))
+        calls, found, warnings, errors = [], [], [], []
+        module.fetch_url = lambda url, **kw: calls.append((url, kw)) or answer
+        module.notifyListeners = found.append
+        module.warning = warnings.append
+        module.error = errors.append
+        root = SpiderFootEvent('ROOT', email, '', None)
+        module.handleEvent(SpiderFootEvent('EMAILADDR', email, 'x', root))
+        return calls, found, warnings, errors
+
+    def test_waits_longer_than_the_global_timeout_and_encodes_the_address(self):
+        calls, _, _, _ = self._run({'code': '200', 'content': ''})
+        url, kwargs = calls[0]
+        self.assertEqual(url, 'https://myspace.com/search/people?q=pat%2Bnews@example.com')
+        self.assertEqual(kwargs['timeout'], 20)
+
+    def test_a_timeout_or_unavailable_service_is_a_warning_not_an_error(self):
+        for answer, reason in [({'code': None, 'status': 'Timeout', 'content': None}, 'Timeout'),
+                               ({'code': '503', 'content': 'no healthy upstream'}, 'HTTP 503'),
+                               (None, 'no response')]:
+            _, found, warnings, errors = self._run(answer)
+            self.assertEqual((found, errors), ([], []))
+            self.assertIn(reason, warnings[0])
+
+    def test_a_profile_named_with_the_address_is_reported(self):
+        page = '<a href="/pat_x">(pat+news@example.com)</a></h6>'
+        _, found, _, _ = self._run({'code': '200', 'content': page})
+        self.assertEqual([e.data for e in found], ['MySpace: <SFURL>https://myspace.com/pat_x</SFURL>'])
+
     def setUp(self):
         """Set up before each test."""
         super().setUp()

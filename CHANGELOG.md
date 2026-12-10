@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: MySpace
+
+- **MySpace waits 20 seconds** for an answer (a new module setting) instead of the global 5, and says in a warning, not an error, when MySpace is unavailable. It often is: its servers answer many requests with HTTP 503 or 500.
+- An email address containing `+` is now searched correctly.
+
 ## Unreleased: Workspaces
 
 - **Launch Scan works.** It starts one scan per chosen target, using the search for that kind of target, with the same authorisation check as New Scan.
