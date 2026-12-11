@@ -14,6 +14,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import re
+from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -58,10 +59,13 @@ class sfp_myspace(SpiderFootAsyncPlugin):
         }
     }
 
+    # MySpace is often very slow to answer, so it gets longer than the global fetch timeout
     opts = {
+        'timeout': 20,
     }
 
     optdescs = {
+        'timeout': "Seconds to wait for MySpace to answer. It is often slow, and often unavailable.",
     }
 
     results = None
@@ -78,6 +82,21 @@ class sfp_myspace(SpiderFootAsyncPlugin):
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
         return ["SOCIAL_MEDIA", "GEOINFO"]
+
+    def _fetch(self, url: str) -> str | None:
+        """Fetch a MySpace page; None, with a warning saying why, if MySpace did not answer it."""
+        res = self.fetch_url(url, timeout=int(self.opts['timeout']), useragent=self.opts['_useragent']) or {}
+        code = str(res.get('code') or '')
+
+        if code.startswith('5'):
+            self.warning(f"MySpace is not answering (HTTP {code}), so this check was skipped")
+            return None
+
+        if res.get('content') is None:
+            self.warning(f"MySpace did not answer ({res.get('status') or 'no response'}), so this check was skipped")
+            return None
+
+        return str(res['content'])
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -97,17 +116,13 @@ class sfp_myspace(SpiderFootAsyncPlugin):
         # Search by email address
         if eventName == "EMAILADDR":
             email = eventData
-            res = self.fetch_url("https://myspace.com/search/people?q=" + email,
-                                   timeout=self.opts['_fetchtimeout'],
-                                   useragent=self.opts['_useragent'])
-
-            if res['content'] is None:
-                self.error(f"Could not fetch MySpace content for {email}")
+            content = self._fetch("https://myspace.com/search/people?q=" + quote(email, safe='@'))
+            if content is None:
                 return
 
             # Extract HTML containing potential profile matches
             profiles = re.findall(
-                r'<a href="/[a-zA-Z0-9_]+">[^<]+</a></h6>', str(res['content']))
+                r'<a href="/[a-zA-Z0-9_]+">[^<]+</a></h6>', content)
 
             if not profiles:
                 self.debug(f"No profiles found for e-mail: {email}")
@@ -119,7 +134,7 @@ class sfp_myspace(SpiderFootAsyncPlugin):
             # Check for email address as name, at the risk of missed results.
             try:
                 matches = re.findall(r'<a href=\"\/([a-zA-Z0-9_]+)\".*[\&; :\"\#\*\(\"\'\;\,\>\.\?\!]+' +
-                                     email + r'[\&; :\"\#\*\)\"\'\;\,\<\.\?\!]+', profile, re.IGNORECASE)
+                                     re.escape(email) + r'[\&; :\"\#\*\)\"\'\;\,\<\.\?\!]+', profile, re.IGNORECASE)
             except Exception as e:
                 self.debug("Malformed e-mail address, skipping.")
                 return
@@ -152,14 +167,12 @@ class sfp_myspace(SpiderFootAsyncPlugin):
                     f"Skipping social network profile, {url}, as not a MySpace profile")
                 return
 
-            res = self.fetch_url(url, timeout=self.opts['_fetchtimeout'],
-                                   useragent=self.opts['_useragent'])
-
-            if res['content'] is None:
+            content = self._fetch(url)
+            if content is None:
                 return
 
             data = re.findall(
-                r'<div class="location_[^"]+" data-display-text="(.+?)"', res['content'])
+                r'<div class="location_[^"]+" data-display-text="(.+?)"', content)
 
             if not data:
                 return
