@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: build fix
+
+- **The active scanner image's Go tools use `klauspost/compress` 1.20.5** (was 1.18.7). A newly published high-severity advisory (CVE-2026-116591, GHSA-fpmh-frq8-7rj8: a crafted zstd frame can crash the decoder) in the version they carried stopped the rc.7 build at the scan gate. 1.20.2 is the fix; 1.20.5 is the newest, and both are more than 14 days old.
+
 ## Unreleased: account sites that did not answer
 
 - **Account Finder says which sites it could not check.** A site that times out, refuses the connection or answers 502, 503 or 504 was counted as "no account"; the scan log now says how many did not answer and names each one the first time (in one scan, 77 mostly Russian and Chinese sites did not answer).
