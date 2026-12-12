@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-The newest release (6.2.0, tag `v6.2.0-bd.1`) is supported. Fixes are made in release candidates of the next version
-(6.2.1 and up) and released once tested.
+The newest release (6.2.1, tag `v6.2.1-bd.2`) is supported. Fixes are made in release candidates of the next build
+and released once tested.
 
 ## Reporting a vulnerability
 
