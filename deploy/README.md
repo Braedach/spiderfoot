@@ -51,7 +51,7 @@ and the stack file runs it unchanged. Allow 30 GB of disk, 6 GB of RAM and 20 to
 compiles Go and C tools).
 
 ```bash
-TAG=v6.2.0-bd.1                                    # or the release candidate you are testing
+TAG=v6.2.1-bd.2                                    # or the release candidate you are testing
 R=ghcr.io/braedach/spiderfoot
 docker build -f deploy/docker/Dockerfile.base -t $R-base:$TAG .
 docker build -f deploy/docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
@@ -95,8 +95,8 @@ to public once.
 2. Tag `main` as a release candidate and build it (section 3).
 3. Deploy the candidate, test it with live scans and watch the database connection count stay flat.
 4. Fixes found go into the next candidate. **A public release takes no new fixes**: it is tagged on the commit of a
-   candidate that passed, as `v<version>-bd.1` (6.2.0 was `v6.2.0-bd.1`; the next is `v6.2.1-bd.1`), which also moves
-   `:latest`.
+   candidate that passed, as `v<version>-bd.N` (6.2.0 was `v6.2.0-bd.1`; 6.2.1 is at `v6.2.1-bd.2`; a rebuild of the same version takes the
+   next `N`), which also moves `:latest`.
 
 ## Housekeeping
 

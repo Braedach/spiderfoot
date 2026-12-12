@@ -12,7 +12,7 @@ the full detail (build cache, scan gate, supply-chain policy, pins) is in
 | `v<version>-bd.<N>-rc.<M>` | a release candidate: a test build. Never moves `:latest` |
 | `v<version>-bd.<N>` | a release, tagged on the commit of a candidate that passed testing. Moves `:latest` |
 
-The first release is `v6.2.0-bd.1`. Every later build is 6.2.1 or up: bump `VERSION` and `frontend/package.json` before
+The first release was `v6.2.0-bd.1`; the newest is `v6.2.1-bd.2`. Every later build is 6.2.1 or up: bump `VERSION` and `frontend/package.json` before
 the first candidate of a new version (`publish.sh` refuses a tag whose version differs from `VERSION`).
 
 A published tag is never moved or rebuilt. A build that fails the scan gate pushes nothing; the fix goes into the next

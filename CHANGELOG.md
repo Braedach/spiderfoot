@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 6.2.1 (`v6.2.1-bd.2`)
+
+Release `v6.2.1-bd.2`, built from the commit of `v6.2.1-bd.1-rc.8` (rc.7 was stopped by the scan gate and never published).
+See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd.1`.
+
 ## Unreleased: build fix
 
 - **The active scanner image's Go tools use `klauspost/compress` 1.20.5** (was 1.18.7). A newly published high-severity advisory (CVE-2026-116591, GHSA-fpmh-frq8-7rj8: a crafted zstd frame can crash the decoder) in the version they carried stopped the rc.7 build at the scan gate. 1.20.2 is the fix; 1.20.5 is the newest, and both are more than 14 days old.

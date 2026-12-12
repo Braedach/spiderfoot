@@ -7,12 +7,14 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Version and tags
 
-The first public release is **6.2.0**, tag `v6.2.0-bd.1`, which also moves `:latest`. Later builds are release
-candidates of the next version, tagged `v6.2.1-bd.1-rc.N` and up; only a release moves `:latest`.
+The first public release was **6.2.0**, tag `v6.2.0-bd.1`. The newest release is **6.2.1**, tag `v6.2.1-bd.2`, which
+also moves `:latest`. Builds in between are release candidates, tagged `v6.2.1-bd.1-rc.N`; only a release moves `:latest`.
 
-## Upgrading to the next build after `v6.2.1-bd.1` (not yet released)
+## Upgrading to 6.2.1 (`v6.2.1-bd.2`, from `v6.2.1-bd.1`)
 
-Security changes; **there is no database change**, but scripts and single sign-on need attention.
+Set `SPIDERFOOT_TAG=v6.2.1-bd.2`, then `pull` and redeploy, and reload the interface. `v6.2.1-bd.2` is built from the same
+commit as `v6.2.1-bd.1-rc.8`, so a stack already running that candidate needs no change at all. Coming from `v6.2.1-bd.1`,
+**there is no database change and no stack-file change**, but scripts and single sign-on need attention. Security changes; **there is no database change**, but scripts and single sign-on need attention.
 
 - **Every route is under `/api/v1/`.** The older `/api/...` paths answer `410 Gone`. Add `v1` in scripts and integrations.
 - **Single sign-on:** the callback addresses are now `/api/v1/auth/sso/callback/<provider>` and `/api/v1/auth/sso/saml/acs/<provider>`.
