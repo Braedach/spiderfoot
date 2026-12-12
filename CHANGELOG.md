@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: account sites that did not answer
+
+- **Account Finder says which sites it could not check.** A site that times out, refuses the connection or answers 502, 503 or 504 was counted as "no account"; the scan log now says how many did not answer and names each one the first time (in one scan, 77 mostly Russian and Chinese sites did not answer).
+
 ## Unreleased: MySpace
 
 - **MySpace waits 20 seconds** for an answer (a new module setting) instead of the global 5, and says in a warning, not an error, when MySpace is unavailable. It often is: its servers answer many requests with HTTP 503 or 500.

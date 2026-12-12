@@ -171,3 +171,60 @@ class TestAccountsFalsePositives(TestModuleBase):
         for url in ("https://x.example/u/{account}", "https://{account}.x.example/", "https://x.example/research/{account}",
                     "https://x.example/profile?id={account}"):
             assert not weak.search(url), url
+
+
+class TestAccountsUnreachableSites(TestModuleBase):
+    """A site that did not answer was not checked: the scan log says so (12 Dec 2026)."""
+
+    def _module(self, answers):
+        m = _Accounts()
+        m.__name__ = "sfp_accounts"
+        m.opts = dict(_Accounts.opts, _fetchtimeout=5, _useragent="t", musthavename=False)
+        m.siteResults, m.unreachable, m.unreachableReported = {}, set(), set()
+        import threading
+        m.lock = threading.Lock()
+        m.fetch_url = lambda url, **kw: answers[url.split("//")[1].split("/")[0]]
+        m.debug = lambda *a, **k: None
+        m.warnings = []
+        m.warning = m.warnings.append
+        return m
+
+    @staticmethod
+    def _site(host):
+        return {"name": host, "cat": "social", "uri_check": f"https://{host}/u/{{account}}",
+                "e_code": 200, "e_string": "profile", "m_code": 404, "m_string": "gone"}
+
+    def test_a_timeout_or_a_503_is_reported_but_a_404_is_not(self):
+        answers = {"up.example": {"code": "200", "content": "profile of janeexample"},
+                   "gone.example": {"code": "404", "content": "gone"},
+                   "empty404.example": {"code": "404", "content": ""},
+                   "slow.example": {"code": None, "content": None, "status": "Timeout"},
+                   "down.example": {"code": "503", "content": "no healthy upstream"},
+                   "none.example": None}
+        m = self._module(answers)
+        found = m.checkSites("janeexample", sites=[self._site(h) for h in answers])
+        assert len(found) == 1 and "up.example" in found[0]
+        assert m.unreachable == {"slow.example", "down.example", "none.example"}
+        (line,) = m.warnings
+        assert line.startswith("3 of 6 account sites did not answer, so accounts there were not checked")
+        assert "down.example, none.example, slow.example" in line
+
+    def test_a_site_is_named_only_the_first_time(self):
+        answers = {"slow.example": {"code": None, "content": None}, "up.example": {"code": "200", "content": "profile"}}
+        m = self._module(answers)
+        sites = [self._site(h) for h in answers]
+        m.checkSites("firstuser", sites=sites)
+        m.checkSites("seconduser", sites=sites)
+        assert "Not seen before: slow.example" in m.warnings[0]
+        assert m.warnings[1] == "1 of 2 account sites did not answer, so accounts there were not checked"
+
+    def test_nothing_is_said_when_every_site_answers(self):
+        m = self._module({"up.example": {"code": "200", "content": "profile"}})
+        m.checkSites("janeexample", sites=[self._site("up.example")])
+        assert m.warnings == []
+
+    def test_a_long_list_is_cut_short(self):
+        answers = {f"s{i:02}.example": {"code": None, "content": None} for i in range(20)}
+        m = self._module(answers)
+        m.checkSites("janeexample", sites=[self._site(h) for h in answers])
+        assert m.warnings[0].endswith("s14.example and 5 more")
