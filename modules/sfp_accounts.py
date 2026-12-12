@@ -72,8 +72,15 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         "batch_size": "Maximum concurrent lookups per batch for this module's own enumeration (independent of the scan-wide _maxthreads)."
     }
 
+    # HTTP answers that mean the site is down or overloaded, not that the account is missing
+    UNAVAILABLE_CODES = ("502", "503", "504")
+    # how many unreachable sites one log line names
+    LIST_LIMIT = 15
+
     results = None
     reportedUsers = list()
+    unreachable = set()
+    unreachableReported = set()
     siteResults = dict()
     sites = list()
     errorState = False
@@ -86,6 +93,8 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.commonNames = list()
         self.reportedUsers = list()
+        self.unreachable = set()
+        self.unreachableReported = set()
         self.errorState = False
         self.distrustedChecked = False
         self.__dataSource__ = "Social Media"
@@ -162,7 +171,16 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             verify=False
         )
 
-        if res is None or not res.get('content'):
+        # No answer at all (a timeout, a refused or dead connection) or a site that says it is down: the account was
+        # not checked. It is recorded as not found, but reported at the end of the run so that "not checked" is
+        # never mistaken for "no account".
+        if res is None or res.get('code') is None or str(res.get('code')) in self.UNAVAILABLE_CODES:
+            with self.lock:
+                self.unreachable.add(site['name'])
+                self.siteResults[retname] = False
+            return
+
+        if not res.get('content'):
             with self.lock:
                 self.siteResults[retname] = False
             return
@@ -225,6 +243,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
 
         # results will be collected in siteResults
         self.siteResults = {}
+        self.unreachable = set()
 
         sites = self.sites if sites is None else sites
 
@@ -272,12 +291,30 @@ class sfp_accounts(SpiderFootAsyncPlugin):
                 " the remaining sites for this username (a site may be"
                 " unresponsive).")
 
+        self.reportUnreachable(len(sites))
+
         duration = time.monotonic() - startTime
         scanRate = len(sites) / duration
         self.debug(
             f'Scan statistics: name={username}, count={len(self.siteResults)}, duration={duration:.2f}, rate={scanRate:.0f}')
 
         return [site for site, found in self.siteResults.items() if found]
+
+    def reportUnreachable(self, total: int) -> None:
+        """Say in the scan log how many sites did not answer, naming each one only the first time."""
+        with self.lock:
+            names = sorted(self.unreachable)
+        if not names:
+            return
+
+        new = [n for n in names if n not in self.unreachableReported]
+        self.unreachableReported.update(names)
+        text = f"{len(names)} of {total} account sites did not answer, so accounts there were not checked"
+        if new:
+            shown = ", ".join(new[:self.LIST_LIMIT])
+            more = f" and {len(new) - self.LIST_LIMIT} more" if len(new) > self.LIST_LIMIT else ""
+            text += f". Not seen before: {shown}{more}"
+        self.warning(text)
 
     def generatePermutations(self, username: str) -> list:
         """GeneratePermutations."""
