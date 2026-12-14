@@ -73,3 +73,33 @@ def test_no_frontend_address_uses_the_removed_unversioned_path():
             continue
         bad += [f"{m.group(1)}  ({path.relative_to(FRONTEND)})" for m in pat.finditer(path.read_text(errors="ignore"))]
     assert not bad, "\n".join(bad)
+
+
+CALL = re.compile(r"""\bapi\.(get|post|put|patch|delete)\b(?:<[^()]*>)?\(\s*[`'"](/api/v1/[^`'"\s]*)[`'"]""")
+
+
+def _calls():
+    for path in FRONTEND.rglob("*.ts*"):
+        if "__tests__" in path.parts or GENERATED in path.as_posix():
+            continue
+        for m in CALL.finditer(path.read_text(errors="ignore")):
+            url = re.sub(r"\$\{[^}]*\}", "x", m.group(2)).split("?")[0]
+            url = re.sub(r"\{[^}]*\}", "x", url).rstrip("/") or "/"
+            if not url.startswith(SKIP):
+                yield m.group(1).upper(), url, str(path.relative_to(FRONTEND))
+
+
+def test_every_frontend_call_uses_a_method_the_route_accepts():
+    """A right address with the wrong method (PUT where the route takes PATCH) answers 405 only when clicked."""
+    routes = _route_regexes()
+    calls = sorted(set(_calls()))
+    assert calls, "the call pattern matches nothing: api.ts has changed shape"
+    wrong = []
+    for method, url, where in calls:
+        allowed = set()
+        for rx, methods in routes:
+            if rx.match(url) or rx.match(url + "/"):
+                allowed |= methods
+        if allowed and method not in allowed:
+            wrong.append(f"  {method} {url} (route accepts {sorted(allowed)}; {where})")
+    assert not wrong, "frontend uses a method the route does not accept:\n" + "\n".join(wrong)
