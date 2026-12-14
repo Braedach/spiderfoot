@@ -10,6 +10,11 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 The first public release was **6.2.0**, tag `v6.2.0-bd.1`. The newest release is **6.2.1**, tag `v6.2.1-bd.2`, which
 also moves `:latest`. Builds in between are release candidates, tagged `v6.2.1-bd.1-rc.N`; only a release moves `:latest`.
 
+## Upgrading to the next build after `v6.2.1-bd.2`
+
+- **Censys users:** the old API ID and secret are ignored. Create a Personal Access Token at platform.censys.io and enter it in Settings (paid plans also the Organization ID), then use **Test key**.
+- No database or stack-file change.
+
 ## Upgrading to 6.2.1 (`v6.2.1-bd.2`, from `v6.2.1-bd.1`)
 
 Set `SPIDERFOOT_TAG=v6.2.1-bd.2`, then `pull` and redeploy, and reload the interface. `v6.2.1-bd.2` is built from the same

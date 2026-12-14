@@ -14,10 +14,10 @@ from __future__ import annotations
 
 """SpiderFoot plug-in module: censys."""
 
-import base64
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timezone
+from urllib.parse import quote
 
 from netaddr import IPNetwork
 
@@ -29,6 +29,8 @@ from spiderfoot.module_type import (
     Speed,
 )
 
+API = "https://api.platform.censys.io/v3"
+
 
 class sfp_censys(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to obtain host information from Censys.io."""
@@ -38,7 +40,7 @@ class sfp_censys(SpiderFootAsyncPlugin):
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(KeyNeed.REQUIRED, ('censys_api_key_secret', 'censys_api_key_uid',)),
+        key=Key(KeyNeed.REQUIRED, ('censys_api_key',)),
         speed=Speed.FAST,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
@@ -53,16 +55,14 @@ class sfp_censys(SpiderFootAsyncPlugin):
             'website': "https://censys.io/",
             'model': "FREE_AUTH_LIMITED",
             'references': [
-                "https://search.censys.io/api",
-                "https://search.censys.io/search/language",
-                "https://github.com/censys/censys-postman/blob/main/Censys_Search.postman_collection.json",
+                "https://docs.censys.com/reference/get-started",
+                "https://docs.censys.com/reference/v3-globaldata-asset-host",
             ],
             'apiKeyInstructions': [
-                "Visit https://censys.io/",
+                "Visit https://platform.censys.io/",
                 "Register a free account",
-                "Navigate to https://censys.io/account",
-                "Click on 'API'",
-                "The API key combination is listed under 'API ID' and 'Secret'"
+                "Create a Personal Access Token in your account settings",
+                "Paid plans only: also enter your Organization ID",
             ],
             'favIcon': "https://censys.io/assets/favicon.png",
             'logo': "https://censys.io/assets/logo.png",
@@ -74,8 +74,8 @@ class sfp_censys(SpiderFootAsyncPlugin):
     }
 
     opts = {
-        "censys_api_key_uid": "",
-        "censys_api_key_secret": "",
+        "censys_api_key": "",
+        "censys_organization_id": "",
         'delay': 3,
         'netblocklookup': True,
         'maxnetblock': 24,
@@ -84,8 +84,8 @@ class sfp_censys(SpiderFootAsyncPlugin):
     }
 
     optdescs = {
-        "censys_api_key_uid": "Censys.io API UID.",
-        "censys_api_key_secret": "Censys.io API Secret.",
+        "censys_api_key": "Censys Platform Personal Access Token.",
+        "censys_organization_id": "Censys Organization ID (paid plans only; leave empty on a free account).",
         'delay': 'Delay between requests, in seconds.',
         'netblocklookup': "Look up all IPs on netblocks deemed to be owned by your target for possible blacklisted hosts on the same target subdomain/domain?",
         'maxnetblock': "If looking up owned netblocks, the maximum netblock size to look up all IPs within (CIDR value, 24 = /24, 16 = /16, etc.)",
@@ -102,13 +102,13 @@ class sfp_censys(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
     def testApiKey(self) -> KeyCheck:
-        """The "Test key" button: the account endpoint (no query credits used)."""
-        from base64 import b64encode
-
-        if not opt(self, "censys_api_key_uid") or not opt(self, "censys_api_key_secret"):
-            return no_key("Censys needs both the API ID and the secret.")
-        auth = b64encode(f"{opt(self, 'censys_api_key_uid')}:{opt(self, 'censys_api_key_secret')}".encode()).decode()
-        return http_check(self, "https://search.censys.io/api/v1/account", headers={"Authorization": f"Basic {auth}"},
+        """The "Test key" button: the credit balance endpoint (costs no credits)."""
+        token = opt(self, "censys_api_key")
+        if not token:
+            return no_key("Censys needs a Personal Access Token.")
+        org = opt(self, "censys_organization_id")
+        path = f"organizations/{quote(org, safe='')}/credits" if org else "users/credits"
+        return http_check(self, f"{API}/accounts/{path}", headers={"Authorization": f"Bearer {token}"},
                           service="Censys")
 
     def watchedEvents(self) -> list:
@@ -139,101 +139,79 @@ class sfp_censys(SpiderFootAsyncPlugin):
             "IP_ADDRESS",
         ]
 
-    def queryHosts(self, qry: str) -> dict:
-        """Query Hosts."""
-        secret = self.opts['censys_api_key_uid'] + \
-            ':' + self.opts['censys_api_key_secret']
-        auth = base64.b64encode(secret.encode('utf-8')).decode('utf-8')
-
+    def queryHosts(self, qry: str) -> dict | None:
+        """Look up one host (Platform API v3)."""
         headers = {
-            'Authorization': f"Basic {auth}"
+            'Authorization': f"Bearer {opt(self, 'censys_api_key')}",
+            'Accept': "application/vnd.censys.api.v3.host.v1+json",
         }
+        org = opt(self, "censys_organization_id")
+        if org:
+            headers['X-Organization-ID'] = org
 
         res = self.fetch_url(
-            f"https://search.censys.io/api/v2/hosts/{qry}",
+            f"{API}/global/asset/host/{qry}",
             timeout=self.opts['_fetchtimeout'],
             useragent="SpiderFoot",
             headers=headers
         )
 
-        # API rate limit: 0.4 actions/second (120.0 per 5 minute interval)
+        # Free accounts allow one request at a time
         time.sleep(self.opts['delay'])
 
         return self.parseApiResponse(res)
 
-    def queryHostNames(self, qry: str) -> list | None:
-        """Fetch DNS hostnames associated with an IP via /hosts/{ip}/names."""
-        secret = self.opts['censys_api_key_uid'] + \
-            ':' + self.opts['censys_api_key_secret']
-        auth = base64.b64encode(secret.encode('utf-8')).decode('utf-8')
-
-        headers = {
-            'Authorization': f"Basic {auth}"
-        }
-
-        res = self.fetch_url(
-            f"https://search.censys.io/api/v2/hosts/{qry}/names",
-            timeout=self.opts['_fetchtimeout'],
-            useragent="SpiderFoot",
-            headers=headers
-        )
-
-        # API rate limit: 0.4 actions/second (120.0 per 5 minute interval)
-        time.sleep(self.opts['delay'])
-
-        data = self.parseApiResponse(res)
-        if not data:
-            return None
-
-        return data.get("result", {}).get("names", [])
-
     def parseApiResponse(self, res: dict) -> dict | None:
         """Parse ApiResponse."""
         if not res:
-            self.error("No response from Censys.io.")
+            self.error("No response from Censys.")
             return None
 
-        if res['code'] == "400":
-            self.error("Invalid request.")
+        code = str(res.get('code'))
+
+        if code in ("400", "422"):
+            self.error("Censys rejected the request as invalid.")
             return None
 
-        if res['code'] == "404":
-            self.info('Censys.io returned no results')
+        if code == "404":
+            self.info('Censys returned no results')
             return None
 
-        if res['code'] == "403":
-            self.error("Invalid API key.")
-            self.errorState = True
-            return None
-
-        if res['code'] == "429":
-            self.error("Request rate limit exceeded.")
-            self.errorState = True
-            return None
-
-        # Catch all non-200 status codes, and presume something went wrong
-        if res['code'] != '200':
-            self.error(
-                f"Unexpected HTTP response code {res['code']} from Censys API.")
+        fatal = {
+            "401": "Censys refused the Personal Access Token.",
+            "403": "Censys refused access: check the plan and the Organization ID.",
+            "429": "Censys request rate limit exceeded.",
+        }
+        if code != '200':
+            self.error(fatal.get(code, f"Unexpected HTTP response code {code} from Censys API."))
             self.errorState = True
             return None
 
         if res['content'] is None:
-            self.info('Censys.io returned no results')
+            self.info('Censys returned no results')
             return None
 
         try:
             data = json.loads(res['content'])
         except Exception as e:
-            self.error(f"Error processing JSON response from Censys.io: {e}")
-            return None
-
-        error_type = data.get('error_type')
-        if error_type:
-            self.error(f"Censys returned an unexpected error: {error_type}")
+            self.error(f"Error processing JSON response from Censys: {e}")
             return None
 
         return data
+
+    def lastSeen(self, rec: dict) -> datetime | None:
+        """The newest scan_time of the host's services (v3 has no host-level timestamp)."""
+        times = []
+        for service in rec.get('services') or []:
+            try:
+                seen = datetime.fromisoformat(str(service.get('scan_time') or '').replace('Z', '+00:00'))
+            except ValueError:
+                continue
+            times.append(seen if seen.tzinfo else seen.replace(tzinfo=timezone.utc))
+        return max(times, default=None)
+
+    def emit(self, etype: str, data: str, source: SpiderFootEvent) -> None:
+        self.notifyListeners(SpiderFootEvent(etype, data, self.__name__, source))
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -244,9 +222,9 @@ class sfp_censys(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {event.module}")
 
-        if self.opts['censys_api_key_uid'] == "" or self.opts['censys_api_key_secret'] == "":
+        if not opt(self, "censys_api_key"):
             self.error(
-                f"You enabled {self.__class__.__name__} but did not set an API uid/secret!")
+                f"You enabled {self.__class__.__name__} but did not set a Personal Access Token!")
             self.errorState = True
             return
 
@@ -289,7 +267,7 @@ class sfp_censys(SpiderFootAsyncPlugin):
             if not data:
                 continue
 
-            rec = data.get("result")
+            rec = (data.get("result") or {}).get("resource")
 
             if not rec:
                 self.info(f"Censys.io returned no results for {addr}")
@@ -313,21 +291,11 @@ class sfp_censys(SpiderFootAsyncPlugin):
                 rec), self.__name__, pevent)
             self.notifyListeners(e)
 
-            try:
-                # Date format: 2021-09-22T16:46:47.623Z
-                created_dt = datetime.strptime(
-                    rec.get('last_updated_at', "1970-01-01T00:00:00.000Z"), '%Y-%m-%dT%H:%M:%S.%fZ')
-                created_ts = int(time.mktime(created_dt.timetuple()))
-                age_limit_ts = int(time.time()) - \
-                    (86400 * self.opts['age_limit_days'])
-
-                if self.opts['age_limit_days'] > 0 and created_ts < age_limit_ts:
-                    self.debug(
-                        f"Record found but too old ({created_dt}), skipping.")
+            seen = self.lastSeen(rec)
+            if self.opts['age_limit_days'] > 0 and seen:
+                if seen.timestamp() < time.time() - 86400 * self.opts['age_limit_days']:
+                    self.debug(f"Record found but too old ({seen}), skipping.")
                     continue
-            except Exception as e:
-                self.error(
-                    f"Error encountered processing last_updated_at record for {addr}: {e}")
 
             try:
                 location = rec.get('location')
@@ -359,74 +327,38 @@ class sfp_censys(SpiderFootAsyncPlugin):
                     f"Error encountered processing location record for {addr}: {e}")
 
             try:
-                services = rec.get('services')
-                if services:
-                    softwares = list()
-                    tcp_banners = list()
-                    for service in services:
-                        port = service.get('port')
+                softwares = list()
+                tcp_banners = list()
+                for service in rec.get('services') or []:
+                    port = service.get('port')
+                    if port:
+                        transport = str(service.get('transport_protocol') or '').lower()
+                        if transport in ("udp", "quic"):
+                            self.emit("UDP_PORT_OPEN", f"{addr}:{port}", pevent)
+                        elif transport == "tcp":
+                            self.emit("TCP_PORT_OPEN", f"{addr}:{port}", pevent)
+                            if service.get('banner'):
+                                tcp_banners.append(str(service['banner']))
 
-                        if port:
-                            transport_protocol = service.get(
-                                'transport_protocol')
-                            banner = service.get('banner')
+                    for sw in service.get('software') or []:
+                        name = ' '.join(filter(None, [sw.get('vendor'), sw.get('product'), sw.get('version')]))
+                        if name:
+                            softwares.append(name)
 
-                            if transport_protocol == "UDP":
-                                evt = SpiderFootEvent(
-                                    "UDP_PORT_OPEN", f"{addr}:{port}", self.__name__, pevent)
-                                self.notifyListeners(evt)
-                            elif transport_protocol == "TCP":
-                                evt = SpiderFootEvent(
-                                    "TCP_PORT_OPEN", f"{addr}:{port}", self.__name__, pevent)
-                                self.notifyListeners(evt)
-                                if banner:
-                                    try:
-                                        banner = base64.b64decode(banner).decode('utf-8', errors='replace')
-                                    except Exception:
-                                        pass
-                                    tcp_banners.append(banner)
+                    for endpoint in service.get('endpoints') or []:
+                        headers = (endpoint.get('http') or {}).get('headers')
+                        if headers:
+                            flat = {k: ', '.join((v or {}).get('headers') or []) for k, v in headers.items()}
+                            e = SpiderFootEvent("WEBSERVER_HTTPHEADERS", json.dumps(flat, ensure_ascii=False),
+                                                self.__name__, pevent)
+                            e.actualSource = addr
+                            self.notifyListeners(e)
 
-                        software = service.get('software', list())
-                        if software:
-                            for sw in software:
-                                s = ' '.join(
-                                    filter(
-                                        None,
-                                        [
-                                            sw.get('vendor'),
-                                            sw.get('product'),
-                                            sw.get('version')
-                                        ]
-                                    )
-                                )
-                                if s:
-                                    softwares.append(s)
+                for software in set(softwares):
+                    self.emit("SOFTWARE_USED", software, pevent)
 
-                        http = service.get('http')
-                        if http:
-                            response = http.get('response')
-                            if response:
-                                headers = response.get('headers')
-                                if headers:
-                                    e = SpiderFootEvent(
-                                        "WEBSERVER_HTTPHEADERS",
-                                        json.dumps(
-                                            headers, ensure_ascii=False),
-                                        self.__name__,
-                                        pevent
-                                    )
-                                    e.actualSource = addr
-                                    self.notifyListeners(e)
-
-                    for software in set(softwares):
-                        evt = SpiderFootEvent(
-                            "SOFTWARE_USED", software, self.__name__, pevent)
-                        self.notifyListeners(evt)
-
-                    for banner in set(tcp_banners):
-                        evt = SpiderFootEvent("TCP_PORT_OPEN_BANNER", str(
-                            banner), self.__name__, pevent)
-                        self.notifyListeners(evt)
+                for banner in set(tcp_banners):
+                    self.emit("TCP_PORT_OPEN_BANNER", banner, pevent)
             except Exception as e:
                 self.error(
                     f"Error encountered processing services record for {addr}: {e}")
@@ -476,21 +408,9 @@ class sfp_censys(SpiderFootAsyncPlugin):
                 self.error(
                     f"Error encountered processing operating_system record for {addr}: {e}")
 
-            # Fetch DNS hostnames associated with this IP
-            if self.checkForStop():
-                return
-
-            try:
-                names = self.queryHostNames(addr)
-                if names:
-                    for name in names:
-                        if name and name not in self.results:
-                            self.results[name] = True
-                            e = SpiderFootEvent(
-                                "INTERNET_NAME", name, self.__name__, pevent)
-                            self.notifyListeners(e)
-            except Exception as e:
-                self.error(
-                    f"Error encountered processing host names for {addr}: {e}")
+            for name in (rec.get('dns') or {}).get('names') or []:
+                if name and name not in self.results:
+                    self.results[name] = True
+                    self.emit("INTERNET_NAME", name, pevent)
 
 # End of sfp_censys class

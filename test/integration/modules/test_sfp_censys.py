@@ -15,8 +15,7 @@ class TestModuleIntegrationCensys(TestModuleBase):
     def setUp(self):
         self.default_options = {
             "_fetchtimeout": 10,
-            "censys_api_key_uid": "testuid",
-            "censys_api_key_secret": "testsecret",
+            "censys_api_key": "testtoken",
             "delay": 0,
             "netblocklookup": False,
             "maxnetblock": 24,
@@ -34,41 +33,21 @@ class TestModuleIntegrationCensys(TestModuleBase):
 
         # Mock Censys API response
         mock_queryHosts.return_value = {
-            "result": {
-                "last_updated_at": "2023-01-01T00:00:00.000Z",
-                "location": {
-                    "city": "Test City",
-                    "province": "Test Province",
-                    "postal_code": "12345",
-                    "country": "Test Country",
-                    "continent": "Test Continent"
-                },
-                "services": [
-                    {
-                        "port": 80,
-                        "transport_protocol": "TCP",
-                        "banner": "Test Banner",
-                        "software": [
-                            {"vendor": "TestVendor", "product": "TestProduct", "version": "1.0"}
-                        ],
-                        "http": {
-                            "response": {
-                                "headers": {"Server": "TestServer"}
-                            }
-                        }
-                    }
-                ],
-                "autonomous_system": {
-                    "asn": 12345,
-                    "bgp_prefix": "192.0.2.0/24"
-                },
-                "operating_system": {
-                    "vendor": "TestOSVendor",
-                    "product": "TestOSProduct",
-                    "version": "1.0",
-                    "edition": "Pro"
-                }
-            }
+            "result": {"resource": {
+                "location": {"city": "Test City", "country": "Test Country",
+                             "coordinates": {"latitude": 1.5, "longitude": 2.5}},
+                "services": [{
+                    "port": 80,
+                    "transport_protocol": "tcp",
+                    "banner": "Test Banner",
+                    "scan_time": "2026-01-01T00:00:00Z",
+                    "software": [{"vendor": "TestVendor", "product": "TestProduct", "version": "1.0"}],
+                    "endpoints": [{"http": {"headers": {"Server": {"headers": ["TestServer"]}}}}],
+                }],
+                "autonomous_system": {"asn": 12345, "bgp_prefix": "192.0.2.0/24"},
+                "operating_system": {"vendor": "TestOSVendor", "product": "TestOSProduct", "version": "1.0"},
+                "dns": {"names": ["host.example.com"]},
+            }}
         }
 
         target_value = "192.0.2.1"
