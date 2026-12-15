@@ -5,7 +5,7 @@ used to include every API key and password in the global configuration, in plain
 back: a rerun uses the current keys (see ``_config_from_scan`` in the scan router). So they are not stored.
 
 Matching is by word in the option name (``api_key``, ``dqs_key``, ``github_token``, ``postgresql_password``, ``pgpassword``,
-``censys_api_key_secret``), so ``keyserver_fetch1``, ``passwordpages`` or ``keywords`` are kept.
+``censys_api_key``), so ``keyserver_fetch1``, ``passwordpages`` or ``keywords`` are kept.
 """
 from __future__ import annotations
 

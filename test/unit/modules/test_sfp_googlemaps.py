@@ -81,3 +81,35 @@ class TestModuleGoogleMaps(TestModuleBase):
     def tearDown(self):
         """Clean up after each test."""
         super().tearDown()
+
+    def test_geocodes_with_v4_and_reads_address_and_coordinates(self):
+        sf = SpiderFoot(self.default_options)
+        module = sfp_googlemaps()
+        module.setup(sf, {"api_key": "k", "_fetchtimeout": 5, "_useragent": "t"})
+        module.__name__ = "sfp_googlemaps"
+        seen, events = {}, []
+
+        def fetch(url, **kwargs):
+            seen.update(url=url, headers=kwargs["headers"])
+            return {"code": "200", "content": '{"results": [{"formattedAddress": "1 Example St", '
+                                              '"location": {"latitude": 0, "longitude": 2.5}}]}'}
+
+        module.fetch_url = fetch
+        module.notifyListeners = events.append
+        root = SpiderFootEvent("ROOT", "x", "", None)
+        module.handleEvent(SpiderFootEvent("PHYSICAL_ADDRESS", "1/2 Example St", "other", root))
+
+        self.assertEqual(seen["url"], "https://geocode.googleapis.com/v4/geocode/address/1%202%20Example%20St")
+        self.assertEqual(seen["headers"], {"X-Goog-Api-Key": "k"})
+        found = {e.eventType: e.data for e in events}
+        self.assertEqual(found["PHYSICAL_COORDINATES"], "0,2.5")
+        self.assertEqual(found["PHYSICAL_ADDRESS"], "1 Example St")
+
+    def test_a_refused_key_stops_the_module(self):
+        sf = SpiderFoot(self.default_options)
+        module = sfp_googlemaps()
+        module.setup(sf, {"api_key": "k", "_fetchtimeout": 5, "_useragent": "t"})
+        module.fetch_url = lambda url, **kwargs: {"code": "403", "content": "{}"}
+        self.assertIsNone(module.query("1 Example St"))
+        self.assertTrue(module.errorState)
+

@@ -43,7 +43,7 @@ class TestModuleCensys(TestModuleBase):
     def test_parseApiResponse_nonfatal_http_response_code_should_not_set_errorState(self):
         sf = SpiderFoot(self.default_options)
 
-        http_codes = ["200", "400", "404"]
+        http_codes = ["200", "400", "404", "422"]
         for code in http_codes:
             with self.subTest(code=code):
                 module = sfp_censys()
@@ -103,3 +103,28 @@ class TestModuleCensys(TestModuleBase):
     def tearDown(self):
         """Clean up after each test."""
         super().tearDown()
+
+    def test_queryHosts_uses_platform_v3_with_bearer_token_and_organization(self):
+        sf = SpiderFoot(self.default_options)
+        module = sfp_censys()
+        module.setup(sf, {"censys_api_key": "tok", "censys_organization_id": "org-1", "delay": 0,
+                          "_fetchtimeout": 5})
+        seen = {}
+
+        def fetch(url, **kwargs):
+            seen.update(url=url, headers=kwargs["headers"])
+            return {"code": "200", "content": '{"result": {"resource": {}}}'}
+
+        module.fetch_url = fetch
+        self.assertEqual(module.queryHosts("192.0.2.1"), {"result": {"resource": {}}})
+        self.assertEqual(seen["url"], "https://api.platform.censys.io/v3/global/asset/host/192.0.2.1")
+        self.assertEqual(seen["headers"]["Authorization"], "Bearer tok")
+        self.assertEqual(seen["headers"]["X-Organization-ID"], "org-1")
+
+    def test_lastSeen_is_the_newest_service_scan_time(self):
+        module = sfp_censys()
+        rec = {"services": [{"scan_time": "2025-01-01T00:00:00Z"}, {"scan_time": "2026-02-03T04:05:06Z"},
+                            {"scan_time": "not a date"}]}
+        self.assertEqual(module.lastSeen(rec).year, 2026)
+        self.assertIsNone(module.lastSeen({}))
+

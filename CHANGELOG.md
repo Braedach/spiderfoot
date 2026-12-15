@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: BREAKING for Censys users, Censys Platform API v3 and Google Geocoding v4
+
+- **Censys** uses the Platform API v3. The old API ID and secret no longer work: create a Personal Access Token at platform.censys.io and enter it (paid plans also enter the Organization ID). Host names now come from the same answer, so each address costs one request instead of two. Not yet run against the live service with a real token.
+- **Google Maps** uses Geocoding API v4. The same API key and the same "Geocoding API" switch in Google Cloud work. The key is sent in a header, not in the address. Coordinates are now reported (the old code read them from the wrong place and never did). Not yet run with a real key.
+- The other Google modules were checked and are already current: YouTube Data v3, Web Risk v1, Safe Browsing v5. Custom Search v1 has no newer version and Google ends it on 1 January 2027.
+
 ## Unreleased: client calls that used the wrong method or address
 
 - Six update calls in the interface's API client (tags, groups, webhooks, report templates, notification rules, retention rules) sent PUT where the backend takes PATCH. Four others (webhook event filter, asset ingest, correlation rule test, multi-scan graph) pointed at addresses or methods with no route. No page calls any of these yet, so nothing visible was broken. A test now checks the method of every call as well as its address.

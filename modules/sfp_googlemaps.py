@@ -16,15 +16,17 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import json
-import urllib
+from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.key_check import KeyCheck, http_check, opt, refused, limited
+from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
 )
+
+API = "https://geocode.googleapis.com/v4/geocode/address/"
 
 
 class sfp_googlemaps(SpiderFootAsyncPlugin):
@@ -88,18 +90,9 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
         self.errorState = False
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one geocoding request (uses one request of the free allowance)."""
-        from urllib.parse import quote, urlencode
-
-        def judge(body):
-            status = body.get("status") if isinstance(body, dict) else None
-            if status in ("REQUEST_DENIED", "INVALID_REQUEST"):
-                return refused("Google Maps", str(body.get("error_message") or status))
-            if status in ("OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT"):
-                return limited("Google Maps", str(body.get("error_message") or status))
-            return None
-        return http_check(self, "https://maps.googleapis.com/maps/api/geocode/json?" + urlencode({
-                          "address": "Sydney Opera House", "key": opt(self, "api_key")}), service="Google Maps",
-                          spends_quota=True, judge=judge)
+        # The address is fixed and valid, so a 400 here means the key
+        return http_check(self, API + quote("Sydney Opera House"), headers={"X-Goog-Api-Key": opt(self, "api_key")},
+                          service="Google Maps", spends_quota=True, refused_codes=("400", "401", "403"))
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -111,18 +104,21 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
 
     def query(self, address: str) -> dict | None:
         """Query the data source."""
-        params = urllib.parse.urlencode({
-            'key': self.opts['api_key'],
-            'address': address.encode('raw_unicode_escape').decode("ascii", errors='replace')
-        })
-
+        # A "/" would split the address into path segments
         res = self.fetch_url(
-            f"https://maps.googleapis.com/maps/api/geocode/json?{params}",
+            API + quote(address.replace("/", " "), safe=""),
             timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent']
+            useragent=self.opts['_useragent'],
+            headers={"X-Goog-Api-Key": self.opts['api_key']}
         )
 
-        if res['content'] is None:
+        code = str(res.get('code'))
+        if code in ("401", "403", "429"):
+            self.error(f"Google Geocoding refused the request (HTTP {code}). Check the API key and its quota.")
+            self.errorState = True
+            return None
+
+        if code != "200" or res['content'] is None:
             self.info(f"No location info found for {address}")
             return None
 
@@ -169,35 +165,19 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
         try:
             data = json.loads(res['content'])['results'][0]
         except Exception as e:
-            self.debug(f"Error processing JSON response: {e}")
+            self.debug(f"No usable result: {e}")
             return
 
         if srcModuleName == "sfp_googlemaps":
             return
 
-        geometry = data.get('geometry')
-        if geometry:
-            location = data.get('location')
-            if location:
-                lat = location.get('lat')
-                lng = location.get('lng')
-                if lat and lng:
-                    evt = SpiderFootEvent(
-                        "PHYSICAL_COORDINATES",
-                        f"{lat},{lng}",
-                        self.__name__,
-                        event
-                    )
-                    self.notifyListeners(evt)
+        location = data.get('location') or {}
+        lat = location.get('latitude')
+        lng = location.get('longitude')
+        if lat is not None and lng is not None:
+            self.notifyListeners(SpiderFootEvent("PHYSICAL_COORDINATES", f"{lat},{lng}", self.__name__, event))
 
-        formatted_address = data.get('formatted_address')
-        if formatted_address:
-            evt = SpiderFootEvent(
-                "PHYSICAL_ADDRESS",
-                data['formatted_address'],
-                self.__name__,
-                event
-            )
-            self.notifyListeners(evt)
+        if data.get('formattedAddress'):
+            self.notifyListeners(SpiderFootEvent("PHYSICAL_ADDRESS", data['formattedAddress'], self.__name__, event))
 
 # End of sfp_googlemaps class
