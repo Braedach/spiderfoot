@@ -23,6 +23,11 @@ in the scan's **Log** tab; the module does not quietly return nothing.
 Some services need a while before a new key works (Spamhaus DQS can take up to a day). If **Test key** refuses a key
 you have just created, try again later before assuming it is wrong.
 
+**Censys** now uses the Censys Platform API (version 3). Create a Personal Access Token in your Censys account and paste
+it as the API key. If your plan has an organization, enter its ID in the organization field. The old API ID and secret no
+longer work. **Test key** reads your credit balance and costs no credit. **Google Maps** uses the Geocoding API (version
+4) and the same Google Cloud key as before; the Geocoding API must be enabled for that key's project.
+
 ## Keys worth adding
 
 Free plans change; check a plan's current limits before relying on it. Free first, then one or two paid options per
