@@ -9,6 +9,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Google Maps** uses Geocoding API v4. The same API key and the same "Geocoding API" switch in Google Cloud work. The key is sent in a header, not in the address. Coordinates are now reported (the old code read them from the wrong place and never did). Not yet run with a real key.
 - The other Google modules were checked and are already current: YouTube Data v3, Web Risk v1, Safe Browsing v5. Custom Search v1 has no newer version and Google ends it on 1 January 2027.
 
+## Unreleased: client calls that used the wrong method or address
+
+- Six update calls in the interface's API client (tags, groups, webhooks, report templates, notification rules, retention rules) sent PUT where the backend takes PATCH. Four others (webhook event filter, asset ingest, correlation rule test, multi-scan graph) pointed at addresses or methods with no route. No page calls any of these yet, so nothing visible was broken. A test now checks the method of every call as well as its address.
+
 ## 6.2.1 (`v6.2.1-bd.2`)
 
 Release `v6.2.1-bd.2`, built from the commit of `v6.2.1-bd.1-rc.8` (rc.7 was stopped by the scan gate and never published).
