@@ -1155,7 +1155,7 @@ export const reportTemplateApi = {
     api.post('/api/v1/report-templates', data, { signal }).then((r) => r.data),
 
   update: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.put(`/api/v1/report-templates/${id}`, data, { signal }).then((r) => r.data),
+    api.patch(`/api/v1/report-templates/${id}`, data, { signal }).then((r) => r.data),
 
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/report-templates/${id}`, { signal }).then((r) => r.data),
@@ -1291,7 +1291,7 @@ export const webhookApi = {
     api.get<Webhook>(`/api/v1/webhooks/${id}`, { signal }).then((r) => r.data),
 
   update: (id: string, data: Partial<Webhook>, signal?: AbortSignal) =>
-    api.put<Webhook>(`/api/v1/webhooks/${id}`, data, { signal }).then((r) => r.data),
+    api.patch<Webhook>(`/api/v1/webhooks/${id}`, data, { signal }).then((r) => r.data),
 
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/webhooks/${id}`, { signal }).then((r) => r.data),
@@ -1308,8 +1308,8 @@ export const webhookApi = {
   history: (id?: string, params?: { limit?: number }, signal?: AbortSignal) =>
     api.get('/api/v1/webhooks/history', { params: { webhook_id: id, ...params }, signal }).then((r) => r.data),
 
-  eventFilter: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/v1/webhooks/${id}/event-filter`, { signal }).then((r) => r.data),
+  setEventFilter: (id: string, eventTypes: string[], signal?: AbortSignal) =>
+    api.put(`/api/v1/webhooks/${id}/event-filter`, { event_types: eventTypes }, { signal }).then((r) => r.data),
 };
 
 /* ── Tags & Groups API ─────────────────────────────────────── */
@@ -1345,7 +1345,7 @@ export const tagApi = {
     api.get<Tag>(`/api/v1/tags/${id}`, { signal }).then((r) => r.data),
 
   update: (id: string, data: Partial<Tag>, signal?: AbortSignal) =>
-    api.put<Tag>(`/api/v1/tags/${id}`, data, { signal }).then((r) => r.data),
+    api.patch<Tag>(`/api/v1/tags/${id}`, data, { signal }).then((r) => r.data),
 
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/tags/${id}`, { signal }).then((r) => r.data),
@@ -1373,7 +1373,7 @@ export const tagApi = {
     api.get<TagGroup>(`/api/v1/groups/${id}`, { signal }).then((r) => r.data),
 
   updateGroup: (id: string, data: Partial<TagGroup>, signal?: AbortSignal) =>
-    api.put<TagGroup>(`/api/v1/groups/${id}`, data, { signal }).then((r) => r.data),
+    api.patch<TagGroup>(`/api/v1/groups/${id}`, data, { signal }).then((r) => r.data),
 
   deleteGroup: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/groups/${id}`, { signal }).then((r) => r.data),
@@ -1446,8 +1446,8 @@ export const asmApi = {
   risks: (signal?: AbortSignal) =>
     api.get('/api/v1/asm/risks', { signal }).then((r) => r.data),
 
-  ingest: (data: { assets: Array<{ type: string; value: string; metadata?: Record<string, unknown> }> }, signal?: AbortSignal) =>
-    api.post('/api/v1/asm/assets/ingest', data, { signal }).then((r) => r.data),
+  ingest: (events: Array<{ event_type: string; data: string; scan_id?: string; module?: string }>, signal?: AbortSignal) =>
+    api.post('/api/v1/asm/ingest/batch', { events }, { signal }).then((r) => r.data),
 
   addTags: (assetId: string, tags: string[], signal?: AbortSignal) =>
     api.post(`/api/v1/asm/assets/${assetId}/tags`, { tags }, { signal }).then((r) => r.data),
@@ -1469,7 +1469,7 @@ export const notificationApi = {
     api.post('/api/v1/notification-rules', data, { signal }).then((r) => r.data),
 
   update: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.put(`/api/v1/notification-rules/${id}`, data, { signal }).then((r) => r.data),
+    api.patch(`/api/v1/notification-rules/${id}`, data, { signal }).then((r) => r.data),
 
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/notification-rules/${id}`, { signal }).then((r) => r.data),
@@ -1503,7 +1503,7 @@ export const retentionApi = {
     api.post('/api/v1/retention/rules', data, { signal }).then((r) => r.data),
 
   update: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.put(`/api/v1/retention/rules/${id}`, data, { signal }).then((r) => r.data),
+    api.patch(`/api/v1/retention/rules/${id}`, data, { signal }).then((r) => r.data),
 
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/retention/rules/${id}`, { signal }).then((r) => r.data),
@@ -1552,8 +1552,8 @@ export const correlationRuleApi = {
   delete: (id: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/correlation-rules/${id}`, { signal }).then((r) => r.data),
 
-  test: (data: { rule: Record<string, unknown>; scan_id: string }, signal?: AbortSignal) =>
-    api.post('/api/v1/correlation-rules/test', data, { signal }).then((r) => r.data),
+  test: (ruleId: string, scanId: string, signal?: AbortSignal) =>
+    api.post(`/api/v1/correlation-rules/${ruleId}/test`, { scan_id: scanId }, { signal }).then((r) => r.data),
 };
 
 /* ── Visualization API ─────────────────────────────────────── */
@@ -1563,7 +1563,7 @@ export const vizApi = {
     api.get(`/api/v1/visualization/graph/${scanId}`, { signal }).then((r) => r.data),
 
   graphMulti: (scanIds: string[], signal?: AbortSignal) =>
-    api.post('/api/v1/visualization/graph/multi', { scan_ids: scanIds }, { signal }).then((r) => r.data),
+    api.get('/api/v1/visualization/graph/multi', { params: { scan_ids: scanIds.join(','), format: 'json' }, signal }).then((r) => r.data),
 
   summary: (scanId: string, signal?: AbortSignal) =>
     api.get(`/api/v1/visualization/summary/${scanId}`, { signal }).then((r) => r.data),

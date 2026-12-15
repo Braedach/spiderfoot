@@ -89,6 +89,11 @@ For every module with an external source, a generic test feeds it the failure mo
 200 with an HTML page, 200 with an empty body, a timeout. **Pass = the module logs one clear error or status and produces no
 "not listed" result.** A new reputation module without this test does not merge.
 
+### L7b. Front-end calls match the API routes
+`test/unit/test_frontend_urls_resolve.py` reads every call in `frontend/src/lib/api.ts` and checks that the address exists
+and that the method (GET, POST, PUT, PATCH, DELETE) is one the route accepts. A call with the wrong method fails the test
+instead of failing for a user.
+
 ### L8. Safety and security
 - **Scope guard:** replay the stored hosts of the large scan through the policy; enforce mode for IP and netblock scans is
   switched on after a clean replay, then verified live (hosts touched must be the address and its verified names only).
