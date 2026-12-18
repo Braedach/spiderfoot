@@ -73,6 +73,37 @@ profiles without a list being edited.
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
+## Exposed AI and LLM services
+
+Self-hosted AI tools are often put on the internet without a login. Anyone who reaches one can run its models on the
+owner's hardware or account, read its chats, keys and data, and with several of them run code on the server. Two
+modules look for them: Ollama, OpenAI-compatible model servers (vLLM, LM Studio, LocalAI, llama.cpp), Open WebUI,
+ComfyUI, Langflow, Flowise, LiteLLM, Ray, MLflow, n8n and MCP servers.
+
+- **AI and LLM Exposure** (passive) reads what Shodan, Censys and Netlas saw on the target's addresses, one service
+  (port) at a time, and the products, banners, headers and web technologies other modules report. Turn on SHODAN,
+  Censys or Netlas in the same scan to give it something to read. It does not search page bodies or host names, so a
+  site that writes about these tools, or a host called `n8n.example.com`, is not reported. Each service gets one
+  finding: what and where it is, why it matters, and the flaws CISA's
+  [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue lists for
+  it, newest first (Langflow, LiteLLM, Ray, MLflow and n8n have entries). A version seen is passed to **CVEs by
+  Software Version**. An open port 11434, Ollama's default, is reported as a possible Ollama server until something
+  confirms it; the "report_default_ports" setting turns that off. It needs no key and contacts no target.
+- **AI Endpoint Probe** (invasive) asks each open port on its list what it is, with GET requests only. It asks for the
+  root page (Ollama answers "Ollama is running"; the others are known by their page title), then `/v1/models` (an
+  OpenAI-compatible API that lists its models without a key), then `/mcp` (an MCP server answers a plain GET with a
+  JSON-RPC error, or with 401 and an OAuth hint when it needs a login). On a match it reads what the product shows to
+  anyone: Ollama's model list (`/api/tags`) and version, Open WebUI's public settings (`/api/config`: is a login
+  required, is sign-up open), ComfyUI's `/system_stats`, Ray's `/api/version`, MLflow's experiment list, and the
+  version of Langflow, Flowise, LiteLLM and n8n. A service that shows its models, settings or data with no login is
+  reported as a vulnerability. It never sends a POST, runs a model or logs in. Ports: HTTP 80, 1234, 3000, 4000, 5000,
+  5678, 7860, 8000, 8080, 8188, 8265, 11434 and HTTPS 443, 8443. Being invasive, any scan that includes it asks for the
+  authorisation statement. It is in Vulnerability Assessment, Full Footprint and Investigation Mode.
+
+The probe finds MCP servers that use the Streamable HTTP transport at the path in its "mcp_path" setting (`/mcp` by
+default). Servers on the older SSE transport keep the connection open, so a plain GET cannot tell them apart safely;
+they are found only when Shodan, Censys or Netlas name them.
+
 ## Edge gateways (Cisco, Fortinet, MikroTik)
 
 FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS are among the devices
