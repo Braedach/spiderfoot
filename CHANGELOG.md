@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Have I Been Pwned stealer logs
+
+- **Have I Been Pwned lists stealer log captures for the target domain.** With a Pro subscription (Pro 1 or higher, from US$379 a month on annual billing), each address on a domain verified on your HIBP dashboard whose login was captured by infostealer malware is reported as compromised, with every website the login was captured for ("jane@example.com [Stealer log: netflix.com]"), plus one summary of them all. The module asks the subscription status once per scan and skips stealer logs, saying so in the scan log, when the plan does not include them. An unverified domain is noted in the log, not treated as an error.
+- **Optional: captured logins to the target's own website** (`stealer_website_logins`, off by default). Lists every address, of any domain and customers included, whose login to the target's website was captured. It can be large and names people outside the organisation, so turn it on only when that is in scope.
+- On by default for keys whose plan includes stealer logs (`stealer_logs`); no new routes, no change for Core plans or for scans without a key. Not yet run against the live service with a Pro key.
+
 ## Unreleased: Ransomware leak sites
 
 - **New: Ransomware.live** (passive, free key). Reports when the target's domain or organisation name, or a supplier listed in its "Suppliers" setting, is named on a ransomware or extortion group's leak site, using Ransomware.live's API PRO. Each listing is a dark-web mention with the group, the date the listing was seen, the attack date when given, and the victim's website, country and sector, linked to Ransomware.live. Only listings about the name itself are reported (`example.com` does not match `notexample.com`; `ACME Pty. Ltd` matches `Acme Pty Ltd`). Affiliates are checked only when turned on; old listings can be left out by age.

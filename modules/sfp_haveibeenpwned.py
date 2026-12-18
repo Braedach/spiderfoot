@@ -63,7 +63,9 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
             'logo': "https://haveibeenpwned.com/favicon.ico",
             'description': "Without a key: lists known breaches of the target's own website. With a paid key: checks "
                            "e-mail addresses and phone numbers found by the scan, their pastes, and (for domains verified "
-                           "on your HIBP dashboard) every breached address on the domain.",
+                           "on your HIBP dashboard) every breached address on the domain. With a Pro subscription it "
+                           "also lists, for verified domains, the addresses on the domain whose logins were captured "
+                           "by infostealer malware and the websites they were captured for.",
         }
     }
 
@@ -71,12 +73,18 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
     opts = {
         "api_key": "",
         "domain_search": True,
+        "stealer_logs": True,
+        "stealer_website_logins": False,
     }
 
     # Option descriptions
     optdescs = {
         "api_key": "HaveIBeenPwned.com API key. Optional: without it only breaches of the target's own website are listed.",
         "domain_search": "With a key, list every breached address on the target domain (the domain must be verified on your HIBP dashboard).",
+        "stealer_logs": "With a Pro subscription, list the addresses on the target domain whose logins were captured by infostealer "
+                        "malware, and the websites each was captured for (the domain must be verified on your HIBP dashboard).",
+        "stealer_website_logins": "With a Pro subscription, also list every address (any domain, customers included) whose login to the "
+                                  "target's own website was captured by infostealer malware. Can be large.",
     }
 
     # Be sure to completely clear any class variables in setup()
@@ -92,6 +100,7 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         self.reported = set()         # "address [breach]" already reported, by either lookup
         self.errorState = False       # the key was rejected: no more authenticated requests
         self.noted_no_key = False
+        self.stealer_access = None    # does the subscription include stealer logs? asked once, when needed
 
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
@@ -179,6 +188,54 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         self.reported.add(data.lower())
         self.notifyListeners(SpiderFootEvent(kind, data, self.__name__, parent))
 
+    def _stealer_logs_included(self) -> bool:
+        """Ask the subscription status once whether the key's plan includes the stealer log APIs (Pro and up)."""
+        if self.stealer_access is None:
+            status, sub = self._get("/subscription/status")
+            if isinstance(sub, dict):
+                self.stealer_access = sub.get("IncludesStealerLogs") is True
+                if not self.stealer_access:
+                    self.info(f"HIBP stealer logs need a Pro subscription; this key's plan "
+                              f"({sub.get('SubscriptionName') or 'unknown'}) does not include them.")
+            else:
+                # Status unknown: try the stealer log calls anyway; a 401/403 there is reported as usual.
+                self.stealer_access = status != "401"
+        return self.stealer_access
+
+    def _handle_stealer_logs(self, domain: str, event: SpiderFootEvent) -> None:
+        """Addresses on the domain caught by infostealer malware, and (optionally) captured logins to its website."""
+        if not self._stealer_logs_included() or self.errorState:
+            return
+
+        status, found = self._get(f"/stealerLogsByEmailDomain/{quote(domain, safe='')}")
+        if status == "403":
+            self.info(f"HIBP stealer log search is not available for {domain}: verify the domain on your HIBP dashboard.")
+        lines = []
+        for alias, sites in (found.items() if isinstance(found, dict) else []):
+            sites = [str(s) for s in sites or [] if s]
+            address = f"{alias}@{domain}"
+            for site in sites:
+                self._compromised("EMAILADDR_COMPROMISED", address, f"Stealer log: {site}", event)
+            if sites:
+                lines.append(f"{address}: {', '.join(sites)}")
+        if lines:
+            self.notifyListeners(SpiderFootEvent(
+                "RAW_RIR_DATA", f"Have I Been Pwned stealer logs, addresses on {domain} and the websites their logins "
+                f"were captured for:\n" + "\n".join(lines), self.__name__, event))
+
+        if not self.opts.get("stealer_website_logins") or self.errorState:
+            return
+        status, found = self._get(f"/stealerLogsByWebsiteDomain/{quote(domain, safe='')}")
+        if status == "403":
+            self.info(f"HIBP stealer log website search is not available for {domain}: verify the domain on your HIBP dashboard.")
+        addresses = [str(a) for a in found if a] if isinstance(found, list) else []
+        for address in addresses:
+            self._compromised("EMAILADDR_COMPROMISED", address, f"Stealer log: {domain} login", event)
+        if addresses:
+            self.notifyListeners(SpiderFootEvent(
+                "RAW_RIR_DATA", f"Have I Been Pwned stealer logs, {len(addresses):,} addresses whose logins to {domain} "
+                f"were captured:\n" + "\n".join(addresses), self.__name__, event))
+
     def _handle_domain(self, event: SpiderFootEvent) -> None:
         domain = event.data.strip().lower().rstrip(".")
 
@@ -190,17 +247,18 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
                     "LEAKSITE_CONTENT", f"Known breach of {domain} (Have I Been Pwned): {self._describe(breach)}",
                     self.__name__, event))
 
-        if not self.opts["api_key"] or not self.opts["domain_search"] or self.errorState:
+        if not self.opts["api_key"] or self.errorState:
             return
-        status, found = self._get(f"/breacheddomain/{quote(domain, safe='')}")
-        if status == "403":
-            self.info(f"HIBP domain search is not available for {domain}: verify the domain on your HIBP dashboard "
-                      "(and check your plan covers its size).")
-        if not isinstance(found, dict):
-            return
-        for alias, breaches in found.items():
-            for site in breaches or []:
-                self._compromised("EMAILADDR_COMPROMISED", f"{alias}@{domain}", site, event)
+        if self.opts["domain_search"]:
+            status, found = self._get(f"/breacheddomain/{quote(domain, safe='')}")
+            if status == "403":
+                self.info(f"HIBP domain search is not available for {domain}: verify the domain on your HIBP dashboard "
+                          "(and check your plan covers its size).")
+            for alias, breaches in (found.items() if isinstance(found, dict) else []):
+                for site in breaches or []:
+                    self._compromised("EMAILADDR_COMPROMISED", f"{alias}@{domain}", site, event)
+        if self.opts.get("stealer_logs") and not self.errorState:
+            self._handle_stealer_logs(domain, event)
 
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
