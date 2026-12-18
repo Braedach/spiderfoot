@@ -1,14 +1,15 @@
 """SpiderFoot module: find Cisco and Fortinet edge gateways in what a scan already holds, and name the flaws attackers use.
 
-FortiGate firewalls (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS
-are among the most exploited devices on the internet. This module contacts none of them. It reads the products, banners, headers,
+FortiGate firewalls (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS,
+Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler and SonicWall SMA / SonicOS are among
+the most exploited devices on the internet. This module contacts none of them. It reads the products, banners, headers,
 certificates and links that other modules found (Censys, Shodan, nmap, httpx, the spider, the certificate modules and
 the Edge Gateway Probe) and recognises these devices by the names, login paths, cookies and default certificates they
 show. For each device it reports the device type and one finding that lists the flaws CISA's Known Exploited
 Vulnerabilities (KEV) catalogue records for that product, newest first.
 
-The version is usually hidden from outside. When one is seen, it is reported as software ("Fortinet FortiOS 7.2.4") so
-that CVEs by Software Version can match it against NVD. When none is seen, the finding says so: the owner then checks
+The version is usually hidden from outside. When one is seen, it is reported as software in the names NVD uses
+("Fortinet FortiOS 7.2.4", "Palo Alto Networks pan-os 10.2.4-h4") so that CVEs by Software Version can match it. When none is seen, the finding says so: the owner then checks
 the device's version against each listed flaw.
 
 Event flow:
@@ -59,7 +60,7 @@ FAMILIES = {
         "headers": re.compile(r"\bSVPN(?:TMP)?COOKIE\b|\bxxxxxxxx-xxxxx\b", _I),
         "certs": re.compile(r"\bforti(?:gate|net|proxy)\b", _I),
         "version": re.compile(r"\bforti(?:os|gate|proxy)[\s_/-]*v?(\d+\.\d+\.\d+)", _I),
-        "kev": ("fortinet", re.compile(r"\bforti(?:os|proxy)\b", _I), re.compile(r"\bforti(?:os|proxy)\b", _I)),
+        "kev": (("fortinet",), re.compile(r"\bforti(?:os|proxy)\b", _I), re.compile(r"\bforti(?:os|proxy)\b", _I)),
     },
     "cisco_asa": {
         "label": "Cisco ASA / Firepower Threat Defense",
@@ -72,7 +73,7 @@ FAMILIES = {
         "certs": re.compile(r"ASA Temporary Self Signed Certificate", _I),
         "version": re.compile(r"(?:adaptive[ _]security[ _]appliance(?:[ _]software)?|\bcisco[ _]asa)"
                               r"(?:[\s_]+(?:software|version))*[\s_]+v?(\d+\.\d+(?:\(\d+\)\d*|\.\d+){0,3})", _I),
-        "kev": ("cisco", re.compile(r"adaptive security appliance|\basa\b|threat defense|\bftd\b", _I),
+        "kev": (("cisco",), re.compile(r"adaptive security appliance|\basa\b|threat defense|\bftd\b", _I),
                 re.compile(r"adaptive security appliance|\basa\b|firepower threat defense", _I)),
     },
     "cisco_iosxe": {
@@ -84,7 +85,7 @@ FAMILIES = {
         "certs": None,
         "version": re.compile(r"\bios[ _-]?xe\b(?:[^\n]{0,120}?\bversion|(?:[\s_]+software)?,?)[\s_:]+v?(\d+\.\d+\.\d+[a-z]?)",
                               _I),
-        "kev": ("cisco", re.compile(r"\bxe\b", _I), re.compile(r"\bios xe\b", _I)),
+        "kev": (("cisco",), re.compile(r"\bxe\b", _I), re.compile(r"\bios xe\b", _I)),
     },
     "mikrotik": {
         "label": "MikroTik RouterOS",
@@ -95,7 +96,62 @@ FAMILIES = {
         "certs": None,
         # "MikroTik RouterOS 7.12.1", "MikroTik FTP server (MikroTik 6.48.6) ready", "RouterOS v6.49"
         "version": re.compile(r"\b(?:router ?os|mikrotik)[\s_/-]*v?(\d+\.\d+(?:\.\d+)?)", _I),
-        "kev": ("mikrotik", re.compile(r"\brouter ?os\b", _I), re.compile(r"\brouter ?os\b", _I)),
+        "kev": (("mikrotik",), re.compile(r"\brouter ?os\b", _I), re.compile(r"\brouter ?os\b", _I)),
+    },
+    "ivanti_connect_secure": {
+        "label": "Ivanti Connect Secure / Pulse Secure (SSL VPN)",
+        "software": "Ivanti connect_secure",
+        "names": re.compile(r"\bivanti[ _](?:connect|policy)[ _]secure\b|\bpulse[ _]?(?:connect[ _]|policy[ _])?secure\b", _I),
+        "paths": re.compile(r"/dana-na/|/dana-ws/|/dana-cached/", _I),
+        "headers": re.compile(r"\bDSSignInURL\b|\bDSLastAccess\b|/dana-na/", _I),
+        "certs": None,
+        "version": re.compile(r"(?:connect|policy)[ _]secure[\s_/-]*v?(\d+\.\d+(?:r\d+(?:\.\d+)*)?)", _I),
+        "kev": (("ivanti", "pulse secure"), re.compile(r"\b(?:connect|policy) secure\b", _I),
+                re.compile(r"\bconnect secure\b", _I)),
+    },
+    "ivanti_epmm": {
+        "label": "Ivanti Endpoint Manager Mobile (EPMM / MobileIron Core)",
+        "software": "Ivanti endpoint_manager_mobile",
+        "names": re.compile(r"\bendpoint[ _]manager[ _]mobile\b|\bivanti[ _]epmm\b|\bmobileiron\b", _I),
+        "paths": re.compile(r"/mifs/|/mics/", _I),
+        "headers": re.compile(r"/mifs/", _I),
+        "certs": None,
+        "version": re.compile(r"(?:endpoint[ _]manager[ _]mobile|epmm|mobileiron(?:[ _]core)?)[\s_/-]*v?(\d+\.\d+\.\d+(?:\.\d+)?)",
+                              _I),
+        "kev": (("ivanti",), re.compile(r"endpoint manager mobile|mobileiron", _I), re.compile(r"\bepmm\b|mobileiron", _I)),
+    },
+    "paloalto": {
+        "label": "Palo Alto Networks PAN-OS / GlobalProtect",
+        "software": "Palo Alto Networks pan-os",
+        "names": re.compile(r"\bglobal[ _]?protect\b|\bpan[ _-]os\b", _I),
+        "paths": re.compile(r"/global-protect/|/ssl-vpn/(?:prelogin|login|hipreport|getconfig)\.esp", _I),
+        "headers": re.compile(r"/global-protect/|/ssl-vpn/", _I),
+        "certs": None,
+        "version": re.compile(r"\bpan[ _-]?os[\s_/-]*v?(\d+\.\d+\.\d+(?:-h\d+)?)", _I),
+        "kev": (("palo alto networks",), re.compile(r"\bpan-os\b", _I), re.compile(r"\bpan-os\b|globalprotect", _I)),
+    },
+    "citrix_netscaler": {
+        "label": "Citrix NetScaler ADC / Gateway",
+        "software": "Citrix netscaler",
+        "names": re.compile(r"\bnetscaler\b|\bcitrix[ _](?:adc|gateway|application[ _]delivery[ _]controller)\b", _I),
+        "paths": re.compile(r"/vpn/index\.html|/logon/LogonPoint/|/nf/auth/|/cgi/(?:login|setclient)\b", _I),
+        "headers": re.compile(r"\bNSC_[A-Za-z0-9_]+=|\bcitrix_ns_id\b|/logon/LogonPoint/|/vpn/index\.html", _I),
+        "certs": None,
+        "version": re.compile(r"\bnetscaler(?:[ _](?:adc|gateway))?[\s_/-]*v?(\d+\.\d+[-.]\d+\.\d+)", _I),
+        "kev": (("citrix",), re.compile(r"application delivery controller|netscaler adc|netscaler gateway|^netscaler$|"
+                                        r"sd-wan and netscaler", _I),
+                re.compile(r"\bnetscaler (?:adc|gateway)\b|citrix adc", _I)),
+    },
+    "sonicwall": {
+        "label": "SonicWall SMA / SonicOS SSL VPN",
+        "software": "SonicWall",
+        "names": re.compile(r"\bsonicwall\b|\bsonicos\b", _I),
+        "paths": re.compile(r"/cgi-bin/(?:welcome|userLogin|sslvpnclient)\b|/__api__/v1/logon|/sonicui/", _I),
+        "headers": re.compile(r"\bsonicwall\b|/cgi-bin/welcome\b", _I),
+        "certs": re.compile(r"\bsonicwall\b", _I),
+        "version": re.compile(r"\b(?:sonicos|sma[ _]?\d{3,4}(?:[ _]firmware)?)[\s_/-]*v?(\d+\.\d+\.\d+(?:[.-]\d+[a-z]*)*)", _I),
+        "kev": (("sonicwall",), re.compile(r"\bsma ?1?00|\bsma1000|\bsonicos\b|sslvpn|secure remote access", _I),
+                re.compile(r"\bsma\b|sonicos", _I)),
     },
 }
 
@@ -152,13 +208,13 @@ def find_version(family: str, data: str) -> str | None:
 
 def kev_for(family: str, catalogue: list) -> list[dict]:
     """The KEV entries for a device family, newest first."""
-    vendor, product_re, multi_re = FAMILIES[family]["kev"]
+    vendors, product_re, multi_re = FAMILIES[family]["kev"]
     out = []
     for v in catalogue or []:
-        if str(v.get("vendorProject", "")).strip().lower() != vendor:
+        if str(v.get("vendorProject", "")).strip().lower() not in vendors:
             continue
         product = str(v.get("product", ""))
-        if product.strip().lower() == "multiple products":
+        if product.strip().lower() in ("multiple products", "mobileiron multiple products"):
             text = f"{v.get('vulnerabilityName', '')} {v.get('shortDescription', '')}"
             if not multi_re.search(text):
                 continue
@@ -192,7 +248,7 @@ def host_of(event) -> str | None:
 
 
 class sfp_edge_gateway(SpiderFootAsyncPlugin):
-    """Cisco, Fortinet and MikroTik gateways in the scan's results, with the flaws CISA lists as exploited for each."""
+    """Edge gateways in the scan's results, with the flaws CISA lists as exploited for each."""
 
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
@@ -208,9 +264,9 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
     )
 
     meta = {
-        'name': "Edge Gateway Exposure (Cisco, Fortinet, MikroTik)",
-        'summary': "Recognise FortiGate, Cisco ASA / FTD, Cisco IOS XE and MikroTik RouterOS gateways in what the "
-                   "scan found (products, banners, login pages, certificates, the Winbox port) and list the flaws CISA "
+        'name': "Edge Gateway Exposure",
+        'summary': "Recognise FortiGate, Cisco ASA / FTD, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure and "
+                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler and SonicWall gateways in what the scan found (products, banners, login pages, certificates, the Winbox port) and list the flaws CISA "
                    "records as exploited for each. Contacts no target.",
         'dataSource': {
             'website': "https://www.cisa.gov/",
@@ -327,9 +383,12 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
             if new_version:
                 self.results[f"ver:{host}:{family}:{version}"] = True
 
-        if new_version and event.eventType != "SOFTWARE_USED":
-            # For CVEs by Software Version, which matches the version against NVD
-            self.notifyListeners(SpiderFootEvent("SOFTWARE_USED", f"{fam['software']} {version}", name, event))
+        software = f"{fam['software']} {version}" if version else ""
+        echo = event.eventType == "SOFTWARE_USED" and software.lower() == str(event.data).strip().lower()
+        if new_version and not echo:
+            # For CVEs by Software Version, in the names NVD uses ("Ivanti Connect Secure 22.7R2.3" from Censys would be
+            # read as a product called "secure")
+            self.notifyListeners(SpiderFootEvent("SOFTWARE_USED", software, name, event))
         if not first:
             return
 
