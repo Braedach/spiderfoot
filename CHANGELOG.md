@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Ransomware leak sites
+
+- **New: Ransomware.live** (passive, free key). Reports when the target's domain or organisation name, or a supplier listed in its "Suppliers" setting, is named on a ransomware or extortion group's leak site, using Ransomware.live's API PRO. Each listing is a dark-web mention with the group, the date the listing was seen, the attack date when given, and the victim's website, country and sector, linked to Ransomware.live. Only listings about the name itself are reported (`example.com` does not match `notexample.com`; `ACME Pty. Ltd` matches `Acme Pty Ltd`). Affiliates are checked only when turned on; old listings can be left out by age.
+- Needs the free API PRO key from my.ransomware.live (500,000 calls a month, fair use). Ransomware.live's terms allow non-commercial use; commercial use needs its written approval. "Test key" uses its key check. A refused key or the fair-use limit stops the module and says so in the scan log.
+- Classified as a passive Leaks, Dumps and Breaches module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its key is saved. Not yet run against the live service with a real key.
+
 ## Unreleased: exposed AI and LLM services
 
 - **New: AI and LLM Exposure** (passive, no key). Recognises self-hosted AI services in what the scan found: Ollama, OpenAI-compatible model servers (vLLM, LM Studio, LocalAI, llama.cpp), Open WebUI, ComfyUI, Langflow, Flowise, LiteLLM, Ray, MLflow, n8n and MCP servers. It reads the full Shodan, Censys and Netlas host records service by service (so each finding names the port), and the products, banners, headers and technologies other modules report. Page bodies and host names are not searched, so a site that writes about these tools is not taken for one. Each service is reported once, with why an exposed one matters and the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it (Langflow, LiteLLM, Ray, MLflow and n8n have entries), newest first. A version seen is passed on to CVEs by Software Version. An open port 11434 is reported as a possible Ollama server (setting "report_default_ports"). In Passive Only, Quick Reconnaissance, IP Address Intelligence, Vulnerability Assessment, Full Footprint and Investigation Mode.
