@@ -74,7 +74,7 @@ def test_declared_version_is_looked_up_and_reported_with_fix_and_caveat():
     text = cves[0].data
     assert "CVE-2026-114938" in text and "known to be exploited" in text and "grimmory 3.5.0" in text
     assert "declared by the owner" in text and "backported" in text
-    m.nvd_cves.assert_called_once_with("grimmory", "grimmory", "3.5.0")
+    m.nvd_cves.assert_called_once_with("grimmory", "grimmory", "3.5.0", "a")
 
 
 def test_fixed_version_reports_nothing():
@@ -96,7 +96,7 @@ def test_banner_version_looked_up_once_with_any_vendor():
     m.nvd_cves = MagicMock(return_value=[read_nvd_cve(NVD_ITEM)])
     m.handleEvent(ev("WEBSERVER_BANNER", "nginx/1.18.0"))
     m.handleEvent(ev("WEBSERVER_BANNER", "nginx/1.18.0"))
-    m.nvd_cves.assert_called_once_with("*", "nginx", "1.18.0")
+    m.nvd_cves.assert_called_once_with("*", "nginx", "1.18.0", "a")
     assert len([e for e in sent(m) if e.eventType == "VULNERABILITY_CVE_CRITICAL"]) == 1
 
 
@@ -104,7 +104,7 @@ def test_banner_names_are_mapped_to_nvd_products():
     m = make()
     m.nvd_cves = MagicMock(return_value=[])
     m.handleEvent(ev("WEBSERVER_BANNER", "Apache/2.4.49 (Unix)"))
-    m.nvd_cves.assert_called_once_with("apache", "http_server", "2.4.49")
+    m.nvd_cves.assert_called_once_with("apache", "http_server", "2.4.49", "a")
 
 
 def test_rate_limit_is_reported_once_not_silently_swallowed():
@@ -261,3 +261,28 @@ def test_a_refused_first_request_still_reports_and_returns_nothing():
     cached(m, [{"code": "403", "content": "x"}])
     assert m.github_cves("o/r", "grimmory", "3.4.1") == []
     assert "rate limited" in m.error.call_args.args[0]
+
+
+def test_gateway_operating_systems_are_asked_as_os_cpes():
+    """NVD files FortiOS, ASA, IOS XE and RouterOS as operating systems: an application CPE finds none of their CVEs."""
+    m = make()
+    m.nvd_cves = MagicMock(return_value=[])
+    m.handleEvent(ev("SOFTWARE_USED", "Fortinet FortiOS 7.2.4"))
+    m.handleEvent(ev("SOFTWARE_USED", "Cisco ASA 9.16.4.19"))
+    m.handleEvent(ev("SOFTWARE_USED", "cisco ios_xe 17.9.4a"))
+    m.handleEvent(ev("SOFTWARE_USED", "FortiProxy 7.0.10"))
+    m.handleEvent(ev("SOFTWARE_USED", "MikroTik RouterOS 6.48.6"))
+    calls = [c.args for c in m.nvd_cves.call_args_list]
+    assert calls == [("fortinet", "fortios", "7.2.4", "o"),
+                     ("cisco", "adaptive_security_appliance_software", "9.16.4.19", "o"),
+                     ("cisco", "ios_xe", "17.9.4a", "o"),
+                     ("fortinet", "fortiproxy", "7.0.10", "a"),
+                     ("mikrotik", "routeros", "6.48.6", "o")]
+
+
+def test_declared_gateway_uses_alias_unless_another_vendor_is_named():
+    from modules.sfp_cve_by_version import nvd_name
+    assert nvd_name("fortios", "fortinet") == ("o", "fortinet", "fortios")
+    assert nvd_name("asa", "cisco") == ("o", "cisco", "adaptive_security_appliance_software")
+    assert nvd_name("asa", "someoneelse") == ("a", "someoneelse", "asa")
+    assert nvd_name("nginx") == ("a", "*", "nginx")

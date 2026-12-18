@@ -44,7 +44,28 @@ PRODUCT_ALIASES = {
     "iis": ("microsoft", "internet_information_services"), "microsoft-iis": ("microsoft", "internet_information_services"),
     "openssh": ("openbsd", "openssh"), "mysql": ("oracle", "mysql"), "tomcat": ("apache", "tomcat"),
     "proftpd": ("proftpd", "proftpd"), "exim": ("exim", "exim"), "postfix": ("postfix", "postfix"),
+    # Edge gateways: the names Censys, Shodan, banners and sfp_edge_gateway use
+    "fortios": ("fortinet", "fortios"), "fortigate": ("fortinet", "fortios"), "fortiproxy": ("fortinet", "fortiproxy"),
+    "asa": ("cisco", "adaptive_security_appliance_software"),
+    "adaptive_security_appliance": ("cisco", "adaptive_security_appliance_software"),
+    "adaptive_security_appliance_software": ("cisco", "adaptive_security_appliance_software"),
+    "ftd": ("cisco", "firepower_threat_defense"), "firepower_threat_defense": ("cisco", "firepower_threat_defense"),
+    "ios_xe": ("cisco", "ios_xe"), "ios-xe": ("cisco", "ios_xe"), "iosxe": ("cisco", "ios_xe"),
+    "routeros": ("mikrotik", "routeros"), "mikrotik": ("mikrotik", "routeros"),
 }
+
+# NVD files these as operating systems (cpe:2.3:o:...), not applications: an "a" search finds none of their CVEs
+OS_PRODUCTS = {("fortinet", "fortios"), ("cisco", "adaptive_security_appliance_software"), ("cisco", "ios_xe"),
+               ("mikrotik", "routeros")}
+
+
+def nvd_name(product: str, vendor: str = "") -> tuple[str, str, str]:
+    """(CPE part, vendor, product) to ask NVD for. A known alias is used unless the owner named a different vendor."""
+    alias = PRODUCT_ALIASES.get(product)
+    if alias and (not vendor or vendor == alias[0]):
+        vendor, product = alias
+    vendor = vendor or "*"   # NVD files nginx under igor_sysoev and f5, so any vendor
+    return ("o" if (vendor, product) in OS_PRODUCTS else "a"), vendor, product
 
 
 def parse_software(text: str) -> list[tuple[str, str]]:
@@ -289,8 +310,8 @@ class sfp_cve_by_version(SpiderFootPlugin):
         self._last_nvd = time.monotonic()
         return self._get_json(f"{NVD}/{path}", headers={"apiKey": key} if key else None)
 
-    def nvd_cves(self, vendor: str, product: str, version: str) -> list[dict]:
-        cpe = f"cpe:2.3:a:{vendor}:{product}:{version}:*:*:*:*:*:*:*"
+    def nvd_cves(self, vendor: str, product: str, version: str, part: str = "a") -> list[dict]:
+        cpe = f"cpe:2.3:{part}:{vendor}:{product}:{version}:*:*:*:*:*:*:*"
         data = self._nvd(f"cves/2.0?virtualMatchString={quote(cpe, safe=':*')}&resultsPerPage=200")
         return [read_nvd_cve(v) for v in (data or {}).get("vulnerabilities", [])]
 
@@ -384,8 +405,8 @@ class sfp_cve_by_version(SpiderFootPlugin):
 
         found = {}
         if self.opts["use_nvd"]:
-            v, prod = (vendor, product) if vendor else PRODUCT_ALIASES.get(product, ("*", product))
-            for cve in self.nvd_cves(v, prod, version):     # vendor "*": NVD files nginx under igor_sysoev and f5, so any vendor
+            part, v, prod = nvd_name(product, vendor)
+            for cve in self.nvd_cves(v, prod, version, part):
                 found.setdefault(cve["id"], cve)
         if purl.startswith("github:"):
             if self.opts["use_github"]:
