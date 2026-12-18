@@ -94,11 +94,12 @@ for them.
   invasive, any scan that includes it asks for the authorisation statement. It is in Vulnerability Assessment, Full
   Footprint, Investigation Mode and External Tools Only. Its "Run Nuclei" setting turns the nuclei pass off.
 
-The version of these devices is often hidden from outside. When one is seen on a Cisco, Fortinet or MikroTik device (a
-Censys or Shodan product, an FTP banner, an IOS XE banner), it is reported as software, and **CVEs by Software
-Version** matches it against NVD. For Ivanti, Palo Alto, Citrix and SonicWall the version is only named in the
-finding: NVD writes their versions in two parts (PAN-OS `10.2.4` plus `h1`), which that lookup cannot match yet. To check a
-device whose version you know, declare it there (for example `vpn.example.com | fortios | 7.2.4 | fortinet`).
+The version of these devices is often hidden from outside. When one is seen (a Censys or Shodan product, an FTP banner,
+an IOS XE banner), it is reported as software in NVD's names, and **CVEs by Software Version** matches it against
+NVD. That module fetches all of a product's NVD records once a day and checks the version against each record's
+ranges and listed releases, including the two-part versions NVD uses for PAN-OS hotfixes (`10.2.4` plus `h4`) and
+Ivanti releases (`22.7` plus `r2.3`). To check a device whose version you know, declare it there (for example
+`vpn.example.com | fortios | 7.2.4 | fortinet` or `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks`).
 
 ## Staying in scope
 

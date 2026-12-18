@@ -286,3 +286,67 @@ def test_declared_gateway_uses_alias_unless_another_vendor_is_named():
     assert nvd_name("asa", "cisco") == ("o", "cisco", "adaptive_security_appliance_software")
     assert nvd_name("asa", "someoneelse") == ("a", "someoneelse", "asa")
     assert nvd_name("nginx") == ("a", "*", "nginx")
+
+
+def _nvd_item(cve_id, *matches):
+    return {"cve": {"id": cve_id, "descriptions": [{"lang": "en", "value": "x"}],
+                    "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 9.8}}]},
+                    "configurations": [{"nodes": [{"operator": "OR", "cpeMatch": list(matches)}]}]}}
+
+
+def test_version_keys_join_nvds_version_and_update():
+    from modules.sfp_cve_by_version import version_key
+    assert version_key("10.2.4-h4") == version_key("10.2.4h4") and version_key("22.7R2.3") == version_key("22.7r2.3")
+    assert version_key("10.2.4") < version_key("10.2.4-h1") < version_key("10.2.4-h10") < version_key("10.2.5")
+    assert version_key("13.1-49.13") < version_key("13.1-49.15") and version_key("17.9.4") < version_key("17.9.4a")
+
+
+def test_versions_are_matched_against_ranges_and_listed_hotfixes_locally():
+    """NVD's own version match ignores ranges (FortiOS 7.2.4 did not return CVE-2024-21762), so the module compares."""
+    from modules.sfp_cve_by_version import read_nvd_matches
+    rows = [
+        _nvd_item("CVE-2024-21762", {"vulnerable": True, "criteria": "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*",
+                                     "versionStartIncluding": "7.2.0", "versionEndExcluding": "7.2.7"}),
+        _nvd_item("CVE-2024-3400", {"vulnerable": True, "criteria": "cpe:2.3:o:paloaltonetworks:pan-os:10.2.4:h4:*:*:*:*:*:*"},
+                  {"vulnerable": True, "criteria": "cpe:2.3:o:paloaltonetworks:pan-os:10.2.4:-:*:*:*:*:*:*"}),
+        _nvd_item("CVE-2023-4966", {"vulnerable": True,
+                                    "criteria": "cpe:2.3:a:citrix:netscaler_application_delivery_controller:*:*:*:*:-:*:*:*",
+                                    "versionStartIncluding": "13.1", "versionEndExcluding": "13.1-49.15"}),
+        _nvd_item("CVE-2000-0001", {"vulnerable": False, "criteria": "cpe:2.3:h:fortinet:fortigate:-:*:*:*:*:*:*:*"},
+                  {"vulnerable": True, "criteria": "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*"}),   # no range: too broad
+    ]
+
+    def found(part, vendor, product, version):
+        m = make()
+        m.nvd_product = MagicMock(return_value=[{"id": r["cve"]["id"], "score": 9.8, "summary": "x", "kev": False,
+                                                 "source": "NVD", "matches": read_nvd_matches(r, part)} for r in rows])
+        return [c["id"] for c in m.nvd_cves(vendor, product, version, part)]
+
+    assert found("o", "fortinet", "fortios", "7.2.4") == ["CVE-2024-21762"]
+    assert found("o", "fortinet", "fortios", "7.2.7") == []
+    assert found("o", "paloaltonetworks", "pan-os", "10.2.4-h4") == ["CVE-2024-3400"]
+    assert found("o", "paloaltonetworks", "pan-os", "10.2.4") == ["CVE-2024-3400"]
+    assert found("o", "paloaltonetworks", "pan-os", "10.2.4-h16") == []
+    assert found("a", "citrix", "netscaler_application_delivery_controller", "13.1-49.13") == ["CVE-2023-4966"]
+    assert found("a", "citrix", "netscaler_application_delivery_controller", "13.1-49.15") == []
+
+
+def test_a_product_is_fetched_once_page_by_page_and_kept():
+    m = make(nvd_cache_hours=24)
+    m.sf.cacheGet.return_value = None
+    pages = [{"totalResults": 3, "vulnerabilities": [_nvd_item("CVE-1", {"vulnerable": True, "criteria": "cpe:2.3:o:x:y:1.0:*:*:*:*:*:*:*"}),
+                                                     _nvd_item("CVE-2", {"vulnerable": True, "criteria": "cpe:2.3:o:x:y:2.0:*:*:*:*:*:*:*"})]},
+             {"totalResults": 3, "vulnerabilities": [_nvd_item("CVE-3", {"vulnerable": True, "criteria": "cpe:2.3:o:x:y:1.0:*:*:*:*:*:*:*"})]}]
+    m._nvd = MagicMock(side_effect=pages)
+    assert [c["id"] for c in m.nvd_cves("x", "y", "1.0", "o")] == ["CVE-1", "CVE-3"]
+    assert "startIndex=2" in m._nvd.call_args_list[1].args[0]
+    m.sf.cachePut.assert_called_once()
+
+
+def test_new_gateway_names_map_to_nvd_products():
+    from modules.sfp_cve_by_version import nvd_name
+    assert nvd_name("pan-os") == ("o", "paloaltonetworks", "pan-os")
+    assert nvd_name("connect_secure") == ("a", "ivanti", "connect_secure")
+    assert nvd_name("netscaler") == ("a", "citrix", "netscaler_application_delivery_controller")
+    assert nvd_name("sonicwall") == ("o", "sonicwall", "*")
+    assert nvd_name("epmm") == ("a", "ivanti", "endpoint_manager_mobile")

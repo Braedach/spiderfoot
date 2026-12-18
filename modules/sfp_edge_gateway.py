@@ -8,9 +8,8 @@ the Edge Gateway Probe) and recognises these devices by the names, login paths, 
 show. For each device it reports the device type and one finding that lists the flaws CISA's Known Exploited
 Vulnerabilities (KEV) catalogue records for that product, newest first.
 
-The version is usually hidden from outside. When one is seen on a Cisco, Fortinet or MikroTik device, it is reported as
-software ("Fortinet FortiOS 7.2.4") so that CVEs by Software Version can match it against NVD; for the others it is
-named in the finding only (NVD writes their versions in a form that lookup cannot match yet). When none is seen, the finding says so: the owner then checks
+The version is usually hidden from outside. When one is seen, it is reported as software in the names NVD uses
+("Fortinet FortiOS 7.2.4", "Palo Alto Networks pan-os 10.2.4-h4") so that CVEs by Software Version can match it. When none is seen, the finding says so: the owner then checks
 the device's version against each listed flaw.
 
 Event flow:
@@ -99,11 +98,9 @@ FAMILIES = {
         "version": re.compile(r"\b(?:router ?os|mikrotik)[\s_/-]*v?(\d+\.\d+(?:\.\d+)?)", _I),
         "kev": (("mikrotik",), re.compile(r"\brouter ?os\b", _I), re.compile(r"\brouter ?os\b", _I)),
     },
-    # The families below have no "software": NVD writes their versions in two parts (Connect Secure "22.7" with update
-    # "r2.3", PAN-OS "10.2.4" with "h1"), which a version lookup cannot match yet, so a version seen is only reported.
     "ivanti_connect_secure": {
         "label": "Ivanti Connect Secure / Pulse Secure (SSL VPN)",
-        "software": None,
+        "software": "Ivanti connect_secure",
         "names": re.compile(r"\bivanti[ _](?:connect|policy)[ _]secure\b|\bpulse[ _]?(?:connect[ _]|policy[ _])?secure\b", _I),
         "paths": re.compile(r"/dana-na/|/dana-ws/|/dana-cached/", _I),
         "headers": re.compile(r"\bDSSignInURL\b|\bDSLastAccess\b|/dana-na/", _I),
@@ -114,7 +111,7 @@ FAMILIES = {
     },
     "ivanti_epmm": {
         "label": "Ivanti Endpoint Manager Mobile (EPMM / MobileIron Core)",
-        "software": None,
+        "software": "Ivanti endpoint_manager_mobile",
         "names": re.compile(r"\bendpoint[ _]manager[ _]mobile\b|\bivanti[ _]epmm\b|\bmobileiron\b", _I),
         "paths": re.compile(r"/mifs/|/mics/", _I),
         "headers": re.compile(r"/mifs/", _I),
@@ -125,7 +122,7 @@ FAMILIES = {
     },
     "paloalto": {
         "label": "Palo Alto Networks PAN-OS / GlobalProtect",
-        "software": None,
+        "software": "Palo Alto Networks pan-os",
         "names": re.compile(r"\bglobal[ _]?protect\b|\bpan[ _-]os\b", _I),
         "paths": re.compile(r"/global-protect/|/ssl-vpn/(?:prelogin|login|hipreport|getconfig)\.esp", _I),
         "headers": re.compile(r"/global-protect/|/ssl-vpn/", _I),
@@ -135,7 +132,7 @@ FAMILIES = {
     },
     "citrix_netscaler": {
         "label": "Citrix NetScaler ADC / Gateway",
-        "software": None,
+        "software": "Citrix netscaler",
         "names": re.compile(r"\bnetscaler\b|\bcitrix[ _](?:adc|gateway|application[ _]delivery[ _]controller)\b", _I),
         "paths": re.compile(r"/vpn/index\.html|/logon/LogonPoint/|/nf/auth/|/cgi/(?:login|setclient)\b", _I),
         "headers": re.compile(r"\bNSC_[A-Za-z0-9_]+=|\bcitrix_ns_id\b|/logon/LogonPoint/|/vpn/index\.html", _I),
@@ -147,7 +144,7 @@ FAMILIES = {
     },
     "sonicwall": {
         "label": "SonicWall SMA / SonicOS SSL VPN",
-        "software": None,
+        "software": "SonicWall",
         "names": re.compile(r"\bsonicwall\b|\bsonicos\b", _I),
         "paths": re.compile(r"/cgi-bin/(?:welcome|userLogin|sslvpnclient)\b|/__api__/v1/logon|/sonicui/", _I),
         "headers": re.compile(r"\bsonicwall\b|/cgi-bin/welcome\b", _I),
@@ -386,9 +383,12 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
             if new_version:
                 self.results[f"ver:{host}:{family}:{version}"] = True
 
-        if new_version and fam["software"] and event.eventType != "SOFTWARE_USED":
-            # For CVEs by Software Version, which matches the version against NVD
-            self.notifyListeners(SpiderFootEvent("SOFTWARE_USED", f"{fam['software']} {version}", name, event))
+        software = f"{fam['software']} {version}" if version else ""
+        echo = event.eventType == "SOFTWARE_USED" and software.lower() == str(event.data).strip().lower()
+        if new_version and not echo:
+            # For CVEs by Software Version, in the names NVD uses ("Ivanti Connect Secure 22.7R2.3" from Censys would be
+            # read as a product called "secure")
+            self.notifyListeners(SpiderFootEvent("SOFTWARE_USED", software, name, event))
         if not first:
             return
 
@@ -396,8 +396,7 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
         kev = kev_for(family, self.catalogue())
         ransom = sum(1 for v in kev if str(v.get("knownRansomwareCampaignUse", "")).lower() == "known")
         lines = [f"{fam['label']} exposed at {host} (recognised by '{evidence[:80]}' in {event.eventType}).",
-                 (f"Version: {version} (seen in the scan; CVEs by Software Version matches it against NVD)." if fam["software"]
-                  else f"Version: {version} (seen in the scan). Check it against the flaws below.") if version
+                 f"Version: {version} (seen in the scan; CVEs by Software Version matches it against NVD)." if version
                  else "Version: not visible from outside. Check the device's version against the flaws below."]
         if kev:
             lines.append(f"CISA lists {len(kev)} flaws in this product as exploited by attackers"

@@ -222,13 +222,19 @@ def test_their_kev_entries_cover_older_vendor_names_and_skip_other_products():
     assert ids("sonicwall") == ["CVE-2024-40766", "CVE-2021-20038"]                # not Email Security
 
 
-def test_their_versions_are_reported_but_not_sent_to_the_nvd_lookup():
+def test_their_versions_are_passed_on_in_the_names_nvd_uses():
     m = passive()
-    m.handleEvent(ev("TCP_PORT_OPEN_BANNER", "Palo Alto Networks PAN-OS 10.2.4-h1", ev("TCP_PORT_OPEN", "198.51.100.5:443")))
+    m.handleEvent(ev("TCP_PORT_OPEN_BANNER", "Palo Alto Networks PAN-OS 10.2.4-h4", ev("TCP_PORT_OPEN", "198.51.100.5:443")))
     assert by_type(m, "DEVICE_TYPE") == ["Palo Alto Networks PAN-OS / GlobalProtect"]
     finding = by_type(m, "VULNERABILITY_GENERAL")[0]
-    assert "Version: 10.2.4-h1 (seen in the scan). Check it" in finding and "CVE-2024-3400" in finding
-    assert by_type(m, "SOFTWARE_USED") == []
+    assert "Version: 10.2.4-h4 (seen in the scan; CVEs by Software Version" in finding and "CVE-2024-3400" in finding
+    assert by_type(m, "SOFTWARE_USED") == ["Palo Alto Networks pan-os 10.2.4-h4"]
+
+
+def test_a_censys_product_nvd_would_misread_is_passed_on_renamed():
+    m = passive()
+    m.handleEvent(ev("SOFTWARE_USED", "Ivanti Connect Secure 22.7R2.3", ev("IP_ADDRESS", "203.0.113.8")))
+    assert by_type(m, "SOFTWARE_USED") == ["Ivanti connect_secure 22.7R2.3"]
 
 
 # -- the active probe ---------------------------------------------------------------------------------------------
