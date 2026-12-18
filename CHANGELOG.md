@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Package typosquats
+
+- **New: Package Typosquats** (passive, no key). For each of the target's domains, looks on npm and PyPI for packages named after the brand (the domain's keyword, plus any names in its Brands setting): the brand itself, the brand with common suffixes and prefixes such as -sdk, -internal and py-, one-letter misspellings, and npm search results that copy it. Each one found is reported with its maintainers and first publication date; packages that link to the target's own domains, or whose maintainers are listed as the target's own accounts, are left out. At most 50 a brand are reported, the most telling first (known-malicious, misspellings, the bare brand, then the brand with a suffix or prefix). Every lookalike name is checked against OSV, which carries OpenSSF's malicious-packages list (MAL- records): a match, or an npm "0.0.1-security" holding package, is reported as a known-malicious package, also when the registry has already taken it down. In Passive Only, Quick Reconnaissance, Full Footprint and Investigation Mode.
+- Not yet run against the live services from a scan: OSV (api.osv.dev) cannot be reached from the cloud test environment, so the OSV answers are mocked in the tests. npm and PyPI were checked by hand.
+
 ## Unreleased: Cisco, Fortinet and MikroTik gateways
 
 - **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.
