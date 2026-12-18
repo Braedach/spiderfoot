@@ -1,17 +1,23 @@
-"""SpiderFoot module: ACTIVE check of open web ports for Cisco, Fortinet and MikroTik login pages, then targeted Nuclei.
+"""SpiderFoot module: ACTIVE check of open web ports for edge gateway login pages, then targeted Nuclei.
 
-For a target you are authorised to test. Each open port on the list (by default the ports FortiGate SSL VPN, Cisco ASA
-WebVPN, Cisco IOS XE and MikroTik WebFig use: HTTPS on 443, 4433, 4443, 8443, 9443, 10443, 11443 and plain HTTP on 80
+For a target you are authorised to test. Each open port on the list (by default the ports these gateways' web portals
+use: HTTPS on 443, 4433, 4443, 8443, 9443, 10443, 11443 and plain HTTP on 80
 and 8080) gets one request for each login page, until one matches:
 
     FortiGate SSL VPN   /remote/login
     Cisco ASA / FTD     /+CSCOE+/logon.html
     Cisco IOS XE        /webui/
     MikroTik RouterOS   /webfig/
+    Ivanti Connect Secure  /dana-na/auth/url_default/welcome.cgi
+    Ivanti EPMM         /mifs/user/login.jsp
+    Palo Alto GlobalProtect  /global-protect/login.esp
+    Citrix NetScaler    /logon/LogonPoint/tmindex.html
+    SonicWall SMA       /cgi-bin/welcome
 
 A page that matches is reported as a web technology ("Fortinet FortiGate SSL VPN"), which Edge Gateway Exposure turns
 into the device and its list of exploited flaws. Then, when "Run Nuclei" is on and nuclei is installed, nuclei runs on
-that port with only the templates tagged for that vendor (fortinet / cisco / mikrotik). Templates tagged dos, fuzz, intrusive or
+that port with only the templates tagged for that vendor (fortinet, cisco, mikrotik, ivanti, paloalto, citrix,
+sonicwall). Templates tagged dos, fuzz, intrusive or
 default-login are never run: this module detects, it does not try passwords or attack.
 
 The module never logs in, and it contacts only the host and port named in the event (the scope guard holds active
@@ -51,6 +57,23 @@ PAGES = {
     "mikrotik": ("/webfig/",
                  re.compile(r"\bRouterOS\b|\bmikrotik\b", _I),
                  "MikroTik RouterOS WebFig", "mikrotik,routeros"),
+    # The markers never include the requested path: a 404 page may echo it
+    "ivanti_connect_secure": ("/dana-na/auth/url_default/welcome.cgi",
+                              re.compile(r"DSSignInURL|frmLogin|Ivanti Connect Secure|Pulse (?:Connect )?Secure|"
+                                         r"/dana-na/(?:css|imgs)/", _I),
+                              "Ivanti Connect Secure SSL VPN", "ivanti,pulsesecure"),
+    "ivanti_epmm": ("/mifs/user/login.jsp",
+                    re.compile(r"MobileIron|\bIvanti\b|/mifs/(?:css|js|images|scripts)/", _I),
+                    "Ivanti EPMM (MobileIron Core)", "ivanti,mobileiron,epmm"),
+    "paloalto": ("/global-protect/login.esp",
+                 re.compile(r"GlobalProtect|/global-protect/portal/(?:css|js|images)/", _I),
+                 "Palo Alto GlobalProtect portal", "paloalto,panos,globalprotect"),
+    "citrix_netscaler": ("/logon/LogonPoint/tmindex.html",
+                         re.compile(r"NetScaler|Citrix Gateway|\bNSC_[A-Za-z0-9_]+=|/vpn/resources/|ctxs\.", _I),
+                         "Citrix NetScaler Gateway", "citrix,netscaler"),
+    "sonicwall": ("/cgi-bin/welcome",
+                  re.compile(r"SonicWall|sonicui|\bsma ?100\b", _I),
+                  "SonicWall SMA / SSL VPN", "sonicwall"),
 }
 
 # Never run, whatever the settings say: these flood, fuzz, attack or guess passwords
@@ -89,7 +112,7 @@ def excluded_tags(configured: str) -> str:
 
 
 class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
-    """ACTIVE: look for Cisco, Fortinet and MikroTik gateway login pages on open ports and run that vendor's nuclei templates."""
+    """ACTIVE: look for edge gateway login pages on open ports and run that vendor's nuclei templates."""
 
     module_type = ModuleType(
         category=Category.CRAWLING_AND_SCANNING,
@@ -105,9 +128,9 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
     )
 
     meta = {
-        'name': "Edge Gateway Probe (Cisco, Fortinet, MikroTik)",
-        'summary': "ACTIVE, for authorised targets: look for FortiGate SSL VPN, Cisco ASA WebVPN, Cisco IOS XE and "
-                   "MikroTik WebFig login pages on open ports, then run only that vendor's nuclei templates (no attack, fuzzing or "
+        'name': "Edge Gateway Probe",
+        'summary': "ACTIVE, for authorised targets: look for FortiGate, Cisco ASA, Cisco IOS XE, MikroTik, Ivanti, "
+                   "Palo Alto GlobalProtect, Citrix NetScaler and SonicWall login pages on open ports, then run only that vendor's nuclei templates (no attack, fuzzing or "
                    "password templates).",
         'toolDetails': {
             'name': "Nuclei",
