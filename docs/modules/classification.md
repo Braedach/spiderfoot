@@ -23,23 +23,23 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 
 ## 2. The modules in 6.2.0
 
-271 modules: 268 scan modules and 3 storage modules (`sfp__stor_*`).
+272 modules: 269 scan modules and 3 storage modules (`sfp__stor_*`).
 
 | Field | Count |
 |---|---|
-| Kind | Passive 229, Active 25, Invasive 14, Storage 3 |
-| Contacts (a module may have more than one) | third party 203, DNS 52, target 39, none 25 |
-| Reach | public 203, any 66, internal 2 |
-| Key | none 163, required 101, optional 7 |
+| Kind | Passive 230, Active 25, Invasive 14, Storage 3 |
+| Contacts (a module may have more than one) | third party 204, DNS 52, target 39, none 25 |
+| Reach | public 204, any 66, internal 2 |
+| Key | none 163, required 102, optional 7 |
 | Runs an external tool | 33 |
-| Speed | normal 218, slow 38, fast 15 |
-| Network | direct 268, Tor 3 |
-| Reliability | normal 265, unreliable 6 |
-| Results | general 257, identifier check 8, person record 6 |
-| Service cost (third-party modules) | free 98, free with a key 89, paid 16; 6 ask many sites |
+| Speed | normal 219, slow 38, fast 15 |
+| Network | direct 269, Tor 3 |
+| Reliability | normal 266, unreliable 6 |
+| Results | general 258, identifier check 8, person record 6 |
+| Service cost (third-party modules) | free 98, free with a key 90, paid 16; 6 ask many sites |
 
 Categories: Reputation Systems 68, Search Engines 53, Crawling and Scanning 34, Content Analysis 29, Social Media 21,
-Passive DNS 13, Leaks, Dumps and Breaches 12, DNS 12, Real World 11, Public Registries 9, Secondary Networks 6,
+Passive DNS 13, Leaks, Dumps and Breaches 13, DNS 12, Real World 11, Public Registries 9, Secondary Networks 6,
 Storage 3.
 
 ## 3. The module type

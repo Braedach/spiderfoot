@@ -96,6 +96,25 @@ The version of these devices is often hidden from outside. When one is seen (a C
 an IOS XE banner), it is reported as software, and **CVEs by Software Version** matches it against NVD. To check a
 device whose version you know, declare it there (for example `vpn.example.com | fortios | 7.2.4 | fortinet`).
 
+## Ransomware leak sites
+
+**Ransomware.live** (passive, free key) reports when the target, or a supplier you name, has been listed on a
+ransomware or extortion group's leak site. It looks up the scan's own domain and the organisation names the scan finds
+in [Ransomware.live](https://www.ransomware.live/), which records the listings of hundreds of groups. Each listing is
+reported as a dark-web mention with the group, the date the listing was seen, the attack date when the group gave one,
+and the victim's website, country and sector, with a link to Ransomware.live.
+
+- **Suppliers**: list the domains or names of suppliers and partners in the module's "Suppliers" setting, separated by
+  commas (`supplier.com, Widget Logistics Pty Ltd`). They are checked once per scan, whatever the target.
+- Only listings about the name itself are reported: a domain matches the victim's website or a subdomain of it
+  (`example.com` does not match `notexample.com` or `example.com.au`), and an organisation name matches when it is the
+  same apart from case, punctuation and legal-form words (`ACME Pty. Ltd` is `Acme`).
+- Affiliate domains and names are checked only when "Check affiliates" is on. A maximum age in days leaves out older
+  listings (0, the default, reports all).
+- It needs a free API PRO key from [my.ransomware.live](https://my.ransomware.live) (500,000 calls a month, fair use).
+  Ransomware.live's [terms](https://www.ransomware.live/t&c) allow non-commercial use; commercial use needs its written
+  approval first. It joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once the key is saved.
+
 ## Staying in scope
 
 Every active module (port scanners, crawlers, web and TLS probes) is checked against the target before it runs and on
