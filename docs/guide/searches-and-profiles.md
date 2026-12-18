@@ -101,6 +101,35 @@ ranges and listed releases, including the two-part versions NVD uses for PAN-OS 
 Ivanti releases (`22.7` plus `r2.3`). To check a device whose version you know, declare it there (for example
 `vpn.example.com | fortios | 7.2.4 | fortinet` or `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks`).
 
+## Package typosquats (npm and PyPI)
+
+A package named after a company, or one letter away from it, is how dependency-confusion and typosquatting attacks
+start: a developer, or a build that looks in the public registry before the private one, installs the attacker's
+package instead of the real one. **Package Typosquats** (passive, no key) looks for them for a domain search.
+
+- **The brand** is the keyword of each of the target's domains (`example.com.au` gives `example`), plus any names in
+  its "Brands" setting (product names, for example). Brands shorter than four letters are skipped, and misspellings
+  are only tried for brands of five letters or more, because short names match too many unrelated packages.
+- **Lookalike names**: npm's public search for the brand, and a fixed list asked directly of npm and PyPI: the brand
+  itself, the brand with common suffixes and prefixes (`-sdk`, `-api`, `-client`, `-utils`, `-internal`, `py-`,
+  `node-` and others) and one-letter misspellings (a letter left out, doubled, swapped, replaced by the key beside it
+  or by a look-alike character, or a hyphen put in). At most 80 names a registry for each brand ("Most names").
+- **Each package found** is reported as a similar external account, with its maintainers, first publication date and
+  links. A package whose links point at one of the target's domains, or whose maintainer is in "Own accounts", is taken
+  as the target's own and left out. Everything else may still be the target's own: check the maintainers. At most 50
+  are reported for each brand ("Most packages reported"): known-malicious ones first, then misspellings, the bare
+  brand, the brand's npm scope and the brand with a suffix or prefix; packages that only have the brand somewhere in
+  their name come last. A well-known brand has many legitimate third-party integrations, so set "Own accounts" and
+  "Brands" for the target.
+- **Known malware**: every lookalike name, registered or not, is checked in one [OSV](https://osv.dev/) query. OSV
+  imports OpenSSF's [malicious-packages](https://github.com/ossf/malicious-packages) list as `MAL-` records, so a match
+  means the name has been used to ship malware, even if the registry has since taken it down. That is reported as a
+  vulnerability, with the OSV record. A package npm has replaced with its `0.0.1-security` holding package is reported
+  the same way. When OSV does not answer, the scan log says the check was not done.
+
+It contacts only npm, PyPI and OSV, never the target, so it runs in Passive Only, Quick Reconnaissance, Full Footprint
+and Investigation Mode. It installs and downloads nothing beyond the registries' JSON metadata.
+
 ## Staying in scope
 
 Every active module (port scanners, crawlers, web and TLS probes) is checked against the target before it runs and on
