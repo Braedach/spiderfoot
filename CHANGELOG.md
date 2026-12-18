@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Cloudflare Radar
+
+- **New: Cloudflare Radar** (passive, free Cloudflare API token). For the target's domains: the popularity rank or rank bucket, the countries where the domain ranks highest and its content categories, with a link to its Radar page. For addresses: the network (AS) they belong to, and the hosting provider when Radar classes the network as hosting, cloud or content delivery. With the account ID set, it also reads the recent public URL Scanner scans of each domain and reports the domain as malicious when a scan of the domain itself was judged malicious, linking each scan. It never starts a scan.
+- Needs a custom token with Account > Radar > Read, plus Account > URL Scanner > Read for URL Scanner results. "Test key" makes one Radar rank lookup. A refused token stops the module; a token without the URL Scanner permission skips only URL Scanner results. Checked against a live Cloudflare account on 2026-12-18: rank, network and URL Scanner search answer on the free plan.
+- Classified as a passive Search Engines module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its token is saved. No new routes.
+
 ## Unreleased: Have I Been Pwned stealer logs
 
 - **Have I Been Pwned lists stealer log captures for the target domain.** With a Pro subscription (Pro 1 or higher, from US$379 a month on annual billing), each address on a domain verified on your HIBP dashboard whose login was captured by infostealer malware is reported as compromised, with every website the login was captured for ("jane@example.com [Stealer log: netflix.com]"), plus one summary of them all. The module asks the subscription status once per scan and skips stealer logs, saying so in the scan log, when the plan does not include them. An unverified domain is noted in the log, not treated as an error.
