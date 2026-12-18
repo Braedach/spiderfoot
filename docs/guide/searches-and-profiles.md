@@ -73,14 +73,48 @@ profiles without a list being edited.
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
-## Edge gateways (Cisco, Fortinet, MikroTik)
+## Exposed AI and LLM services
 
-FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS are among the devices
-attackers break into most. Two modules look for them.
+Self-hosted AI tools are often put on the internet without a login. Anyone who reaches one can run its models on the
+owner's hardware or account, read its chats, keys and data, and with several of them run code on the server. Two
+modules look for them: Ollama, OpenAI-compatible model servers (vLLM, LM Studio, LocalAI, llama.cpp), Open WebUI,
+ComfyUI, Langflow, Flowise, LiteLLM, Ray, MLflow, n8n and MCP servers.
+
+- **AI and LLM Exposure** (passive) reads what Shodan, Censys and Netlas saw on the target's addresses, one service
+  (port) at a time, and the products, banners, headers and web technologies other modules report. Turn on SHODAN,
+  Censys or Netlas in the same scan to give it something to read. It does not search page bodies or host names, so a
+  site that writes about these tools, or a host called `n8n.example.com`, is not reported. Each service gets one
+  finding: what and where it is, why it matters, and the flaws CISA's
+  [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue lists for
+  it, newest first (Langflow, LiteLLM, Ray, MLflow and n8n have entries). A version seen is passed to **CVEs by
+  Software Version**. An open port 11434, Ollama's default, is reported as a possible Ollama server until something
+  confirms it; the "report_default_ports" setting turns that off. It needs no key and contacts no target.
+- **AI Endpoint Probe** (invasive) asks each open port on its list what it is, with GET requests only. It asks for the
+  root page (Ollama answers "Ollama is running"; the others are known by their page title), then `/v1/models` (an
+  OpenAI-compatible API that lists its models without a key), then `/mcp` (an MCP server answers a plain GET with a
+  JSON-RPC error, or with 401 and an OAuth hint when it needs a login). On a match it reads what the product shows to
+  anyone: Ollama's model list (`/api/tags`) and version, Open WebUI's public settings (`/api/config`: is a login
+  required, is sign-up open), ComfyUI's `/system_stats`, Ray's `/api/version`, MLflow's experiment list, and the
+  version of Langflow, Flowise, LiteLLM and n8n. A service that shows its models, settings or data with no login is
+  reported as a vulnerability. It never sends a POST, runs a model or logs in. Ports: HTTP 80, 1234, 3000, 4000, 5000,
+  5678, 7860, 8000, 8080, 8188, 8265, 11434 and HTTPS 443, 8443. Being invasive, any scan that includes it asks for the
+  authorisation statement. It is in Vulnerability Assessment, Full Footprint and Investigation Mode.
+
+The probe finds MCP servers that use the Streamable HTTP transport at the path in its "mcp_path" setting (`/mcp` by
+default). Servers on the older SSE transport keep the connection open, so a plain GET cannot tell them apart safely;
+they are found only when Shodan, Censys or Netlas name them.
+
+## Edge gateways
+
+FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure
+(formerly Pulse Secure) and Endpoint Manager Mobile (formerly MobileIron), Palo Alto PAN-OS / GlobalProtect, Citrix
+NetScaler ADC / Gateway and SonicWall SMA / SonicOS are among the devices attackers break into most. Two modules look
+for them.
 
 - **Edge Gateway Exposure** (passive) reads what the other modules found: Censys and Shodan products, banners, HTTP
-  headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`)
-  and an open Winbox port (8291). For each device it reports the device type and one finding listing the flaws CISA's
+  headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`,
+  `/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`) and an open Winbox port (8291).
+  For each device it reports the device type and one finding listing the flaws CISA's
   [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue records
   for that product, newest first, with the ones ransomware groups use marked. The catalogue is downloaded from cisa.gov
   (or CISA's copy on GitHub) once a day. It needs no key and contacts no target, so it runs in Passive Only, Quick
@@ -93,8 +127,59 @@ attackers break into most. Two modules look for them.
   Footprint, Investigation Mode and External Tools Only. Its "Run Nuclei" setting turns the nuclei pass off.
 
 The version of these devices is often hidden from outside. When one is seen (a Censys or Shodan product, an FTP banner,
-an IOS XE banner), it is reported as software, and **CVEs by Software Version** matches it against NVD. To check a
-device whose version you know, declare it there (for example `vpn.example.com | fortios | 7.2.4 | fortinet`).
+an IOS XE banner), it is reported as software in NVD's names, and **CVEs by Software Version** matches it against
+NVD. That module fetches all of a product's NVD records once a day and checks the version against each record's
+ranges and listed releases, including the two-part versions NVD uses for PAN-OS hotfixes (`10.2.4` plus `h4`) and
+Ivanti releases (`22.7` plus `r2.3`). To check a device whose version you know, declare it there (for example
+`vpn.example.com | fortios | 7.2.4 | fortinet` or `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks`).
+
+## Package typosquats (npm and PyPI)
+
+A package named after a company, or one letter away from it, is how dependency-confusion and typosquatting attacks
+start: a developer, or a build that looks in the public registry before the private one, installs the attacker's
+package instead of the real one. **Package Typosquats** (passive, no key) looks for them for a domain search.
+
+- **The brand** is the keyword of each of the target's domains (`example.com.au` gives `example`), plus any names in
+  its "Brands" setting (product names, for example). Brands shorter than four letters are skipped, and misspellings
+  are only tried for brands of five letters or more, because short names match too many unrelated packages.
+- **Lookalike names**: npm's public search for the brand, and a fixed list asked directly of npm and PyPI: the brand
+  itself, the brand with common suffixes and prefixes (`-sdk`, `-api`, `-client`, `-utils`, `-internal`, `py-`,
+  `node-` and others) and one-letter misspellings (a letter left out, doubled, swapped, replaced by the key beside it
+  or by a look-alike character, or a hyphen put in). At most 80 names a registry for each brand ("Most names").
+- **Each package found** is reported as a similar external account, with its maintainers, first publication date and
+  links. A package whose links point at one of the target's domains, or whose maintainer is in "Own accounts", is taken
+  as the target's own and left out. Everything else may still be the target's own: check the maintainers. At most 50
+  are reported for each brand ("Most packages reported"): known-malicious ones first, then misspellings, the bare
+  brand, the brand's npm scope and the brand with a suffix or prefix; packages that only have the brand somewhere in
+  their name come last. A well-known brand has many legitimate third-party integrations, so set "Own accounts" and
+  "Brands" for the target.
+- **Known malware**: every lookalike name, registered or not, is checked in one [OSV](https://osv.dev/) query. OSV
+  imports OpenSSF's [malicious-packages](https://github.com/ossf/malicious-packages) list as `MAL-` records, so a match
+  means the name has been used to ship malware, even if the registry has since taken it down. That is reported as a
+  vulnerability, with the OSV record. A package npm has replaced with its `0.0.1-security` holding package is reported
+  the same way. When OSV does not answer, the scan log says the check was not done.
+
+It contacts only npm, PyPI and OSV, never the target, so it runs in Passive Only, Quick Reconnaissance, Full Footprint
+and Investigation Mode. It installs and downloads nothing beyond the registries' JSON metadata.
+
+## Ransomware leak sites
+
+**Ransomware.live** (passive, free key) reports when the target, or a supplier you name, has been listed on a
+ransomware or extortion group's leak site. It looks up the scan's own domain and the organisation names the scan finds
+in [Ransomware.live](https://www.ransomware.live/), which records the listings of hundreds of groups. Each listing is
+reported as a dark-web mention with the group, the date the listing was seen, the attack date when the group gave one,
+and the victim's website, country and sector, with a link to Ransomware.live.
+
+- **Suppliers**: list the domains or names of suppliers and partners in the module's "Suppliers" setting, separated by
+  commas (`supplier.com, Widget Logistics Pty Ltd`). They are checked once per scan, whatever the target.
+- Only listings about the name itself are reported: a domain matches the victim's website or a subdomain of it
+  (`example.com` does not match `notexample.com` or `example.com.au`), and an organisation name matches when it is the
+  same apart from case, punctuation and legal-form words (`ACME Pty. Ltd` is `Acme`).
+- Affiliate domains and names are checked only when "Check affiliates" is on. A maximum age in days leaves out older
+  listings (0, the default, reports all).
+- It needs a free API PRO key from [my.ransomware.live](https://my.ransomware.live) (500,000 calls a month, fair use).
+  Ransomware.live's [terms](https://www.ransomware.live/t&c) allow non-commercial use; commercial use needs its written
+  approval first. It joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once the key is saved.
 
 ## Staying in scope
 

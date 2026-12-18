@@ -946,6 +946,8 @@ class ProfileManager:
                 "sfp_tool_nikto", "sfp_tool_snallygaster", "sfp_intfiles", "sfp_filemeta",
                 # FortiGate, Cisco ASA / FTD and IOS XE recognised in the results, with CISA's exploited flaws (passive)
                 "sfp_edge_gateway",
+                # Ollama, model APIs, Open WebUI, Langflow, MCP and others in the results, with CISA's exploited flaws
+                "sfp_ai_exposure",
                 # reading what the address's own web server says
                 "sfp_webserver", "sfp_webframework", "sfp_pageinfo", "sfp_email", "sfp_company",
             ],

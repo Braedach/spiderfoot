@@ -52,11 +52,22 @@ PRODUCT_ALIASES = {
     "ftd": ("cisco", "firepower_threat_defense"), "firepower_threat_defense": ("cisco", "firepower_threat_defense"),
     "ios_xe": ("cisco", "ios_xe"), "ios-xe": ("cisco", "ios_xe"), "iosxe": ("cisco", "ios_xe"),
     "routeros": ("mikrotik", "routeros"), "mikrotik": ("mikrotik", "routeros"),
+    "pan-os": ("paloaltonetworks", "pan-os"), "panos": ("paloaltonetworks", "pan-os"), "pan_os": ("paloaltonetworks", "pan-os"),
+    "connect_secure": ("ivanti", "connect_secure"), "connect-secure": ("ivanti", "connect_secure"),
+    "pulse_connect_secure": ("ivanti", "connect_secure"),
+    "endpoint_manager_mobile": ("ivanti", "endpoint_manager_mobile"), "epmm": ("ivanti", "endpoint_manager_mobile"),
+    "netscaler": ("citrix", "netscaler_application_delivery_controller"),
+    "netscaler_application_delivery_controller": ("citrix", "netscaler_application_delivery_controller"),
+    "netscaler_gateway": ("citrix", "netscaler_gateway"),
+    "sonicos": ("sonicwall", "sonicos"),
+    # SMA firmware is filed per model (sma_200_firmware, sma_410_firmware ...), which the outside cannot tell: any
+    # SonicWall operating system with that exact version. Their version strings (10.2.1.2-24sv) differ by product line.
+    "sonicwall": ("sonicwall", "*"),
 }
 
 # NVD files these as operating systems (cpe:2.3:o:...), not applications: an "a" search finds none of their CVEs
 OS_PRODUCTS = {("fortinet", "fortios"), ("cisco", "adaptive_security_appliance_software"), ("cisco", "ios_xe"),
-               ("mikrotik", "routeros")}
+               ("mikrotik", "routeros"), ("paloaltonetworks", "pan-os"), ("sonicwall", "sonicos"), ("sonicwall", "*")}
 
 
 def nvd_name(product: str, vendor: str = "") -> tuple[str, str, str]:
@@ -66,6 +77,50 @@ def nvd_name(product: str, vendor: str = "") -> tuple[str, str, str]:
         vendor, product = alias
     vendor = vendor or "*"   # NVD files nginx under igor_sysoev and f5, so any vendor
     return ("o" if (vendor, product) in OS_PRODUCTS else "a"), vendor, product
+
+
+def version_key(text: str) -> tuple:
+    """A version as a sortable key: its numbers and letters in order ("10.2.4-h1" and NVD's "10.2.4" + "h1" give
+    the same key, as do "22.7R2.3" and "22.7" + "r2.3"). A version that is a prefix of another sorts first."""
+    return tuple((0, int(t)) if t.isdigit() else (1, t) for t in re.findall(r"\d+|[a-z]+", (text or "").lower()))
+
+
+def read_nvd_matches(item: dict, part: str) -> list[dict]:
+    """The vulnerable CPE entries of an NVD record for one CPE part: vendor, product, the exact version (version and
+    update together) or the range."""
+    out = []
+    for conf in (item.get("cve", item).get("configurations") or []):
+        for node in conf.get("nodes") or []:
+            for m in node.get("cpeMatch") or []:
+                fields = str(m.get("criteria", "")).split(":")
+                if not m.get("vulnerable") or len(fields) < 7 or fields[2] != part:
+                    continue
+                version, update = fields[5], fields[6]
+                exact = "" if version in ("*", "-") else version + ("" if update in ("*", "-", "") else update)
+                out.append({"vendor": fields[3], "product": fields[4], "exact": exact,
+                            **{k: m[k] for k in ("versionStartIncluding", "versionStartExcluding",
+                                                 "versionEndIncluding", "versionEndExcluding") if m.get(k)}})
+    return out
+
+
+def entry_matches(entry: dict, vendor: str, product: str, version: str) -> bool:
+    """True when one vulnerable CPE entry covers this vendor, product and version."""
+    if vendor != "*" and entry["vendor"] != vendor:
+        return False
+    if product != "*" and entry["product"] != product:
+        return False
+    have = version_key(version)
+    if not have:
+        return False
+    if entry["exact"]:
+        return version_key(entry["exact"]) == have
+    names = ("versionStartIncluding", "versionStartExcluding", "versionEndIncluding", "versionEndExcluding")
+    bounds = [(k, version_key(entry[k])) for k in names if k in entry]
+    if not bounds:
+        return False                 # every version of the product: too broad to say anything about this one
+    checks = {"versionStartIncluding": lambda b: have >= b, "versionStartExcluding": lambda b: have > b,
+              "versionEndIncluding": lambda b: have <= b, "versionEndExcluding": lambda b: have < b}
+    return all(checks[k](b) for k, b in bounds)
 
 
 def parse_software(text: str) -> list[tuple[str, str]]:
@@ -226,6 +281,7 @@ class sfp_cve_by_version(SpiderFootPlugin):
         "github_cache_hours": 12,
         "max_lookups": 40,
         "max_per_product": 25,
+        "nvd_cache_hours": 24,
     }
     optdescs = {
         "declared_software": "Software the scan cannot see from outside, one per line: host | product | version | vendor (optional) | purl (optional). "
@@ -242,6 +298,8 @@ class sfp_cve_by_version(SpiderFootPlugin):
                               "If GitHub refuses (rate limit), the last copy is used and the log says so.",
         "max_lookups": "Most software versions looked up in one scan.",
         "max_per_product": "Most CVEs reported per software version (highest score first).",
+        "nvd_cache_hours": "Keep each product's NVD records this many hours and reuse them for every scan and version "
+                           "(0 = always ask NVD). A product such as Cisco IOS XE has several hundred records.",
     }
 
     results = None
@@ -310,10 +368,48 @@ class sfp_cve_by_version(SpiderFootPlugin):
         self._last_nvd = time.monotonic()
         return self._get_json(f"{NVD}/{path}", headers={"apiKey": key} if key else None)
 
+    def nvd_product(self, part: str, vendor: str, product: str) -> list[dict] | None:
+        """Every NVD record for a product, reduced to what the version check needs; kept nvd_cache_hours.
+
+        NVD's own version match (a version in virtualMatchString) ignores the version ranges most records use: asked for
+        FortiOS 7.2.4 it did not return CVE-2024-21762, which covers 7.2.0 to 7.2.6. So the module asks for the
+        product and compares the version with each record's entries itself. None when NVD did not answer.
+        """
+        label = f"sf_cve_by_version_nvd:{part}:{vendor}:{product}"
+        hours = float(self.opts.get("nvd_cache_hours", 24) or 0)
+        if hours:
+            try:
+                saved = json.loads(self.sf.cacheGet(label, 0) or "null")
+            except (ValueError, TypeError):
+                saved = None
+            if isinstance(saved, dict) and isinstance(saved.get("rows"), list) and \
+                    time.time() - float(saved.get("fetched", 0)) < hours * 3600:
+                return saved["rows"]
+        cpe = quote(f"cpe:2.3:{part}:{vendor}:{product}", safe=":*")
+        rows, start = [], 0
+        while True:
+            data = self._nvd(f"cves/2.0?virtualMatchString={cpe}&resultsPerPage=2000&startIndex={start}")
+            if not data:
+                return None if not rows else rows
+            items = data.get("vulnerabilities") or []
+            for item in items:
+                rows.append({**read_nvd_cve(item), "matches": read_nvd_matches(item, part)})
+            start += len(items)
+            if not items or start >= int(data.get("totalResults") or 0) or start >= 10000:
+                break
+        if hours:
+            try:
+                self.sf.cachePut(label, json.dumps({"fetched": time.time(), "rows": rows}))
+            except (OSError, TypeError, ValueError):
+                pass
+        return rows
+
     def nvd_cves(self, vendor: str, product: str, version: str, part: str = "a") -> list[dict]:
-        cpe = f"cpe:2.3:{part}:{vendor}:{product}:{version}:*:*:*:*:*:*:*"
-        data = self._nvd(f"cves/2.0?virtualMatchString={quote(cpe, safe=':*')}&resultsPerPage=200")
-        return [read_nvd_cve(v) for v in (data or {}).get("vulnerabilities", [])]
+        out = []
+        for row in self.nvd_product(part, vendor, product) or []:
+            if any(entry_matches(e, vendor, product, version) for e in row.get("matches") or []):
+                out.append({k: v for k, v in row.items() if k != "matches"})
+        return out
 
     def osv_cves(self, purl: str, version: str) -> list[dict]:
         data = self._get_json(OSV, post={"version": version, "package": {"purl": purl.split("@")[0]}})
