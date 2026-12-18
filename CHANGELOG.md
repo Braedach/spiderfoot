@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Scamalytics module
+
+- **New: Scamalytics.** Scores each IP address in the scan for fraud risk (0 to 100) and gives the risk of its ISP. An address at or over the threshold (60, "high", by default) is reported as malicious, with the ISP's risk and a link to its Scamalytics page. Addresses on the external blocklists Scamalytics checks (ipsum, Spamhaus DROP, FireHOL, IP2Proxy, X4BNet) are reported as blacklisted, and VPN, Tor, proxy and data-centre addresses as such. IPv4 and IPv6.
+- Needs the free API username and key (5,000 lookups a month) and the account's node, US or EU. Affiliate addresses are looked up only when turned on, to save credits. "Test key" uses Scamalytics' test mode and spends no credit. A refused key or used-up credits stop the module and say so in the scan log.
+- Classified as a passive reputation module that asks one third-party service, free with a key; it joins the IP address search and the keyed profiles once its key is saved. Not yet run against the live service with a real key.
+
 ## Unreleased: BREAKING for Censys users, Censys Platform API v3 and Google Geocoding v4
 
 - **Censys** uses the Platform API v3. The old API ID and secret no longer work: create a Personal Access Token at platform.censys.io and enter it (paid plans also enter the Organization ID). Host names now come from the same answer, so each address costs one request instead of two. Not yet run against the live service with a real token.
