@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Ivanti, Palo Alto, Citrix and SonicWall gateways
+
+- **Edge Gateway Exposure and Edge Gateway Probe now cover Ivanti Connect Secure (and Pulse Secure), Ivanti EPMM (MobileIron Core), Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler ADC / Gateway and SonicWall SMA / SonicOS**, as well as Cisco, Fortinet and MikroTik. Each is recognised by its product names, login paths (`/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`), cookies (DSSignInURL, NetScaler's NSC_) and banners, and reported with its CISA exploited-flaw list. CISA files older Pulse Secure flaws under "Pulse Secure"; they are included. Ivanti EPM, Citrix ShareFile and SonicWall Email Security are other products and are left out.
+- The probe asks for each new vendor's login page and runs nuclei with that vendor's tags (ivanti, pulsesecure, mobileiron, paloalto, globalprotect, citrix, netscaler, sonicwall). The same safety exclusions apply. An open port with none of the pages now gets up to nine requests, one for each page.
+- **CVEs by Software Version matches version ranges, and versions NVD writes in two parts.** Asked for one version, NVD only returned records that list that exact version: FortiOS 7.2.4 did not bring back CVE-2024-21762 (7.2.0 to 7.2.6), nor IOS XE 17.9.4 CVE-2023-20198, nor RouterOS 6.48.6 CVE-2023-30799. The module now fetches a product's records once (kept 24 hours, new setting "nvd_cache_hours") and compares the version with each record's ranges and listed releases itself. PAN-OS hotfixes (10.2.4-h4 is "10.2.4" plus "h4" in NVD), Ivanti Connect Secure releases (22.7R2.3), NetScaler builds (13.1-49.13) and SonicWall firmware (10.2.1.2-24sv) compare correctly. A version seen on any of these gateways is passed on in NVD's product names. Checked live against NVD for 16 cases across all nine products (affected and fixed versions both).
+- A record that marks every version of a product as affected, with no range, is no longer reported for a particular version.
+- The gateway modules have not yet been run against real devices of these vendors.
+
 ## Unreleased: Cisco, Fortinet and MikroTik gateways
 
 - **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.

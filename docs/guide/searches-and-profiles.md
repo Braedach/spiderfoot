@@ -73,14 +73,16 @@ profiles without a list being edited.
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
-## Edge gateways (Cisco, Fortinet, MikroTik)
+## Edge gateways
 
-FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS are among the devices
-attackers break into most. Two modules look for them.
+FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure
+(formerly Pulse Secure) and Endpoint Manager Mobile (formerly MobileIron), Palo Alto PAN-OS / GlobalProtect, Citrix
+NetScaler ADC / Gateway and SonicWall SMA / SonicOS are among the devices attackers break into most. Two modules look
+for them.
 
 - **Edge Gateway Exposure** (passive) reads what the other modules found: Censys and Shodan products, banners, HTTP
-  headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`)
-  and an open Winbox port (8291). For each device it reports the device type and one finding listing the flaws CISA's
+  headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`,
+  `/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`) and an open Winbox port (8291). For each device it reports the device type and one finding listing the flaws CISA's
   [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue records
   for that product, newest first, with the ones ransomware groups use marked. The catalogue is downloaded from cisa.gov
   (or CISA's copy on GitHub) once a day. It needs no key and contacts no target, so it runs in Passive Only, Quick
@@ -93,8 +95,11 @@ attackers break into most. Two modules look for them.
   Footprint, Investigation Mode and External Tools Only. Its "Run Nuclei" setting turns the nuclei pass off.
 
 The version of these devices is often hidden from outside. When one is seen (a Censys or Shodan product, an FTP banner,
-an IOS XE banner), it is reported as software, and **CVEs by Software Version** matches it against NVD. To check a
-device whose version you know, declare it there (for example `vpn.example.com | fortios | 7.2.4 | fortinet`).
+an IOS XE banner), it is reported as software in NVD's names, and **CVEs by Software Version** matches it against
+NVD. That module fetches all of a product's NVD records once a day and checks the version against each record's
+ranges and listed releases, including the two-part versions NVD uses for PAN-OS hotfixes (`10.2.4` plus `h4`) and
+Ivanti releases (`22.7` plus `r2.3`). To check a device whose version you know, declare it there (for example
+`vpn.example.com | fortios | 7.2.4 | fortinet` or `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks`).
 
 ## Staying in scope
 
