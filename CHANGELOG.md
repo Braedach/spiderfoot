@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Ivanti, Palo Alto, Citrix and SonicWall gateways
+
+- **Edge Gateway Exposure and Edge Gateway Probe now cover Ivanti Connect Secure (and Pulse Secure), Ivanti EPMM (MobileIron Core), Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler ADC / Gateway and SonicWall SMA / SonicOS**, as well as Cisco, Fortinet and MikroTik. Each is recognised by its product names, login paths (`/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`), cookies (DSSignInURL, NetScaler's NSC_) and banners, and reported with its CISA exploited-flaw list. CISA files older Pulse Secure flaws under "Pulse Secure"; they are included. Ivanti EPM, Citrix ShareFile and SonicWall Email Security are other products and are left out.
+- The probe asks for each new vendor's login page and runs nuclei with that vendor's tags (ivanti, pulsesecure, mobileiron, paloalto, globalprotect, citrix, netscaler, sonicwall). The same safety exclusions apply. An open port with none of the pages now gets up to nine requests, one for each page.
+- A version seen on these four vendors is named in the finding but not passed to CVEs by Software Version: NVD writes their versions in two parts, which that lookup cannot match yet.
+- Not yet run against real devices of these vendors.
+
 ## Unreleased: Cisco, Fortinet and MikroTik gateways
 
 - **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.

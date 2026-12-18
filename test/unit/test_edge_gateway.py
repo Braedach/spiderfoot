@@ -30,6 +30,28 @@ KEV = {"catalogVersion": "2026.12.17", "vulnerabilities": [
      "vulnerabilityName": "Cisco IOS XE Web UI Privilege Escalation", "knownRansomwareCampaignUse": "Unknown"},
     {"cveID": "CVE-2018-14847", "vendorProject": "MikroTik", "product": "RouterOS", "dateAdded": "2021-12-01",
      "vulnerabilityName": "MikroTik Router OS Directory Traversal", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2025-0282", "vendorProject": "Ivanti", "product": "Connect Secure, Policy Secure, and ZTA Gateways",
+     "dateAdded": "2025-01-08", "vulnerabilityName": "Ivanti Connect Secure Stack-Based Buffer Overflow",
+     "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2019-11510", "vendorProject": "Pulse Secure", "product": "Pulse Connect Secure",
+     "dateAdded": "2021-11-03", "vulnerabilityName": "Pulse Connect Secure Arbitrary File Read",
+     "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2023-35078", "vendorProject": "Ivanti", "product": "Endpoint Manager Mobile (EPMM)",
+     "dateAdded": "2023-07-25", "vulnerabilityName": "Ivanti EPMM Authentication Bypass", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2024-29824", "vendorProject": "Ivanti", "product": "Endpoint Manager (EPM)",
+     "dateAdded": "2024-10-02", "vulnerabilityName": "Ivanti EPM SQL Injection", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2024-3400", "vendorProject": "Palo Alto Networks", "product": "PAN-OS", "dateAdded": "2024-04-12",
+     "vulnerabilityName": "Palo Alto Networks PAN-OS Command Injection", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2023-4966", "vendorProject": "Citrix", "product": "NetScaler ADC and NetScaler Gateway",
+     "dateAdded": "2023-10-18", "vulnerabilityName": "Citrix Bleed", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2023-0001", "vendorProject": "Citrix", "product": "ShareFile", "dateAdded": "2023-01-01",
+     "vulnerabilityName": "Citrix ShareFile", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2021-20038", "vendorProject": "SonicWall", "product": "SMA 100 Appliances", "dateAdded": "2022-01-28",
+     "vulnerabilityName": "SonicWall SMA 100 Stack Overflow", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2024-40766", "vendorProject": "SonicWall", "product": "SonicOS", "dateAdded": "2024-09-09",
+     "vulnerabilityName": "SonicWall SonicOS Improper Access Control", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2022-0004", "vendorProject": "SonicWall", "product": "SonicWall Email Security", "dateAdded": "2022-01-01",
+     "vulnerabilityName": "SonicWall Email Security", "knownRansomwareCampaignUse": "Unknown"},
     {"cveID": "CVE-2020-0003", "vendorProject": "Cisco", "product": "IOS XR", "dateAdded": "2020-01-01",
      "vulnerabilityName": "Cisco IOS XR", "knownRansomwareCampaignUse": "Unknown"},
 ]}
@@ -167,6 +189,48 @@ def test_an_open_winbox_port_is_reported_with_routeros_flaws():
     assert len(by_type(m, "DEVICE_TYPE")) == 1
 
 
+def test_ivanti_palo_alto_citrix_and_sonicwall_are_recognised():
+    cases = [
+        ("LINKED_URL_INTERNAL", "https://vpn.example.com/dana-na/auth/url_default/welcome.cgi", "ivanti_connect_secure"),
+        ("SOFTWARE_USED", "Ivanti Connect Secure 22.7R2.3", "ivanti_connect_secure"),
+        ("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "DSSignInURL=/; path=/"}', "ivanti_connect_secure"),
+        ("LINKED_URL_INTERNAL", "https://mdm.example.com/mifs/user/login.jsp", "ivanti_epmm"),
+        ("WEBSERVER_TECHNOLOGY", "MobileIron Core", "ivanti_epmm"),
+        ("LINKED_URL_INTERNAL", "https://gp.example.com/global-protect/login.esp", "paloalto"),
+        ("SOFTWARE_USED", "Palo Alto Networks PAN-OS 10.2.4-h1", "paloalto"),
+        ("LINKED_URL_INTERNAL", "https://gw.example.com/logon/LogonPoint/tmindex.html", "citrix_netscaler"),
+        ("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "NSC_TMAS=abc; Secure"}', "citrix_netscaler"),
+        ("WEBSERVER_BANNER", "SonicWALL SSL-VPN Web Server", "sonicwall"),
+        ("LINKED_URL_INTERNAL", "https://sma.example.com/cgi-bin/welcome", "sonicwall"),
+    ]
+    for kind, data, family in cases:
+        assert [f for f, _ in fingerprint(kind, data)] == [family], (kind, data)
+    assert fingerprint("LINKED_URL_INTERNAL", "https://www.paloaltonetworks.com/globalprotect") == []
+    assert fingerprint("LINKED_URL_INTERNAL", "https://www.sonicwall.com/products/") == []
+    assert find_version("ivanti_connect_secure", "Ivanti Connect Secure 22.7R2.3") == "22.7R2.3"
+    assert find_version("paloalto", "PAN-OS 10.2.4-h1") == "10.2.4-h1"
+    assert find_version("citrix_netscaler", "NetScaler ADC 13.1-49.13") == "13.1-49.13"
+    assert find_version("sonicwall", "SonicOS 7.0.1-5145") == "7.0.1-5145"
+
+
+def test_their_kev_entries_cover_older_vendor_names_and_skip_other_products():
+    ids = lambda f: [v["cveID"] for v in kev_for(f, KEV["vulnerabilities"])]  # noqa: E731
+    assert ids("ivanti_connect_secure") == ["CVE-2025-0282", "CVE-2019-11510"]   # Pulse Secure before Ivanti bought it
+    assert ids("ivanti_epmm") == ["CVE-2023-35078"]                                # not Endpoint Manager (EPM)
+    assert ids("paloalto") == ["CVE-2024-3400"]
+    assert ids("citrix_netscaler") == ["CVE-2023-4966"]                            # not ShareFile
+    assert ids("sonicwall") == ["CVE-2024-40766", "CVE-2021-20038"]                # not Email Security
+
+
+def test_their_versions_are_reported_but_not_sent_to_the_nvd_lookup():
+    m = passive()
+    m.handleEvent(ev("TCP_PORT_OPEN_BANNER", "Palo Alto Networks PAN-OS 10.2.4-h1", ev("TCP_PORT_OPEN", "198.51.100.5:443")))
+    assert by_type(m, "DEVICE_TYPE") == ["Palo Alto Networks PAN-OS / GlobalProtect"]
+    finding = by_type(m, "VULNERABILITY_GENERAL")[0]
+    assert "Version: 10.2.4-h1 (seen in the scan). Check it" in finding and "CVE-2024-3400" in finding
+    assert by_type(m, "SOFTWARE_USED") == []
+
+
 # -- the active probe ---------------------------------------------------------------------------------------------
 
 FORTI_PAGE = '<html><script src="/remote/fgt_lang?lang=en"></script><form action="/remote/logincheck"></form></html>'
@@ -227,17 +291,37 @@ def test_other_ports_and_non_gateways_are_left_alone(monkeypatch):
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:22"))
     assert m.calls == []
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:443"))
-    assert len(m.calls) == 4 and m.events == []                        # four login pages tried, none matched
+    assert len(m.calls) == 9 and m.events == []                        # every login page tried, none matched
     assert all(c.startswith("https://203.0.113.7:443/") for c in m.calls)
 
 
 def test_webfig_on_plain_http_port_80_is_found(monkeypatch):
     monkeypatch.setattr(subprocess, "run", MagicMock(side_effect=AssertionError("nuclei must not run")))
-    m = probe([("404", ""), ("404", ""), ("404", ""), ("200", "<title>RouterOS router configuration page</title>")],
+    m = probe([("404", "")] * 3 + [("200", "<title>RouterOS router configuration page</title>")],
               run_nuclei=False)
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.9:80"))
     assert m.calls[-1] == "http://203.0.113.9:80/webfig/"
     assert by_type(m, "WEBSERVER_TECHNOLOGY") == ["MikroTik RouterOS WebFig (http://203.0.113.9:80)"]
+
+
+def test_a_citrix_gateway_is_found_and_gets_its_vendors_templates(monkeypatch):
+    runs = []
+
+    def fake_run(cmd, **kw):
+        runs.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "v3" if "-version" in cmd else "", "")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    m = probe([("404", "")] * 7 + [("200", '<html><title>NetScaler AAA</title></html>')])
+    m.handleEvent(ev("TCP_PORT_OPEN", "gw.example.com:443"))
+    assert m.calls[-1] == "https://gw.example.com:443/logon/LogonPoint/tmindex.html"
+    assert by_type(m, "WEBSERVER_TECHNOLOGY") == ["Citrix NetScaler Gateway (https://gw.example.com:443)"]
+    assert runs[-1][runs[-1].index("-tags") + 1] == "citrix,netscaler"
+
+
+def test_a_404_that_echoes_an_ivanti_or_palo_alto_path_is_not_a_login_page():
+    assert not page_matches("ivanti_connect_secure", {"code": "200", "content": "No page /dana-na/auth/url_default/welcome.cgi"})
+    assert not page_matches("paloalto", {"code": "200", "content": "No page /global-protect/login.esp"})
+    assert page_matches("paloalto", {"code": "200", "content": "<title>GlobalProtect Portal</title>"})
 
 
 def test_nuclei_can_be_switched_off_and_the_safety_exclusions_cannot(monkeypatch):
