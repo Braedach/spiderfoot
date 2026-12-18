@@ -953,7 +953,7 @@ class ProfileManager:
                 "sfp_shodan", "sfp_censys", "sfp_greynoise", "sfp_abuseipdb", "sfp_virustotal", "sfp_alienvault",
                 "sfp_ipinfo_modern", "sfp_onyphe", "sfp_binaryedge", "sfp_netlas", "sfp_zoomeye",
                 "sfp_fofa", "sfp_ipqualityscore", "sfp_pulsedive", "sfp_securitytrails", "sfp_spur", "sfp_xforce",
-                "sfp_hybrid_analysis", "sfp_leakix", "sfp_googlewebrisk",
+                "sfp_hybrid_analysis", "sfp_leakix", "sfp_googlewebrisk", "sfp_scamalytics",
             ],
             exclude_traits=["unreliable", "tor"],
             module_options={"sfp_tool_nikto": dict(NIKTO_COVERAGE),
