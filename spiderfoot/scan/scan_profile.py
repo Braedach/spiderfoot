@@ -944,6 +944,8 @@ class ProfileManager:
                 "sfp_nmap", "sfp_tool_naabu", "sfp_httpx", "sfp_spider", "sfp_tool_whatweb", "sfp_tool_wafw00f",
                 "sfp_sslcert", "sfp_tool_tlsx", "sfp_tool_sslscan", "sfp_tool_testsslsh", "sfp_nuclei",
                 "sfp_tool_nikto", "sfp_tool_snallygaster", "sfp_intfiles", "sfp_filemeta",
+                # FortiGate, Cisco ASA / FTD and IOS XE recognised in the results, with CISA's exploited flaws (passive)
+                "sfp_edge_gateway",
                 # reading what the address's own web server says
                 "sfp_webserver", "sfp_webframework", "sfp_pageinfo", "sfp_email", "sfp_company",
             ],

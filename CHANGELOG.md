@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Cisco, Fortinet and MikroTik gateways
+
+- **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.
+- **New: Edge Gateway Probe** (invasive, for authorised targets). Asks open web ports for the FortiGate SSL VPN, Cisco ASA WebVPN, Cisco IOS XE and MikroTik WebFig login pages, then runs nuclei on a match with only that vendor's templates. dos, fuzz, intrusive, default-login and bruteforce templates never run. Any scan with it asks for the authorisation statement. In Vulnerability Assessment, Full Footprint, Investigation Mode and External Tools Only.
+- **CVEs by Software Version finds CVEs for FortiOS, Cisco ASA, IOS XE and RouterOS.** It asked NVD for these as applications, but NVD files them as operating systems, so it found none, even for a declared version. It also knows the names banners and Censys use for them (asa, fortigate, ios-xe, mikrotik and others).
+- Neither module has been run against a real gateway yet: the login-page markers come from published descriptions of these pages.
+
 ## Unreleased: Scamalytics module
 
 - **New: Scamalytics.** Scores each IP address in the scan for fraud risk (0 to 100) and gives the risk of its ISP. An address at or over the threshold (60, "high", by default) is reported as malicious, with the ISP's risk and a link to its Scamalytics page. Addresses on the external blocklists Scamalytics checks (ipsum, Spamhaus DROP, FireHOL, IP2Proxy, X4BNet) are reported as blacklisted, and VPN, Tor, proxy and data-centre addresses as such. IPv4 and IPv6.

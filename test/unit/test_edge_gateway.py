@@ -1,0 +1,274 @@
+"""Edge Gateway Exposure (passive) and Edge Gateway Probe (active), with the KEV catalogue, the target and nuclei mocked."""
+from __future__ import annotations
+
+import json
+import subprocess
+from unittest.mock import MagicMock
+
+from spiderfoot import SpiderFootEvent
+from spiderfoot.module_type import read_declared_types
+from spiderfoot.scan.scan_profile import get_profile_manager
+
+from modules.sfp_edge_gateway import fingerprint, find_version, host_of, kev_for
+from modules.sfp_edge_gateway_probe import excluded_tags, page_matches, parse_port_event
+from test.unit.test_api_upgrades import _module
+
+KEV = {"catalogVersion": "2026.12.17", "vulnerabilities": [
+    {"cveID": "CVE-2024-21762", "vendorProject": "Fortinet", "product": "FortiOS", "dateAdded": "2024-02-09",
+     "vulnerabilityName": "Fortinet FortiOS Out-of-Bound Write", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2022-42475", "vendorProject": "Fortinet", "product": "FortiOS and FortiProxy SSL-VPN",
+     "dateAdded": "2022-12-13", "vulnerabilityName": "Fortinet FortiOS Heap-Based Buffer Overflow",
+     "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2025-0001", "vendorProject": "Fortinet", "product": "Multiple Products", "dateAdded": "2025-01-14",
+     "vulnerabilityName": "Fortinet FortiOS and FortiProxy Authentication Bypass", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2025-0002", "vendorProject": "Fortinet", "product": "FortiWeb", "dateAdded": "2025-11-14",
+     "vulnerabilityName": "FortiWeb Path Traversal", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2025-20333", "vendorProject": "Cisco",
+     "product": "Secure Firewall Adaptive Security Appliance (ASA) and Secure Firewall Threat Defense (FTD)",
+     "dateAdded": "2025-09-25", "vulnerabilityName": "Cisco ASA and FTD Buffer Overflow", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2023-20198", "vendorProject": "Cisco", "product": "IOS XE Web UI", "dateAdded": "2023-10-16",
+     "vulnerabilityName": "Cisco IOS XE Web UI Privilege Escalation", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2018-14847", "vendorProject": "MikroTik", "product": "RouterOS", "dateAdded": "2021-12-01",
+     "vulnerabilityName": "MikroTik Router OS Directory Traversal", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2020-0003", "vendorProject": "Cisco", "product": "IOS XR", "dateAdded": "2020-01-01",
+     "vulnerabilityName": "Cisco IOS XR", "knownRansomwareCampaignUse": "Unknown"},
+]}
+
+ROOT = SpiderFootEvent("ROOT", "example.com", "", None)
+
+
+def ev(kind, data, parent=None):
+    return SpiderFootEvent(kind, data, "sfp_test", parent or ROOT)
+
+
+def passive(answers=None, **opts):
+    m = _module("sfp_edge_gateway", answers or [("200", KEV)], kev_cache_hours=0, **opts)
+    return m
+
+
+def by_type(m, etype):
+    return [e.data for e in m.events if e.eventType == etype]
+
+
+# -- recognising the devices ---------------------------------------------------------------------------------------
+
+def test_products_banners_paths_headers_and_certificates_are_recognised():
+    assert fingerprint("SOFTWARE_USED", "Fortinet FortiOS 7.2.4")[0][0] == "fortigate"
+    assert fingerprint("WEBSERVER_BANNER", "xxxxxxxx-xxxxx")[0][0] == "fortigate"
+    assert fingerprint("LINKED_URL_INTERNAL", "https://vpn.example.com:10443/remote/login?lang=en")[0][0] == "fortigate"
+    assert fingerprint("SSL_CERTIFICATE_ISSUER", "C=US, O=Fortinet, CN=FortiGate CA")[0][0] == "fortigate"
+    assert fingerprint("LINKED_URL_INTERNAL", "https://vpn.example.com/+CSCOE+/logon.html")[0][0] == "cisco_asa"
+    assert fingerprint("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "webvpnlogin=1; path=/"}')[0][0] == "cisco_asa"
+    assert fingerprint("SOFTWARE_USED", "cisco adaptive_security_appliance_software 9.16(4)19")[0][0] == "cisco_asa"
+    assert fingerprint("TCP_PORT_OPEN_BANNER", "Cisco IOS Software, IOS-XE Software, Version 17.9.4a")[0][0] == "cisco_iosxe"
+
+
+def test_the_vendors_own_site_and_ordinary_servers_are_not_gateways():
+    assert fingerprint("LINKED_URL_INTERNAL", "https://www.fortinet.com/products/fortigate") == []
+    assert fingerprint("LINKED_URL_INTERNAL", "https://fortigate.example.com/index.html") == []
+    assert fingerprint("WEBSERVER_BANNER", "nginx/1.24.0") == []
+    assert fingerprint("SSL_CERTIFICATE_ISSUER", "C=US, O=Let's Encrypt, CN=R11") == []
+
+
+def test_versions_are_read_and_written_the_way_nvd_does():
+    assert find_version("fortigate", "Fortinet FortiOS v7.2.4") == "7.2.4"
+    assert find_version("cisco_asa", "Cisco Adaptive Security Appliance Software Version 9.16(4)19") == "9.16.4.19"
+    assert find_version("cisco_asa", "Cisco ASA 9.18.4") == "9.18.4"
+    assert find_version("cisco_iosxe", "Cisco IOS Software [Cupertino], IOS-XE Software, Version 17.9.4a") == "17.9.4a"
+    assert find_version("fortigate", "FortiGate SSL VPN") is None
+
+
+def test_kev_entries_are_chosen_per_family_newest_first():
+    assert [v["cveID"] for v in kev_for("fortigate", KEV["vulnerabilities"])] == [
+        "CVE-2025-0001", "CVE-2024-21762", "CVE-2022-42475"]           # FortiWeb is another product
+    assert [v["cveID"] for v in kev_for("cisco_asa", KEV["vulnerabilities"])] == ["CVE-2025-20333"]
+    assert [v["cveID"] for v in kev_for("cisco_iosxe", KEV["vulnerabilities"])] == ["CVE-2023-20198"]   # not IOS XR
+
+
+def test_the_host_comes_from_the_event_or_the_one_it_was_found_on():
+    port = ev("TCP_PORT_OPEN", "203.0.113.7:10443", ev("IP_ADDRESS", "203.0.113.7"))
+    assert host_of(ev("WEBSERVER_TECHNOLOGY", "Fortinet FortiGate SSL VPN", port)) == "203.0.113.7"
+    assert host_of(ev("LINKED_URL_INTERNAL", "https://VPN.example.com/+CSCOE+/logon.html")) == "vpn.example.com"
+
+
+# -- the passive module -------------------------------------------------------------------------------------------
+
+def test_a_gateway_is_reported_once_with_its_exploited_flaws():
+    m = passive()
+    ip = ev("IP_ADDRESS", "203.0.113.7")
+    m.handleEvent(ev("LINKED_URL_INTERNAL", "https://203.0.113.7:10443/remote/login", ip))
+    m.handleEvent(ev("WEBSERVER_BANNER", "xxxxxxxx-xxxxx", ip))
+    assert by_type(m, "DEVICE_TYPE") == ["Fortinet FortiGate (FortiOS)"]
+    [finding] = by_type(m, "VULNERABILITY_GENERAL")
+    assert "exposed at 203.0.113.7" in finding and "not visible from outside" in finding
+    assert "CISA lists 3 flaws" in finding and "1 of them used by ransomware groups" in finding
+    assert finding.index("CVE-2025-0001") < finding.index("CVE-2024-21762")
+    assert "CVE-2025-0002" not in finding
+    assert json.loads(by_type(m, "RAW_RIR_DATA")[0])["kev_catalogue"] == "2026.12.17"
+    assert by_type(m, "SOFTWARE_USED") == []
+    assert len(m.calls) == 1                     # the catalogue is downloaded once a scan
+
+
+def test_a_version_in_a_banner_is_passed_on_for_the_nvd_lookup():
+    m = passive()
+    m.handleEvent(ev("TCP_PORT_OPEN_BANNER", "Cisco Adaptive Security Appliance Software Version 9.16(4)19",
+                     ev("TCP_PORT_OPEN", "198.51.100.2:443")))
+    assert by_type(m, "SOFTWARE_USED") == ["Cisco ASA 9.16.4.19"]
+    assert "Version: 9.16.4.19" in by_type(m, "VULNERABILITY_GENERAL")[0]
+
+
+def test_a_censys_product_is_not_echoed_back_as_software():
+    m = passive()
+    m.handleEvent(ev("SOFTWARE_USED", "Fortinet FortiOS 7.2.4", ev("IP_ADDRESS", "203.0.113.7")))
+    assert by_type(m, "SOFTWARE_USED") == [] and by_type(m, "DEVICE_TYPE")
+
+
+def test_its_own_events_are_ignored():
+    m = passive()
+    own = SpiderFootEvent("SOFTWARE_USED", "Fortinet FortiOS 7.2.4", "sfp_edge_gateway", ROOT)
+    m.handleEvent(own)
+    assert m.events == []
+
+
+def test_the_github_copy_is_used_when_cisa_does_not_answer_and_a_failure_is_said():
+    m = passive([("503", ""), ("200", KEV)])
+    m.handleEvent(ev("WEBSERVER_TECHNOLOGY", "Cisco IOS XE Web UI", ev("INTERNET_NAME", "edge.example.com")))
+    assert m.calls[0].startswith("https://www.cisa.gov/") and m.calls[1].startswith("https://raw.githubusercontent.com/cisagov/")
+    assert "CVE-2023-20198" in by_type(m, "VULNERABILITY_GENERAL")[0]
+
+    m = passive([("503", "")])
+    m.error = MagicMock()
+    m.handleEvent(ev("WEBSERVER_TECHNOLOGY", "Cisco IOS XE Web UI", ev("INTERNET_NAME", "edge.example.com")))
+    assert "could not be downloaded" in by_type(m, "VULNERABILITY_GENERAL")[0]
+    m.error.assert_called_once()
+
+
+def test_mikrotik_is_recognised_by_product_ftp_banner_ssh_and_the_winbox_port():
+    assert fingerprint("SOFTWARE_USED", "MikroTik RouterOS 7.12.1")[0][0] == "mikrotik"
+    assert find_version("mikrotik", "MikroTik RouterOS 7.12.1") == "7.12.1"
+    assert find_version("mikrotik", "220 MikroTik FTP server (MikroTik 6.48.6) ready") == "6.48.6"
+    assert fingerprint("TCP_PORT_OPEN_BANNER", "SSH-2.0-ROSSSH")[0][0] == "mikrotik"
+    assert fingerprint("TCP_PORT_OPEN", "203.0.113.9:8291") == [("mikrotik", "Winbox management port 8291 open")]
+    assert fingerprint("TCP_PORT_OPEN", "203.0.113.9:443") == []
+    assert fingerprint("LINKED_URL_INTERNAL", "http://203.0.113.9/webfig/")[0][0] == "mikrotik"
+    assert fingerprint("LINKED_URL_INTERNAL", "https://mikrotik.com/product/routeros") == []
+    assert [v["cveID"] for v in kev_for("mikrotik", KEV["vulnerabilities"])] == ["CVE-2018-14847"]
+
+
+def test_an_open_winbox_port_is_reported_with_routeros_flaws():
+    m = passive()
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.9:8291", ev("IP_ADDRESS", "203.0.113.9")))
+    assert by_type(m, "DEVICE_TYPE") == ["MikroTik RouterOS"]
+    finding = by_type(m, "VULNERABILITY_GENERAL")[0]
+    assert "exposed at 203.0.113.9" in finding and "Winbox" in finding and "CVE-2018-14847" in finding
+    m.handleEvent(ev("TCP_PORT_OPEN_BANNER", "220 MikroTik FTP server (MikroTik 6.48.6) ready",
+                     ev("TCP_PORT_OPEN", "203.0.113.9:21")))
+    assert by_type(m, "SOFTWARE_USED") == ["MikroTik RouterOS 6.48.6"]         # a later version still goes to NVD
+    assert len(by_type(m, "DEVICE_TYPE")) == 1
+
+
+# -- the active probe ---------------------------------------------------------------------------------------------
+
+FORTI_PAGE = '<html><script src="/remote/fgt_lang?lang=en"></script><form action="/remote/logincheck"></form></html>'
+
+
+def probe(answers, **opts):
+    return _module("sfp_edge_gateway_probe", answers, **opts)
+
+
+def test_port_values_are_read_for_names_v4_and_v6():
+    assert parse_port_event("vpn.example.com:10443") == ("vpn.example.com", 10443)
+    assert parse_port_event("[2001:db8::1]:443") == ("2001:db8::1", 443)
+    assert parse_port_event("nonsense") is None
+
+
+def test_a_404_page_that_echoes_the_path_is_not_a_login_page():
+    assert not page_matches("cisco_asa", {"code": "404", "content": "Not found: /+CSCOE+/logon.html"})
+    assert not page_matches("cisco_asa", {"code": "200", "content": "Not found: /+CSCOE+/logon.html"})
+    assert page_matches("cisco_asa", {"code": "200", "content": '<link href="/+CSCOU+/portal.css">'})
+    assert not page_matches("cisco_iosxe", {"code": "200", "content": "<a href='/webui/'>NAS</a>"})
+    assert page_matches("fortigate", {"code": "200", "content": FORTI_PAGE})
+
+
+def test_the_probe_reports_the_login_page_and_runs_only_the_vendors_templates(monkeypatch):
+    m = probe([("200", FORTI_PAGE)])
+    runs = []
+
+    def fake_run(cmd, **kw):
+        runs.append(cmd)
+        if "-version" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, "v3", "")
+        line = {"template-id": "CVE-2024-21762", "matched-at": "https://203.0.113.7:10443",
+                "info": {"name": "FortiOS out-of-bounds write", "severity": "critical",
+                         "classification": {"cve-id": ["CVE-2024-21762"], "cvss-score": 9.8}}}
+        info = {"template-id": "fortinet-panel", "info": {"severity": "info"}}
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(line) + "\n" + json.dumps(info) + "\n", "")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:10443"))
+    assert m.calls == ["https://203.0.113.7:10443/remote/login?lang=en"]
+    assert by_type(m, "WEBSERVER_TECHNOLOGY") == ["Fortinet FortiGate SSL VPN (https://203.0.113.7:10443)"]
+    [crit] = by_type(m, "VULNERABILITY_CVE_CRITICAL")
+    assert "CVE-2024-21762" in crit and "9.8" in crit
+    assert by_type(m, "VULNERABILITY_GENERAL") == []                   # info findings are not reported again
+    cmd = runs[-1]
+    assert cmd[cmd.index("-tags") + 1] == "fortinet,fortios"
+    excluded = cmd[cmd.index("-etags") + 1].split(",")
+    assert {"dos", "fuzz", "intrusive", "default-login", "bruteforce"} <= set(excluded)
+    assert "-ni" in cmd and "-duc" in cmd
+
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:10443"))            # once per port
+    assert len(m.calls) == 1
+
+
+def test_other_ports_and_non_gateways_are_left_alone(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", MagicMock(side_effect=AssertionError("nuclei must not run")))
+    m = probe([("200", "<html>hello</html>")])
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:22"))
+    assert m.calls == []
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:443"))
+    assert len(m.calls) == 4 and m.events == []                        # four login pages tried, none matched
+    assert all(c.startswith("https://203.0.113.7:443/") for c in m.calls)
+
+
+def test_webfig_on_plain_http_port_80_is_found(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", MagicMock(side_effect=AssertionError("nuclei must not run")))
+    m = probe([("404", ""), ("404", ""), ("404", ""), ("200", "<title>RouterOS router configuration page</title>")],
+              run_nuclei=False)
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.9:80"))
+    assert m.calls[-1] == "http://203.0.113.9:80/webfig/"
+    assert by_type(m, "WEBSERVER_TECHNOLOGY") == ["MikroTik RouterOS WebFig (http://203.0.113.9:80)"]
+
+
+def test_nuclei_can_be_switched_off_and_the_safety_exclusions_cannot(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", MagicMock(side_effect=AssertionError("nuclei must not run")))
+    m = probe([("200", FORTI_PAGE)], run_nuclei=False)
+    m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:443"))
+    assert by_type(m, "WEBSERVER_TECHNOLOGY")
+    assert excluded_tags("ssl").split(",") == ["ssl", "dos", "fuzz", "intrusive", "default-login", "bruteforce"]
+
+
+# -- classification and profiles ----------------------------------------------------------------------------------
+
+def test_the_passive_module_is_passive_and_the_probe_is_invasive():
+    types = read_declared_types()
+    assert types["sfp_edge_gateway"].kind == "Passive"
+    assert types["sfp_edge_gateway_probe"].kind == "Invasive"
+
+
+def _resolved():
+    from spiderfoot import SpiderFootHelpers
+    catalog = SpiderFootHelpers.loadModulesAsDict("modules", ["sfp_template.py"])
+    all_modules = {n: {"meta": catalog[n].get("meta", {})} for n in catalog}
+    pm = get_profile_manager()
+    return {name: set(pm.get(name).resolve_modules(all_modules)) for name in pm.list_names()}
+
+
+def test_the_probe_stays_out_of_the_passive_and_quick_profiles_and_the_passive_module_joins_them():
+    resolved = _resolved()
+    for name in ("passive-only", "quick-recon"):
+        assert "sfp_edge_gateway_probe" not in resolved[name], name
+    for name in ("vuln-assessment", "full-footprint"):
+        assert "sfp_edge_gateway_probe" in resolved[name], name
+    for name in ("passive-only", "vuln-assessment", "full-footprint", "ip-address"):
+        assert "sfp_edge_gateway" in resolved[name], name

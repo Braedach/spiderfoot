@@ -73,6 +73,29 @@ profiles without a list being edited.
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
+## Edge gateways (Cisco, Fortinet, MikroTik)
+
+FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS are among the devices
+attackers break into most. Two modules look for them.
+
+- **Edge Gateway Exposure** (passive) reads what the other modules found: Censys and Shodan products, banners, HTTP
+  headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`)
+  and an open Winbox port (8291). For each device it reports the device type and one finding listing the flaws CISA's
+  [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue records
+  for that product, newest first, with the ones ransomware groups use marked. The catalogue is downloaded from cisa.gov
+  (or CISA's copy on GitHub) once a day. It needs no key and contacts no target, so it runs in Passive Only, Quick
+  Reconnaissance, IP Address Intelligence, Vulnerability Assessment and Full Footprint.
+- **Edge Gateway Probe** (invasive) asks each open web port on its list (HTTPS 443, 4433, 4443, 8443, 9443, 10443,
+  11443; HTTP 80, 8080) for each device's login page, once. A match is reported as a web technology, which Edge Gateway
+  Exposure turns into the finding above. It then runs nuclei on that port with only that vendor's templates; templates
+  tagged dos, fuzz, intrusive, default-login or bruteforce never run, so it does not attack or try passwords. Being
+  invasive, any scan that includes it asks for the authorisation statement. It is in Vulnerability Assessment, Full
+  Footprint, Investigation Mode and External Tools Only. Its "Run Nuclei" setting turns the nuclei pass off.
+
+The version of these devices is often hidden from outside. When one is seen (a Censys or Shodan product, an FTP banner,
+an IOS XE banner), it is reported as software, and **CVEs by Software Version** matches it against NVD. To check a
+device whose version you know, declare it there (for example `vpn.example.com | fortios | 7.2.4 | fortinet`).
+
 ## Staying in scope
 
 Every active module (port scanners, crawlers, web and TLS probes) is checked against the target before it runs and on
