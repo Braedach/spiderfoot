@@ -198,6 +198,27 @@ and the victim's website, country and sector, with a link to Ransomware.live.
 If the token lacks the URL Scanner permission, URL Scanner results are skipped and the rest goes on. It joins Full
 Footprint, Passive Only, API-Powered Scan and Investigation Mode once the token is saved.
 
+## Cloudflare Threat Intelligence
+
+**Cloudflare Threat Intelligence** (passive, free Cloudflare API token and account ID) asks Cloudflare's Intel API what
+it knows of the target from the traffic it handles and its resolvers:
+
+- **Domains**: the content categories Cloudflare gives the domain, its security categories, and the addresses it
+  resolved to recently, as a description. A domain in a threat category (malware, phishing, command and control,
+  cryptomining, spam and so on) is reported as malicious; new, newly seen and parked domains are only described. The
+  WHOIS record and registrar are reported for each domain. Host names are looked up as well only when "Check hosts"
+  is on.
+- **Addresses**: the network (AS) the address belongs to and the hosting provider when Cloudflare classes it as one.
+  Addresses on Cloudflare's lists are reported as Tor exit nodes, VPN or proxy hosts, or as malicious for its malware
+  and botnet command lists. Affiliate addresses are checked, for threats only, when "Check affiliates" is on.
+- **Passive DNS** (IPv4): the host names seen on each of the target's addresses in the last 7 days. Those in the
+  target are reported as host names, the rest as co-hosted sites, unless more than "maxcohost" (100) share the address,
+  which means shared hosting or a CDN.
+- **AS networks**: the networks an AS the target owns announces, unless it announces more than "max_netblocks" (500).
+
+It joins Full Footprint, Passive Only, API-Powered Scan, Investigation Mode and Vulnerability Assessment once the token
+and account ID are saved.
+
 ## Staying in scope
 
 Every active module (port scanners, crawlers, web and TLS probes) is checked against the target before it runs and on
