@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Cloudflare Radar
+
+- **New: Cloudflare Radar** (passive, free Cloudflare API token). For the target's domains: the popularity rank or rank bucket, the countries where the domain ranks highest and its content categories, with a link to its Radar page. For addresses: the network (AS) they belong to, and the hosting provider when Radar classes the network as hosting, cloud or content delivery. With the account ID set, it also reads the recent public URL Scanner scans of each domain and reports the domain as malicious when a scan of the domain itself was judged malicious, linking each scan. It never starts a scan.
+- Needs a custom token with Account > Radar > Read, plus Account > URL Scanner > Read for URL Scanner results. "Test key" makes one Radar rank lookup. A refused token stops the module; a token without the URL Scanner permission skips only URL Scanner results. Checked against a live Cloudflare account on 2026-12-18: rank, network and URL Scanner search answer on the free plan.
+- Classified as a passive Search Engines module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its token is saved. No new routes.
+
 ## Unreleased: Cloudflare Threat Intelligence
 
 - **New: Cloudflare Threat Intelligence** (passive, free Cloudflare API token and account ID). Domains: Cloudflare's content and security categories and recent resolutions, reported as a description, the domain as malicious when it is in a threat category (malware, phishing, command and control and so on; new and parked domains are only described), and the WHOIS record and registrar. Addresses: the AS and hosting provider, Tor exit, VPN and proxy addresses from Cloudflare's lists, and malicious addresses from its malware and botnet lists. IPv4 addresses also get the host names seen on them in the last 7 days (in the target: host names; others: co-hosted sites, unless more than 100 share the address). An AS the target owns gets its announced networks, unless there are more than 500.

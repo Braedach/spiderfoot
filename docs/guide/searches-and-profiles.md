@@ -181,6 +181,23 @@ and the victim's website, country and sector, with a link to Ransomware.live.
   Ransomware.live's [terms](https://www.ransomware.live/t&c) allow non-commercial use; commercial use needs its written
   approval first. It joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once the key is saved.
 
+## Cloudflare Radar
+
+**Cloudflare Radar** (passive, free Cloudflare API token) looks the target up in what Cloudflare sees of the Internet:
+
+- **Domains**: the domain's popularity rank (the exact rank for the top 100, otherwise the bucket it falls in, such as
+  "top 2,000"), the countries where it ranks highest, and its content categories when Radar gives them, with a link to
+  the domain's Radar page.
+- **Addresses**: the network (AS) the address belongs to, reported as an AS member, and the hosting provider when
+  Radar classes the network as hosting, cloud or content delivery.
+- **URL Scanner** (needs the account ID and the URL Scanner Read permission): the recent public scans that people ran
+  on the domain with Cloudflare's URL Scanner. A domain is reported as malicious when one of those scans, of the domain
+  itself, was judged malicious, with a link to each scan. Host names are looked up as well only when "Check hosts" is
+  on. The module only reads existing scans; it never starts one.
+
+If the token lacks the URL Scanner permission, URL Scanner results are skipped and the rest goes on. It joins Full
+Footprint, Passive Only, API-Powered Scan and Investigation Mode once the token is saved.
+
 ## Cloudflare Threat Intelligence
 
 **Cloudflare Threat Intelligence** (passive, free Cloudflare API token and account ID) asks Cloudflare's Intel API what
