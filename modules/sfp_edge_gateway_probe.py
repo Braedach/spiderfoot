@@ -13,11 +13,12 @@ and 8080) gets one request for each login page, until one matches:
     Palo Alto GlobalProtect  /global-protect/login.esp
     Citrix NetScaler    /logon/LogonPoint/tmindex.html
     SonicWall SMA       /cgi-bin/welcome
+    Ubiquiti UniFi / EdgeOS / airOS   /
 
 A page that matches is reported as a web technology ("Fortinet FortiGate SSL VPN"), which Edge Gateway Exposure turns
 into the device and its list of exploited flaws. Then, when "Run Nuclei" is on and nuclei is installed, nuclei runs on
 that port with only the templates tagged for that vendor (fortinet, cisco, mikrotik, ivanti, paloalto, citrix,
-sonicwall). Templates tagged dos, fuzz, intrusive or
+sonicwall, ubiquiti). Templates tagged dos, fuzz, intrusive or
 default-login are never run: this module detects, it does not try passwords or attack.
 
 The module never logs in, and it contacts only the host and port named in the event (the scope guard holds active
@@ -74,6 +75,12 @@ PAGES = {
     "sonicwall": ("/cgi-bin/welcome",
                   re.compile(r"SonicWall|sonicui|\bsma ?100\b", _I),
                   "SonicWall SMA / SSL VPN", "sonicwall"),
+    # UniFi OS, the UniFi Network application, EdgeOS and airOS all serve their login page at the root: known by the
+    # page title or the cookie, never by a mention of the brand (a reseller's home page names it too)
+    "ubiquiti": ("/",
+                 re.compile(r"<title>[^<]{0,40}\b(?:UniFi(?: OS| Network)?|EdgeOS|airOS)\b|"
+                            r"\bAIROS_[A-Z0-9_]*SESSIONID\b|\bunifises\b|UbiquitiRouterUI", _I),
+                 "Ubiquiti UniFi / EdgeOS / airOS login", "ubiquiti,unifi,edgeos,airos"),
 }
 
 # Never run, whatever the settings say: these flood, fuzz, attack or guess passwords
@@ -130,8 +137,8 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
     meta = {
         'name': "Edge Gateway Probe",
         'summary': "ACTIVE, for authorised targets: look for FortiGate, Cisco ASA, Cisco IOS XE, MikroTik, Ivanti, "
-                   "Palo Alto GlobalProtect, Citrix NetScaler and SonicWall login pages on open ports, then run only that vendor's nuclei templates (no attack, fuzzing or "
-                   "password templates).",
+                   "Palo Alto GlobalProtect, Citrix NetScaler, SonicWall and Ubiquiti login pages on open ports, "
+                   "then run only that vendor's nuclei templates (no attack, fuzzing or password templates).",
         'toolDetails': {
             'name': "Nuclei",
             'description': "Template-based vulnerability scanner; this module runs only the vendor's templates.",

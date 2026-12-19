@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Ubiquiti edge devices
+
+- **Edge Gateway Exposure and Edge Gateway Probe cover Ubiquiti**: UniFi OS gateways and consoles (Dream Machine, Cloud Gateway, Cloud Key, NVR), the UniFi Network application, EdgeRouter / EdgeOS and airOS. They are recognised by product names and banners, the `unifises` and `AIROS_` cookies, Ubiquiti's default certificates, the UniFi Network login path and an open discovery port (UDP 10001, which floods use for amplification). Each is reported with CISA's exploited flaws for Ubiquiti (three UniFi OS flaws added in June 2026, and one airOS flaw). The probe looks at the root page of each open web port for the UniFi OS, UniFi Network, EdgeOS or airOS login page, by its title or cookie, and runs nuclei with the ubiquiti, unifi, edgeos and airos tags.
+- **CVEs by Software Version** knows Ubiquiti's NVD names (vendor `ui`). NVD files UniFi OS flaws once for each console model (`unifi_dream_machine_pro_firmware`, `unifi_cloud_gateway_ultra_firmware` and so on), so a UniFi OS version is checked against all of those models' records, but not against UniFi switch and access-point firmware, which have their own version numbers. EdgeOS is checked against the EdgeRouter records and airOS against airOS. Checked live against NVD: UniFi OS 4.1.13 is affected by CVE-2026-34908 and 5.1.12 is not, airOS 5.3.4 is affected by CVE-2010-5330 and 8.7.11 is not, and EdgeOS 2.0.9-hotfix.7 is past CVE-2023-2373 (fixed after hotfix.6).
+- Not yet run against real Ubiquiti devices. The probe's page titles come from published descriptions of these pages.
+
 ## Unreleased: Cloudflare Radar
 
 - **New: Cloudflare Radar** (passive, free Cloudflare API token). For the target's domains: the popularity rank or rank bucket, the countries where the domain ranks highest and its content categories, with a link to its Radar page. For addresses: the network (AS) they belong to, and the hosting provider when Radar classes the network as hosting, cloud or content delivery. With the account ID set, it also reads the recent public URL Scanner scans of each domain and reports the domain as malicious when a scan of the domain itself was judged malicious, linking each scan. It never starts a scan.

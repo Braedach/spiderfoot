@@ -52,6 +52,10 @@ KEV = {"catalogVersion": "2026.12.17", "vulnerabilities": [
      "vulnerabilityName": "SonicWall SonicOS Improper Access Control", "knownRansomwareCampaignUse": "Known"},
     {"cveID": "CVE-2022-0004", "vendorProject": "SonicWall", "product": "SonicWall Email Security", "dateAdded": "2022-01-01",
      "vulnerabilityName": "SonicWall Email Security", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-34908", "vendorProject": "Ubiquiti", "product": "UniFi OS", "dateAdded": "2026-06-23",
+     "vulnerabilityName": "Ubiquiti UniFi OS Improper Access Control", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2010-5330", "vendorProject": "Ubiquiti", "product": "AirOS", "dateAdded": "2022-04-15",
+     "vulnerabilityName": "Ubiquiti AirOS Command Injection", "knownRansomwareCampaignUse": "Unknown"},
     {"cveID": "CVE-2020-0003", "vendorProject": "Cisco", "product": "IOS XR", "dateAdded": "2020-01-01",
      "vulnerabilityName": "Cisco IOS XR", "knownRansomwareCampaignUse": "Unknown"},
 ]}
@@ -237,6 +241,33 @@ def test_a_censys_product_nvd_would_misread_is_passed_on_renamed():
     assert by_type(m, "SOFTWARE_USED") == ["Ivanti connect_secure 22.7R2.3"]
 
 
+def test_ubiquiti_is_recognised_and_each_product_keeps_its_nvd_name():
+    from modules.sfp_edge_gateway import find_software
+    for kind, data in [("SOFTWARE_USED", "Ubiquiti UniFi OS 4.1.13"), ("WEBSERVER_TECHNOLOGY", "EdgeOS v2.0.9-hotfix.7"),
+                       ("TCP_PORT_OPEN_BANNER", "airOS v8.7.11"), ("SSL_CERTIFICATE_ISSUER", "CN=UniFi, O=Ubiquiti Inc."),
+                       ("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "unifises=abc; Path=/"}'),
+                       ("UDP_PORT_OPEN", "203.0.113.5:10001")]:
+        assert [f for f, _ in fingerprint(kind, data)] == ["ubiquiti"], (kind, data)
+    assert fingerprint("WEBSERVER_TECHNOLOGY", "Cisco Unified Communications Manager") == []
+    assert fingerprint("LINKED_URL_INTERNAL", "https://store.ui.com/us/en/category/unifi") == []
+    assert fingerprint("UDP_PORT_OPEN", "203.0.113.5:161") == []
+    assert find_software("ubiquiti", "Ubiquiti UniFi OS 4.1.13") == ("Ubiquiti unifi_os", "4.1.13")
+    assert find_software("ubiquiti", "EdgeOS v2.0.9-hotfix.7") == ("Ubiquiti edgeos", "2.0.9-hotfix.7")
+    assert find_software("ubiquiti", "airOS v8.7.11") == ("Ubiquiti airos", "8.7.11")
+    assert find_software("ubiquiti", "UniFi Network Application 8.0.24") == ("Ubiquiti unifi_network_application", "8.0.24")
+    assert [v["cveID"] for v in kev_for("ubiquiti", KEV["vulnerabilities"])] == ["CVE-2026-34908", "CVE-2010-5330"]
+
+
+def test_a_unifi_gateway_version_is_passed_on_under_its_own_product():
+    m = passive()
+    m.handleEvent(ev("WEBSERVER_TECHNOLOGY", "UniFi OS 4.1.13", ev("INTERNET_NAME", "gw.example.com")))
+    assert by_type(m, "DEVICE_TYPE") == ["Ubiquiti (UniFi OS gateway, EdgeRouter, airOS)"]
+    assert by_type(m, "SOFTWARE_USED") == ["Ubiquiti unifi_os 4.1.13"]
+    assert "CVE-2026-34908" in by_type(m, "VULNERABILITY_GENERAL")[0]
+    m.handleEvent(ev("UDP_PORT_OPEN", "gw.example.com:10001", ev("INTERNET_NAME", "gw.example.com")))
+    assert len(by_type(m, "DEVICE_TYPE")) == 1                     # the same device, reported once
+
+
 # -- the active probe ---------------------------------------------------------------------------------------------
 
 FORTI_PAGE = '<html><script src="/remote/fgt_lang?lang=en"></script><form action="/remote/logincheck"></form></html>'
@@ -297,7 +328,7 @@ def test_other_ports_and_non_gateways_are_left_alone(monkeypatch):
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:22"))
     assert m.calls == []
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:443"))
-    assert len(m.calls) == 9 and m.events == []                        # every login page tried, none matched
+    assert len(m.calls) == 10 and m.events == []                       # every login page tried, none matched
     assert all(c.startswith("https://203.0.113.7:443/") for c in m.calls)
 
 
@@ -328,6 +359,13 @@ def test_a_404_that_echoes_an_ivanti_or_palo_alto_path_is_not_a_login_page():
     assert not page_matches("ivanti_connect_secure", {"code": "200", "content": "No page /dana-na/auth/url_default/welcome.cgi"})
     assert not page_matches("paloalto", {"code": "200", "content": "No page /global-protect/login.esp"})
     assert page_matches("paloalto", {"code": "200", "content": "<title>GlobalProtect Portal</title>"})
+
+
+def test_a_unifi_os_login_page_at_the_root_is_found_but_a_brand_mention_is_not():
+    assert page_matches("ubiquiti", {"code": "200", "content": "<html><head><title>UniFi OS</title></head></html>"})
+    assert page_matches("ubiquiti", {"code": "200", "content": "<title>EdgeOS</title>"})
+    assert page_matches("ubiquiti", {"code": "200", "content": "", "headers": {"Set-Cookie": "AIROS_SESSIONID=1"}})
+    assert not page_matches("ubiquiti", {"code": "200", "content": "<title>Acme IT</title> We install Ubiquiti UniFi"})
 
 
 def test_nuclei_can_be_switched_off_and_the_safety_exclusions_cannot(monkeypatch):
