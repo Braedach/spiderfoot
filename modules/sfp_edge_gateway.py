@@ -1,20 +1,23 @@
-"""SpiderFoot module: find Cisco and Fortinet edge gateways in what a scan already holds, and name the flaws attackers use.
+"""SpiderFoot module: find edge gateways in what a scan already holds, and name the flaws attackers use.
 
 FortiGate firewalls (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS,
-Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler and SonicWall SMA / SonicOS are among
-the most exploited devices on the internet. This module contacts none of them. It reads the products, banners, headers,
-certificates and links that other modules found (Censys, Shodan, nmap, httpx, the spider, the certificate modules and
-the Edge Gateway Probe) and recognises these devices by the names, login paths, cookies and default certificates they
-show. For each device it reports the device type and one finding that lists the flaws CISA's Known Exploited
-Vulnerabilities (KEV) catalogue records for that product, newest first.
+Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler, SonicWall SMA / SonicOS and Ubiquiti
+(UniFi OS gateways, EdgeRouter, airOS) are among the most exploited devices on the internet. This module contacts none
+of them. It reads the products, banners, headers, certificates, links and ports that other modules found (Censys,
+Shodan, nmap, httpx, the spider, the certificate modules and the Edge Gateway Probe) and recognises these devices by the
+names, login paths, cookies, default certificates and management ports they show. For each device it reports the
+device type and one finding that lists the flaws CISA's Known Exploited Vulnerabilities (KEV) catalogue records for
+that product, newest first.
 
 The version is usually hidden from outside. When one is seen, it is reported as software in the names NVD uses
-("Fortinet FortiOS 7.2.4", "Palo Alto Networks pan-os 10.2.4-h4") so that CVEs by Software Version can match it. When none is seen, the finding says so: the owner then checks
-the device's version against each listed flaw.
+("Fortinet FortiOS 7.2.4", "Palo Alto Networks pan-os 10.2.4-h4", "Ubiquiti unifi_os 5.1.11") so that CVEs by Software
+Version can match it. When none is seen, the finding says so: the owner then checks the device's version against each
+listed flaw.
 
 Event flow:
   IN:  SOFTWARE_USED, OPERATING_SYSTEM, TCP_PORT_OPEN_BANNER, WEBSERVER_BANNER, WEBSERVER_TECHNOLOGY,
-       WEBSERVER_HTTPHEADERS, SSL_CERTIFICATE_ISSUER, SSL_CERTIFICATE_ISSUED, LINKED_URL_INTERNAL, TCP_PORT_OPEN
+       WEBSERVER_HTTPHEADERS, SSL_CERTIFICATE_ISSUER, SSL_CERTIFICATE_ISSUED, LINKED_URL_INTERNAL, TCP_PORT_OPEN,
+       UDP_PORT_OPEN
   OUT: DEVICE_TYPE, VULNERABILITY_GENERAL, SOFTWARE_USED, RAW_RIR_DATA
 """
 
@@ -153,13 +156,37 @@ FAMILIES = {
         "kev": (("sonicwall",), re.compile(r"\bsma ?1?00|\bsma1000|\bsonicos\b|sslvpn|secure remote access", _I),
                 re.compile(r"\bsma\b|sonicos", _I)),
     },
+    "ubiquiti": {
+        "label": "Ubiquiti (UniFi OS gateway, EdgeRouter, airOS)",
+        # one family, several products: NVD files each separately, so "versions" names the product with the version
+        "software": None,
+        "names": re.compile(r"\bunifi[ _](?:os|network|dream|cloud[ _]gateway|express)\b|\bdream[ _]machine\b|"
+                            r"\bUDM[ -]?(?:Pro|SE|Max)?\b|\bedge(?:os|router|max)\b|\bairos\b|\bairmax\b|"
+                            r"\bubiquiti\b|\bubnt\b", _I),
+        "paths": re.compile(r"/manage/account/login|/login\.cgi\?uri=", _I),
+        "headers": re.compile(r"\bunifises\b|\bAIROS_[A-Z0-9_]*SESSIONID\b|\bubnt\b", _I),
+        "certs": re.compile(r"\bubiquiti\b|\bunifi\b|UbiquitiRouterUI", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\bunifi[ _]os[\s_/-]*v?(\d+\.\d+\.\d+)", _I), "Ubiquiti unifi_os"),
+            (re.compile(r"\bedge(?:os|router)[\s_/-]*v?(\d+\.\d+\.\d+(?:[.-]hotfix[.-]?\d+)?)", _I), "Ubiquiti edgeos"),
+            (re.compile(r"\bairos[\s_/-]*v?(\d+\.\d+\.\d+)", _I), "Ubiquiti airos"),
+            (re.compile(r"\bunifi[ _]network(?:[ _]application)?[\s_/-]*v?(\d+\.\d+\.\d+)", _I),
+             "Ubiquiti unifi_network_application"),
+        ),
+        "kev": (("ubiquiti",), re.compile(r"\bunifi os\b|\bairos\b|\bedge", _I), re.compile(r"\bunifi os\b|\bairos\b", _I)),
+    },
 }
 
 # Ports only one product uses: open on the internet, they are the device's management service
-DEVICE_PORTS = {8291: ("mikrotik", "Winbox management port 8291 open")}
+DEVICE_PORTS = {
+    ("TCP_PORT_OPEN", 8291): ("mikrotik", "Winbox management port 8291 open"),
+    # Ubiquiti's device discovery: answers anyone, and is used to amplify denial-of-service floods
+    ("UDP_PORT_OPEN", 10001): ("ubiquiti", "Ubiquiti discovery service open on UDP 10001"),
+}
 
 # What carries a host, nearest first, when walking back from an event to the thing it was found on
-_HOST_TYPES = ("TCP_PORT_OPEN", "LINKED_URL_INTERNAL", "INTERNET_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME")
+_HOST_TYPES = ("TCP_PORT_OPEN", "UDP_PORT_OPEN", "LINKED_URL_INTERNAL", "INTERNET_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME")
 
 
 def normalise_version(family: str, version: str) -> str:
@@ -182,9 +209,9 @@ def fingerprint(event_type: str, data: str) -> list[tuple[str, str]]:
     """(family, what matched) for each device family this event's data shows."""
     data = data or ""
     found = []
-    if event_type == "TCP_PORT_OPEN":
+    if event_type in ("TCP_PORT_OPEN", "UDP_PORT_OPEN"):
         port = data.rsplit(":", 1)[-1]
-        hit = DEVICE_PORTS.get(int(port)) if port.isdigit() else None
+        hit = DEVICE_PORTS.get((event_type, int(port))) if port.isdigit() else None
         return [hit] if hit else []
     for family, fp in FAMILIES.items():
         hit = None
@@ -201,9 +228,20 @@ def fingerprint(event_type: str, data: str) -> list[tuple[str, str]]:
     return found
 
 
+def find_software(family: str, data: str) -> tuple[str, str] | None:
+    """(software name in NVD's terms, version) seen in the data, or None."""
+    fam = FAMILIES[family]
+    rules = fam.get("versions") or ((fam["version"], fam["software"]),)
+    for rule, software in rules:
+        m = rule.search(data or "") if rule else None
+        if m:
+            return software, normalise_version(family, m.group(1))
+    return None
+
+
 def find_version(family: str, data: str) -> str | None:
-    m = FAMILIES[family]["version"].search(data or "")
-    return normalise_version(family, m.group(1)) if m else None
+    found = find_software(family, data)
+    return found[1] if found else None
 
 
 def kev_for(family: str, catalogue: list) -> list[dict]:
@@ -237,7 +275,7 @@ def host_of(event) -> str | None:
                 host = None
             if host:
                 return host.lower()
-        elif etype == "TCP_PORT_OPEN":
+        elif etype in ("TCP_PORT_OPEN", "UDP_PORT_OPEN"):
             host = data.rsplit(":", 1)[0].strip("[]") if ":" in data else data
             if host:
                 return host.lower()
@@ -266,7 +304,8 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
     meta = {
         'name': "Edge Gateway Exposure",
         'summary': "Recognise FortiGate, Cisco ASA / FTD, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure and "
-                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler and SonicWall gateways in what the scan found (products, banners, login pages, certificates, the Winbox port) and list the flaws CISA "
+                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler, SonicWall and Ubiquiti gateways in what the scan "
+                   "found (products, banners, login pages, certificates, management ports) and list the flaws CISA "
                    "records as exploited for each. Contacts no target.",
         'dataSource': {
             'website': "https://www.cisa.gov/",
@@ -305,7 +344,8 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
         self._kev_version = ""
 
     def watchedEvents(self) -> list:
-        return list(TEXT_EVENTS) + ["WEBSERVER_HTTPHEADERS", "LINKED_URL_INTERNAL", "TCP_PORT_OPEN"] + list(CERT_EVENTS)
+        return list(TEXT_EVENTS) + ["WEBSERVER_HTTPHEADERS", "LINKED_URL_INTERNAL", "TCP_PORT_OPEN", "UDP_PORT_OPEN"] + \
+            list(CERT_EVENTS)
 
     def producedEvents(self) -> list:
         return ["DEVICE_TYPE", "VULNERABILITY_GENERAL", "SOFTWARE_USED", "RAW_RIR_DATA"]
@@ -371,10 +411,12 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
             return
         host = host_of(event) or "unknown host"
         for family, evidence in hits:
-            version = find_version(family, event.data) if event.eventType not in CERT_EVENTS + ("TCP_PORT_OPEN",) else None
-            self._report(event, name, host, family, evidence, version)
+            found = None if event.eventType in CERT_EVENTS + ("TCP_PORT_OPEN", "UDP_PORT_OPEN") else \
+                find_software(family, event.data)
+            software, version = found if found else (None, None)
+            self._report(event, name, host, family, evidence, version, software)
 
-    def _report(self, event, name, host, family, evidence, version):
+    def _report(self, event, name, host, family, evidence, version, software_name=None):
         fam = FAMILIES[family]
         with self._lock:
             first = f"dev:{host}:{family}" not in self.results
@@ -383,7 +425,7 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
             if new_version:
                 self.results[f"ver:{host}:{family}:{version}"] = True
 
-        software = f"{fam['software']} {version}" if version else ""
+        software = f"{software_name or fam['software']} {version}" if version else ""
         echo = event.eventType == "SOFTWARE_USED" and software.lower() == str(event.data).strip().lower()
         if new_version and not echo:
             # For CVEs by Software Version, in the names NVD uses ("Ivanti Connect Secure 22.7R2.3" from Censys would be
