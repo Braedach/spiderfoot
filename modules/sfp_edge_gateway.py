@@ -1,8 +1,10 @@
 """SpiderFoot module: find edge gateways in what a scan already holds, and name the flaws attackers use.
 
 FortiGate firewalls (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS,
-Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler, SonicWall SMA / SonicOS and Ubiquiti
-(UniFi OS gateways, EdgeRouter, airOS) are among the most exploited devices on the internet. This module contacts none
+Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler, SonicWall SMA / SonicOS, Barracuda
+(Email Security Gateway, CloudGen Firewall, WAF), Check Point Quantum gateways, Juniper SRX / Junos (J-Web), Sophos
+Firewall and SG UTM, WatchGuard Firebox, F5 BIG-IP, Zyxel firewalls, Array Networks AG and Ubiquiti (UniFi OS
+gateways, EdgeRouter, airOS) are among the most exploited devices on the internet. This module contacts none
 of them. It reads the products, banners, headers, certificates, links and ports that other modules found (Censys,
 Shodan, nmap, httpx, the spider, the certificate modules and the Edge Gateway Probe) and recognises these devices by the
 names, login paths, cookies, default certificates and management ports they show. For each device it reports the
@@ -176,6 +178,128 @@ FAMILIES = {
         ),
         "kev": (("ubiquiti",), re.compile(r"\bunifi os\b|\bairos\b|\bedge", _I), re.compile(r"\bunifi os\b|\bairos\b", _I)),
     },
+    "barracuda": {
+        "label": "Barracuda (Email Security Gateway, CloudGen Firewall, WAF, SSL VPN)",
+        "software": None,
+        "names": re.compile(r"\bbarracuda\b|\bcudalaunch\b", _I),
+        # /cgi-mod/ is the web interface of the Email Security Gateway, WAF, Load Balancer and Message Archiver
+        "paths": re.compile(r"/cgi-mod/|/default/showLogon\.do", _I),
+        # the WAF's own cookies (on every site it protects) and the appliances' Server header
+        "headers": re.compile(r"\bbarra_counter_session\b|\bBNI__BARRACUDA_LB_COOKIE\b|\bBNI_persistence\b|\bbarracuda\b",
+                              _I),
+        "certs": re.compile(r"\bbarracuda\b", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\bemail[ _]security[ _]gateway(?:[ _]\d{3})?(?:[ _]firmware)?[\s_/-]*v?(\d+\.\d+\.\d+\.\d+)",
+                        _I), "Barracuda email_security_gateway"),
+            (re.compile(r"\bweb[ _]application[ _]firewall[\s_/-]*v?(\d+\.\d+(?:\.\d+)*)", _I),
+             "Barracuda web_application_firewall"),
+        ),
+        "kev": (("barracuda networks", "barracuda"),
+                re.compile(r"email security|\besg\b|firewall|\bwaf\b|load balancer|ssl vpn|web security", _I),
+                re.compile(r"email security gateway|web application firewall|cloudgen|load balancer", _I)),
+    },
+    "checkpoint": {
+        "label": "Check Point Quantum Security Gateway (Gaia)",
+        "software": None,
+        "names": re.compile(r"\bcheck ?point[ _](?:quantum|security[ _]gateway|firewall|gaia|vpn|mobile|svn|spark|"
+                            r"remote[ _]access)|\bgaia[ _]os\b|\bquantum[ _](?:security[ _]gateway|spark)\b|"
+                            r"\bssl[ _]network[ _]extender\b|\bfirewall-1\b", _I),
+        # the Mobile Access / SSL VPN portal, and the file CVE-2024-24919 reads files through
+        "paths": re.compile(r"/sslvpn/Login/|/clients/MyCRL\b|/sslvpn/Portal/", _I),
+        "headers": None,
+        "certs": None,
+        "version": None,
+        # Check Point versions start with R (R81.20), as NVD writes them (r81.20)
+        "versions": ((re.compile(r"\b(?:gaia(?:[ _]os)?|check ?point(?:[ _][a-z]+){0,3})[\s_/-]*(R\d+(?:\.\d+)*)\b", _I),
+                      "Check Point gaia_os"),),
+        "kev": (("check point",), re.compile(r"security gateway|quantum|gaia|spark|mobile access|remote access", _I),
+                re.compile(r"security gateway|spark firewall|\bgaia\b", _I)),
+    },
+    "juniper": {
+        "label": "Juniper SRX / Junos OS (J-Web)",
+        "software": None,
+        "names": re.compile(r"\bjunos\b|\bjuniper\b|\bj-web\b|\bsrx ?\d{3,4}\b|\bscreenos\b|\bnetscreen\b", _I),
+        "paths": re.compile(r"/jsdm/|/dynamic-vpn/|/webauth_operation\.php", _I),
+        "headers": None,
+        "certs": None,
+        "version": None,
+        "versions": (
+            # "Junos OS 22.4R1-S2": NVD writes 22.4 with the update r1-s2, which compares the same
+            (re.compile(r"\bjunos(?:[ _]os)?[\s_/:-]*v?(\d+\.\d+[RX]\d+(?:[.-][A-Z]?\d+)*)", _I), "Juniper junos"),
+            (re.compile(r"\bscreenos[\s_/-]*v?(\d+\.\d+\.\d+(?:r\d+)?)", _I), "Juniper screenos"),
+        ),
+        "kev": (("juniper",), re.compile(r"\bjunos\b|screenos", _I), re.compile(r"\bjunos\b|\bsrx\b", _I)),
+    },
+    "sophos": {
+        "label": "Sophos Firewall (XG / SFOS) / SG UTM",
+        "software": None,
+        "names": re.compile(r"\bsophos[ _](?:xgs?|firewall|utm|sg|sfos|ssl[ _]?vpn|user[ _]?portal|webadmin)\b|"
+                            r"\bsfos\b|\bcyberoam\b|\bastaro\b", _I),
+        "paths": re.compile(r"/webconsole/webpages/|/userportal/webpages/", _I),
+        "headers": None,
+        "certs": re.compile(r"\bsophos\b|\bcyberoam\b|\bastaro\b", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\b(?:sfos|sophos[ _](?:xgs?[ _])?firewall(?:[ _]os)?)[\s_/-]*v?(\d+\.\d+\.\d+)", _I), "Sophos sfos"),
+            (re.compile(r"\b(?:sophos[ _])?(?:sg[ _])?utm[\s_/-]*v?(\d+\.\d{3})\b", _I), "Sophos unified_threat_management"),
+        ),
+        # the Web Appliance is a web proxy, not a gateway: left out
+        "kev": (("sophos",), re.compile(r"\bsfos\b|firewall|\butm\b|cyberoam", _I), re.compile(r"firewall|\butm\b", _I)),
+    },
+    "watchguard": {
+        "label": "WatchGuard Firebox (Fireware)",
+        "software": None,
+        "names": re.compile(r"\bwatchguard\b|\bfirebox\b|\bfireware\b", _I),
+        "paths": re.compile(r"/sslvpn_logon\.shtml|/wgcgi\.cgi|/auth/login\?from_page=", _I),
+        "headers": re.compile(r"\bwatchguard\b|/wgcgi\.cgi", _I),
+        "certs": re.compile(r"\bwatchguard\b|\bfireware\b", _I),
+        "version": None,
+        "versions": ((re.compile(r"\bfireware(?:[ _](?:os|xtm))?[\s_/-]*v?(\d+\.\d+(?:\.\d+)*)", _I), "WatchGuard fireware"),),
+        "kev": (("watchguard",), re.compile(r"firebox|\bxtm\b|fireware", _I), re.compile(r"firebox|fireware", _I)),
+    },
+    "f5_bigip": {
+        "label": "F5 BIG-IP",
+        "software": None,
+        "names": re.compile(r"\bbig-?ip\b|\bf5[ _]networks\b", _I),
+        # the management interface (TMUI, iControl REST) and the APM / Edge Gateway VPN pages
+        "paths": re.compile(r"/tmui/|/mgmt/tm/|/mgmt/shared/|/my\.policy\b|/vdesk/|/my\.logon\.php", _I),
+        # BIGipServer* is the load balancer's persistence cookie; MRHSession and F5_ST are APM's
+        "headers": re.compile(r"\bBIGipServer|\bLastMRH_Session\b|\bMRHSession\b|\bF5_ST\b|\bBigIP\b", _I),
+        # BIG-IP's default self-signed certificate: O=MyCompany, L=Seattle
+        "certs": re.compile(r"\bMyCompany\b[^\n]{0,120}\bSeattle\b|\bSeattle\b[^\n]{0,120}\bMyCompany\b", _I),
+        "version": None,
+        "versions": ((re.compile(r"\bbig-?ip(?:[ _][a-z]{2,4})?[\s_/-]*v?(\d+\.\d+\.\d+(?:\.\d+)?)", _I), "F5 big-ip"),),
+        "kev": (("f5",), re.compile(r"big-ip", _I), re.compile(r"big-ip", _I)),
+    },
+    "zyxel": {
+        "label": "Zyxel firewall (ZyWALL / USG FLEX / ATP, ZLD)",
+        "software": None,
+        "names": re.compile(r"\bzyxel\b|\bzywall\b|\busg[ _]?flex\b|\bzld\b", _I),
+        # CVE-2022-30525 went through the zero-touch provisioning handler
+        "paths": re.compile(r"/ztp/cgi-bin/|/cgi-bin/zysh-cgi|/weblogin\.cgi", _I),
+        "headers": re.compile(r"\bzyxel\b", _I),
+        "certs": re.compile(r"\bzyxel\b|\bzywall\b", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\bzld[\s_/-]*v?(\d+\.\d{2})\b", _I), "Zyxel zld"),
+            # how Zyxel writes firmware: V5.37(ABPS.0)
+            (re.compile(r"\bV(\d\.\d{2})\s*\([A-Z0-9]{4}\.\d+\)"), "Zyxel zld"),
+        ),
+        # only the firewalls: NAS, DSL boxes, routers and switches are other product lines
+        "kev": (("zyxel",), re.compile(r"firewall", _I), re.compile(r"firewall|\busg\b|\batp\b|zywall", _I)),
+    },
+    "array_networks": {
+        "label": "Array Networks AG / vxAG SSL VPN (ArrayOS)",
+        "software": None,
+        "names": re.compile(r"\barray[ _]networks\b|\barrayos\b|\barray[ _]v?xag\b", _I),
+        "paths": re.compile(r"/prx/000/", _I),
+        "headers": re.compile(r"/prx/000/", _I),
+        "certs": None,
+        "version": None,
+        "versions": ((re.compile(r"\barrayos(?:[ _]ag)?[\s_/-]*v?(\d+\.\d+(?:\.\d+)*)", _I), "Array Networks arrayos_ag"),),
+        "kev": (("array networks",), re.compile(r"arrayos|\bv?xag\b|\bag\b", _I), re.compile(r"arrayos", _I)),
+    },
 }
 
 # Ports only one product uses: open on the internet, they are the device's management service
@@ -183,6 +307,13 @@ DEVICE_PORTS = {
     ("TCP_PORT_OPEN", 8291): ("mikrotik", "Winbox management port 8291 open"),
     # Ubiquiti's device discovery: answers anyone, and is used to amplify denial-of-service floods
     ("UDP_PORT_OPEN", 10001): ("ubiquiti", "Ubiquiti discovery service open on UDP 10001"),
+    # Check Point's topology (FW1_topology) and certificate (ICA) services, which remote-access VPN clients use
+    ("TCP_PORT_OPEN", 264): ("checkpoint", "Check Point topology port 264 open"),
+    ("TCP_PORT_OPEN", 18264): ("checkpoint", "Check Point certificate service port 18264 open"),
+    # WatchGuard System Manager's management port
+    ("TCP_PORT_OPEN", 4117): ("watchguard", "WatchGuard management port 4117 open"),
+    # Barracuda CloudGen Firewall's management port (Firewall Admin)
+    ("TCP_PORT_OPEN", 807): ("barracuda", "Barracuda CloudGen Firewall management port 807 open"),
 }
 
 # What carries a host, nearest first, when walking back from an event to the thing it was found on
@@ -304,7 +435,8 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
     meta = {
         'name': "Edge Gateway Exposure",
         'summary': "Recognise FortiGate, Cisco ASA / FTD, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure and "
-                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler, SonicWall and Ubiquiti gateways in what the scan "
+                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler, SonicWall, Barracuda, Check Point, Juniper, "
+                   "Sophos, WatchGuard, F5 BIG-IP, Zyxel, Array Networks and Ubiquiti gateways in what the scan "
                    "found (products, banners, login pages, certificates, management ports) and list the flaws CISA "
                    "records as exploited for each. Contacts no target.",
         'dataSource': {
