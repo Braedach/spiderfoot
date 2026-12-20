@@ -6,7 +6,7 @@ for anything large, so the approach can be agreed before the work. Security prob
 
 ## Setting up
 
-You need Docker, Python 3.11 or newer, and Node.js 20 or newer for the interface.
+You need Docker, Python 3.12 (what the images and CI use), and Node.js 24 or newer for the interface (the images build it with Node 26).
 
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git && cd spiderfoot

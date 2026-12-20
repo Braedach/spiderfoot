@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/docker/Dockerfile.active-scanner
-# Version: 1.1.0
+# Version: 1.2.0
 # Created: 2026-10-23
 #
 # Fork-owned replacement for docker/Dockerfile.active-scanner (upstream's file is left
@@ -42,6 +42,9 @@
 # Pinned 2026-10-23. To refresh: re-run the checks in deploy/README.md "Bumping pins".
 #
 # Changelog:
+#   1.2.0 (2026-12-20) - Runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
+#     dropped; bsdmainutils replaced by bsdextrautils, which is what provides hexdump). Base images
+#     re-pinned: python 3.12.16-slim-trixie, debian trixie-slim, golang 1.27.5-trixie.
 #   1.1.0 (2026-10-24) - nmap/naabu/masscan get cap_net_raw only (was cap_net_raw+cap_net_admin,
 #     neither used); massdns gets none (UDP only); setcap now fails the build instead of being
 #     silently ignored. See deploy/README.md's "Active scanner" and the stacks' NET_RAW change.
@@ -55,7 +58,7 @@ ARG BASE_IMAGE=spiderfoot-base:latest
 FROM ${BASE_IMAGE} AS spiderfoot-base
 
 # -- Stage 1: Python recon tools, hash-locked, in their own venv ---------------
-FROM python:3.12-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704 AS pytools
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS pytools
 COPY deploy/requirements-tools.lock /tmp/requirements-tools.lock
 RUN python -m venv /opt/venv-tools && \
     /opt/venv-tools/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements-tools.lock && \
@@ -63,7 +66,7 @@ RUN python -m venv /opt/venv-tools && \
            /opt/venv-tools/bin/pip /opt/venv-tools/bin/pip3 /opt/venv-tools/bin/pip3.12
 
 # -- Stage 2: Go recon tools, pinned. GOTOOLCHAIN=local: never auto-download a toolchain --
-FROM golang:1.27-trixie@sha256:fbb7ae40b62ff8afe31662df570d39b4f5052ac32b90dae8e60d7657a20a74f4 AS go-builder
+FROM golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS go-builder
 RUN apt-get update && apt-get install -y --no-install-recommends libpcap-dev git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 ENV GOBIN=/tools/bin GOTOOLCHAIN=local GOFLAGS="-trimpath -p=2"
@@ -112,7 +115,7 @@ RUN git init -q /src/gowitness && cd /src/gowitness \
 RUN go-build install github.com/zricethezav/gitleaks/v8@v8.30.1
 
 # -- Stage 3: C recon tools, pinned to commits -----------------------------------
-FROM debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad AS c-builder
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS c-builder
 RUN apt-get update && apt-get install -y --no-install-recommends git make gcc libc6-dev libpcap-dev ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /tools/bin
@@ -128,7 +131,7 @@ RUN git init -q /build/masscan && cd /build/masscan && \
     make -j"$(nproc)" && cp bin/masscan /tools/bin/masscan
 
 # -- Stage 4: wordlists, pinned to commits, each file checksum-verified -----------
-FROM debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad AS wordlists
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS wordlists
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 ARG SECLISTS=190c6f7bd58c847ceadfe57d9853592737f059e8
 ARG RESOLVERS=874845058ad1370c2203af6262b2b9e2d12f6a9c
@@ -155,7 +158,7 @@ RUN set -e; \
       | sha256sum -c -
 
 # -- Stage 5: pre-built tools (dalfox is Rust, trufflehog ships a Go binary) - release binaries checksum-verified, repos pinned to commits --
-FROM debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad AS tool-downloader
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS tool-downloader
 RUN apt-get update && apt-get install -y --no-install-recommends git curl unzip ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /tools/bin /tools/dl
@@ -188,16 +191,22 @@ RUN find /tools/sqlmap/extra /tools/sqlmap/data -type f \( -name '*.exe_' -o -na
 RUN rm -rf /tools/dl
 
 # -- Stage 6: runtime - Debian 13, same Python as the base so the copied venv resolves --
-FROM python:3.12-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 
 LABEL org.opencontainers.image.title="SpiderFoot Active Scanner" \
       org.opencontainers.image.description="Celery worker for active scanning with the recon toolkit"
 
 # apt-get upgrade patches packages already present in this stage's own base
 # layer (e.g. apt itself) - see Dockerfile.base for why this is needed.
+# What each package is for (1.2.0): openssl and bsdextrautils (hexdump) - testssl.sh; nmap, nbtscan,
+# onesixtyone, whatweb, sslscan - their sfp_tool_* / sfp_nmap modules; libpcap0.8t64 - naabu and masscan;
+# libcap2-bin - setcap/getcap below; chromium - gowitness screenshots; git - the gitleaks and trufflehog
+# modules clone repositories; perl and its libraries - nikto. Dropped in 1.2.0 as unused: dnsutils,
+# libxml2, libxslt1.1, libjpeg62-turbo, zlib1g (see Dockerfile.base 1.2.0) and bsdmainutils, which on
+# trixie only adds cal/ncal/calendar on top of bsdextrautils - bsdextrautils is what supplies hexdump.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    libxml2 libxslt1.1 libjpeg62-turbo zlib1g dnsutils ca-certificates openssl \
-    nmap nbtscan onesixtyone whatweb sslscan bsdmainutils \
+    ca-certificates openssl \
+    nmap nbtscan onesixtyone whatweb sslscan bsdextrautils \
     libpcap0.8t64 libcap2-bin \
     chromium git \
     perl libnet-ssleay-perl libwhisker2-perl libjson-perl libxml-writer-perl \

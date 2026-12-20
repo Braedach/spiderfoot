@@ -294,7 +294,7 @@ class FastEmbedBackend(EmbeddingBackend):
     Default local embedding backend as of 2026-09-12. GPU use, if any, is
     entirely a build-time choice of which package gets installed -
     `fastembed` (onnxruntime, CPU) or `fastembed-gpu` (onnxruntime-gpu) -
-    see docker/Dockerfile.base's GPU_ACCEL build arg. Either way this
+    see deploy/docker/Dockerfile.base (CPU-only fastembed today; GPU_ACCEL was removed). Either way this
     class's own code never changes: fastembed's `cuda` parameter defaults
     to `Device.AUTO`, which already picks whichever execution provider is
     actually available and falls back to CPU on its own - deliberately not

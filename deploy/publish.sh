@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.3.0
+# Version: 1.3.1
 # Created: 2026-10-23
 #
 # Summary:
@@ -75,6 +75,7 @@
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.3.1 (2026-12-20) - The npm audit runs on node:26-alpine, the same pin as the frontend build.
 #   1.3.0 (2026-12-04) - api and scanner are built from deploy/docker/ (moved from
 #     upstream's docker/ with docker-entrypoint.sh); every Dockerfile is in one place.
 #     Refuses a tag whose version differs from VERSION at that commit.
@@ -370,7 +371,7 @@ done
 # Trivy cannot see inside the frontend's minified JS bundle, so the npm
 # dependencies compiled into it are audited here, against the lockfile
 # `npm ci` builds from. Runtime deps only; high/critical fail the build.
-NODE_IMG=node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53
+NODE_IMG=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33   # same pin as Dockerfile.frontend's builder
 if ! docker run --rm -v "${REPO_ROOT}/frontend/package.json:/a/package.json:ro" \
      -v "${REPO_ROOT}/frontend/package-lock.json:/a/package-lock.json:ro" -w /a "$NODE_IMG" \
      npm audit --omit=dev --audit-level=high 2>&1 | tee -a "$LOG_FILE"; then
