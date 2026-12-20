@@ -37,9 +37,26 @@ start until it is ticked; the server checks this too, and a rerun asks again. Th
 | Domain | `example.com` | Full Footprint | a domain or host name |
 | IP address | `203.0.113.10` | IP Address Intelligence | an IPv4 or IPv6 address, or a range you own (`203.0.113.0/24`) |
 | Email address | `name@example.com` | Email Address Intelligence | an email address |
-| Phone number | `+61400000000` | Phone Number Intelligence | a number in international format |
+| Phone number | `+61 412 345 678` | Phone Number Intelligence | a number in international format: + and the country code; spaces, dashes and brackets are fine |
 | Person name | `Pat Example` | Person Name Intelligence | a full name (or a username) |
-| ASN | `AS64496` | ASN Intelligence | an autonomous system number |
+| ASN | `AS64496` | ASN Intelligence | an autonomous system number, with or without AS in front |
+
+**How to enter a target.** New Scan lists examples for every kind of target under the target box, and the badge in
+the box names the kind the scan will run with. The scanner accepts these forms:
+
+| Kind | Examples | Notes |
+|---|---|---|
+| IP address | `203.0.113.10`, `2001:db8::10` | IPv4 or IPv6 |
+| Network range | `203.0.113.0/24`, `2001:db8::/48` | CIDR form; only a range you own or may test |
+| Email address | `name@example.com` | |
+| Phone number | `+61 412 345 678`, `+61 8 9321 1234`, `+1 (415) 555-2671`, `+44 20 7946 0958` | 7 to 15 digits. Start with + and the country code and drop the leading 0; without the +, lookups cannot tell the country |
+| Person name | `"Pat Example"`, `Pat Example`, `Seán O'Brien`, `Mary-Jane J. Example` | two or more words of letters in any alphabet; apostrophes, hyphens and initials are fine, digits are not |
+| Bitcoin address | `1BoatSLRHtKNngkdXEeobR76b53LETtpyT` | legacy or bc1 |
+| ASN | `AS64496`, `64496`, `AS4200000000` | the scan uses the number alone. A number of 7 or more digits needs AS in front, or it is read as a phone number |
+| Username | `"patexample"`, `@patexample` | in quotes or with @; a single bare word is read as a host name |
+| Domain or host name | `example.com`, `www.example.com` | no `http://`, path or port |
+
+Anything else is refused ("Invalid target"), and the badge shows **Not recognised**.
 
 **A private address or range** (for example `10.20.30.0/24`): choose **Internal**. nmap finds the live hosts in the
 range and the other tools follow on each one.
@@ -108,19 +125,30 @@ they are found only when Shodan, Censys or Netlas name them.
 
 FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure
 (formerly Pulse Secure) and Endpoint Manager Mobile (formerly MobileIron), Palo Alto PAN-OS / GlobalProtect, Citrix
-NetScaler ADC / Gateway and SonicWall SMA / SonicOS are among the devices attackers break into most. Two modules look
+NetScaler ADC / Gateway, SonicWall SMA / SonicOS, Barracuda (Email Security Gateway, CloudGen Firewall, WAF, SSL VPN),
+Check Point Quantum Security Gateways, Juniper SRX / Junos OS (J-Web) and ScreenOS, Sophos Firewall (XG / SFOS) and SG
+UTM, WatchGuard Firebox, F5 BIG-IP, Zyxel firewalls (ZyWALL / USG FLEX / ATP), Array Networks AG and Ubiquiti (UniFi OS
+gateways and consoles, EdgeRouter / EdgeOS, airOS) are among the devices attackers break into most. Two modules look
 for them.
 
 - **Edge Gateway Exposure** (passive) reads what the other modules found: Censys and Shodan products, banners, HTTP
   headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`,
-  `/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`) and an open Winbox port (8291).
+  `/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`, `/manage/account/login`,
+  `/cgi-mod/`, `/sslvpn/Login/`, `/jsdm/`, `/webconsole/webpages/`, `/sslvpn_logon.shtml`, `/tmui/`, `/my.policy`,
+  `/ztp/cgi-bin/`, `/prx/000/`), an open Winbox port (TCP 8291), an open Ubiquiti discovery port (UDP 10001, abused
+  for denial-of-service floods) and the management ports only one vendor uses (Check Point TCP 264 and 18264,
+  WatchGuard TCP 4117, Barracuda CloudGen TCP 807). A BIG-IP load balancer is also recognised by the `BIGipServer`
+  cookie it sets on the sites behind it. Each device's list holds only that product line's flaws (Check Point's
+  gateways, not its management servers; Zyxel's firewalls, not its NAS boxes).
   For each device it reports the device type and one finding listing the flaws CISA's
   [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue records
   for that product, newest first, with the ones ransomware groups use marked. The catalogue is downloaded from cisa.gov
   (or CISA's copy on GitHub) once a day. It needs no key and contacts no target, so it runs in Passive Only, Quick
   Reconnaissance, IP Address Intelligence, Vulnerability Assessment and Full Footprint.
-- **Edge Gateway Probe** (invasive) asks each open web port on its list (HTTPS 443, 4433, 4443, 8443, 9443, 10443,
-  11443; HTTP 80, 8080) for each device's login page, once. A match is reported as a web technology, which Edge Gateway
+- **Edge Gateway Probe** (invasive) asks each open web port on its list (HTTPS 443, 4433, 4443, 4444, 8443, 9443,
+  10443, 11443; HTTP 80, 8000, 8080) for each device's login page, once. Juniper J-Web, Zyxel, Array Networks and
+  Ubiquiti answer at the root, which is fetched once and recognised by the login page's title or files, not by a
+  mention of the brand. A match is reported as a web technology, which Edge Gateway
   Exposure turns into the finding above. It then runs nuclei on that port with only that vendor's templates; templates
   tagged dos, fuzz, intrusive, default-login or bruteforce never run, so it does not attack or try passwords. Being
   invasive, any scan that includes it asks for the authorisation statement. It is in Vulnerability Assessment, Full
@@ -130,8 +158,15 @@ The version of these devices is often hidden from outside. When one is seen (a C
 an IOS XE banner), it is reported as software in NVD's names, and **CVEs by Software Version** matches it against
 NVD. That module fetches all of a product's NVD records once a day and checks the version against each record's
 ranges and listed releases, including the two-part versions NVD uses for PAN-OS hotfixes (`10.2.4` plus `h4`) and
-Ivanti releases (`22.7` plus `r2.3`). To check a device whose version you know, declare it there (for example
-`vpn.example.com | fortios | 7.2.4 | fortinet` or `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks`).
+Ivanti releases (`22.7` plus `r2.3`), and the per-model names NVD gives UniFi OS consoles (a UniFi OS version is
+checked against the Dream Machine, Cloud Gateway, Cloud Key and NVR firmware records, not against UniFi switches or
+access points, which have their own version numbers). The same goes for the other per-model names: a Barracuda Email
+Security Gateway version is checked against every ESG model's firmware, a Check Point version (`R81.20`) against Gaia
+OS, Gaia Embedded and the Quantum gateway firmware, a BIG-IP version against every BIG-IP module, and a Zyxel ZLD
+version against ZLD and the ZyWALL / USG FLEX / ATP / VPN firmware, not the NAS or switch firmware. Junos releases
+(`22.4R2-S2`) are compared the way NVD splits them (`22.4` plus `r2-s2`). To check a device whose version you know, declare it there (for example
+`vpn.example.com | fortios | 7.2.4 | fortinet`, `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks` or
+`vpn.example.com | gaia_os | R81.20 | checkpoint`).
 
 ## Package typosquats (npm and PyPI)
 
@@ -180,6 +215,44 @@ and the victim's website, country and sector, with a link to Ransomware.live.
 - It needs a free API PRO key from [my.ransomware.live](https://my.ransomware.live) (500,000 calls a month, fair use).
   Ransomware.live's [terms](https://www.ransomware.live/t&c) allow non-commercial use; commercial use needs its written
   approval first. It joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once the key is saved.
+
+## Cloudflare Radar
+
+**Cloudflare Radar** (passive, free Cloudflare API token) looks the target up in what Cloudflare sees of the Internet:
+
+- **Domains**: the domain's popularity rank (the exact rank for the top 100, otherwise the bucket it falls in, such as
+  "top 2,000"), the countries where it ranks highest, and its content categories when Radar gives them, with a link to
+  the domain's Radar page.
+- **Addresses**: the network (AS) the address belongs to, reported as an AS member, and the hosting provider when
+  Radar classes the network as hosting, cloud or content delivery.
+- **URL Scanner** (needs the account ID and the URL Scanner Read permission): the recent public scans that people ran
+  on the domain with Cloudflare's URL Scanner. A domain is reported as malicious when one of those scans, of the domain
+  itself, was judged malicious, with a link to each scan. Host names are looked up as well only when "Check hosts" is
+  on. The module only reads existing scans; it never starts one.
+
+If the token lacks the URL Scanner permission, URL Scanner results are skipped and the rest goes on. It joins Full
+Footprint, Passive Only, API-Powered Scan and Investigation Mode once the token is saved.
+
+## Cloudflare Threat Intelligence
+
+**Cloudflare Threat Intelligence** (passive, free Cloudflare API token and account ID) asks Cloudflare's Intel API what
+it knows of the target from the traffic it handles and its resolvers:
+
+- **Domains**: the content categories Cloudflare gives the domain, its security categories, and the addresses it
+  resolved to recently, as a description. A domain in a threat category (malware, phishing, command and control,
+  cryptomining, spam and so on) is reported as malicious; new, newly seen and parked domains are only described. The
+  WHOIS record and registrar are reported for each domain. Host names are looked up as well only when "Check hosts"
+  is on.
+- **Addresses**: the network (AS) the address belongs to and the hosting provider when Cloudflare classes it as one.
+  Addresses on Cloudflare's lists are reported as Tor exit nodes, VPN or proxy hosts, or as malicious for its malware
+  and botnet command lists. Affiliate addresses are checked, for threats only, when "Check affiliates" is on.
+- **Passive DNS** (IPv4): the host names seen on each of the target's addresses in the last 7 days. Those in the
+  target are reported as host names, the rest as co-hosted sites, unless more than "maxcohost" (100) share the address,
+  which means shared hosting or a CDN.
+- **AS networks**: the networks an AS the target owns announces, unless it announces more than "max_netblocks" (500).
+
+It joins Full Footprint, Passive Only, API-Powered Scan, Investigation Mode and Vulnerability Assessment once the token
+and account ID are saved.
 
 ## Staying in scope
 

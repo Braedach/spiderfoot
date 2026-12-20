@@ -17,6 +17,7 @@ Event flow:
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import time
@@ -33,10 +34,23 @@ NVD = "https://services.nvd.nist.gov/rest/json"
 OSV = "https://api.osv.dev/v1/query"
 
 # product/1.2.3, product 1.2.3, product-1.2.3, "Product v1.2.3"; the version must look like a version (digit first)
-_PRODUCT_VERSION = re.compile(r"(?i)\b([a-z][a-z0-9_.+-]{1,40}?)(?:/|\s+v?|-v?)(\d+(?:\.\d+){1,3}[a-z0-9._-]{0,12})")
+# Check Point's versions start with R (R81.20), as NVD writes them too
+_PRODUCT_VERSION = re.compile(r"(?i)\b([a-z][a-z0-9_.+-]{1,40}?)(?:/|\s+v?|-v?)((?:r(?=\d+\.))?\d+(?:\.\d+){1,3}[a-z0-9._-]{0,12})")
 _NOT_PRODUCTS = {"http", "https", "tls", "ssl", "tlsv", "sslv", "version", "build", "port", "ip", "ipv", "mozilla", "applewebkit",
                  "chrome", "safari", "khtml", "gecko", "like", "linux", "windows", "ubuntu", "debian", "centos", "unix"}
 
+
+# The UniFi OS consoles (gateways, Cloud Keys, NVRs, UNAS) share the UniFi OS version; UniFi switches and access points
+# (unifi_switch_firmware, unifi_uap_firmware) have their own version line and are left out
+UNIFI_OS_CONSOLES = ("unifi_dream_*_firmware|unifi_cloud_gateway_*_firmware|unifi_express*_firmware|unifi_cloud*key*_firmware|"
+                     "unifi_network_video_recorder*_firmware|enterprise_*_firmware|unas_*_firmware")
+
+# NVD files several gateways' firmware per model or per platform; these are the records that share the gateway's version
+CHECKPOINT_GATEWAYS = "gaia_os|gaia_embedded|quantum_security_gateway_firmware|quantum_spark_firmware"
+ZYXEL_FIREWALLS = "zld|usg*_firmware|usg_flex_*_firmware|atp*_firmware|vpn*_firmware|zywall_*_firmware|nsg*_firmware"
+BARRACUDA_ESG = "email_security_gateway_*_firmware"
+SOPHOS_FIREWALL = "sfos|xg_firewall_firmware|firewall_firmware"
+JUNIPER_SCREENOS = "screenos|netscreen_screenos"
 
 # Names banners use that differ from NVD's product name (vendor, product)
 PRODUCT_ALIASES = {
@@ -63,11 +77,51 @@ PRODUCT_ALIASES = {
     # SMA firmware is filed per model (sma_200_firmware, sma_410_firmware ...), which the outside cannot tell: any
     # SonicWall operating system with that exact version. Their version strings (10.2.1.2-24sv) differ by product line.
     "sonicwall": ("sonicwall", "*"),
+    # Ubiquiti (NVD vendor "ui"). UniFi OS flaws are filed per device (unifi_dream_machine_pro_firmware,
+    # unifi_cloud_gateway_ultra_firmware ...) under the UniFi OS version; EdgeOS under the EdgeRouter models too.
+    "unifi_os": ("ui", UNIFI_OS_CONSOLES),
+    "edgeos": ("ui", "edgeos|edgemax_edgerouter_firmware|er-*_firmware|ep-*_firmware"),
+    "edgerouter": ("ui", "edgeos|edgemax_edgerouter_firmware|er-*_firmware|ep-*_firmware"),
+    "airos": ("ui", "airos"),
+    "unifi_network_application": ("ui", "unifi_network_application"),
+    "unifi_network": ("ui", "unifi_network_application"),
+    # Barracuda: Email Security Gateway firmware is filed per model (email_security_gateway_300_firmware ...)
+    "email_security_gateway": ("barracuda", BARRACUDA_ESG), "barracuda_esg": ("barracuda", BARRACUDA_ESG),
+    "web_application_firewall": ("barracuda", "web_application_firewall"),
+    # Check Point: gateway flaws are filed under Gaia OS, Gaia Embedded (Spark) and the Quantum gateway firmware
+    "gaia_os": ("checkpoint", CHECKPOINT_GATEWAYS), "gaia": ("checkpoint", CHECKPOINT_GATEWAYS),
+    "quantum_security_gateway": ("checkpoint", CHECKPOINT_GATEWAYS),
+    "junos": ("juniper", "junos"), "junos_os": ("juniper", "junos"),
+    "screenos": ("juniper", JUNIPER_SCREENOS),
+    "sfos": ("sophos", SOPHOS_FIREWALL), "sophos_firewall": ("sophos", SOPHOS_FIREWALL),
+    "unified_threat_management": ("sophos", "unified_threat_management"), "sophos_utm": ("sophos", "unified_threat_management"),
+    "cyberoamos": ("sophos", "cyberoamos"),
+    "fireware": ("watchguard", "fireware"),
+    # F5 files BIG-IP once per module (big-ip_local_traffic_manager, big-ip_access_policy_manager ...), all on one version
+    "big-ip": ("f5", "big-ip_*"), "bigip": ("f5", "big-ip_*"),
+    # Zyxel: ZLD, the firewalls' operating system, and the per-model firewall firmware (not NAS, DSL or switch firmware)
+    "zld": ("zyxel", ZYXEL_FIREWALLS),
+    "arrayos_ag": ("arraynetworks", "arrayos_ag"), "arrayos": ("arraynetworks", "arrayos_ag"),
 }
 
 # NVD files these as operating systems (cpe:2.3:o:...), not applications: an "a" search finds none of their CVEs
 OS_PRODUCTS = {("fortinet", "fortios"), ("cisco", "adaptive_security_appliance_software"), ("cisco", "ios_xe"),
-               ("mikrotik", "routeros"), ("paloaltonetworks", "pan-os"), ("sonicwall", "sonicos"), ("sonicwall", "*")}
+               ("mikrotik", "routeros"), ("paloaltonetworks", "pan-os"), ("sonicwall", "sonicos"), ("sonicwall", "*"),
+               ("ui", UNIFI_OS_CONSOLES), ("ui", "airos"),
+               ("ui", "edgeos|edgemax_edgerouter_firmware|er-*_firmware|ep-*_firmware"),
+               ("barracuda", BARRACUDA_ESG), ("checkpoint", CHECKPOINT_GATEWAYS), ("juniper", "junos"),
+               ("juniper", JUNIPER_SCREENOS), ("sophos", SOPHOS_FIREWALL), ("sophos", "cyberoamos"),
+               ("watchguard", "fireware"), ("zyxel", ZYXEL_FIREWALLS), ("arraynetworks", "arrayos_ag")}
+
+
+def product_matches(spec: str, product: str) -> bool:
+    """True when NVD's product name fits the spec: a name, "*", or "|"-separated shell patterns (unifi_*_firmware)."""
+    return spec == "*" or any(fnmatch.fnmatchcase(product, p) for p in spec.split("|"))
+
+
+def fetch_name(spec: str) -> str:
+    """The product to ask NVD for: the name itself, or every product of the vendor when the spec is a pattern."""
+    return "*" if any(c in spec for c in "*|?[") else spec
 
 
 def nvd_name(product: str, vendor: str = "") -> tuple[str, str, str]:
@@ -107,7 +161,7 @@ def entry_matches(entry: dict, vendor: str, product: str, version: str) -> bool:
     """True when one vulnerable CPE entry covers this vendor, product and version."""
     if vendor != "*" and entry["vendor"] != vendor:
         return False
-    if product != "*" and entry["product"] != product:
+    if not product_matches(product, entry["product"]):
         return False
     have = version_key(version)
     if not have:
@@ -409,7 +463,7 @@ class sfp_cve_by_version(SpiderFootPlugin):
 
     def nvd_cves(self, vendor: str, product: str, version: str, part: str = "a") -> list[dict]:
         out = []
-        for row in self.nvd_product(part, vendor, product) or []:
+        for row in self.nvd_product(part, vendor, fetch_name(product)) or []:
             if any(entry_matches(e, vendor, product, version) for e in row.get("matches") or []):
                 out.append({k: v for k, v in row.items() if k != "matches"})
         return out

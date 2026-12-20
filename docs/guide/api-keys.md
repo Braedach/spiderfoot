@@ -35,6 +35,16 @@ and the websites they were captured for. The module checks your plan once per sc
 plan. The option **stealer_website_logins** (off by default) also lists every address whose login to the target's own
 website was captured, customers included; turn it on only when that is in scope.
 
+**Cloudflare Radar** takes a Cloudflare API token (a free account is enough). Create a custom token with
+**Account > Radar > Read**. For URL Scanner results also add **Account > URL Scanner > Read** and enter your account ID
+(shown on the dashboard's account home page); without the account ID the module still gives rank and network details.
+**Test key** makes one Radar rank lookup.
+
+**Cloudflare Threat Intelligence** takes a Cloudflare API token and your account ID (a free account is enough for
+the lookups it makes). Create a custom token with **Account > Intel > Read** for your account, and copy the account ID
+from the dashboard's account home page. Passive DNS goes back at most 7 days; Cloudflare refuses an older start.
+**Test key** reads one ASN overview.
+
 ## Keys worth adding
 
 Free plans change; check a plan's current limits before relying on it. Free first, then one or two paid options per
@@ -43,11 +53,11 @@ search type:
 | Search type | Free keys, best first | Worth paying for |
 |---|---|---|
 | **Email address** | Have I Been Pwned (its own small fee), YouTube (for the usernames found), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
-| **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | Twilio Lookup (pay per lookup) |
-| **Domain** | Google Safe Browsing (non-commercial use only), SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX, Ransomware.live (is the organisation or a supplier named on a ransomware leak site; non-commercial use) | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains; Google Web Risk (Safe Browsing for commercial use, needs Google Cloud billing); Have I Been Pwned Pro (stealer logs for your own verified domains; costly) |
-| **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive, Scamalytics (fraud score, ISP risk, VPN/Tor/proxy; 5,000 lookups a month) | Shodan membership or Censys paid |
+| **Phone number** | NumVerify (line type and original carrier; the free plan is HTTP only), Abstract, Neutrino (line type and original network), IPQualityScore (carrier, line type, prepaid/VoIP/leaked flags and, on some plans, the owner's name and linked email addresses), IntelligenceX | Twilio Lookup (pay per lookup: the carrier a number is on now, after porting, and its line type, worldwide; caller name for US numbers; line status when turned on) |
+| **Domain** | Google Safe Browsing (non-commercial use only), SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX, Ransomware.live (is the organisation or a supplier named on a ransomware leak site; non-commercial use), Cloudflare Radar (popularity rank, categories, URL Scanner verdicts; free Cloudflare account), Cloudflare Threat Intelligence (categories, threats, WHOIS; free Cloudflare account) | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains; Google Web Risk (Safe Browsing for commercial use, needs Google Cloud billing); Have I Been Pwned Pro (stealer logs for your own verified domains; costly) |
+| **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive, Scamalytics (fraud score, ISP risk, VPN/Tor/proxy; 5,000 lookups a month), Cloudflare Radar (the address's network and hosting provider), Cloudflare Threat Intelligence (Tor, VPN, proxy, malware and botnet lists; a week of passive DNS) | Shodan membership or Censys paid |
 | **Person name** | IntelligenceX, YouTube; Google Custom Search if you already have one (closed to new customers) | Social Links (broad account discovery; commercial and costly) |
-| **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo | none needed |
+| **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo, Cloudflare Threat Intelligence (the networks an AS announces) | none needed |
 
 Also free and useful for any search: abuse.ch (one Auth-Key covers the abuse.ch and ThreatFox modules), Netlas and
 Spamhaus DQS. One Etherscan key covers both the Ethereum and the Arbitrum modules (Etherscan API V2; old Arbiscan keys

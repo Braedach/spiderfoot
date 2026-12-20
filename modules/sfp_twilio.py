@@ -18,7 +18,7 @@ import base64
 import json
 from urllib.parse import quote
 
-from spiderfoot import SpiderFootEvent
+from spiderfoot import SpiderFootEvent, phone_facts
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 from spiderfoot.module_type import (
@@ -29,7 +29,7 @@ from spiderfoot.module_type import (
 
 class sfp_twilio(SpiderFootAsyncPlugin):
 
-    """Look up a phone number's caller name with Twilio. Paid: Twilio charges for each lookup."""
+    """Look up a phone number's current carrier, line type and caller name with Twilio Lookup."""
 
     module_type = ModuleType(
         category=Category.SEARCH_ENGINES,
@@ -46,22 +46,24 @@ class sfp_twilio(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "Twilio",
-        'summary': "Look up a phone number's caller name with Twilio. Paid: Twilio charges for each lookup.",
+        'summary': "Look up a phone number with Twilio Lookup: the carrier it is on now (after any porting) and its line type, worldwide; the caller name for US numbers; and, when turned on, whether the line is active. Paid: Twilio charges for each data package asked for.",
         'dataSource': {
             'website': "https://www.twilio.com/",
             'model': "COMMERCIAL_ONLY",
             'references': [
-                "https://www.twilio.com/docs/all",
+                "https://www.twilio.com/docs/lookup/v2-api",
+                "https://www.twilio.com/docs/lookup/v2-api/line-type-intelligence",
+                "https://www.twilio.com/docs/lookup/v2-api/line-status",
                 "https://www.twilio.com/blog/what-does-twilio-do"
             ],
             'apiKeyInstructions': [
                 "Visit https://www.twilio.com",
-                "Register an account. Twilio charges for each caller name lookup (US numbers only); the 'Test key' button is free",
+                "Register an account. Twilio charges for each data package (line type intelligence, caller name, line status) asked for; the 'Test key' button is free",
                 "Navigate to https://www.twilio.com/console",
                 "The API key combination is listed under 'Account SID' and 'Auth Token'"
             ],
-            'favIcon': "https://www.datasource.com/favicon.ico",
-            'logo': "https://www.datasource.com/logo.gif",
+            'favIcon': "https://www.twilio.com/favicon.ico",
+            'logo': "https://www.twilio.com/favicon.ico",
             'description': "Twilio is a cloud communications platform as a service company based in San Francisco, California. "
             "Twilio allows software developers to programmatically make and receive phone calls, "
             "send and receive text messages, and perform other communication functions using its web service APIs.",
@@ -70,12 +72,22 @@ class sfp_twilio(SpiderFootAsyncPlugin):
 
     opts = {
         'api_key_account_sid': '',
-        'api_key_auth_token': ''
+        'api_key_auth_token': '',
+        'line_type_intelligence': True,
+        'caller_name': True,
+        'line_status': False,
     }
 
     optdescs = {
         'api_key_account_sid': 'Twilio Account SID',
-        'api_key_auth_token': 'Twilio Auth Token'
+        'api_key_auth_token': 'Twilio Auth Token',
+        'line_type_intelligence': "Ask for the carrier the number is on now (after any porting) and its line type "
+                                  "(mobile, landline, fixed or non-fixed VoIP and so on). Works worldwide; Canadian "
+                                  "numbers need Twilio's approval. Charged per lookup.",
+        'caller_name': "Ask for the registered caller name and whether it is a business or a person. Twilio has caller "
+                       "names only for US numbers, so it is asked only for numbers starting +1. Charged per lookup.",
+        'line_status': "Ask whether the line is active, reachable, switched off or not assigned to anyone (Twilio public "
+                       "beta, 140+ countries, not every network). Charged per lookup.",
     }
 
     results = None
@@ -103,11 +115,31 @@ class sfp_twilio(SpiderFootAsyncPlugin):
 
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
-        return ["COMPANY_NAME", "RAW_RIR_DATA"]
+        return ["COMPANY_NAME", "HUMAN_NAME", "PROVIDER_TELCO", "PHONE_NUMBER_TYPE", "DESCRIPTION_ABSTRACT",
+                "RAW_RIR_DATA"]
+
+    # What Twilio's line status values mean (https://www.twilio.com/docs/lookup/v2-api/line-status)
+    _LINE_STATUS = {
+        "active": "active on the mobile network (not necessarily reachable)",
+        "reachable": "active, and the handset is connected and reachable",
+        "unreachable": "active, but the handset is switched off or out of reach",
+        "inactive": "not assigned to any subscriber, or invalid",
+    }
+
+    def _fields(self, number: str) -> list[str]:
+        """The paid data packages to ask Twilio for, from the options. None at all is the free basic lookup."""
+        fields = []
+        if self.opts.get('line_type_intelligence', True):
+            fields.append("line_type_intelligence")
+        if self.opts.get('caller_name', True) and number.startswith("+1"):
+            fields.append("caller_name")
+        if self.opts.get('line_status', False):
+            fields.append("line_status")
+        return fields
 
     # When querying third parties, it's best to have a dedicated function
     # to do so and avoid putting it in handleEvent()
-    def queryPhoneNumber(self, phoneNumber: str):
+    def queryPhoneNumber(self, phoneNumber: str, fields: list[str] | None = None):
 
         """Query PhoneNumber."""
         token = (base64.b64encode(self.opts['api_key_account_sid'].encode(
@@ -118,8 +150,12 @@ class sfp_twilio(SpiderFootAsyncPlugin):
             'Authorization': "Basic " + token
         }
 
+        url = f"https://lookups.twilio.com/v2/PhoneNumbers/{quote(phoneNumber, safe='')}"
+        if fields:
+            url += "?Fields=" + quote(",".join(fields), safe=",")
+
         res = self.fetch_url(
-            f"https://lookups.twilio.com/v2/PhoneNumbers/{quote(phoneNumber, safe='')}?Fields=caller_name",
+            url,
             headers=headers,
             timeout=15,
             useragent=self.opts['_useragent']
@@ -152,6 +188,17 @@ class sfp_twilio(SpiderFootAsyncPlugin):
 
         return res.get('content')
 
+    @staticmethod
+    def _package(data: dict, name: str) -> dict:
+        """One data package of the answer, or {} when it is missing or carries an error code."""
+        package = data.get(name)
+        if not isinstance(package, dict) or package.get('error_code'):
+            return {}
+        return package
+
+    def _emit(self, etype: str, value: str, source: SpiderFootEvent) -> None:
+        self.notifyListeners(SpiderFootEvent(etype, value, self.__name__, source))
+
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -178,7 +225,8 @@ class sfp_twilio(SpiderFootAsyncPlugin):
 
         self.results[eventData] = True
 
-        content = self.queryPhoneNumber(eventData)
+        number = phone_facts.e164(eventData)
+        content = self.queryPhoneNumber(number, self._fields(number))
 
         if content is None:
             return
@@ -189,21 +237,39 @@ class sfp_twilio(SpiderFootAsyncPlugin):
             self.error("Failed to parse Twilio response as JSON")
             return
 
+        if not isinstance(data, dict):
+            return
+
         # Lookup v2 answers 200 for a number it does not know, with "valid": false
         if data.get('valid') is False:
             self.debug(f"Twilio says {eventData} is not a valid phone number.")
             return
 
-        evt = SpiderFootEvent("RAW_RIR_DATA", str(data), self.__name__, event)
-        self.notifyListeners(evt)
+        self._emit("RAW_RIR_DATA", json.dumps(data, indent=2), event)
 
-        callerName = data.get('caller_name')
-        if callerName:
-            callerName = callerName.get('caller_name')
+        for name in ("line_type_intelligence", "caller_name", "line_status"):
+            package = data.get(name)
+            if isinstance(package, dict) and package.get('error_code'):
+                self.info(f"Twilio gave no {name.replace('_', ' ')} for {eventData} (error {package.get('error_code')}).")
 
-        if callerName:
-            evt = SpiderFootEvent(
-                "COMPANY_NAME", callerName, self.__name__, event)
-            self.notifyListeners(evt)
+        lti = self._package(data, "line_type_intelligence")
+        carrier = phone_facts.clean(lti.get('carrier_name'))
+        if carrier:
+            self._emit("PROVIDER_TELCO", carrier, event)
+        line_type = phone_facts.line_type(lti.get('type'))
+        if line_type:
+            self._emit("PHONE_NUMBER_TYPE", line_type, event)
+
+        cnam = self._package(data, "caller_name")
+        caller = phone_facts.clean(cnam.get('caller_name'))
+        if caller:
+            # A consumer's caller name is a person's name; anything else is kept as an organisation, as before
+            kind = str(cnam.get('caller_type') or "").upper()
+            self._emit("HUMAN_NAME" if kind == "CONSUMER" else "COMPANY_NAME", caller, event)
+
+        status = str(self._package(data, "line_status").get('status') or "").strip().lower()
+        if status in self._LINE_STATUS:
+            self._emit("DESCRIPTION_ABSTRACT",
+                       f"Twilio line status for {number}: {status.capitalize()}, {self._LINE_STATUS[status]}.", event)
 
 # End of sfp_twilio class

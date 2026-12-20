@@ -350,3 +350,68 @@ def test_new_gateway_names_map_to_nvd_products():
     assert nvd_name("netscaler") == ("a", "citrix", "netscaler_application_delivery_controller")
     assert nvd_name("sonicwall") == ("o", "sonicwall", "*")
     assert nvd_name("epmm") == ("a", "ivanti", "endpoint_manager_mobile")
+
+
+def test_ubiquiti_products_follow_nvds_per_model_names_and_skip_other_lines():
+    from modules.sfp_cve_by_version import nvd_name, product_matches, fetch_name
+    part, vendor, spec = nvd_name("unifi_os")
+    assert (part, vendor) == ("o", "ui") and fetch_name(spec) == "*"
+    assert product_matches(spec, "unifi_dream_machine_pro_firmware")
+    assert product_matches(spec, "unifi_cloud_gateway_ultra_firmware") and product_matches(spec, "unifi_cloudkey_firmware")
+    assert not product_matches(spec, "unifi_switch_firmware") and not product_matches(spec, "unifi_uap_firmware")
+    assert not product_matches(spec, "airos")
+    assert nvd_name("airos") == ("o", "ui", "airos") and fetch_name("airos") == "airos"
+    assert product_matches(nvd_name("edgeos")[2], "edgemax_edgerouter_firmware")
+    assert nvd_name("unifi_network_application") == ("a", "ui", "unifi_network_application")
+
+
+def test_a_unifi_os_version_is_matched_across_the_console_models():
+    from modules.sfp_cve_by_version import read_nvd_matches
+    item = _nvd_item("CVE-2026-34908",
+                     {"vulnerable": True, "criteria": "cpe:2.3:o:ui:unifi_dream_machine_pro_firmware:*:*:*:*:*:*:*:*",
+                      "versionEndExcluding": "5.1.12"})
+    switch = _nvd_item("CVE-2021-44527", {"vulnerable": True, "criteria": "cpe:2.3:o:ui:unifi_switch_firmware:*:*:*:*:*:*:*:*",
+                                           "versionEndExcluding": "5.76.6"})
+    m = make()
+    m.nvd_product = MagicMock(return_value=[{"id": r["cve"]["id"], "score": 9.8, "summary": "x", "kev": False, "source": "NVD",
+                                             "matches": read_nvd_matches(r, "o")} for r in (item, switch)])
+    m.handleEvent(ev("SOFTWARE_USED", "Ubiquiti unifi_os 4.1.13"))
+    m.nvd_product.assert_called_once_with("o", "ui", "*")
+    text = "\n".join(e.data for e in sent(m))
+    assert "CVE-2026-34908" in text and "CVE-2021-44527" not in text
+
+
+def test_the_new_gateway_vendors_map_to_nvds_names():
+    from modules.sfp_cve_by_version import nvd_name, product_matches
+    part, vendor, spec = nvd_name("email_security_gateway")
+    assert (part, vendor) == ("o", "barracuda") and product_matches(spec, "email_security_gateway_300_firmware")
+    assert nvd_name("web_application_firewall") == ("a", "barracuda", "web_application_firewall")
+    part, vendor, spec = nvd_name("gaia_os")
+    assert (part, vendor) == ("o", "checkpoint")
+    assert product_matches(spec, "gaia_os") and product_matches(spec, "quantum_security_gateway_firmware")
+    assert not product_matches(spec, "quantum_security_management")
+    assert nvd_name("junos") == ("o", "juniper", "junos")
+    assert nvd_name("sfos")[:2] == ("o", "sophos") and product_matches(nvd_name("sfos")[2], "xg_firewall_firmware")
+    assert nvd_name("unified_threat_management") == ("a", "sophos", "unified_threat_management")
+    assert nvd_name("fireware") == ("o", "watchguard", "fireware")
+    part, vendor, spec = nvd_name("big-ip")
+    assert (part, vendor) == ("a", "f5") and product_matches(spec, "big-ip_access_policy_manager")
+    assert not product_matches(spec, "nginx")
+    part, vendor, spec = nvd_name("zld")
+    assert (part, vendor) == ("o", "zyxel")
+    assert all(product_matches(spec, p) for p in ("zld", "usg_flex_200_firmware", "atp100_firmware", "vpn50_firmware",
+                                                  "zywall_usg_310_firmware"))
+    assert not product_matches(spec, "nas326_firmware") and not product_matches(spec, "gs1900-8_firmware")
+    assert nvd_name("arrayos_ag") == ("o", "arraynetworks", "arrayos_ag")
+
+
+def test_check_point_and_junos_versions_compare_with_nvds_entries():
+    from modules.sfp_cve_by_version import entry_matches, parse_software
+    cp = {"vendor": "checkpoint", "product": "gaia_os", "exact": "r81.20"}
+    assert entry_matches(cp, "checkpoint", "gaia_os", "R81.20") and not entry_matches(cp, "checkpoint", "gaia_os", "R81.10")
+    junos = {"vendor": "juniper", "product": "junos", "exact": "22.4r1-s2"}
+    assert entry_matches(junos, "juniper", "junos", "22.4R1-S2")
+    old = {"vendor": "juniper", "product": "junos", "exact": "", "versionEndExcluding": "20.4"}
+    assert entry_matches(old, "juniper", "junos", "19.4R3") and not entry_matches(old, "juniper", "junos", "22.4R1")
+    assert parse_software("Juniper junos 22.4R1-S2") == [("junos", "22.4R1-S2")]
+    assert parse_software("Zyxel zld 5.37") == [("zld", "5.37")]

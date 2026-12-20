@@ -1,20 +1,25 @@
-"""SpiderFoot module: find Cisco and Fortinet edge gateways in what a scan already holds, and name the flaws attackers use.
+"""SpiderFoot module: find edge gateways in what a scan already holds, and name the flaws attackers use.
 
 FortiGate firewalls (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS,
-Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler and SonicWall SMA / SonicOS are among
-the most exploited devices on the internet. This module contacts none of them. It reads the products, banners, headers,
-certificates and links that other modules found (Censys, Shodan, nmap, httpx, the spider, the certificate modules and
-the Edge Gateway Probe) and recognises these devices by the names, login paths, cookies and default certificates they
-show. For each device it reports the device type and one finding that lists the flaws CISA's Known Exploited
-Vulnerabilities (KEV) catalogue records for that product, newest first.
+Ivanti Connect Secure and EPMM, Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler, SonicWall SMA / SonicOS, Barracuda
+(Email Security Gateway, CloudGen Firewall, WAF), Check Point Quantum gateways, Juniper SRX / Junos (J-Web), Sophos
+Firewall and SG UTM, WatchGuard Firebox, F5 BIG-IP, Zyxel firewalls, Array Networks AG and Ubiquiti (UniFi OS
+gateways, EdgeRouter, airOS) are among the most exploited devices on the internet. This module contacts none
+of them. It reads the products, banners, headers, certificates, links and ports that other modules found (Censys,
+Shodan, nmap, httpx, the spider, the certificate modules and the Edge Gateway Probe) and recognises these devices by the
+names, login paths, cookies, default certificates and management ports they show. For each device it reports the
+device type and one finding that lists the flaws CISA's Known Exploited Vulnerabilities (KEV) catalogue records for
+that product, newest first.
 
 The version is usually hidden from outside. When one is seen, it is reported as software in the names NVD uses
-("Fortinet FortiOS 7.2.4", "Palo Alto Networks pan-os 10.2.4-h4") so that CVEs by Software Version can match it. When none is seen, the finding says so: the owner then checks
-the device's version against each listed flaw.
+("Fortinet FortiOS 7.2.4", "Palo Alto Networks pan-os 10.2.4-h4", "Ubiquiti unifi_os 5.1.11") so that CVEs by Software
+Version can match it. When none is seen, the finding says so: the owner then checks the device's version against each
+listed flaw.
 
 Event flow:
   IN:  SOFTWARE_USED, OPERATING_SYSTEM, TCP_PORT_OPEN_BANNER, WEBSERVER_BANNER, WEBSERVER_TECHNOLOGY,
-       WEBSERVER_HTTPHEADERS, SSL_CERTIFICATE_ISSUER, SSL_CERTIFICATE_ISSUED, LINKED_URL_INTERNAL, TCP_PORT_OPEN
+       WEBSERVER_HTTPHEADERS, SSL_CERTIFICATE_ISSUER, SSL_CERTIFICATE_ISSUED, LINKED_URL_INTERNAL, TCP_PORT_OPEN,
+       UDP_PORT_OPEN
   OUT: DEVICE_TYPE, VULNERABILITY_GENERAL, SOFTWARE_USED, RAW_RIR_DATA
 """
 
@@ -153,13 +158,166 @@ FAMILIES = {
         "kev": (("sonicwall",), re.compile(r"\bsma ?1?00|\bsma1000|\bsonicos\b|sslvpn|secure remote access", _I),
                 re.compile(r"\bsma\b|sonicos", _I)),
     },
+    "ubiquiti": {
+        "label": "Ubiquiti (UniFi OS gateway, EdgeRouter, airOS)",
+        # one family, several products: NVD files each separately, so "versions" names the product with the version
+        "software": None,
+        "names": re.compile(r"\bunifi[ _](?:os|network|dream|cloud[ _]gateway|express)\b|\bdream[ _]machine\b|"
+                            r"\bUDM[ -]?(?:Pro|SE|Max)?\b|\bedge(?:os|router|max)\b|\bairos\b|\bairmax\b|"
+                            r"\bubiquiti\b|\bubnt\b", _I),
+        "paths": re.compile(r"/manage/account/login|/login\.cgi\?uri=", _I),
+        "headers": re.compile(r"\bunifises\b|\bAIROS_[A-Z0-9_]*SESSIONID\b|\bubnt\b", _I),
+        "certs": re.compile(r"\bubiquiti\b|\bunifi\b|UbiquitiRouterUI", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\bunifi[ _]os[\s_/-]*v?(\d+\.\d+\.\d+)", _I), "Ubiquiti unifi_os"),
+            (re.compile(r"\bedge(?:os|router)[\s_/-]*v?(\d+\.\d+\.\d+(?:[.-]hotfix[.-]?\d+)?)", _I), "Ubiquiti edgeos"),
+            (re.compile(r"\bairos[\s_/-]*v?(\d+\.\d+\.\d+)", _I), "Ubiquiti airos"),
+            (re.compile(r"\bunifi[ _]network(?:[ _]application)?[\s_/-]*v?(\d+\.\d+\.\d+)", _I),
+             "Ubiquiti unifi_network_application"),
+        ),
+        "kev": (("ubiquiti",), re.compile(r"\bunifi os\b|\bairos\b|\bedge", _I), re.compile(r"\bunifi os\b|\bairos\b", _I)),
+    },
+    "barracuda": {
+        "label": "Barracuda (Email Security Gateway, CloudGen Firewall, WAF, SSL VPN)",
+        "software": None,
+        "names": re.compile(r"\bbarracuda\b|\bcudalaunch\b", _I),
+        # /cgi-mod/ is the web interface of the Email Security Gateway, WAF, Load Balancer and Message Archiver
+        "paths": re.compile(r"/cgi-mod/|/default/showLogon\.do", _I),
+        # the WAF's own cookies (on every site it protects) and the appliances' Server header
+        "headers": re.compile(r"\bbarra_counter_session\b|\bBNI__BARRACUDA_LB_COOKIE\b|\bBNI_persistence\b|\bbarracuda\b",
+                              _I),
+        "certs": re.compile(r"\bbarracuda\b", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\bemail[ _]security[ _]gateway(?:[ _]\d{3})?(?:[ _]firmware)?[\s_/-]*v?(\d+\.\d+\.\d+\.\d+)",
+                        _I), "Barracuda email_security_gateway"),
+            (re.compile(r"\bweb[ _]application[ _]firewall[\s_/-]*v?(\d+\.\d+(?:\.\d+)*)", _I),
+             "Barracuda web_application_firewall"),
+        ),
+        "kev": (("barracuda networks", "barracuda"),
+                re.compile(r"email security|\besg\b|firewall|\bwaf\b|load balancer|ssl vpn|web security", _I),
+                re.compile(r"email security gateway|web application firewall|cloudgen|load balancer", _I)),
+    },
+    "checkpoint": {
+        "label": "Check Point Quantum Security Gateway (Gaia)",
+        "software": None,
+        "names": re.compile(r"\bcheck ?point[ _](?:quantum|security[ _]gateway|firewall|gaia|vpn|mobile|svn|spark|"
+                            r"remote[ _]access)|\bgaia[ _]os\b|\bquantum[ _](?:security[ _]gateway|spark)\b|"
+                            r"\bssl[ _]network[ _]extender\b|\bfirewall-1\b", _I),
+        # the Mobile Access / SSL VPN portal, and the file CVE-2024-24919 reads files through
+        "paths": re.compile(r"/sslvpn/Login/|/clients/MyCRL\b|/sslvpn/Portal/", _I),
+        "headers": None,
+        "certs": None,
+        "version": None,
+        # Check Point versions start with R (R81.20), as NVD writes them (r81.20)
+        "versions": ((re.compile(r"\b(?:gaia(?:[ _]os)?|check ?point(?:[ _][a-z]+){0,3})[\s_/-]*(R\d+(?:\.\d+)*)\b", _I),
+                      "Check Point gaia_os"),),
+        "kev": (("check point",), re.compile(r"security gateway|quantum|gaia|spark|mobile access|remote access", _I),
+                re.compile(r"security gateway|spark firewall|\bgaia\b", _I)),
+    },
+    "juniper": {
+        "label": "Juniper SRX / Junos OS (J-Web)",
+        "software": None,
+        "names": re.compile(r"\bjunos\b|\bjuniper\b|\bj-web\b|\bsrx ?\d{3,4}\b|\bscreenos\b|\bnetscreen\b", _I),
+        "paths": re.compile(r"/jsdm/|/dynamic-vpn/|/webauth_operation\.php", _I),
+        "headers": None,
+        "certs": None,
+        "version": None,
+        "versions": (
+            # "Junos OS 22.4R1-S2": NVD writes 22.4 with the update r1-s2, which compares the same
+            (re.compile(r"\bjunos(?:[ _]os)?[\s_/:-]*v?(\d+\.\d+[RX]\d+(?:[.-][A-Z]?\d+)*)", _I), "Juniper junos"),
+            (re.compile(r"\bscreenos[\s_/-]*v?(\d+\.\d+\.\d+(?:r\d+)?)", _I), "Juniper screenos"),
+        ),
+        "kev": (("juniper",), re.compile(r"\bjunos\b|screenos", _I), re.compile(r"\bjunos\b|\bsrx\b", _I)),
+    },
+    "sophos": {
+        "label": "Sophos Firewall (XG / SFOS) / SG UTM",
+        "software": None,
+        "names": re.compile(r"\bsophos[ _](?:xgs?|firewall|utm|sg|sfos|ssl[ _]?vpn|user[ _]?portal|webadmin)\b|"
+                            r"\bsfos\b|\bcyberoam\b|\bastaro\b", _I),
+        "paths": re.compile(r"/webconsole/webpages/|/userportal/webpages/", _I),
+        "headers": None,
+        "certs": re.compile(r"\bsophos\b|\bcyberoam\b|\bastaro\b", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\b(?:sfos|sophos[ _](?:xgs?[ _])?firewall(?:[ _]os)?)[\s_/-]*v?(\d+\.\d+\.\d+)", _I), "Sophos sfos"),
+            (re.compile(r"\b(?:sophos[ _])?(?:sg[ _])?utm[\s_/-]*v?(\d+\.\d{3})\b", _I), "Sophos unified_threat_management"),
+        ),
+        # the Web Appliance is a web proxy, not a gateway: left out
+        "kev": (("sophos",), re.compile(r"\bsfos\b|firewall|\butm\b|cyberoam", _I), re.compile(r"firewall|\butm\b", _I)),
+    },
+    "watchguard": {
+        "label": "WatchGuard Firebox (Fireware)",
+        "software": None,
+        "names": re.compile(r"\bwatchguard\b|\bfirebox\b|\bfireware\b", _I),
+        "paths": re.compile(r"/sslvpn_logon\.shtml|/wgcgi\.cgi|/auth/login\?from_page=", _I),
+        "headers": re.compile(r"\bwatchguard\b|/wgcgi\.cgi", _I),
+        "certs": re.compile(r"\bwatchguard\b|\bfireware\b", _I),
+        "version": None,
+        "versions": ((re.compile(r"\bfireware(?:[ _](?:os|xtm))?[\s_/-]*v?(\d+\.\d+(?:\.\d+)*)", _I), "WatchGuard fireware"),),
+        "kev": (("watchguard",), re.compile(r"firebox|\bxtm\b|fireware", _I), re.compile(r"firebox|fireware", _I)),
+    },
+    "f5_bigip": {
+        "label": "F5 BIG-IP",
+        "software": None,
+        "names": re.compile(r"\bbig-?ip\b|\bf5[ _]networks\b", _I),
+        # the management interface (TMUI, iControl REST) and the APM / Edge Gateway VPN pages
+        "paths": re.compile(r"/tmui/|/mgmt/tm/|/mgmt/shared/|/my\.policy\b|/vdesk/|/my\.logon\.php", _I),
+        # BIGipServer* is the load balancer's persistence cookie; MRHSession and F5_ST are APM's
+        "headers": re.compile(r"\bBIGipServer|\bLastMRH_Session\b|\bMRHSession\b|\bF5_ST\b|\bBigIP\b", _I),
+        # BIG-IP's default self-signed certificate: O=MyCompany, L=Seattle
+        "certs": re.compile(r"\bMyCompany\b[^\n]{0,120}\bSeattle\b|\bSeattle\b[^\n]{0,120}\bMyCompany\b", _I),
+        "version": None,
+        "versions": ((re.compile(r"\bbig-?ip(?:[ _][a-z]{2,4})?[\s_/-]*v?(\d+\.\d+\.\d+(?:\.\d+)?)", _I), "F5 big-ip"),),
+        "kev": (("f5",), re.compile(r"big-ip", _I), re.compile(r"big-ip", _I)),
+    },
+    "zyxel": {
+        "label": "Zyxel firewall (ZyWALL / USG FLEX / ATP, ZLD)",
+        "software": None,
+        "names": re.compile(r"\bzyxel\b|\bzywall\b|\busg[ _]?flex\b|\bzld\b", _I),
+        # CVE-2022-30525 went through the zero-touch provisioning handler
+        "paths": re.compile(r"/ztp/cgi-bin/|/cgi-bin/zysh-cgi|/weblogin\.cgi", _I),
+        "headers": re.compile(r"\bzyxel\b", _I),
+        "certs": re.compile(r"\bzyxel\b|\bzywall\b", _I),
+        "version": None,
+        "versions": (
+            (re.compile(r"\bzld[\s_/-]*v?(\d+\.\d{2})\b", _I), "Zyxel zld"),
+            # how Zyxel writes firmware: V5.37(ABPS.0)
+            (re.compile(r"\bV(\d\.\d{2})\s*\([A-Z0-9]{4}\.\d+\)"), "Zyxel zld"),
+        ),
+        # only the firewalls: NAS, DSL boxes, routers and switches are other product lines
+        "kev": (("zyxel",), re.compile(r"firewall", _I), re.compile(r"firewall|\busg\b|\batp\b|zywall", _I)),
+    },
+    "array_networks": {
+        "label": "Array Networks AG / vxAG SSL VPN (ArrayOS)",
+        "software": None,
+        "names": re.compile(r"\barray[ _]networks\b|\barrayos\b|\barray[ _]v?xag\b", _I),
+        "paths": re.compile(r"/prx/000/", _I),
+        "headers": re.compile(r"/prx/000/", _I),
+        "certs": None,
+        "version": None,
+        "versions": ((re.compile(r"\barrayos(?:[ _]ag)?[\s_/-]*v?(\d+\.\d+(?:\.\d+)*)", _I), "Array Networks arrayos_ag"),),
+        "kev": (("array networks",), re.compile(r"arrayos|\bv?xag\b|\bag\b", _I), re.compile(r"arrayos", _I)),
+    },
 }
 
 # Ports only one product uses: open on the internet, they are the device's management service
-DEVICE_PORTS = {8291: ("mikrotik", "Winbox management port 8291 open")}
+DEVICE_PORTS = {
+    ("TCP_PORT_OPEN", 8291): ("mikrotik", "Winbox management port 8291 open"),
+    # Ubiquiti's device discovery: answers anyone, and is used to amplify denial-of-service floods
+    ("UDP_PORT_OPEN", 10001): ("ubiquiti", "Ubiquiti discovery service open on UDP 10001"),
+    # Check Point's topology (FW1_topology) and certificate (ICA) services, which remote-access VPN clients use
+    ("TCP_PORT_OPEN", 264): ("checkpoint", "Check Point topology port 264 open"),
+    ("TCP_PORT_OPEN", 18264): ("checkpoint", "Check Point certificate service port 18264 open"),
+    # WatchGuard System Manager's management port
+    ("TCP_PORT_OPEN", 4117): ("watchguard", "WatchGuard management port 4117 open"),
+    # Barracuda CloudGen Firewall's management port (Firewall Admin)
+    ("TCP_PORT_OPEN", 807): ("barracuda", "Barracuda CloudGen Firewall management port 807 open"),
+}
 
 # What carries a host, nearest first, when walking back from an event to the thing it was found on
-_HOST_TYPES = ("TCP_PORT_OPEN", "LINKED_URL_INTERNAL", "INTERNET_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME")
+_HOST_TYPES = ("TCP_PORT_OPEN", "UDP_PORT_OPEN", "LINKED_URL_INTERNAL", "INTERNET_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "DOMAIN_NAME")
 
 
 def normalise_version(family: str, version: str) -> str:
@@ -182,9 +340,9 @@ def fingerprint(event_type: str, data: str) -> list[tuple[str, str]]:
     """(family, what matched) for each device family this event's data shows."""
     data = data or ""
     found = []
-    if event_type == "TCP_PORT_OPEN":
+    if event_type in ("TCP_PORT_OPEN", "UDP_PORT_OPEN"):
         port = data.rsplit(":", 1)[-1]
-        hit = DEVICE_PORTS.get(int(port)) if port.isdigit() else None
+        hit = DEVICE_PORTS.get((event_type, int(port))) if port.isdigit() else None
         return [hit] if hit else []
     for family, fp in FAMILIES.items():
         hit = None
@@ -201,9 +359,20 @@ def fingerprint(event_type: str, data: str) -> list[tuple[str, str]]:
     return found
 
 
+def find_software(family: str, data: str) -> tuple[str, str] | None:
+    """(software name in NVD's terms, version) seen in the data, or None."""
+    fam = FAMILIES[family]
+    rules = fam.get("versions") or ((fam["version"], fam["software"]),)
+    for rule, software in rules:
+        m = rule.search(data or "") if rule else None
+        if m:
+            return software, normalise_version(family, m.group(1))
+    return None
+
+
 def find_version(family: str, data: str) -> str | None:
-    m = FAMILIES[family]["version"].search(data or "")
-    return normalise_version(family, m.group(1)) if m else None
+    found = find_software(family, data)
+    return found[1] if found else None
 
 
 def kev_for(family: str, catalogue: list) -> list[dict]:
@@ -237,7 +406,7 @@ def host_of(event) -> str | None:
                 host = None
             if host:
                 return host.lower()
-        elif etype == "TCP_PORT_OPEN":
+        elif etype in ("TCP_PORT_OPEN", "UDP_PORT_OPEN"):
             host = data.rsplit(":", 1)[0].strip("[]") if ":" in data else data
             if host:
                 return host.lower()
@@ -266,7 +435,9 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
     meta = {
         'name': "Edge Gateway Exposure",
         'summary': "Recognise FortiGate, Cisco ASA / FTD, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure and "
-                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler and SonicWall gateways in what the scan found (products, banners, login pages, certificates, the Winbox port) and list the flaws CISA "
+                   "EPMM, Palo Alto GlobalProtect, Citrix NetScaler, SonicWall, Barracuda, Check Point, Juniper, "
+                   "Sophos, WatchGuard, F5 BIG-IP, Zyxel, Array Networks and Ubiquiti gateways in what the scan "
+                   "found (products, banners, login pages, certificates, management ports) and list the flaws CISA "
                    "records as exploited for each. Contacts no target.",
         'dataSource': {
             'website': "https://www.cisa.gov/",
@@ -305,7 +476,8 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
         self._kev_version = ""
 
     def watchedEvents(self) -> list:
-        return list(TEXT_EVENTS) + ["WEBSERVER_HTTPHEADERS", "LINKED_URL_INTERNAL", "TCP_PORT_OPEN"] + list(CERT_EVENTS)
+        return list(TEXT_EVENTS) + ["WEBSERVER_HTTPHEADERS", "LINKED_URL_INTERNAL", "TCP_PORT_OPEN", "UDP_PORT_OPEN"] + \
+            list(CERT_EVENTS)
 
     def producedEvents(self) -> list:
         return ["DEVICE_TYPE", "VULNERABILITY_GENERAL", "SOFTWARE_USED", "RAW_RIR_DATA"]
@@ -371,10 +543,12 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
             return
         host = host_of(event) or "unknown host"
         for family, evidence in hits:
-            version = find_version(family, event.data) if event.eventType not in CERT_EVENTS + ("TCP_PORT_OPEN",) else None
-            self._report(event, name, host, family, evidence, version)
+            found = None if event.eventType in CERT_EVENTS + ("TCP_PORT_OPEN", "UDP_PORT_OPEN") else \
+                find_software(family, event.data)
+            software, version = found if found else (None, None)
+            self._report(event, name, host, family, evidence, version, software)
 
-    def _report(self, event, name, host, family, evidence, version):
+    def _report(self, event, name, host, family, evidence, version, software_name=None):
         fam = FAMILIES[family]
         with self._lock:
             first = f"dev:{host}:{family}" not in self.results
@@ -383,7 +557,7 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
             if new_version:
                 self.results[f"ver:{host}:{family}:{version}"] = True
 
-        software = f"{fam['software']} {version}" if version else ""
+        software = f"{software_name or fam['software']} {version}" if version else ""
         echo = event.eventType == "SOFTWARE_USED" and software.lower() == str(event.data).strip().lower()
         if new_version and not echo:
             # For CVEs by Software Version, in the names NVD uses ("Ivanti Connect Secure 22.7R2.3" from Censys would be

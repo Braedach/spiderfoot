@@ -101,3 +101,13 @@ DEFAULT_DOH_URL: Final[str] = "https://cloudflare-dns.com/dns-query"
 
 DEFAULT_DATABASE_NAME: Final[str] = "spiderfoot"
 """Default PostgreSQL database name."""
+
+
+# Target formats shared by SpiderFootHelpers.targetTypeFromString and ValidationUtils.validate_target_value.
+# A person's name: two or more words of letters in any script, each word may join parts with an apostrophe or hyphen
+# (O'Brien, Mary-Jane) and end with a full stop (an initial, "J. R. Example"). A target needs two words to be read as a
+# name; validating a value already declared a name allows one.
+NAME_WORD_PATTERN = r"[^\W\d_]+(?:['\u2019\-][^\W\d_]+)*\.?"
+HUMAN_NAME_PATTERN = rf"^{NAME_WORD_PATTERN}(?:\s+{NAME_WORD_PATTERN})+$"
+# An autonomous system number, with or without "AS" in front (AS64496, as4200000000, 64496).
+ASN_PATTERN = r"^(?:[Aa][Ss])?\d{1,10}$"

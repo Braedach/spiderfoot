@@ -52,6 +52,46 @@ KEV = {"catalogVersion": "2026.12.17", "vulnerabilities": [
      "vulnerabilityName": "SonicWall SonicOS Improper Access Control", "knownRansomwareCampaignUse": "Known"},
     {"cveID": "CVE-2022-0004", "vendorProject": "SonicWall", "product": "SonicWall Email Security", "dateAdded": "2022-01-01",
      "vulnerabilityName": "SonicWall Email Security", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-34908", "vendorProject": "Ubiquiti", "product": "UniFi OS", "dateAdded": "2026-06-23",
+     "vulnerabilityName": "Ubiquiti UniFi OS Improper Access Control", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2010-5330", "vendorProject": "Ubiquiti", "product": "AirOS", "dateAdded": "2022-04-15",
+     "vulnerabilityName": "Ubiquiti AirOS Command Injection", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-151754", "vendorProject": "Barracuda Networks", "product": "Email Security Gateway (ESG)",
+     "dateAdded": "2026-12-17", "vulnerabilityName": "Barracuda ESG OS Command Injection", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-111560", "vendorProject": "Barracuda Networks", "product": "Multiple Products",
+     "dateAdded": "2026-11-10", "vulnerabilityName": "Barracuda Networks Multiple Products OS Command Injection",
+     "shortDescription": "Barracuda Networks Email Security Gateway (ESG), Load Balancer, Web Application Firewall (WAF)",
+     "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2024-24919", "vendorProject": "Check Point", "product": "Quantum Security Gateways", "dateAdded": "2024-05-30",
+     "vulnerabilityName": "Check Point Quantum Security Gateways Information Disclosure", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2026-16232", "vendorProject": "Check Point", "product": "SmartConsole", "dateAdded": "2026-07-22",
+     "vulnerabilityName": "Check Point SmartConsole Improper Authentication", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2026-93616", "vendorProject": "Check Point", "product": "Multiple Products", "dateAdded": "2026-09-22",
+     "vulnerabilityName": "Check Point Multiple Products Path Traversal",
+     "shortDescription": "Check Point Security Management Server, Multi-Domain Security Management Server, Log Server",
+     "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2023-36845", "vendorProject": "Juniper", "product": "Junos OS", "dateAdded": "2023-11-13",
+     "vulnerabilityName": "Juniper Junos OS PHP External Variable Modification", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2022-1040", "vendorProject": "Sophos", "product": "Firewall", "dateAdded": "2022-03-31",
+     "vulnerabilityName": "Sophos Firewall Authentication Bypass", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2023-1671", "vendorProject": "Sophos", "product": "Web Appliance", "dateAdded": "2023-11-16",
+     "vulnerabilityName": "Sophos Web Appliance Command Injection", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2025-14733", "vendorProject": "WatchGuard", "product": "Firebox", "dateAdded": "2025-12-19",
+     "vulnerabilityName": "WatchGuard Firebox Out of Bounds Write", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2022-1388", "vendorProject": "F5", "product": "BIG-IP", "dateAdded": "2022-05-10",
+     "vulnerabilityName": "F5 BIG-IP Missing Authentication", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2026-144435", "vendorProject": "F5", "product": "AI Guardrails and Red Team", "dateAdded": "2026-12-09",
+     "vulnerabilityName": "F5 AI Guardrails SSRF", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2024-11667", "vendorProject": "Zyxel", "product": "Multiple Firewalls", "dateAdded": "2024-12-03",
+     "vulnerabilityName": "Zyxel Multiple Firewalls Path Traversal", "knownRansomwareCampaignUse": "Known"},
+    {"cveID": "CVE-2020-9054", "vendorProject": "Zyxel", "product": "Multiple Network-Attached Storage (NAS) Devices",
+     "dateAdded": "2022-03-25", "vulnerabilityName": "Zyxel Multiple NAS Devices OS Command Injection",
+     "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2020-29583", "vendorProject": "Zyxel", "product": "Multiple Products", "dateAdded": "2021-11-03",
+     "vulnerabilityName": "Zyxel Multiple Products Use of Hard-Coded Credentials",
+     "shortDescription": "Zyxel firewalls (ATP, USG, VM) and AP Controllers", "knownRansomwareCampaignUse": "Unknown"},
+    {"cveID": "CVE-2023-28461", "vendorProject": "Array Networks", "product": "AG/vxAG ArrayOS", "dateAdded": "2024-11-25",
+     "vulnerabilityName": "Array Networks AG and vxAG ArrayOS Missing Authentication", "knownRansomwareCampaignUse": "Known"},
     {"cveID": "CVE-2020-0003", "vendorProject": "Cisco", "product": "IOS XR", "dateAdded": "2020-01-01",
      "vulnerabilityName": "Cisco IOS XR", "knownRansomwareCampaignUse": "Unknown"},
 ]}
@@ -237,6 +277,109 @@ def test_a_censys_product_nvd_would_misread_is_passed_on_renamed():
     assert by_type(m, "SOFTWARE_USED") == ["Ivanti connect_secure 22.7R2.3"]
 
 
+def test_ubiquiti_is_recognised_and_each_product_keeps_its_nvd_name():
+    from modules.sfp_edge_gateway import find_software
+    for kind, data in [("SOFTWARE_USED", "Ubiquiti UniFi OS 4.1.13"), ("WEBSERVER_TECHNOLOGY", "EdgeOS v2.0.9-hotfix.7"),
+                       ("TCP_PORT_OPEN_BANNER", "airOS v8.7.11"), ("SSL_CERTIFICATE_ISSUER", "CN=UniFi, O=Ubiquiti Inc."),
+                       ("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "unifises=abc; Path=/"}'),
+                       ("UDP_PORT_OPEN", "203.0.113.5:10001")]:
+        assert [f for f, _ in fingerprint(kind, data)] == ["ubiquiti"], (kind, data)
+    assert fingerprint("WEBSERVER_TECHNOLOGY", "Cisco Unified Communications Manager") == []
+    assert fingerprint("LINKED_URL_INTERNAL", "https://store.ui.com/us/en/category/unifi") == []
+    assert fingerprint("UDP_PORT_OPEN", "203.0.113.5:161") == []
+    assert find_software("ubiquiti", "Ubiquiti UniFi OS 4.1.13") == ("Ubiquiti unifi_os", "4.1.13")
+    assert find_software("ubiquiti", "EdgeOS v2.0.9-hotfix.7") == ("Ubiquiti edgeos", "2.0.9-hotfix.7")
+    assert find_software("ubiquiti", "airOS v8.7.11") == ("Ubiquiti airos", "8.7.11")
+    assert find_software("ubiquiti", "UniFi Network Application 8.0.24") == ("Ubiquiti unifi_network_application", "8.0.24")
+    assert [v["cveID"] for v in kev_for("ubiquiti", KEV["vulnerabilities"])] == ["CVE-2026-34908", "CVE-2010-5330"]
+
+
+def test_a_unifi_gateway_version_is_passed_on_under_its_own_product():
+    m = passive()
+    m.handleEvent(ev("WEBSERVER_TECHNOLOGY", "UniFi OS 4.1.13", ev("INTERNET_NAME", "gw.example.com")))
+    assert by_type(m, "DEVICE_TYPE") == ["Ubiquiti (UniFi OS gateway, EdgeRouter, airOS)"]
+    assert by_type(m, "SOFTWARE_USED") == ["Ubiquiti unifi_os 4.1.13"]
+    assert "CVE-2026-34908" in by_type(m, "VULNERABILITY_GENERAL")[0]
+    m.handleEvent(ev("UDP_PORT_OPEN", "gw.example.com:10001", ev("INTERNET_NAME", "gw.example.com")))
+    assert len(by_type(m, "DEVICE_TYPE")) == 1                     # the same device, reported once
+
+
+NEW_VENDORS = [
+    ("barracuda", [("WEBSERVER_TECHNOLOGY", "Barracuda Email Security Gateway"),
+                   ("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "barra_counter_session=abc"}'),
+                   ("LINKED_URL_INTERNAL", "https://mail.example.com/cgi-mod/index.cgi"),
+                   ("TCP_PORT_OPEN", "203.0.113.5:807")]),
+    ("checkpoint", [("SOFTWARE_USED", "Check Point Quantum Security Gateway"),
+                    ("LINKED_URL_INTERNAL", "https://vpn.example.com/sslvpn/Login/Login"),
+                    ("TCP_PORT_OPEN", "203.0.113.5:264"), ("TCP_PORT_OPEN", "203.0.113.5:18264")]),
+    ("juniper", [("OPERATING_SYSTEM", "Juniper Junos OS"), ("WEBSERVER_TECHNOLOGY", "Juniper J-Web"),
+                 ("LINKED_URL_INTERNAL", "https://fw.example.com/dynamic-vpn/")]),
+    ("sophos", [("SOFTWARE_USED", "Sophos XG Firewall"), ("SSL_CERTIFICATE_ISSUER", "CN=Sophos_CA_C01001, O=Sophos"),
+                ("LINKED_URL_INTERNAL", "https://fw.example.com/userportal/webpages/myaccount/login.jsp")]),
+    ("watchguard", [("WEBSERVER_TECHNOLOGY", "WatchGuard Firebox"), ("SSL_CERTIFICATE_ISSUER", "CN=Fireware web CA"),
+                    ("LINKED_URL_INTERNAL", "https://fw.example.com/sslvpn_logon.shtml"),
+                    ("TCP_PORT_OPEN", "203.0.113.5:4117")]),
+    ("f5_bigip", [("WEBSERVER_BANNER", "BigIP"),
+                  ("WEBSERVER_HTTPHEADERS", '{"Set-Cookie": "BIGipServerpool_web=1677787402.20480.0000"}'),
+                  ("LINKED_URL_INTERNAL", "https://lb.example.com/tmui/login.jsp"),
+                  ("SSL_CERTIFICATE_ISSUER", "emailAddress=root@localhost.localdomain, CN=localhost.localdomain, OU=IT, "
+                                             "O=MyCompany, L=Seattle, ST=WA, C=US")]),
+    ("zyxel", [("WEBSERVER_TECHNOLOGY", "Zyxel USG FLEX 200"),
+               ("LINKED_URL_INTERNAL", "https://fw.example.com/ztp/cgi-bin/handler")]),
+    ("array_networks", [("WEBSERVER_TECHNOLOGY", "Array Networks AG"),
+                        ("LINKED_URL_INTERNAL", "https://vpn.example.com/prx/000/http/localhost/login")]),
+]
+
+
+def test_the_new_gateway_vendors_are_recognised():
+    for family, cases in NEW_VENDORS:
+        for kind, data in cases:
+            assert [f for f, _ in fingerprint(kind, data)] == [family], (kind, data)
+    # pages about the products on other sites, and words that only look like them
+    assert fingerprint("LINKED_URL_INTERNAL", "https://www.checkpoint.com/quantum/security-gateway/") == []
+    assert fingerprint("WEBSERVER_TECHNOLOGY", "Gaia theme 2.1") == []
+    assert fingerprint("TCP_PORT_OPEN", "203.0.113.5:4118") == []
+
+
+def test_the_new_vendors_versions_keep_their_nvd_names():
+    from modules.sfp_edge_gateway import find_software
+    assert find_software("barracuda", "Barracuda Email Security Gateway 9.2.0.006") == \
+        ("Barracuda email_security_gateway", "9.2.0.006")
+    assert find_software("barracuda", "Barracuda Web Application Firewall 12.1.0") == \
+        ("Barracuda web_application_firewall", "12.1.0")
+    assert find_software("checkpoint", "Check Point Gaia R81.20") == ("Check Point gaia_os", "R81.20")
+    assert find_software("juniper", "Junos OS 22.4R1-S2") == ("Juniper junos", "22.4R1-S2")
+    assert find_software("sophos", "Sophos Firewall SFOS 19.5.3") == ("Sophos sfos", "19.5.3")
+    assert find_software("sophos", "Sophos UTM 9.705") == ("Sophos unified_threat_management", "9.705")
+    assert find_software("watchguard", "WatchGuard Fireware OS 12.11.4") == ("WatchGuard fireware", "12.11.4")
+    assert find_software("f5_bigip", "F5 BIG-IP LTM 16.1.2.2") == ("F5 big-ip", "16.1.2.2")
+    assert find_software("zyxel", "Zyxel USG FLEX 200 V5.37(ABUJ.0)") == ("Zyxel zld", "5.37")
+    assert find_software("array_networks", "ArrayOS AG 9.4.0.481") == ("Array Networks arrayos_ag", "9.4.0.481")
+
+
+def test_the_new_vendors_kev_lists_hold_only_their_gateways():
+    def ids(family):
+        return [v["cveID"] for v in kev_for(family, KEV["vulnerabilities"])]
+    assert ids("barracuda") == ["CVE-2026-151754", "CVE-2026-111560"]
+    assert ids("checkpoint") == ["CVE-2024-24919"]                    # not SmartConsole or the management servers
+    assert ids("juniper") == ["CVE-2023-36845"]
+    assert ids("sophos") == ["CVE-2022-1040"]                         # not the Web Appliance
+    assert ids("watchguard") == ["CVE-2025-14733"]
+    assert ids("f5_bigip") == ["CVE-2022-1388"]                       # not AI Guardrails
+    assert ids("zyxel") == ["CVE-2024-11667", "CVE-2020-29583"]       # not the NAS boxes
+    assert ids("array_networks") == ["CVE-2023-28461"]
+
+
+def test_a_check_point_gateway_version_reaches_cve_lookups_as_nvd_writes_it():
+    from modules.sfp_cve_by_version import parse_software
+    m = passive()
+    m.handleEvent(ev("SOFTWARE_USED", "Check Point Gaia R81.20", ev("INTERNET_NAME", "vpn.example.com")))
+    assert by_type(m, "DEVICE_TYPE") == ["Check Point Quantum Security Gateway (Gaia)"]
+    assert by_type(m, "SOFTWARE_USED") == ["Check Point gaia_os R81.20"]
+    assert "CVE-2024-24919" in by_type(m, "VULNERABILITY_GENERAL")[0]
+    assert parse_software("Check Point gaia_os R81.20") == [("gaia_os", "R81.20")]
+
+
 # -- the active probe ---------------------------------------------------------------------------------------------
 
 FORTI_PAGE = '<html><script src="/remote/fgt_lang?lang=en"></script><form action="/remote/logincheck"></form></html>'
@@ -297,7 +440,8 @@ def test_other_ports_and_non_gateways_are_left_alone(monkeypatch):
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:22"))
     assert m.calls == []
     m.handleEvent(ev("TCP_PORT_OPEN", "203.0.113.7:443"))
-    assert len(m.calls) == 9 and m.events == []                        # every login page tried, none matched
+    assert len(m.calls) == 19 and m.events == []                       # every login page tried, none matched
+    assert m.calls.count("https://203.0.113.7:443/") == 1              # the root, shared by four devices, asked once
     assert all(c.startswith("https://203.0.113.7:443/") for c in m.calls)
 
 
@@ -328,6 +472,29 @@ def test_a_404_that_echoes_an_ivanti_or_palo_alto_path_is_not_a_login_page():
     assert not page_matches("ivanti_connect_secure", {"code": "200", "content": "No page /dana-na/auth/url_default/welcome.cgi"})
     assert not page_matches("paloalto", {"code": "200", "content": "No page /global-protect/login.esp"})
     assert page_matches("paloalto", {"code": "200", "content": "<title>GlobalProtect Portal</title>"})
+
+
+def test_a_unifi_os_login_page_at_the_root_is_found_but_a_brand_mention_is_not():
+    assert page_matches("ubiquiti", {"code": "200", "content": "<html><head><title>UniFi OS</title></head></html>"})
+    assert page_matches("ubiquiti", {"code": "200", "content": "<title>EdgeOS</title>"})
+    assert page_matches("ubiquiti", {"code": "200", "content": "", "headers": {"Set-Cookie": "AIROS_SESSIONID=1"}})
+    assert not page_matches("ubiquiti", {"code": "200", "content": "<title>Acme IT</title> We install Ubiquiti UniFi"})
+
+
+def test_the_new_vendors_login_pages_are_found_by_their_own_markers():
+    ok = {"barracuda": "<title>Barracuda Email Security Gateway</title>",
+          "checkpoint": "Check Point Software Technologies Ltd. All rights reserved.",
+          "sophos": "<title>Sophos</title>", "watchguard": "<title>User Authentication</title> WatchGuard Technologies",
+          "f5_bigip": "<title>BIG-IP&reg;- Configuration Utility</title>",
+          "juniper": "<title>Log In - Juniper Web Device Manager</title>",
+          "zyxel": '<script src="/lib/mode_ana.js"></script>', "array_networks": "<title>Array Networks Pilot Login</title>"}
+    for family, page in ok.items():
+        assert page_matches(family, {"code": "200", "content": page}), family
+    # a reseller's home page at the root names the brands, and a 404 may echo the path asked for
+    assert not page_matches("zyxel", {"code": "200", "content": "<title>Acme IT</title> We sell Zyxel firewalls"})
+    assert not page_matches("juniper", {"code": "200", "content": "<title>Acme</title> Juniper SRX partner"})
+    assert not page_matches("f5_bigip", {"code": "200", "content": "Not found: /tmui/login.jsp",
+                                         "headers": {"Set-Cookie": "BIGipServerweb=1.2.3"}})
 
 
 def test_nuclei_can_be_switched_off_and_the_safety_exclusions_cannot(monkeypatch):

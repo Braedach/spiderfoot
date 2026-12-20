@@ -15,8 +15,9 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 import json
+from urllib.parse import quote
 
-from spiderfoot import SpiderFootEvent
+from spiderfoot import SpiderFootEvent, SpiderFootHelpers, phone_facts
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 from spiderfoot.module_type import (
@@ -44,7 +45,7 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
 
     meta = {
         "name": "IPQualityScore",
-        "summary": "Determine if target is malicious using IPQualityScore API",
+        "summary": "Determine if target is malicious using IPQualityScore API. For phone numbers it also reports the carrier, line type, owner name and linked email addresses where IPQualityScore has them, whether the number is in leaked data, and its prepaid, VoIP and activity flags.",
         "dataSource": {
             "website": "https://www.ipqualityscore.com/",
             "model": "FREE_AUTH_LIMITED",
@@ -69,13 +70,17 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
     opts = {
         "api_key": "",
         "abuse_score_threshold": 85,
-        "strictness": 0
+        "strictness": 0,
+        "associated_emails": True,
     }
 
     optdescs = {
         "api_key": "IPQualityScore API Key",
         "abuse_score_threshold": "Minimum abuse score for target to be considered malicious (0 - 100)",
-        "strictness": "Depth of the reputation checks to be performed on the target (0 - 2)"
+        "strictness": "Depth of the reputation checks to be performed on the target (0 - 2)",
+        "associated_emails": "Report the email addresses IPQualityScore links to a phone number, so other modules look "
+                             "them up too. They come from IPQualityScore's own records (plans that include them), not "
+                             "proof that the number's owner uses them.",
     }
 
     errorState = False
@@ -117,6 +122,11 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
             "MALICIOUS_IPADDR",
             "MALICIOUS_INTERNET_NAME",
             "PHONE_NUMBER_TYPE",
+            "PHONE_NUMBER_COMPROMISED",
+            "PROVIDER_TELCO",
+            "HUMAN_NAME",
+            "EMAILADDR",
+            "DESCRIPTION_ABSTRACT",
             "RAW_RIR_DATA"
         ]
 
@@ -141,7 +151,8 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
         """Query the data source."""
         queryString = ""
         if eventName == "PHONE_NUMBER":
-            queryString = f"https://ipqualityscore.com/api/json/phone/{self.opts['api_key']}/{qry}?strictness={self.opts['strictness']}"
+            number = quote(phone_facts.e164(qry), safe="+")
+            queryString = f"https://ipqualityscore.com/api/json/phone/{self.opts['api_key']}/{number}?strictness={self.opts['strictness']}"
         elif eventName == "EMAILADDR":
             queryString = f"https://ipqualityscore.com/api/json/email/{self.opts['api_key']}/{qry}?strictness={self.opts['strictness']}"
         elif eventName in ['IP_ADDRESS', 'DOMAIN_NAME']:
@@ -191,6 +202,81 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
 
         return geoInfo
 
+    # The phone flags worth saying in words, in the order they are listed
+    _PHONE_FLAGS = (
+        ("VOIP", "VoIP line"),
+        ("prepaid", "prepaid"),
+        ("risky", "flagged as risky"),
+        ("recent_abuse", "recent abuse reported"),
+        ("spammer", "reported as a spammer"),
+        ("leaked", "found in leaked data"),
+        ("do_not_call", "on a do-not-call list"),
+    )
+
+    def handlePhone(self, event: SpiderFootEvent, data: dict) -> None:
+        """Report everything IPQualityScore says about a phone number."""
+        def emit(etype: str, value: str) -> None:
+            self.notifyListeners(SpiderFootEvent(etype, value, self.__name__, event))
+
+        number = event.data
+        emit("RAW_RIR_DATA", json.dumps(data, indent=2, default=str))
+
+        if data.get('valid') is False:
+            self.debug(f"IPQualityScore says {number} is not a valid phone number.")
+            return
+
+        fraud_score = data.get('fraud_score') or 0
+        flags = [label for key, label in self._PHONE_FLAGS if data.get(key) is True]
+        if data.get('active') is False:
+            flags.insert(0, "not active")
+
+        if fraud_score >= self.opts['abuse_score_threshold'] or data.get('recent_abuse') or data.get('spammer'):
+            desc = (f"IPQualityScore [{number}]\n - FRAUD SCORE: {fraud_score}\n - ACTIVE: {data.get('active')}\n"
+                    f" - RISKY: {data.get('risky')}\n - RECENT ABUSE: {data.get('recent_abuse')}\n"
+                    f" - SPAMMER: {data.get('spammer')}\n - VOIP: {data.get('VOIP')}\n - PREPAID: {data.get('prepaid')}")
+            emit("MALICIOUS_PHONE_NUMBER", desc)
+
+        line_type = phone_facts.line_type(data.get('line_type'))
+        if line_type:
+            emit("PHONE_NUMBER_TYPE", line_type)
+
+        carrier = phone_facts.clean(data.get('carrier'))
+        if carrier:
+            emit("PROVIDER_TELCO", carrier)
+
+        geoInfo = self.getGeoInfo({k: phone_facts.clean(data.get(k)) for k in
+                                   ('city', 'region', 'country', 'country_code', 'zip_code')})
+        if geoInfo.strip():
+            emit("GEOINFO", geoInfo.strip())
+
+        # The name IPQualityScore holds for the number's owner (reverse lookup; not every plan or country)
+        name = phone_facts.clean(data.get('name'))
+        if name:
+            emit("HUMAN_NAME", name)
+
+        if data.get('leaked') is True:
+            emit("PHONE_NUMBER_COMPROMISED", f"{number} [IPQualityScore - leaked data]")
+
+        if self.opts.get('associated_emails', True):
+            linked = data.get('associated_email_addresses')
+            emails = linked.get('emails') if isinstance(linked, dict) else None
+            for email in emails or []:
+                email = phone_facts.clean(email)
+                if email and SpiderFootHelpers.validEmail(email):
+                    emit("EMAILADDR", email)
+
+        details = []
+        status = phone_facts.clean(data.get('active_status'))
+        if status:
+            details.append(status)
+        if flags:
+            details.append(", ".join(flags))
+        activity = phone_facts.clean(data.get('user_activity'))
+        if activity:
+            details.append(f"user activity {activity.lower()}")
+        if details:
+            emit("DESCRIPTION_ABSTRACT", f"IPQualityScore on {number} (fraud score {fraud_score}): " + "; ".join(details) + ".")
+
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         eventName = event.eventType
@@ -218,7 +304,11 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
         if not data:
             return
 
-        fraudScore = data.get('fraud_score')
+        if eventName == "PHONE_NUMBER":
+            self.handlePhone(event, data)
+            return
+
+        fraudScore = data.get('fraud_score') or 0
         recentAbuse = data.get('recent_abuse')
         botStatus = data.get('bot_status')
         malicious = False
@@ -231,25 +321,7 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
             malicious = True
             maliciousDesc = f"IPQualityScore [{eventData}]\n"
 
-        if eventName == "PHONE_NUMBER":
-            if malicious:
-                maliciousDesc += f" - FRAUD SCORE: {fraudScore}\n - ACTIVE: {data.get('active')}\n - RISKY: {data.get('risky')}\n - RECENT ABUSE: {recentAbuse}"
-                evt = SpiderFootEvent(
-                    "MALICIOUS_PHONE_NUMBER", maliciousDesc, self.__name__, event)
-                self.notifyListeners(evt)
-
-            phoneNumberType = data.get('line_type')
-            if phoneNumberType:
-                evt = SpiderFootEvent(
-                    "PHONE_NUMBER_TYPE", phoneNumberType, self.__name__, event)
-                self.notifyListeners(evt)
-
-            geoInfo = self.getGeoInfo(data)
-            if geoInfo:
-                evt = SpiderFootEvent("GEOINFO", geoInfo, self.__name__, event)
-                self.notifyListeners(evt)
-
-        elif eventName == "EMAILADDR":
+        if eventName == "EMAILADDR":
             if malicious:
                 maliciousDesc += f" - FRAUD SCORE: {fraudScore}\n - HONEYPOT: {data.get('honeypot')}\n - SPAM TRAP SCORE: {data.get('spam_trap_score')}\n - RECENT ABUSE: {recentAbuse}"
                 evt = SpiderFootEvent(

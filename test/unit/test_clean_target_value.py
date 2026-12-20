@@ -26,7 +26,7 @@ def test_quotes_that_mark_the_type_are_removed(value, target_type, expected):
 
 @pytest.mark.parametrize("value,target_type", [
     ("demo.testfire.net", "INTERNET_NAME"), ("jane@example.com", "EMAILADDR"), ("+61491570156", "PHONE_NUMBER"),
-    ("198.51.100.187", "IP_ADDRESS"), ("AS64500", "BGP_AS_OWNER"),
+    ("198.51.100.187", "IP_ADDRESS"), ("64500", "BGP_AS_OWNER"),
 ])
 def test_other_target_types_are_untouched(value, target_type):
     assert clean_target_value(value, target_type) == value
@@ -43,3 +43,8 @@ class TestScannerUsesTheCleanValue(TestScannerBase):
                                  self.default_options.copy(), start=False)
         assert scan._SpiderFootScanner__targetValue == "Jane Example"
         assert scan._SpiderFootScanner__target.targetValue == "Jane Example"
+
+
+def test_an_asn_loses_the_as_in_front():
+    # the ASN modules expect the number alone (test_target_examples.py has more cases)
+    assert clean_target_value("AS64500", "BGP_AS_OWNER") == "64500"
