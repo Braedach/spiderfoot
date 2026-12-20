@@ -13,6 +13,7 @@ from __future__ import annotations
 """Core scan orchestration including module loading, event processing, and scan lifecycle management."""
 
 import os
+import re
 import socket
 import time
 import queue
@@ -126,6 +127,9 @@ def clean_target_value(value: str, target_type: str) -> str:
     if target_type in QUOTED_TARGET_TYPES and isinstance(value, str):
         cleaned = value.strip().strip('"').strip()
         return cleaned or value
+    # An ASN typed as AS64496: the modules that follow BGP_AS_OWNER (RIPE, Cloudflare and so on) expect the number alone.
+    if target_type == "BGP_AS_OWNER" and isinstance(value, str) and re.fullmatch(r"\s*[Aa][Ss]\d{1,10}\s*", value):
+        return value.strip()[2:]
     return value
 
 

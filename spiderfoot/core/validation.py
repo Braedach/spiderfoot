@@ -13,7 +13,7 @@ import sys
 import logging
 import re
 from typing import Any
-from spiderfoot.config.constants import DEFAULT_WEB_PORT
+from spiderfoot.config.constants import ASN_PATTERN, DEFAULT_WEB_PORT, NAME_WORD_PATTERN
 
 
 class ValidationUtils:
@@ -290,12 +290,13 @@ class ValidationUtils:
                 raise ValueError(f"Invalid email address: '{value}'")
 
         elif target_type == "PHONE_NUMBER":
-            if not re.match(r'^\+?[\d\s\-\(\)]{7,15}$', value):
+            # 7 to 15 digits; spaces, dashes and brackets do not count towards the length
+            if not re.match(r'^\+?[\d\s\-\(\)]+$', value) or not 7 <= sum(c.isdigit() for c in value) <= 15:
                 raise ValueError(f"Invalid phone number: '{value}'")
 
         elif target_type == "BGP_AS_OWNER":
             stripped = value.strip()
-            if not re.match(r'^\d+$', stripped) or len(stripped) > 10:
+            if not re.match(ASN_PATTERN, stripped):
                 raise ValueError(f"Invalid BGP AS number: '{value}'")
 
         elif target_type == "BITCOIN_ADDRESS":
@@ -317,7 +318,7 @@ class ValidationUtils:
             stripped = value.strip('"\'')
             if not stripped:
                 raise ValueError("Human name cannot be empty")
-            if not re.match(r'^[a-zA-Z\s\.\-\']+$', stripped):
+            if not re.match(rf"^{NAME_WORD_PATTERN}(?:\s+{NAME_WORD_PATTERN})*$", stripped.strip()):
                 raise ValueError(f"Invalid human name: '{value}'")
 
         return value
