@@ -54,10 +54,12 @@ from __future__ import annotations
 import logging
 import queue
 import time
+import urllib.parse
 from typing import Any
 
 from .plugin import SpiderFootPlugin
 from ..config.constants import DEFAULT_TTL_ONE_HOUR
+from . import quota_guard
 from ..scan.scan_state_map import DB_STATUS_FINISHED
 
 
@@ -79,6 +81,15 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
 
     # Override in subclass to disable auto-metrics
     _enable_metrics = True
+
+    # Quota guard (docs/design/quota-guard.md). Once a provider says the key's quota is used up, the module logs one
+    # error with the reset time, goes into error state and sends no more requests to that host for the scan.
+    quota_guard: bool | None = None     # None: on when an API key option is set; True: always; False: off
+    quota_codes: tuple = ("429",)       # HTTP codes that mean "quota used up" for this provider
+    quota_reset: str | None = None      # "hourly-utc", "daily-utc" or "monthly-utc" when the provider resets on the clock
+    # 429s in a row before the guard trips (2 for modules that retry once); other quota codes trip at once
+    quota_429_strikes: int = 1
+    quota_stop_module: bool = True      # False for modules that use several providers: only the host is cut off
 
     def __init__(self) -> None:
         """Initialize the SpiderFootModernPlugin."""
@@ -120,6 +131,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
 
         # Set self.sf and merge user opts (legacy parent setup is a no-op)
         self.sf = sfc
+        self._quota_hosts = None            # a new scan starts with every host allowed again
         for opt in list(userOpts.keys()):
             self.opts[opt] = userOpts[opt]
 
@@ -246,9 +258,101 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         blocked = self._scope_egress_blocked(url)
         if blocked:
             return blocked
+        if self._quota_blocked(url):
+            return quota_guard.blocked_result(url)
         result = self._fetch_url_unrecorded(url, method, headers, data, timeout, t0, **kwargs)
         self._record_egress(url, result)
+        self._quota_check(url, result)
         return result
+
+    # ------------------------------------------------------------------
+    # Quota guard
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _quota_host(url: str) -> str:
+        try:
+            return (urllib.parse.urlsplit(str(url)).hostname or "").lower()
+        except ValueError:
+            return ""
+
+    def _quota_state(self) -> tuple[dict, dict]:
+        """(hosts cut off -> reset time, host -> quota answers in a row), created on first use."""
+        if getattr(self, "_quota_hosts", None) is None:
+            self._quota_hosts = {}
+            self._quota_strikes = {}
+        return self._quota_hosts, self._quota_strikes
+
+    def _quota_guard_on(self) -> bool:
+        if self.quota_guard is not None:
+            return bool(self.quota_guard)
+        return quota_guard.has_api_key(getattr(self, "opts", None))
+
+    def _quota_blocked(self, url: str) -> bool:
+        hosts, _ = self._quota_state()
+        return bool(hosts) and self._quota_host(url) in hosts
+
+    def quotaExhausted(self, result: dict) -> bool | None:  # noqa: N802
+        """Provider-specific reading of an answer: True when it says the quota is used up, False when it says it
+        is not (a short rate limit the module waits out), None to use the default rule (a ``quota_codes`` answer
+        that does not ask for a short wait). Override for providers that report quotas in a 200 body."""
+        return None
+
+    def quotaResetTime(self, result: dict):  # noqa: N802
+        """When the quota comes back: the provider's headers first, then ``quota_reset``. Override where the
+        provider has an endpoint that says which allowance is used up."""
+        return quota_guard.reset_from_headers(result) or quota_guard.calendar_reset(self.quota_reset)
+
+    def _quota_check(self, url: str, result: dict | None) -> None:
+        """After each request: trip the guard on a used-up quota. Never raises."""
+        try:
+            if not result or not self._quota_guard_on():
+                return
+            hosts, strikes = self._quota_state()
+            host = self._quota_host(url)
+            verdict = self.quotaExhausted(result)
+            if verdict is None:
+                code = str(result.get("code") or "")
+                if code not in tuple(str(c) for c in self.quota_codes):
+                    strikes.pop(host, None)
+                    return
+                wait = quota_guard.retry_after_seconds(result)
+                verdict = wait is None or wait > quota_guard.SHORT_WAIT_SECONDS
+            if not verdict:
+                return
+            strikes[host] = strikes.get(host, 0) + 1
+            needed = int(self.quota_429_strikes) if str(result.get("code") or "") == "429" else 1
+            if strikes[host] < max(1, needed):
+                return
+            self.quotaExceeded(url=url, code=str(result.get("code") or ""), reset=self.quotaResetTime(result))
+        except Exception as e:  # a problem in the guard must not stop a scan
+            self.debug(f"quota guard: {e}")
+
+    def quotaExceeded(self, url: str = "", code: str = "", reset=None, detail: str = "") -> None:  # noqa: N802
+        """Record that the provider's quota is used up: one error in the scan log, no more requests to the host.
+
+        Modules that learn about the quota some other way (an error field in a 200 answer) call this themselves.
+        """
+        hosts, _ = self._quota_state()
+        host = self._quota_host(url) if url else ""
+        first = host not in hosts if host else not getattr(self, "_quota_logged", False)
+        if host:
+            hosts[host] = reset
+        self._quota_logged = True
+        if self.quota_stop_module:
+            self.errorState = True
+        if not first:
+            return
+        meta = getattr(self, "meta", {}) or {}
+        service = (meta.get("dataSource") or {}).get("name") or meta.get("name") or host or "The provider"
+        name = getattr(self, "__name__", None) or self.__class__.__name__
+        what = f" (HTTP {code} Quota Exceeded)" if code else ""
+        extra = f" {detail.strip()}" if detail and detail.strip() else ""
+        scope = (f"{name} makes no more requests in this scan" if self.quota_stop_module
+                 else f"{name} makes no more requests to {host} in this scan")
+        label = service if str(service).rstrip().lower().endswith("api") else f"{service} API"
+        self.error(f"{label} quota exceeded{what}.{extra} {scope}; "
+                   f"the quota resets {quota_guard.describe_reset(reset)}.")
 
     def _record_egress(self, url: str, result: dict | None) -> None:
         """Tell the scan's egress health monitor whether this request got an answer. Never raises."""

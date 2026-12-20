@@ -64,6 +64,9 @@ class sfp_ipregistry(SpiderFootAsyncPlugin):
         },
     }
 
+    # quota guard: this provider answers 402 when the paid credits or points are used up
+    quota_codes = ("402", "429")
+
     opts = {
         "api_key": "",
     }

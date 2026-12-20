@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: stop API calls when a quota runs out
+
+- **A module whose API key's quota is used up stops asking for the rest of the scan.** At the first "429 Quota Exceeded" (or the provider's own code for used-up credits), the module logs one error naming the provider and when the quota resets, goes into error state, and every later request to that provider is refused without being sent. Before, a module could keep sending: a VirusTotal sweep of a netblock asked about every address after the daily allowance was gone. Applies to every module with an API key, through the module base class ([Quota guard](docs/design/quota-guard.md)).
+- The reset time comes from the provider's Retry-After or rate-limit headers, or from the provider's calendar. A 429 that asks for a short wait (two minutes or less) is a rate limit, not a used-up quota, and modules keep their own waiting and retrying.
+- **VirusTotal** says which allowance ran out: on a 429 it asks VirusTotal's quota summary, then reports the daily reset (00:00 UTC next day), the monthly one (00:00 UTC on the 1st) or the hourly one. A 429 from the per-minute limit (4 a minute on a public key) now waits a minute and carries on instead of stopping the module. Relationship lookups (siblings, subdomains) stop too, and a refused key (401/403) says so.
+- Modules tuned for the guard: DeHashed and Netlas (they retry once), Datalastic, SubDomainRadar, LeakCheck and AbstractAPI (a single 429 is usually a per-second limit), Intelligence X, X-Force, SubDomainRadar, ipregistry, NeutrinoAPI, WhoisFreaks and Blockchain Analytics (402 means credits used up), and AbstractAPI, Blockchain Analytics, Bug Bounty and CVEs by Software Version (they use several providers, so only the one out of quota is cut off).
+- No new routes or settings. Not yet run against a live used-up quota: the provider answers are mocked in the tests.
+
 ## Unreleased: Have I Been Pwned stealer logs
 
 - **Have I Been Pwned lists stealer log captures for the target domain.** With a Pro subscription (Pro 1 or higher, from US$379 a month on annual billing), each address on a domain verified on your HIBP dashboard whose login was captured by infostealer malware is reported as compromised, with every website the login was captured for ("jane@example.com [Stealer log: netflix.com]"), plus one summary of them all. The module asks the subscription status once per scan and skips stealer logs, saying so in the scan log, when the plan does not include them. An unverified domain is noted in the log, not treated as an error.
