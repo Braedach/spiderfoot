@@ -52,10 +52,12 @@ limit. Class settings a module can change:
 Providers that report a used-up quota inside a 200 answer can override `quotaExhausted(result)` (return True, False,
 or None for the default rule), or call `self.quotaExceeded(url=..., reset=..., detail=...)` themselves.
 
-Tuned modules: VirusTotal (daily UTC, quota summary); DeHashed and Netlas (2 strikes); Datalastic, SubDomainRadar,
+Tuned modules: VirusTotal (daily UTC, quota summary); DeHashed, Netlas and RocketReach (2 strikes); Datalastic, SubDomainRadar,
 LeakCheck and AbstractAPI (3 strikes); Intelligence X, X-Force, SubDomainRadar, ipregistry, NeutrinoAPI, WhoisFreaks
 and Blockchain Analytics (402 counts); AbstractAPI, Blockchain Analytics, Bug Bounty and CVEs by Software Version (only
 the provider's host is cut off).
 
-Not covered: modules that make requests outside `fetch_url` (CVEs by Software Version's NVD and GitHub calls, and the
-few that use `requests` directly).
+RocketReach used to call the API with `requests` directly; it now goes through `fetch_url` and is covered (2 strikes:
+it waits out one short 429).
+
+Not covered: modules that make requests outside `fetch_url` (CVEs by Software Version's NVD and GitHub calls).
