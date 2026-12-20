@@ -1,8 +1,9 @@
 """SpiderFoot module: ACTIVE check of open web ports for edge gateway login pages, then targeted Nuclei.
 
 For a target you are authorised to test. Each open port on the list (by default the ports these gateways' web portals
-use: HTTPS on 443, 4433, 4443, 8443, 9443, 10443, 11443 and plain HTTP on 80
-and 8080) gets one request for each login page, until one matches:
+use: HTTPS on 443, 4433, 4443, 4444, 8443, 9443, 10443, 11443 and plain HTTP on 80, 8000
+and 8080) gets one request for each login page, until one matches (a page several devices share, such as the root,
+is fetched once):
 
     FortiGate SSL VPN   /remote/login
     Cisco ASA / FTD     /+CSCOE+/logon.html
@@ -13,13 +14,19 @@ and 8080) gets one request for each login page, until one matches:
     Palo Alto GlobalProtect  /global-protect/login.esp
     Citrix NetScaler    /logon/LogonPoint/tmindex.html
     SonicWall SMA       /cgi-bin/welcome
+    Barracuda           /cgi-mod/index.cgi, /default/showLogon.do (SSL VPN)
+    Check Point         /sslvpn/Login/Login, /login.html (SSL Network Extender)
+    Sophos Firewall     /webconsole/webpages/login.jsp, /userportal/webpages/myaccount/login.jsp
+    WatchGuard Firebox  /sslvpn_logon.shtml
+    F5 BIG-IP           /tmui/login.jsp, /my.policy (APM)
+    Juniper J-Web, Zyxel firewalls, Array Networks AG   /
     Ubiquiti UniFi / EdgeOS / airOS   /
 
 A page that matches is reported as a web technology ("Fortinet FortiGate SSL VPN"), which Edge Gateway Exposure turns
 into the device and its list of exploited flaws. Then, when "Run Nuclei" is on and nuclei is installed, nuclei runs on
 that port with only the templates tagged for that vendor (fortinet, cisco, mikrotik, ivanti, paloalto, citrix,
-sonicwall, ubiquiti). Templates tagged dos, fuzz, intrusive or
-default-login are never run: this module detects, it does not try passwords or attack.
+sonicwall, barracuda, checkpoint, sophos, watchguard, f5, juniper, zyxel, array-networks, ubiquiti). Templates tagged
+dos, fuzz, intrusive or default-login are never run: this module detects, it does not try passwords or attack.
 
 The module never logs in, and it contacts only the host and port named in the event (the scope guard holds active
 modules to the target).
@@ -44,7 +51,7 @@ from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 
 _I = re.IGNORECASE
 
-# family: (login path, what the page or its headers show, technology reported, nuclei tags)
+# family: (login path or paths, what the page or its headers show, technology reported, nuclei tags)
 PAGES = {
     "fortigate": ("/remote/login?lang=en",
                   re.compile(r"ftnt-fortinet|fgt_lang|/remote/logincheck|SVPN(?:TMP)?COOKIE|/sslvpn/|forticlient", _I),
@@ -75,6 +82,33 @@ PAGES = {
     "sonicwall": ("/cgi-bin/welcome",
                   re.compile(r"SonicWall|sonicui|\bsma ?100\b", _I),
                   "SonicWall SMA / SSL VPN", "sonicwall"),
+    "barracuda": (("/cgi-mod/index.cgi", "/default/showLogon.do"),
+                  re.compile(r"<title>[^<]{0,60}\bBarracuda\b|\bbarracuda_info\b|Barracuda Networks, Inc|"
+                             r"Barracuda SSL VPN|\bbarra_counter_session\b", _I),
+                  "Barracuda appliance login", "barracuda"),
+    "checkpoint": (("/sslvpn/Login/Login", "/login.html"),
+                   re.compile(r"Check Point Software Technologies|SSL Network Extender|Check Point Mobile", _I),
+                   "Check Point Mobile Access / SSL VPN portal", "checkpoint"),
+    "sophos": (("/webconsole/webpages/login.jsp", "/userportal/webpages/myaccount/login.jsp"),
+               re.compile(r"<title>Sophos</title>|uiLangToHTMLLangAttributeValueMapping|<title>Cyberoam</title>", _I),
+               "Sophos Firewall web console / user portal", "sophos,cyberoam"),
+    "watchguard": ("/sslvpn_logon.shtml",
+                   re.compile(r"WatchGuard|Fireware", _I),
+                   "WatchGuard Firebox user authentication", "watchguard,firebox"),
+    "f5_bigip": (("/tmui/login.jsp", "/my.policy"),
+                 # not the BIGipServer cookie: the load balancer sets it on every site behind it, not only on a login page
+                 re.compile(r"\bBIG-IP\b|F5 Networks|\bF5, Inc\b|\bLastMRH_Session\b|\bMRHSession\b", _I),
+                 "F5 BIG-IP Configuration Utility / APM", "f5,bigip"),
+    # These answer at the root: known by the page title or a login-page asset, never by a mention of the brand
+    "juniper": ("/",
+                re.compile(r"<title>(?:Log In - )?Juniper Web Device Manager</title>|\bmodelphpStr\b", _I),
+                "Juniper J-Web", "juniper,junos"),
+    "zyxel": ("/",
+              re.compile(r"/lib/mode_ana|<title>[^<]{0,40}\b(?:ZyWALL|USG ?FLEX|Zyxel)\b|\bweblogin\.cgi\b", _I),
+              "Zyxel firewall login", "zyxel"),
+    "array_networks": ("/",
+                       re.compile(r"Array Networks Pilot Login|\bArrayOS\b|/prx/000/http/", _I),
+                       "Array Networks AG SSL VPN", "array-networks"),
     # UniFi OS, the UniFi Network application, EdgeOS and airOS all serve their login page at the root: known by the
     # page title or the cookie, never by a mention of the brand (a reseller's home page names it too)
     "ubiquiti": ("/",
@@ -137,7 +171,8 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
     meta = {
         'name': "Edge Gateway Probe",
         'summary': "ACTIVE, for authorised targets: look for FortiGate, Cisco ASA, Cisco IOS XE, MikroTik, Ivanti, "
-                   "Palo Alto GlobalProtect, Citrix NetScaler, SonicWall and Ubiquiti login pages on open ports, "
+                   "Palo Alto GlobalProtect, Citrix NetScaler, SonicWall, Barracuda, Check Point, Sophos, WatchGuard, "
+                   "F5 BIG-IP, Juniper J-Web, Zyxel, Array Networks and Ubiquiti login pages on open ports, "
                    "then run only that vendor's nuclei templates (no attack, fuzzing or password templates).",
         'toolDetails': {
             'name': "Nuclei",
@@ -148,8 +183,8 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
     }
 
     opts = {
-        'ports': "443,4433,4443,8443,9443,10443,11443",
-        'http_ports': "80,8080",
+        'ports': "443,4433,4443,4444,8443,9443,10443,11443",
+        'http_ports': "80,8000,8080",
         'run_nuclei': True,
         'nuclei_path': 'nuclei',
         'templates_dir': '',
@@ -164,7 +199,8 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
     optdescs = {
         'ports': "Open ports to check for a gateway login page over HTTPS (comma-separated). Ports on neither list "
                  "are ignored.",
-        'http_ports': "Open ports to check over plain HTTP (MikroTik WebFig often answers on port 80).",
+        'http_ports': "Open ports to check over plain HTTP (MikroTik WebFig often answers on port 80, Barracuda "
+                      "appliances on 8000).",
         'run_nuclei': "Run nuclei, with only that vendor's templates, on each gateway found. Off = only the login-page "
                       "check.",
         'nuclei_path': "The nuclei program.",
@@ -214,15 +250,17 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
 
     def detect(self, base: str) -> list[str]:
         """The gateway family whose login page this origin serves (one at most)."""
-        found = []
-        for family, (path, _marker, _tech, _tags) in PAGES.items():
-            if self.checkForStop():
-                break
-            res = self.fetch_url(base + path, timeout=int(self.opts.get("_fetchtimeout", 15) or 15), verify=False,
-                                 useragent=self.opts.get("_useragent", "SpiderFoot"))
-            if page_matches(family, res):
-                found.append(family)
-                break                          # one device per port
+        found, answers = [], {}
+        for family, (paths, _marker, _tech, _tags) in PAGES.items():
+            for path in (paths,) if isinstance(paths, str) else paths:
+                if self.checkForStop():
+                    return found
+                if path not in answers:        # several devices answer at "/": ask once
+                    answers[path] = self.fetch_url(base + path, timeout=int(self.opts.get("_fetchtimeout", 15) or 15),
+                                                   verify=False, useragent=self.opts.get("_useragent", "SpiderFoot"))
+                if page_matches(family, answers[path]):
+                    found.append(family)
+                    return found               # one device per port
         return found
 
     # -- nuclei ---------------------------------------------------------------------------------------------------

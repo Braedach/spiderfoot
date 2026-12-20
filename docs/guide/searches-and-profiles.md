@@ -108,20 +108,30 @@ they are found only when Shodan, Censys or Netlas name them.
 
 FortiGate firewalls, Cisco ASA and Firepower Threat Defense, Cisco IOS XE, MikroTik RouterOS, Ivanti Connect Secure
 (formerly Pulse Secure) and Endpoint Manager Mobile (formerly MobileIron), Palo Alto PAN-OS / GlobalProtect, Citrix
-NetScaler ADC / Gateway, SonicWall SMA / SonicOS and Ubiquiti (UniFi OS gateways and consoles, EdgeRouter / EdgeOS,
-airOS) are among the devices attackers break into most. Two modules look for them.
+NetScaler ADC / Gateway, SonicWall SMA / SonicOS, Barracuda (Email Security Gateway, CloudGen Firewall, WAF, SSL VPN),
+Check Point Quantum Security Gateways, Juniper SRX / Junos OS (J-Web) and ScreenOS, Sophos Firewall (XG / SFOS) and SG
+UTM, WatchGuard Firebox, F5 BIG-IP, Zyxel firewalls (ZyWALL / USG FLEX / ATP), Array Networks AG and Ubiquiti (UniFi OS
+gateways and consoles, EdgeRouter / EdgeOS, airOS) are among the devices attackers break into most. Two modules look
+for them.
 
 - **Edge Gateway Exposure** (passive) reads what the other modules found: Censys and Shodan products, banners, HTTP
   headers and cookies, default certificates, login paths in crawled links (`/remote/login`, `/+CSCOE+/`, `/webfig/`,
-  `/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`, `/manage/account/login`), an
-  open Winbox port (TCP 8291) and an open Ubiquiti discovery port (UDP 10001, abused for denial-of-service floods).
+  `/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`, `/manage/account/login`,
+  `/cgi-mod/`, `/sslvpn/Login/`, `/jsdm/`, `/webconsole/webpages/`, `/sslvpn_logon.shtml`, `/tmui/`, `/my.policy`,
+  `/ztp/cgi-bin/`, `/prx/000/`), an open Winbox port (TCP 8291), an open Ubiquiti discovery port (UDP 10001, abused
+  for denial-of-service floods) and the management ports only one vendor uses (Check Point TCP 264 and 18264,
+  WatchGuard TCP 4117, Barracuda CloudGen TCP 807). A BIG-IP load balancer is also recognised by the `BIGipServer`
+  cookie it sets on the sites behind it. Each device's list holds only that product line's flaws (Check Point's
+  gateways, not its management servers; Zyxel's firewalls, not its NAS boxes).
   For each device it reports the device type and one finding listing the flaws CISA's
   [Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) catalogue records
   for that product, newest first, with the ones ransomware groups use marked. The catalogue is downloaded from cisa.gov
   (or CISA's copy on GitHub) once a day. It needs no key and contacts no target, so it runs in Passive Only, Quick
   Reconnaissance, IP Address Intelligence, Vulnerability Assessment and Full Footprint.
-- **Edge Gateway Probe** (invasive) asks each open web port on its list (HTTPS 443, 4433, 4443, 8443, 9443, 10443,
-  11443; HTTP 80, 8080) for each device's login page, once. A match is reported as a web technology, which Edge Gateway
+- **Edge Gateway Probe** (invasive) asks each open web port on its list (HTTPS 443, 4433, 4443, 4444, 8443, 9443,
+  10443, 11443; HTTP 80, 8000, 8080) for each device's login page, once. Juniper J-Web, Zyxel, Array Networks and
+  Ubiquiti answer at the root, which is fetched once and recognised by the login page's title or files, not by a
+  mention of the brand. A match is reported as a web technology, which Edge Gateway
   Exposure turns into the finding above. It then runs nuclei on that port with only that vendor's templates; templates
   tagged dos, fuzz, intrusive, default-login or bruteforce never run, so it does not attack or try passwords. Being
   invasive, any scan that includes it asks for the authorisation statement. It is in Vulnerability Assessment, Full
@@ -133,8 +143,13 @@ NVD. That module fetches all of a product's NVD records once a day and checks th
 ranges and listed releases, including the two-part versions NVD uses for PAN-OS hotfixes (`10.2.4` plus `h4`) and
 Ivanti releases (`22.7` plus `r2.3`), and the per-model names NVD gives UniFi OS consoles (a UniFi OS version is
 checked against the Dream Machine, Cloud Gateway, Cloud Key and NVR firmware records, not against UniFi switches or
-access points, which have their own version numbers). To check a device whose version you know, declare it there (for example
-`vpn.example.com | fortios | 7.2.4 | fortinet` or `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks`).
+access points, which have their own version numbers). The same goes for the other per-model names: a Barracuda Email
+Security Gateway version is checked against every ESG model's firmware, a Check Point version (`R81.20`) against Gaia
+OS, Gaia Embedded and the Quantum gateway firmware, a BIG-IP version against every BIG-IP module, and a Zyxel ZLD
+version against ZLD and the ZyWALL / USG FLEX / ATP / VPN firmware, not the NAS or switch firmware. Junos releases
+(`22.4R2-S2`) are compared the way NVD splits them (`22.4` plus `r2-s2`). To check a device whose version you know, declare it there (for example
+`vpn.example.com | fortios | 7.2.4 | fortinet`, `gp.example.com | pan-os | 10.2.4-h4 | paloaltonetworks` or
+`vpn.example.com | gaia_os | R81.20 | checkpoint`).
 
 ## Package typosquats (npm and PyPI)
 
