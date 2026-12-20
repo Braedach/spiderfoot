@@ -85,9 +85,17 @@
         {
           "value": "Pat Example",
           "server_type": "HUMAN_NAME"
+        },
+        {
+          "value": "Seán O'Brien",
+          "server_type": "HUMAN_NAME"
+        },
+        {
+          "value": "Mary-Jane J. Example",
+          "server_type": "HUMAN_NAME"
         }
       ],
-      "tip": "First and last name, letters and spaces only. Quotes are optional."
+      "tip": "First and last name, in any alphabet. Apostrophes, hyphens and initials are fine; digits are not. Quotes are optional."
     },
     {
       "label": "Username",
@@ -107,11 +115,19 @@
       "label": "ASN",
       "examples": [
         {
+          "value": "AS64496",
+          "server_type": "BGP_AS_OWNER"
+        },
+        {
           "value": "64496",
+          "server_type": "BGP_AS_OWNER"
+        },
+        {
+          "value": "AS4200000000",
           "server_type": "BGP_AS_OWNER"
         }
       ],
-      "tip": "The number only, without the AS in front."
+      "tip": "AS and the number, or the number alone. A number of 7 or more digits needs AS in front (AS4200000000), or it is read as a phone number."
     },
     {
       "label": "Bitcoin address",

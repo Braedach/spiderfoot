@@ -13,7 +13,7 @@ import sys
 import logging
 import re
 from typing import Any
-from spiderfoot.config.constants import DEFAULT_WEB_PORT
+from spiderfoot.config.constants import ASN_PATTERN, DEFAULT_WEB_PORT, NAME_WORD_PATTERN
 
 
 class ValidationUtils:
@@ -296,7 +296,7 @@ class ValidationUtils:
 
         elif target_type == "BGP_AS_OWNER":
             stripped = value.strip()
-            if not re.match(r'^\d+$', stripped) or len(stripped) > 10:
+            if not re.match(ASN_PATTERN, stripped):
                 raise ValueError(f"Invalid BGP AS number: '{value}'")
 
         elif target_type == "BITCOIN_ADDRESS":
@@ -318,7 +318,7 @@ class ValidationUtils:
             stripped = value.strip('"\'')
             if not stripped:
                 raise ValueError("Human name cannot be empty")
-            if not re.match(r'^[a-zA-Z\s\.\-\']+$', stripped):
+            if not re.match(rf"^{NAME_WORD_PATTERN}(?:\s+{NAME_WORD_PATTERN})*$", stripped.strip()):
                 raise ValueError(f"Invalid human name: '{value}'")
 
         return value

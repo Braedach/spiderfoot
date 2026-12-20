@@ -433,7 +433,7 @@ SEARCH_TYPES: list[dict[str, Any]] = [
      "target_types": ["PHONE_NUMBER"]},
     {"key": "name", "label": "Person name", "profile": "person-name", "example": "Pat Example",
      "target_types": ["HUMAN_NAME", "USERNAME"]},
-    {"key": "asn", "label": "ASN", "profile": "asn", "example": "64496",
+    {"key": "asn", "label": "ASN", "profile": "asn", "example": "AS64496",
      "target_types": ["BGP_AS_OWNER"]},
 ]
 

@@ -38,6 +38,12 @@ function networkFamily(s: string): 4 | 6 | null {
   return null;
 }
 
+/** A person's name, as config/constants.py HUMAN_NAME_PATTERN: two or more words of letters in any script; a word may
+ * join parts with an apostrophe or hyphen (O'Brien, Mary-Jane) and end with a full stop (an initial). Python's
+ * [^\W\d_] is a letter or a non-decimal number character, hence \p{L}\p{Nl}\p{No}. */
+const NAME_WORD = "[\\p{L}\\p{Nl}\\p{No}]+(?:['\u2019\\-][\\p{L}\\p{Nl}\\p{No}]+)*\\.?";
+const HUMAN_NAME = new RegExp(`^${NAME_WORD}(?:\\s+${NAME_WORD})+$`, 'u');
+
 export function detectTargetType(raw: string): string | null {
   const target = raw.trim();   // the form sends the trimmed value
   if (!target) return null;
@@ -45,17 +51,18 @@ export function detectTargetType(raw: string): string | null {
   // quoted: letters and spaces with a space is a person's name, anything else a username
   if (target.length > 2 && target.startsWith('"') && target.endsWith('"')) {
     const inner = target.slice(1, -1);
-    return inner.includes(' ') && /^[a-zA-Z\s]+$/.test(inner) ? 'Human Name' : 'Username';
+    return HUMAN_NAME.test(inner.trim()) ? 'Human Name' : 'Username';
   }
   const t = target.replace(/^["']+|["']+$/g, '');
 
   if (isIPv4(t) || isIPv6(t)) return 'IP Address';
   if (networkFamily(t)) return 'Network Range';
+  if (/^[Aa][Ss]\d{1,10}$/.test(t)) return 'ASN';   // AS64496; a bare number is decided after phone numbers
   if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(t)) return 'Email Address';
   // 7 to 15 digits; spaces, dashes and brackets do not count
   const digits = t.replace(/\D/g, '').length;
   if (/^\+?[\d\s\-()]+$/.test(t) && digits >= 7 && digits <= 15) return 'Phone Number';
-  if (t.includes(' ') && /^[a-zA-Z\s]+$/.test(t)) return 'Human Name';
+  if (HUMAN_NAME.test(t)) return 'Human Name';
   if (/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$|^bc1[a-z0-9]{39,59}$/.test(t)) return 'Bitcoin Address';
   if (/^\d+$/.test(t) && t.length <= 10) return 'ASN';
   if (t.startsWith('@') || t.toLowerCase().startsWith('username:')) return 'Username';

@@ -60,8 +60,8 @@ class TestSpiderFootHelpersEnhanced:
         # Test empty string
         assert SpiderFootHelpers.targetTypeFromString("") is None
         
-        # Test whitespace-only string - this actually returns HUMAN_NAME because it contains spaces and letters
-        assert SpiderFootHelpers.targetTypeFromString("   ") == "HUMAN_NAME"
+        # Test whitespace-only string: no words, so not a name (it used to be read as one)
+        assert SpiderFootHelpers.targetTypeFromString("   ") is None
         
         # Test very long string (potential memory issues)
         long_string = "a" * 10000

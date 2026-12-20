@@ -23,7 +23,7 @@
   },
   {
    "value": "AS64496",
-   "server_type": "INTERNET_NAME"
+   "server_type": "BGP_AS_OWNER"
   },
   {
    "value": "64496",
@@ -155,11 +155,11 @@
   },
   {
    "value": "John O'Brien",
-   "server_type": null
+   "server_type": "HUMAN_NAME"
   },
   {
-   "value": "Jos\u00e9 Garc\u00eda",
-   "server_type": null
+   "value": "José García",
+   "server_type": "HUMAN_NAME"
   },
   {
    "value": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
@@ -192,6 +192,78 @@
   {
    "value": "-example.com",
    "server_type": null
+  },
+  {
+   "value": "as13335",
+   "server_type": "BGP_AS_OWNER"
+  },
+  {
+   "value": "AS4200000000",
+   "server_type": "BGP_AS_OWNER"
+  },
+  {
+   "value": "4200000000",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "AS 64496",
+   "server_type": null
+  },
+  {
+   "value": "ASdf",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "AS12345678901",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "Mary-Jane Smith",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "J. R. Example",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "\"Siobhán Ní Bhriain\"",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "李 小龙",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "Zoë Müller",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "O'Brien",
+   "server_type": null
+  },
+  {
+   "value": "Pat O'",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "Pat  Example",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "Pat Example.com",
+   "server_type": null
+  },
+  {
+   "value": "\"Seán O’Brien\"",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "Anne-",
+   "server_type": null
+  },
+  {
+   "value": "12345678",
+   "server_type": "PHONE_NUMBER"
   }
  ]
 }

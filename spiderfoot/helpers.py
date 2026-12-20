@@ -20,6 +20,7 @@ import typing
 import urllib.parse
 import uuid
 from pathlib import Path
+from spiderfoot.config.constants import HUMAN_NAME_PATTERN
 from importlib import resources
 from bs4 import BeautifulSoup, SoupStrainer
 from networkx.readwrite.gexf import GEXFWriter
@@ -139,7 +140,7 @@ class SpiderFootHelpers():
         if target.startswith('"') and target.endswith('"') and len(target) > 2:
             inner = target[1:-1]
             # If it contains spaces, it's likely a human name
-            if ' ' in inner and re.match(r'^[a-zA-Z\s]+$', inner):
+            if re.match(HUMAN_NAME_PATTERN, inner.strip()):
                 return "HUMAN_NAME"
             # Otherwise, it's a username
             return "USERNAME"
@@ -175,6 +176,10 @@ class SpiderFootHelpers():
         except ValueError:
             pass
 
+        # BGP AS number written with AS in front (AS64496). A bare number is decided below, after phone numbers.
+        if re.match(r'^[Aa][Ss]\d{1,10}$', stripped_target):
+            return "BGP_AS_OWNER"
+
         # Email
         if re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', stripped_target):
             return "EMAILADDR"
@@ -184,7 +189,7 @@ class SpiderFootHelpers():
             return "PHONE_NUMBER"
 
         # Human name (contains space and letters) - unquoted
-        if ' ' in stripped_target and re.match(r'^[a-zA-Z\s]+$', stripped_target):
+        if re.match(HUMAN_NAME_PATTERN, stripped_target):
             return "HUMAN_NAME"
 
         # Bitcoin address

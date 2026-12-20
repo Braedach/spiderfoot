@@ -54,3 +54,41 @@ def test_phone_check_still_refuses_too_long_short_or_lettered(value):
     assert SpiderFootHelpers.targetTypeFromString(value) != "PHONE_NUMBER"
     with pytest.raises(ValueError):
         ValidationUtils.validate_target_value(value, "PHONE_NUMBER")
+
+
+@pytest.mark.parametrize("target", ["AS64496", "as13335", "AS4200000000", "64496"])
+def test_an_asn_with_or_without_as_is_an_asn(target):
+    assert SpiderFootHelpers.targetTypeFromString(target) == "BGP_AS_OWNER"
+    assert ValidationUtils.validate_target_value(target, "BGP_AS_OWNER") == target
+
+
+def test_a_4_byte_asn_needs_as_in_front_because_a_bare_10_digit_number_is_a_phone_number():
+    assert SpiderFootHelpers.targetTypeFromString("AS4200000000") == "BGP_AS_OWNER"
+    assert SpiderFootHelpers.targetTypeFromString("4200000000") == "PHONE_NUMBER"
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("AS64496", "64496"), ("as4200000000", "4200000000"), (" AS13335 ", "13335"), ("64496", "64496"),
+])
+def test_the_scan_seeds_the_asn_modules_with_the_number_alone(value, expected):
+    from spiderfoot.scan.scanner import clean_target_value
+    assert clean_target_value(value, "BGP_AS_OWNER") == expected
+
+
+def test_as_is_kept_on_other_target_types():
+    from spiderfoot.scan.scanner import clean_target_value
+    assert clean_target_value("AS64496", "INTERNET_NAME") == "AS64496"
+
+
+@pytest.mark.parametrize("name", [
+    "John O'Brien", "Seán O\u2019Brien", "José García", "Zoë Müller", "Mary-Jane Smith", "J. R. Example",
+    '"Siobhán Ní Bhriain"', "李 小龙", "Pat Example",
+])
+def test_names_with_apostrophes_hyphens_initials_and_accents_are_names(name):
+    assert SpiderFootHelpers.targetTypeFromString(name) == "HUMAN_NAME"
+    assert ValidationUtils.validate_target_value(name, "HUMAN_NAME") == name
+
+
+@pytest.mark.parametrize("value", ["Pat Example 2", "exa mple.com", "Pat Example.com", "O'Brien", "Pat_Example Smith"])
+def test_a_name_still_needs_two_words_of_letters(value):
+    assert SpiderFootHelpers.targetTypeFromString(value) != "HUMAN_NAME"
