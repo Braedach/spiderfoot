@@ -290,7 +290,8 @@ class ValidationUtils:
                 raise ValueError(f"Invalid email address: '{value}'")
 
         elif target_type == "PHONE_NUMBER":
-            if not re.match(r'^\+?[\d\s\-\(\)]{7,15}$', value):
+            # 7 to 15 digits; spaces, dashes and brackets do not count towards the length
+            if not re.match(r'^\+?[\d\s\-\(\)]+$', value) or not 7 <= sum(c.isdigit() for c in value) <= 15:
                 raise ValueError(f"Invalid phone number: '{value}'")
 
         elif target_type == "BGP_AS_OWNER":

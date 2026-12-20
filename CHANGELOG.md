@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: How to enter a target
+
+- **New Scan shows how to enter each kind of target.** Under the target box, "How to enter a target" lists one or more examples for each kind the scanner accepts (domain or host name, IP address, network range, email address, phone number, person name, username, ASN and Bitcoin address), with a short tip on the format, such as "start with + and the country code" for phone numbers. The kind the typed target matches is highlighted. Every example is checked by a test against the server's own reading of targets, so an example always starts the scan it promises.
+- **The target badge now names the type the scan will run with.** It follows the server's target rules step for step (it used to guess differently: `pat_example` showed as a username and `AS64496` as an ASN, but the server refuses the first and scans the second as a host name). A target the server would refuse shows "Not recognised" and opens the examples. Nothing new is refused: the server's existing checks decide, as before.
+- **Fixed: phone numbers written with spaces, dashes or brackets could be refused.** The phone check counted those characters towards its 15-character limit, so `+1 (415) 555-2671` was an "Invalid target". It now counts digits: 7 to 15, as E.164 allows.
+- The ASN search's example is now `64496`: a target typed as `AS64496` is read as a host name. No new routes.
+
 ## Unreleased: More edge gateway vendors
 
 - **Edge Gateway Exposure and Edge Gateway Probe cover eight more vendors**: Barracuda (Email Security Gateway, CloudGen Firewall, Web Application Firewall, SSL VPN), Check Point Quantum Security Gateways (Gaia, Mobile Access, SSL Network Extender), Juniper SRX / Junos OS (J-Web, Dynamic VPN) and ScreenOS, Sophos Firewall (XG / SFOS), SG UTM and Cyberoam, WatchGuard Firebox (Fireware), F5 BIG-IP (management interface and APM), Zyxel firewalls (ZyWALL / USG FLEX / ATP / VPN, ZLD) and Array Networks AG / vxAG. They are recognised by product names and banners, login paths (`/cgi-mod/`, `/sslvpn/Login/`, `/clients/MyCRL`, `/jsdm/`, `/dynamic-vpn/`, `/webconsole/webpages/`, `/userportal/webpages/`, `/sslvpn_logon.shtml`, `/tmui/`, `/mgmt/tm/`, `/my.policy`, `/ztp/cgi-bin/`, `/prx/000/`), cookies (Barracuda WAF's `barra_counter_session`, BIG-IP's `BIGipServer*` and APM's `MRHSession`), default certificates (Sophos, WatchGuard, Zyxel, BIG-IP's `O=MyCompany, L=Seattle`) and management ports that only they use (Check Point TCP 264 and 18264, WatchGuard TCP 4117, Barracuda CloudGen TCP 807).

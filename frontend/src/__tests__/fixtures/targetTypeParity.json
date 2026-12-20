@@ -1,0 +1,197 @@
+{
+ "_comment": "What the server (SpiderFootHelpers.targetTypeFromString) makes of each value. test/unit/test_target_examples.py checks the server side, targetType.test.ts the New Scan badge.",
+ "cases": [
+  {
+   "value": "example.com",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "www.example.com",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "sub.example.co.uk",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "patexample",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "pat_example",
+   "server_type": null
+  },
+  {
+   "value": "AS64496",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "64496",
+   "server_type": "BGP_AS_OWNER"
+  },
+  {
+   "value": "1234567890",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "12345678901",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "203.0.113.10",
+   "server_type": "IP_ADDRESS"
+  },
+  {
+   "value": "01.2.3.4",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "256.1.1.1",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "2001:db8::1",
+   "server_type": "IP_ADDRESS"
+  },
+  {
+   "value": "::1",
+   "server_type": "IP_ADDRESS"
+  },
+  {
+   "value": "::ffff:192.0.2.1",
+   "server_type": "IP_ADDRESS"
+  },
+  {
+   "value": "fe80::1:2:3:4:5:6:7:8",
+   "server_type": null
+  },
+  {
+   "value": "203.0.113.0/24",
+   "server_type": "NETBLOCK_OWNER"
+  },
+  {
+   "value": "10.20.30.0/24",
+   "server_type": "NETBLOCK_OWNER"
+  },
+  {
+   "value": "203.0.113.0/33",
+   "server_type": null
+  },
+  {
+   "value": "2001:db8::/48",
+   "server_type": "NETBLOCKV6_OWNER"
+  },
+  {
+   "value": "name@example.com",
+   "server_type": "EMAILADDR"
+  },
+  {
+   "value": "pat.example+tag@mail.example.com.au",
+   "server_type": "EMAILADDR"
+  },
+  {
+   "value": "+61 412 345 678",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "+61412345678",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "0412 345 678",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "(08) 9321 1234",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "+1 (415) 555-2671",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "+44 20 7946 0958",
+   "server_type": "PHONE_NUMBER"
+  },
+  {
+   "value": "+86 138 0013 8000 1234",
+   "server_type": null
+  },
+  {
+   "value": "123456",
+   "server_type": "BGP_AS_OWNER"
+  },
+  {
+   "value": "12 34 56",
+   "server_type": null
+  },
+  {
+   "value": "Pat Example",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "\"Pat Example\"",
+   "server_type": "HUMAN_NAME"
+  },
+  {
+   "value": "\"Pat Example 2\"",
+   "server_type": "USERNAME"
+  },
+  {
+   "value": "\"patexample\"",
+   "server_type": "USERNAME"
+  },
+  {
+   "value": "\"pat_example\"",
+   "server_type": "USERNAME"
+  },
+  {
+   "value": "@patexample",
+   "server_type": "USERNAME"
+  },
+  {
+   "value": "username:pat",
+   "server_type": "USERNAME"
+  },
+  {
+   "value": "John O'Brien",
+   "server_type": null
+  },
+  {
+   "value": "Jos\u00e9 Garc\u00eda",
+   "server_type": null
+  },
+  {
+   "value": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
+   "server_type": "BITCOIN_ADDRESS"
+  },
+  {
+   "value": "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+   "server_type": "BITCOIN_ADDRESS"
+  },
+  {
+   "value": "0x52908400098527886E0F7030069857D2E4169EE7",
+   "server_type": "INTERNET_NAME"
+  },
+  {
+   "value": "http://example.com",
+   "server_type": null
+  },
+  {
+   "value": "example.com/path",
+   "server_type": null
+  },
+  {
+   "value": "example.com:8443",
+   "server_type": null
+  },
+  {
+   "value": "exa mple.com",
+   "server_type": null
+  },
+  {
+   "value": "-example.com",
+   "server_type": null
+  }
+ ]
+}

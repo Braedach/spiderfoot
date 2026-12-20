@@ -16,6 +16,7 @@ import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
 import { getErrorMessage } from '../lib/errors';
 import { detectTargetType } from '../lib/targetType';
+import { TargetExamples } from '../components/scan/TargetExamples';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
@@ -296,7 +297,10 @@ export default function NewScanPage() {
             autoFocus
           />
           {detectedType && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 badge badge-info text-xs animate-fade-in">
+            <span
+              className={`absolute right-3 top-1/2 -translate-y-1/2 badge text-xs animate-fade-in ${detectedType === 'Not recognised' ? 'badge-medium' : 'badge-info'}`}
+              data-testid="target-type-badge"
+            >
               {detectedType}
             </span>
           )}
@@ -341,6 +345,8 @@ export default function NewScanPage() {
             ) : null}
           </p>
         )}
+
+        <TargetExamples detectedType={detectedType} />
 
         <div className="mt-4">
           <label className="section-label mb-2 block">Scan Name (optional)</label>

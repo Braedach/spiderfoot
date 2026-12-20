@@ -179,8 +179,8 @@ class SpiderFootHelpers():
         if re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', stripped_target):
             return "EMAILADDR"
 
-        # Phone number
-        if re.match(r'^\+?[\d\s\-\(\)]{7,15}$', stripped_target):
+        # Phone number: 7 to 15 digits (E.164 allows 15), counted without the spaces, dashes and brackets people type
+        if re.match(r'^\+?[\d\s\-\(\)]+$', stripped_target) and 7 <= sum(c.isdigit() for c in stripped_target) <= 15:
             return "PHONE_NUMBER"
 
         # Human name (contains space and letters) - unquoted
