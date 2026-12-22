@@ -5,7 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: Build credentials do not stay behind
 
-- **`deploy/publish.sh` no longer leaves the GitHub token in Docker's config.** `docker login` saved it, only base64-encoded, in `/root/.docker/config.json` on the build host. The logins now use a private temporary config that is deleted on any exit. A Docker Hub login saved on the host is still used. If an earlier run left a login behind, the script says so; remove it once with `docker logout ghcr.io`.
+- **`deploy/publish.sh` runs without anyone present.** The token prompts, the question about saving the token and the optional Docker Hub login are gone. A missing token stops the run with an error; a failed registry login is tried 3 times and then stops it, before anything is built.
+- **`deploy/publish.sh` no longer leaves the GitHub token in Docker's config.** `docker login` saved it, only base64-encoded, on the build host. The login now uses a private temporary config that is deleted on any exit, and other projects built on the same host keep their own logins. The final clean-up removes only this project's leftover images.
 - **`deploy/bootstrap-spiderfoot-env.sh` creates the settings file private from the start**, instead of making it private just after the secrets were written. No new routes.
 
 ## Unreleased: How to enter a target

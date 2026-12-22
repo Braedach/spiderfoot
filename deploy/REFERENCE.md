@@ -214,15 +214,17 @@ verifies each image's revision label equals the commit being shipped, pushes
 
 The build token lives in one file, `/etc/spiderfoot/ghcr-token` by default (`GHCR_TOKEN_FILE` changes it; root-only, `chmod 600`, outside every repository
 and Docker build context, shared by every project built on that host), and `publish.sh` reads it directly: no
-per-project copy and no symlink. If the file is missing it prompts for the token. If GitHub rejects the token it
-prompts for a replacement and overwrites the file only once the new token is accepted and you confirm saving it; it
-never deletes the shared file, because every project relies on it and a rejected login can be transient. It still
+per-project copy and no symlink. The script runs unattended and never
+asks for anything: a missing token stops the run, and a failed login is tried 3 times and then stops it, before
+anything is built. It never writes or deletes the token file, because every project relies on it. It still
 refuses to run if its state directory (log and publish state) is inside the repo. Never pass the token as an argument
 or env var, and never commit it.
 
-The registry logins last only for the run: `publish.sh` logs in to a private temporary copy of the host's Docker
-config and deletes it on any exit, so no second copy of the token stays in `/root/.docker/config.json`. Versions before
-1.3.2 did leave one. The script warns if it finds it; remove it once with `docker logout ghcr.io`.
+The registry login lasts only for the run: `publish.sh` logs in to a private temporary copy of the host's Docker
+config and deletes it on any exit, so no second copy of the token stays behind and other projects' logins on the same
+host are not touched. Images from `docker.io` are pulled without an account. The one thing shared with other projects
+is Docker's build cache: it is pruned before and after a build, which can slow another project's next build but does
+not break one that is running.
 
 **Token scope.** A classic PAT with `repo` can read and write *every*
 repository the account can reach, private ones included; it cannot be narrowed
