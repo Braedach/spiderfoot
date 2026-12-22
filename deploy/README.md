@@ -71,7 +71,7 @@ stack files.
 
 - **Needs:** `git`, `docker`, the `gh` CLI, a **classic** GitHub token with `write:packages` and `repo` (GHCR pushes
   do not work with fine-grained tokens), and 12 GB free under Docker's root.
-- **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/spiderfoot/ghcr-token`; root-only, `chmod 600`). The script never
+- **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/davros/ghcr-token`; root-only, `chmod 600`). The script never
   asks for anything: a missing or rejected token stops the run with an error, so it can be scheduled. Never pass it as an
   argument or commit it. A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<version>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc`

@@ -42,7 +42,7 @@
 #       reach, private ones included. Use a token created only for this, kept
 #       only on the build host, and rotate it. See deploy/REFERENCE.md "Token
 #       scope". Read from $GHCR_TOKEN_FILE (default
-#       /etc/spiderfoot/ghcr-token; root-only, chmod 600, OUTSIDE the repo). Written by the host's own
+#       /etc/davros/ghcr-token; root-only, chmod 600, OUTSIDE the repo). Written by the host's own
 #       setup, never by this script. Missing or rejected: the run stops with an
 #       error. Never pass it as an argument or env var.
 #     - the tag must already exist on origin (create it on the commit you
@@ -81,6 +81,8 @@
 # Changelog:
 #   1.3.2 (2026-12-22) - Fully unattended: the token prompts, the save question and the optional docker.io login
 #     are gone. A missing or rejected token stops the run; the registry login is tried 3 times first.
+#     Reads the build host's one shared token, /etc/davros/ghcr-token, again. Since 2026-12-04 it had read a second copy at
+#     /etc/spiderfoot/ghcr-token, which can be deleted.
 #     The login no longer outlives the run: docker login used to leave the token, only base64-encoded, in the
 #     host's Docker config. It now goes to a private temporary copy deleted on any exit, so builds of other
 #     projects on the same host neither see it nor lose their own login. The final image prune is limited to
@@ -129,7 +131,7 @@ case "$(realpath -m "$STATE_ROOT")/" in
 esac
 LOG_FILE="${STATE_ROOT}/publish.log"
 # The build token. Root-only, outside every repo and Docker build context. Override with GHCR_TOKEN_FILE.
-GHCR_TOKEN_FILE="${GHCR_TOKEN_FILE:-/etc/spiderfoot/ghcr-token}"
+GHCR_TOKEN_FILE="${GHCR_TOKEN_FILE:-/etc/davros/ghcr-token}"
 STATE_FILE="${STATE_ROOT}/.publish-state"
 
 GHCR_REGISTRY="ghcr.io"
