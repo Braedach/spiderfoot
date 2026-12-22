@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Build credentials do not stay behind
+
+- **`deploy/publish.sh` no longer leaves the GitHub token in Docker's config.** `docker login` saved it, only base64-encoded, in `/root/.docker/config.json` on the build host. The logins now use a private temporary config that is deleted on any exit. A Docker Hub login saved on the host is still used. If an earlier run left a login behind, the script says so; remove it once with `docker logout ghcr.io`.
+- **`deploy/bootstrap-spiderfoot-env.sh` creates the settings file private from the start**, instead of making it private just after the secrets were written. No new routes.
+
 ## Unreleased: How to enter a target
 
 - **New Scan shows how to enter each kind of target.** Under the target box, "How to enter a target" lists one or more examples for each kind the scanner accepts (domain or host name, IP address, network range, email address, phone number, person name, username, ASN and Bitcoin address), with a short tip on the format, such as "start with + and the country code" for phone numbers. The kind the typed target matches is highlighted. Every example is checked by a test against the server's own reading of targets, so an example always starts the scan it promises.

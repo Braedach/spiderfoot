@@ -220,6 +220,10 @@ never deletes the shared file, because every project relies on it and a rejected
 refuses to run if its state directory (log and publish state) is inside the repo. Never pass the token as an argument
 or env var, and never commit it.
 
+The registry logins last only for the run: `publish.sh` logs in to a private temporary copy of the host's Docker
+config and deletes it on any exit, so no second copy of the token stays in `/root/.docker/config.json`. Versions before
+1.3.2 did leave one. The script warns if it finds it; remove it once with `docker logout ghcr.io`.
+
 **Token scope.** A classic PAT with `repo` can read and write *every*
 repository the account can reach, private ones included; it cannot be narrowed
 to one repo (only fine-grained tokens can, and those do not work for GHCR

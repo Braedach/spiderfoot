@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.3.0
+# Version: 1.3.2
 # Created: 2026-10-23
 #
 # Summary:
@@ -75,6 +75,10 @@
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.3.2 (2026-12-22) - The registry logins no longer outlive the run. docker login used to leave the
+#     GitHub token, only base64-encoded, in /root/.docker/config.json; the logins now go to a private
+#     temporary DOCKER_CONFIG that is deleted on any exit. A docker.io login already saved on the host is
+#     still used. Warns when an earlier run left a ghcr.io login behind.
 #   1.3.0 (2026-12-04) - api and scanner are built from deploy/docker/ (moved from
 #     upstream's docker/ with docker-entrypoint.sh); every Dockerfile is in one place.
 #     Refuses a tag whose version differs from VERSION at that commit.
@@ -207,6 +211,23 @@ save_ghcr_token() {   # $1 = token
     warn "Could not write ${GHCR_TOKEN_FILE}; the token was used for this run only."
   fi
 }
+# docker login writes the token, only base64-encoded, to config.json and leaves it there. Log in to a private copy of
+# the host's config instead (so a saved docker.io login and any proxy settings still apply), deleted on any exit.
+HOST_DOCKER_CONFIG="${DOCKER_CONFIG:-${HOME}/.docker}"
+RUN_DOCKER_CONFIG=$(mktemp -d /run/spiderfoot-publish.XXXXXX 2>/dev/null || mktemp -d)
+remove_docker_config() { rm -rf "$RUN_DOCKER_CONFIG"; }
+trap remove_docker_config EXIT
+if [[ -f "${HOST_DOCKER_CONFIG}/config.json" ]]; then
+  ( umask 077; cat "${HOST_DOCKER_CONFIG}/config.json" > "${RUN_DOCKER_CONFIG}/config.json" )
+  if grep -qF "\"${GHCR_REGISTRY}\"" "${HOST_DOCKER_CONFIG}/config.json"; then
+    warn "${HOST_DOCKER_CONFIG}/config.json holds a saved ${GHCR_REGISTRY} login (earlier versions left one). Remove it once with: docker logout ${GHCR_REGISTRY}"
+  fi
+fi
+if [[ -d "${HOST_DOCKER_CONFIG}/cli-plugins" ]]; then
+  ln -s "$(realpath "${HOST_DOCKER_CONFIG}/cli-plugins")" "${RUN_DOCKER_CONFIG}/cli-plugins"
+fi
+export DOCKER_CONFIG="$RUN_DOCKER_CONFIG"
+
 ghcr_login() {   # $1 = token
   echo "$1" | docker login "${GHCR_REGISTRY}" --username "${GHCR_NAMESPACE}" --password-stdin >/dev/null
 }
@@ -299,7 +320,7 @@ remove_local_images() {
 info "Removing local SpiderFoot images left by earlier runs, and pruning stale build cache"
 remove_local_images
 docker builder prune -af >>"$LOG_FILE" 2>&1 || true
-trap remove_local_images EXIT
+trap 'remove_local_images; remove_docker_config' EXIT
 
 # A build needs room for the images, their layers, and the tar the scan gate saves each image to.
 MIN_FREE_GB=12
