@@ -35,7 +35,8 @@ workspace. When a linked scan finishes, the workspace's cross-scan correlations 
 
 **Export** is a JSON download of the details, targets and scans, with each scan's results. **Import** creates a new
 workspace with those targets and links each scan that exists in this install's database; scans that do not are listed
-in `scans_missing`, because a scan's results cannot be imported. A **clone** copies the targets, not the scans.
+in `scans_missing`, because a scan's results cannot be imported. The file can be up to 50 MB
+(`SF_API_MAX_UPLOAD_SIZE`, and the same limit in `frontend/nginx.conf`); a proxy in front may set a lower one. A **clone** copies the targets, not the scans.
 
 ## API
 
