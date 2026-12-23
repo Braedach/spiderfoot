@@ -20,7 +20,11 @@ _UNFINISHED = frozenset({"CREATED", "STARTING", "STARTED", "RUNNING"})
 
 
 class ScheduleError(ValueError):
-    """The schedule cannot be run as it is; the message says why."""
+    """The schedule cannot be run as it is; ``reason`` is written for the person who made it."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 def get_redis():

@@ -110,7 +110,7 @@ def _check(schedule: dict[str, Any]) -> None:
     try:
         schedules.plan(schedule)
     except schedules.ScheduleError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=e.reason) from e
 
 
 @router.get("", response_model=ScheduleListResponse)
@@ -222,7 +222,7 @@ async def trigger_schedule(
     try:
         scan_id = schedules.start_scan(data)
     except schedules.ScheduleError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=e.reason) from e
     except Exception as e:
         log.exception("Failed to start the scan of schedule %s", schedule_id)
         raise HTTPException(status_code=500, detail="Failed to start the scan") from e
