@@ -31,6 +31,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `requirements.txt` now asks for pypdf 7.2.0 or later (below 8). All four releases were more than 14 days old when adopted. No settings or routes change.
 - **The active scanner's Go tools are built with Go 1.27.5 and golang.org/x/net 0.64.0** (were 1.27.3 and 0.62.0). The release scan stopped `v6.2.1-bd.3-rc.1` on five high-severity flaws published on 10 December 2026 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053), so that candidate was never published. The versions of the tools themselves do not change.
 
+## Unreleased: Notifications and monitoring
+
+- **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.
+- **New Monitoring page.** Watches a domain for hosts that appear, disappear, return or move to another network, using public certificate logs, finished scans and DNS. It never contacts the hosts. A DNS failure is reported as a failed check, not as hosts that are gone.
+- **The bell in the sidebar shows events from the server.** A scan that ended while the page was closed is there, and so is one whose worker died. Before, it only showed scans that finished while their page was open.
+- **Why the old ones did not work:** webhooks, notification rules and monitoring lived in the memory of one API process, so each of the four had its own list and a restart emptied them. No scan ever triggered a rule, and nothing ran the domain checks. They now live in the database (new tables, made at start-up) and survive restarts. One API process sends the messages, and the general worker (`sf-celery-worker`) checks the domains.
+- Webhook addresses, passwords and secrets are stored encrypted and never returned. Private addresses need a tick on the destination, and the stack's own networks, loopback and link-local are refused.
+- API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
+
 ## Unreleased: Richer phone number lookups
 
 - **Phone lookups keep what their services already return.** Before, numverify dropped the line type, NeutrinoAPI kept only the location (and nothing at all when it had none), Twilio asked only for the caller name, and IPQualityScore kept its full record only for numbers it judged malicious. Now:
@@ -61,15 +70,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **New: Cloudflare Radar** (passive, free Cloudflare API token). For the target's domains: the popularity rank or rank bucket, the countries where the domain ranks highest and its content categories, with a link to its Radar page. For addresses: the network (AS) they belong to, and the hosting provider when Radar classes the network as hosting, cloud or content delivery. With the account ID set, it also reads the recent public URL Scanner scans of each domain and reports the domain as malicious when a scan of the domain itself was judged malicious, linking each scan. It never starts a scan.
 - Needs a custom token with Account > Radar > Read, plus Account > URL Scanner > Read for URL Scanner results. "Test key" makes one Radar rank lookup. A refused token stops the module; a token without the URL Scanner permission skips only URL Scanner results. Checked against a live Cloudflare account on 2026-12-18: rank, network and URL Scanner search answer on the free plan.
 - Classified as a passive Search Engines module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its token is saved. No new routes.
-
-## Unreleased: Notifications and monitoring
-
-- **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.
-- **New Monitoring page.** Watches a domain for hosts that appear, disappear, return or move to another network, using public certificate logs, finished scans and DNS. It never contacts the hosts. A DNS failure is reported as a failed check, not as hosts that are gone.
-- **The bell in the sidebar shows events from the server.** A scan that ended while the page was closed is there, and so is one whose worker died. Before, it only showed scans that finished while their page was open.
-- **Why the old ones did not work:** webhooks, notification rules and monitoring lived in the memory of one API process, so each of the four had its own list and a restart emptied them. No scan ever triggered a rule, and nothing ran the domain checks. They now live in the database (new tables, made at start-up) and survive restarts. One API process sends the messages, and the general worker (`sf-celery-worker`) checks the domains.
-- Webhook addresses, passwords and secrets are stored encrypted and never returned. Private addresses need a tick on the destination, and the stack's own networks, loopback and link-local are refused.
-- API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
 
 ## Unreleased: Cloudflare Threat Intelligence
 
