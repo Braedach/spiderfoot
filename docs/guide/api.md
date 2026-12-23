@@ -230,7 +230,11 @@ The interface uses all of the following, so the API can do it too:
 - results: summaries, single types, unique values, correlations, the graph, the timeline, and search across scans
 - exports: JSON, CSV, Excel, STIX 2.1 and SARIF; logs
 - workspaces, with export and import
-- schedules (`/api/v1/schedules`) for scans that repeat
+- schedules (`/api/v1/schedules`) for scans that repeat: a target, a scan profile (or a module list), whether the target
+  is on the internet or on this network, and an interval. `last_scan_id` is the newest scan and `last_error` says why a
+  run did not start. A run is skipped while the previous one is still going. Scheduled scans never run invasive modules,
+  because each such scan has to be confirmed when it starts
+- `POST /api/v1/config/reset` puts every setting back to its factory value and deletes the saved API keys
 - the AI report and AI search ([Results and the AI report](results.md))
 - module settings and keys, global settings, users, roles, two-factor sign-in and single sign-on, all for
   administrators
@@ -246,8 +250,7 @@ Some limits are deliberate and some are gaps:
 - **No bulk import of targets.** Start one scan per target, or use a network range (for example `10.20.30.0/24`) as the
   target.
 - **Parts of the reference this project does not use or test:** GraphQL (`/api/v1/graphql`), STIX/TAXII feeds, ASM,
-  tenants, the second roles system (`rbac-v2`), webhooks, IaC generation and the `/scans/schedules` routes (the
-  interface uses `/api/v1/schedules`). They may work, but no guide covers them and no test checks them against this
-  stack.
+  tenants, the second roles system (`rbac-v2`), webhooks and IaC generation. They may work, but no guide covers them
+  and no test checks them against this stack.
 - **No Go client.** Upstream's `cli/` was removed in 6.2.1. Use `curl`, any HTTP library, or a client generated from
   `/api/openapi.json`.

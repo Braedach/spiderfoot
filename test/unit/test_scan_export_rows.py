@@ -1,12 +1,14 @@
 """The results download (events/export, search/export): each column holds what its heading says."""
 from __future__ import annotations
 
+import time
+
 from spiderfoot.api.routers.scan import _EXPORT_HEADINGS, _export_rows
 
-# (generated, data, module, hash, type, source_event_hash, confidence, visibility, risk)
-ROOT = (1796517890.0, "example.com", "", "ROOT", "ROOT", "ROOT", 100, 100, 0)
-DOMAIN = (1796517891.0, "example.com", "SpiderFoot UI", "h-domain", "INTERNET_NAME", "ROOT", 100, 100, 0)
-IP = (1796517895.0, "<SFURL>203.0.113.7</SFURL>", "sfp_dnsresolve", "h-ip", "IP_ADDRESS", "h-domain", 100, 100, 0)
+# (generated, data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive); generated in ms
+ROOT = (1796517890000, "example.com", "", "ROOT", "ROOT", "ROOT", 100, 100, 0, 0)
+DOMAIN = (1796517891000, "example.com", "SpiderFoot UI", "h-domain", "INTERNET_NAME", "ROOT", 100, 100, 0, 0)
+IP = (1796517895000, "<SFURL>203.0.113.7</SFURL>", "sfp_dnsresolve", "h-ip", "IP_ADDRESS", "h-domain", 100, 100, 0, 1)
 ALL = [ROOT, DOMAIN, IP]
 
 
@@ -31,7 +33,8 @@ def test_columns_hold_module_and_source_data():
     assert ip[1] == "IP_ADDRESS"
     assert ip[2] == "sfp_dnsresolve"  # Module: the module, not the event hash
     assert ip[3] == "example.com"  # Source: the data of the result it came from
-    assert ip[4] == ""
+    assert ip[4] == 1  # marked as a false positive
+    assert rows[0][4] == 0
     assert ip[5] == "203.0.113.7"  # SFURL tags stripped
     assert rows[0][3] == "example.com"  # a first result's source is the target (ROOT)
 
@@ -44,6 +47,13 @@ def test_filtered_export_looks_sources_up_in_the_whole_scan():
 
 
 def test_unknown_source_falls_back_to_its_hash():
-    orphan = (1.0, "x", "sfp_x", "h-o", "RAW_DATA", "h-missing", 100, 100, 0)
+    orphan = (1.0, "x", "sfp_x", "h-o", "RAW_DATA", "h-missing", 100, 100, 0, 0)
     rows = _export_rows(FakeService([]), "S1", [orphan], all_events=[])
     assert rows[0][3] == "h-missing"
+
+
+def test_the_date_is_the_day_the_result_was_found():
+    rows = _export_rows(FakeService(ALL), "S1", ALL, all_events=ALL)
+    assert rows[1][0] == time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(1796517895))
+    in_seconds = (1796517895, *IP[1:])  # as older scans were stored
+    assert _export_rows(FakeService(ALL), "S1", [in_seconds], all_events=ALL)[0][0] == rows[1][0]

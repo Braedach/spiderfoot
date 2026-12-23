@@ -209,6 +209,10 @@ class ScanService:
             return dbh.scanResultEvent(scan_id, filterFp=True) or []
         return dbh.scanResultEvent(scan_id, event_type or "ALL") or []
 
+    def get_graph_events(self, scan_id: str) -> list:
+        """The results a graph is drawn from, without false positives, in the layout the graph builders read."""
+        return [r for r in self._ensure_dbh().scanResultEventGraph(scan_id) or [] if not r[13] and not r[14]]
+
     def search_events(self, scan_id: str, *,
                       event_type: str = "", value: str = "") -> list:
         """Search scan results."""

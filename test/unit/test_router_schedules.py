@@ -1,7 +1,7 @@
 """Tests for spiderfoot.api.routers.schedules — scheduled scan management.
 
 The schedule store is Redis-backed; the shared in-memory FakeRedis is injected
-via the module's _get_redis so the create/list/get/update/delete lifecycle runs
+via spiderfoot.scan.schedules.get_redis so the create/list/get/update/delete lifecycle runs
 without a Redis server.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ pytest.importorskip("fastapi")
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import spiderfoot.api.routers.schedules as sched_mod
+from spiderfoot.scan import schedules as sched_mod
 from spiderfoot.api.routers.schedules import router
 from spiderfoot.api.dependencies import get_api_key
 from test.unit.utils.fake_redis import FakeRedis
@@ -21,7 +21,8 @@ from test.unit.utils.fake_redis import FakeRedis
 @pytest.fixture
 def client(monkeypatch):
     fake = FakeRedis()
-    monkeypatch.setattr(sched_mod, "_get_redis", lambda: fake)
+    monkeypatch.setattr(sched_mod, "get_redis", lambda: fake)
+    monkeypatch.setattr(sched_mod, "plan", lambda schedule, scan_id="": (["sfp_x"], {}, "INTERNET_NAME"))
     app = FastAPI()
     app.dependency_overrides[get_api_key] = lambda: "test-key"
     app.include_router(router)  # router already declares prefix="/schedules"
@@ -76,11 +77,21 @@ class TestCrud:
 
 
 class TestTrigger:
-    def test_trigger_reachable_for_known_schedule(self, client):
-        # The trigger endpoint resolves to its own handler (not a 404); whether
-        # the run launches depends on the scan backend, which is absent here.
+    def test_trigger_starts_the_scan(self, client, monkeypatch):
         sid = _create(client).json()["id"]
-        assert client.post(f"/schedules/{sid}/trigger").status_code != 404
+        monkeypatch.setattr(sched_mod, "start_scan", lambda schedule: f"SCAN-{schedule['name']}")
+        resp = client.post(f"/schedules/{sid}/trigger")
+        assert resp.status_code == 200
+        assert resp.json()["scan_id"] == "SCAN-daily"
 
     def test_trigger_unknown_404(self, client):
         assert client.post("/schedules/nonexistent/trigger").status_code == 404
+
+    def test_a_schedule_that_cannot_run_is_refused_when_made(self, client, monkeypatch):
+        def refuse(schedule, scan_id=""):
+            raise sched_mod.ScheduleError("'???' is not a target that can be scanned")
+        monkeypatch.setattr(sched_mod, "plan", refuse)
+        resp = _create(client, target="???")
+        assert resp.status_code == 422
+        assert "not a target" in resp.text
+        assert client.get("/schedules").json()["total"] == 0

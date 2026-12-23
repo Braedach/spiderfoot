@@ -22,6 +22,7 @@ import logging
 from datetime import datetime
 import asyncio
 
+from spiderfoot.db.db_utils import epoch_seconds
 from spiderfoot.scan.scan_state_map import (
     DB_STATUS_ABORTED,
     DB_STATUS_ERROR_FAILED,
@@ -293,7 +294,7 @@ async def _polling_mode(websocket: WebSocket, scan_id: str) -> None:
         svc.close()
         return
 
-    last_event_count = 0
+    sent: set[str] = set()
 
     try:
         while True:
@@ -323,8 +324,9 @@ async def _polling_mode(websocket: WebSocket, scan_id: str) -> None:
                         }))
                         break
 
-                if len(events) > last_event_count:
-                    new_events = events[last_event_count:]
+                # Results come back in order of their data, so the new ones can be anywhere in the list.
+                new_events = [event for event in events if event[3] not in sent]
+                if new_events:
                     await websocket.send_text(json.dumps({
                         "type": "new_events",
                         "scan_id": scan_id,
@@ -333,9 +335,9 @@ async def _polling_mode(websocket: WebSocket, scan_id: str) -> None:
                                 {
                                     "event_type": event[4],
                                     "data": event[1],
-                                    "module": event[3],
+                                    "module": event[2],
                                     "created": (
-                                        datetime.fromtimestamp(event[0]).isoformat()
+                                        datetime.fromtimestamp(epoch_seconds(event[0])).isoformat()
                                         if event[0] else None
                                     ),
                                 }
@@ -344,7 +346,7 @@ async def _polling_mode(websocket: WebSocket, scan_id: str) -> None:
                         },
                         "timestamp": time.time(),
                     }))
-                    last_event_count = len(events)
+                    sent.update(event[3] for event in new_events)
 
             except WebSocketDisconnect:
                 raise
