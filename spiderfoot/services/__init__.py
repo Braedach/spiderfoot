@@ -68,17 +68,6 @@ from .service_client import (
 # HTTP service
 from .http_service import HttpService, HttpServiceConfig
 
-# Notification service
-from .notification_service import (
-    EmailChannel,
-    LogChannel,
-    Notification,
-    NotificationChannel,
-    NotificationService,
-    SlackChannel,
-    WebhookChannel,
-)
-
 # Reranker service
 from .reranker_service import (
     CohereRerankerBackend,
@@ -155,14 +144,6 @@ __all__ = [
     # HTTP service
     "HttpService",
     "HttpServiceConfig",
-    # Notification service
-    "EmailChannel",
-    "LogChannel",
-    "Notification",
-    "NotificationChannel",
-    "NotificationService",
-    "SlackChannel",
-    "WebhookChannel",
     # Reranker service
     "CohereRerankerBackend",
     "CrossEncoderBackend",

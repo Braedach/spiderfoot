@@ -14,7 +14,6 @@ import {
 } from '../components/scan';
 import { useScanProgress } from '../hooks/useScanProgress';
 import { ScanActivity } from '../components/scan/ScanActivity';
-import { useNotificationStore } from '../lib/notifications';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 type DetailTab = 'summary' | 'browse' | 'correlations' | 'graph' | 'geomap' | 'report' | 'iac' | 'settings' | 'log';
@@ -28,7 +27,6 @@ export default function ScanDetailPage() {
   const isRunning = (s?: Scan) => ['RUNNING', 'STARTING'].includes(s?.status?.toUpperCase() ?? '');
 
   const [showCelebration, setShowCelebration] = useState(false);
-  const addNotification = useNotificationStore((s) => s.add);
 
   const { data: scan, isLoading: scanLoading } = useQuery({
     queryKey: ['scan', scanId],
@@ -47,13 +45,8 @@ export default function ScanDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['scan', scanId] });
       setShowCelebration(true);
       setTimeout(() => setShowCelebration(false), 4000);
-      addNotification({
-        type: 'scan_complete',
-        title: 'Scan Complete',
-        message: `${scan?.name || 'Scan'} finished successfully`,
-        href: `/scans/${scanId}`,
-      });
-    }, [queryClient, scanId, scan?.name, addNotification]),
+      // the bell gets it from the server, once the scan's correlations are done
+    }, [queryClient, scanId]),
   });
 
   /* Mutations */

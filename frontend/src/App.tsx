@@ -22,6 +22,8 @@ const SSOSettingsPage = lazy(() => import('./pages/SSOSettings'));
 const ApiKeysPage = lazy(() => import('./pages/ApiKeys'));
 const AccountPage = lazy(() => import('./pages/Account'));
 const SchedulesPage = lazy(() => import('./pages/Schedules'));
+const MonitoringPage = lazy(() => import('./pages/Monitoring'));
+const NotificationsPage = lazy(() => import('./pages/Notifications'));
 const AgentsPage = lazy(() => import('./pages/Agents'));
 
 function LazyFallback() {
@@ -126,6 +128,12 @@ export default function App() {
 
         {/* Schedules — recurring scan management */}
         <Route path="schedules" element={<Suspense fallback={<LazyFallback />}><SchedulesPage /></Suspense>} />
+
+        {/* Monitoring — watched domains and what changed on them */}
+        <Route path="monitoring" element={<Suspense fallback={<LazyFallback />}><MonitoringPage /></Suspense>} />
+
+        {/* Notifications — where messages go, which events send one, and what was sent */}
+        <Route path="notifications" element={<Suspense fallback={<LazyFallback />}><NotificationsPage /></Suspense>} />
 
         {/* AI Agents — agent status and metrics */}
         <Route path="agents" element={<Suspense fallback={<LazyFallback />}><AgentsPage /></Suspense>} />

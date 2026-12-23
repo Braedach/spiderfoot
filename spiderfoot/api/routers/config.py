@@ -564,9 +564,10 @@ API_KEY_SCOPES = {
         "description": "Scan export only",
         "includes": ["GET:/scans/*/export*"],
     },
-    "webhooks": {
-        "description": "Webhook management",
-        "includes": ["GET:/webhooks/*", "POST:/webhooks*", "PUT:/webhooks/*", "DELETE:/webhooks/*"],
+    "notifications": {
+        "description": "Notification management",
+        "includes": ["GET:/notifications/*", "POST:/notifications/*", "PUT:/notifications/*", "PATCH:/notifications/*",
+                     "DELETE:/notifications/*"],
     },
 }
 

@@ -78,7 +78,7 @@ lowest role that has it), also as `x-required-permission` in `/api/openapi.json`
 | any signed-in user | your own profile, password, sessions and tokens; reading the audit log |
 | **viewer** | every `GET` on scans, workspaces, results, reports, engines, schedules; queries sent as `POST` (`/frontend/...`, exports to STIX/SARIF) |
 | **analyst** | start, change, stop scans; workspaces and tags; reports; read the configuration |
-| **operator** | delete scans, workspaces and schedules; engines; webhooks and notification rules |
+| **operator** | delete scans, workspaces and schedules; engines; notification destinations and rules |
 | **admin** | configuration, modules, keys, users, SSO, tenants, rate limits, roles, and any route not listed |
 
 A route with no assigned permission needs the admin role. If the rule locks the wrong people out, `SF_RBAC_ENFORCE=false`
@@ -246,7 +246,7 @@ Some limits are deliberate and some are gaps:
 - **No bulk import of targets.** Start one scan per target, or use a network range (for example `10.20.30.0/24`) as the
   target.
 - **Parts of the reference this project does not use or test:** GraphQL (`/api/v1/graphql`), STIX/TAXII feeds, ASM,
-  tenants, the second roles system (`rbac-v2`), webhooks, IaC generation and the `/scans/schedules` routes (the
+  tenants, the second roles system (`rbac-v2`), IaC generation and the `/scans/schedules` routes (the
   interface uses `/api/v1/schedules`). They may work, but no guide covers them and no test checks them against this
   stack.
 - **No Go client.** Upstream's `cli/` was removed in 6.2.1. Use `curl`, any HTTP library, or a client generated from

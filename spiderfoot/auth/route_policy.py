@@ -87,8 +87,8 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (None, r"rate-limits(/.*)?$", "ratelimit:write"),
     (_READ, r"retention(/.*)?$", "config:read"),
     (None, r"retention(/.*)?$", "config:write"),
-    (_READ, r"(notification-rules|webhooks|webhook-delivery)(/.*)?$", "notification:read"),
-    (None, r"(notification-rules|webhooks|webhook-delivery)(/.*)?$", "notification:write"),
+    (_READ, r"notifications(/.*)?$", "notification:read"),
+    (None, r"notifications(/.*)?$", "notification:write"),
     # --- users' groups, tenants, SSO: administration ---
     (_READ, r"(groups|tenants)(/.*)?$", "user:read"),
     (None, r"groups(/.*)?$", "user:update"),

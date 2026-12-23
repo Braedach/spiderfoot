@@ -79,7 +79,7 @@ ROUTE_TIER_MAP: dict[str, str] = {
     "/api/graphql": "graphql",
     "/api/auth": "auth",
     "/api/tasks": "default",
-    "/api/webhooks": "default",
+    "/api/notifications": "default",
     "/api/workspaces": "default",
     "/api/visualization": "data",
     "/api/correlations": "data",
