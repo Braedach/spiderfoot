@@ -13,6 +13,7 @@ from __future__ import annotations
 """Core scan orchestration including module loading, event processing, and scan lifecycle management."""
 
 import os
+import random
 import re
 import socket
 import time
@@ -367,8 +368,7 @@ class SpiderFootScanner():
         # Set the user agent
         # Improved exception handling for user agent setup
         try:
-            self.__config['_useragent'] = self.__sf.optValueToData(
-                self.__config['_useragent'])
+            self.__config['_useragent'] = self._pickUserAgent(self.__sf.optValueToData(self.__config['_useragent']))
         except Exception as e:
             self.__sf.status(f"Scan [{self.__scanId}] failed to set user agent: {e}")
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
@@ -376,17 +376,7 @@ class SpiderFootScanner():
 
         # Improved exception handling for TLD setup
         try:
-            tld_data = self.__sf.cacheGet(
-                "internet_tlds", self.__config['_internettlds_cache'])
-            if tld_data is None:
-                tld_data = self.__sf.optValueToData(self.__config['_internettlds'])
-                if tld_data is None:
-                    self.__sf.status(
-                        f"Scan [{self.__scanId}] failed: Could not update TLD list")
-                    self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
-                    raise ValueError("Could not update TLD list")
-                self.__sf.cachePut("internet_tlds", tld_data)
-            self.__config['_internettlds'] = tld_data.splitlines()
+            self.__config['_internettlds'] = self._loadTlds()
         except Exception as e:
             self.__sf.status(f"Scan [{self.__scanId}] failed to set up TLDs: {e}")
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
@@ -965,6 +955,36 @@ class SpiderFootScanner():
             return list(self.__sf.resolveHost(name) or []) + list(self.__sf.resolveHost6(name) or [])
         except Exception:
             return []
+
+    @staticmethod
+    def _pickUserAgent(value: str | None) -> str | None:
+        """The user agent of this scan: the setting, or one line at random when the setting names a list."""
+        lines = [line.strip() for line in str(value or '').splitlines() if line.strip()]
+        return random.SystemRandom().choice(lines) if lines else value
+
+    def _loadTlds(self) -> list:
+        """The public suffix list, as lines: the cached copy, a new download, an older cached copy, or the one that
+        comes with SpiderFoot. The list changes slowly, so a scan must not fail because its site is down."""
+        def usable(data) -> bool:
+            # an error page is not a list: the real one has thousands of lines, "com" among them
+            return isinstance(data, str) and "\ncom\n" in f"\n{data}\n".replace("\r", "")
+
+        data = self.__sf.cacheGet("internet_tlds", self.__config['_internettlds_cache'])
+        if usable(data):
+            return data.splitlines()
+        data = self.__sf.optValueToData(self.__config['_internettlds'])
+        if usable(data):
+            self.__sf.cachePut("internet_tlds", data)
+            return data.splitlines()
+        data = self.__sf.cacheGet("internet_tlds", 0)
+        if usable(data):
+            self.__sf.status("The list of internet domain endings could not be downloaded: using the last copy.")
+            return data.splitlines()
+        from importlib.resources import files
+        data = files("publicsuffixlist").joinpath("public_suffix_list.dat").read_text(encoding="utf-8")
+        self.__sf.status("The list of internet domain endings could not be downloaded: using the copy that comes with"
+                         " SpiderFoot.")
+        return data.splitlines()
 
     def _useDnsService(self, dnsserver: str) -> None:
         """The stack's sf-dns resolves for this worker (and every tool it runs): check it, and the server it asks."""

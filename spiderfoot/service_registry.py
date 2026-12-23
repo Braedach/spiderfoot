@@ -79,7 +79,7 @@ class ServiceRegistry:
             self._services[name] = service
             self.log.debug("Registered service: %s (%s)", name, type(service).__name__)
 
-    def register_factory(self, name: str, factory: Callable[[], Any]) -> None:
+    def register_factory(self, name: str, factory: Callable[[], Any], renew: bool = False) -> None:
         """Register a lazy service factory.
 
         The factory will be called on first access and the result cached.
@@ -87,9 +87,12 @@ class ServiceRegistry:
         Args:
             name: Service name
             factory: Callable that creates the service
+            renew: Drop the service made from an earlier factory, so that the next access makes a new one
         """
         with self._lock:
             self._factories[name] = factory
+            if renew:
+                self._services.pop(name, None)
             self.log.debug("Registered factory: %s", name)
 
     def get(self, name: str) -> Any:
@@ -267,12 +270,13 @@ def initialize_services(sf_config: dict[str, Any]) -> ServiceRegistry:
     registry.register_factory(SERVICE_DATA, _create_data_service)
 
     # --- HTTP Service ---
+    # HTTP and DNS hold settings (proxy, user agent, timeouts) that can change between two scans of one worker process
     def _create_http_service():
         from spiderfoot.services.http_service import HttpService, HttpServiceConfig
         config = HttpServiceConfig.from_sf_config(sf_config)
         return HttpService(config)
 
-    registry.register_factory(SERVICE_HTTP, _create_http_service)
+    registry.register_factory(SERVICE_HTTP, _create_http_service, renew=True)
 
     # --- DNS Service ---
     def _create_dns_service():
@@ -280,7 +284,7 @@ def initialize_services(sf_config: dict[str, Any]) -> ServiceRegistry:
         config = DnsServiceConfig.from_sf_config(sf_config)
         return DnsService(config)
 
-    registry.register_factory(SERVICE_DNS, _create_dns_service)
+    registry.register_factory(SERVICE_DNS, _create_dns_service, renew=True)
 
     # --- Cache Service ---
     def _create_cache_service():

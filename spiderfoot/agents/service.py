@@ -11,8 +11,8 @@ Exposes (mounted at /agents):
   - GET  /metrics              — Prometheus metrics endpoint
   - GET  /health               — Health check
 
-Agents consume events from the event bus (Redis pub/sub) and can also
-be invoked directly via the REST API.
+Agents run when they are asked to, through the REST API. The service also listens on the Redis channel ``sf:events``,
+but nothing in SpiderFoot publishes there: sending every result of a scan to the AI model would cost thousands of calls.
 """
 
 import asyncio

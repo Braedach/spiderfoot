@@ -36,6 +36,12 @@ except ImportError:
 log = logging.getLogger("spiderfoot.http_service")
 
 
+def _plain_user_agent(value: Any) -> str:
+    """The user agent setting when it is one, not a reference to a list (``@file`` or a URL) that was not loaded."""
+    text = str(value or "").strip()
+    return text if text and not text.startswith(("@", "http://", "https://")) and "\n" not in text else "SpiderFoot"
+
+
 @dataclass
 class HttpServiceConfig:
     """Configuration for the HTTP service.
@@ -89,6 +95,7 @@ class HttpServiceConfig:
             tor_enabled=as_bool(opts.get("_tor_enabled", False)),
             tor_host=str(opts.get("_tor_host") or ""),
             tor_port=int(opts.get("_tor_port") or 0) if str(opts.get("_tor_port") or "").isdigit() else 0,
+            user_agent=_plain_user_agent(opts.get("_useragent")),
             timeout=int(opts.get("_fetchtimeout") or 30),
             size_limit=int(opts.get("_fetchsizelimit") or 10_000_000),
             google_api_key=opts.get("_googlecseapi", "") or "",

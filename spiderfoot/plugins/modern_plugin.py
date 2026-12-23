@@ -363,9 +363,19 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         except Exception:
             return
 
+    _LEGACY_KWARGS = {"post_data": "postData", "head_only": "headOnly", "size_limit": "sizeLimit",
+                      "disable_content_encoding": "disableContentEncoding"}
+    _NOT_FOR_FETCH = frozenset({"method", "data", "use_cache", "cache_ttl", "dontMaskPassword", "fatal",
+                                "useragent_for_page"})
+
+    def _stealth_on(self) -> bool:
+        """True when this scan was started with a stealth level, which only sf.fetchUrl applies."""
+        level = (getattr(getattr(self, "sf", None), "opts", None) or {}).get("_stealth_level")
+        return isinstance(level, str) and level.strip().lower() not in ("", "none")
+
     def _fetch_url_unrecorded(self, url: str, method: str, headers, data, timeout, t0, **kwargs) -> dict | None:
         try:
-            if self.http is not None:
+            if self.http is not None and not self._stealth_on():
                 # Translate modern kwargs to HttpService.fetch_url() params
                 svc_kwargs: dict[str, Any] = dict(kwargs)
                 svc_kwargs["headers"] = headers
@@ -393,9 +403,9 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 self._record_http_metric(method, result.get("code", 0), t0)
                 return result
 
-            # Fallback to legacy — translate modern kwargs to legacy API
+            # sf.fetchUrl, which applies the scan's stealth level — translate modern kwargs to its names
             if hasattr(self, "sf") and self.sf:
-                legacy_kwargs = dict(kwargs)
+                legacy_kwargs = {self._LEGACY_KWARGS.get(k, k): v for k, v in kwargs.items() if k not in self._NOT_FOR_FETCH}
                 legacy_kwargs["timeout"] = timeout
                 if headers:
                     # headers is a named parameter, so it is not in kwargs: without this a module that sends its API key
@@ -404,7 +414,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                     legacy_kwargs["headers"] = headers
                 if data is not None:
                     legacy_kwargs["postData"] = data
-                if method == "HEAD":
+                if method and method.upper() == "HEAD":
                     legacy_kwargs["headOnly"] = True
                 result = self.sf.fetchUrl(url, **legacy_kwargs)
                 self._record_http_metric(method, 200, t0)

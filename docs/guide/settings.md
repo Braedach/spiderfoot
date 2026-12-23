@@ -29,9 +29,9 @@ Export, Import and Reset need an administrator account.
 | **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. [How DNS works](../design/dns.md) |
 | DNS Timeout, Fetch Timeout | seconds before a DNS lookup or a web request gives up |
 | Outbound Proxy Type, Host, Port, User, Password | send module web requests through a SOCKS4, SOCKS5 or HTTP proxy. Empty means a direct connection |
-| User-Agent | the browser name modules send; start it with `@` to pick at random from a file or URL |
+| User-Agent | the browser name modules send; start it with `@` to pick one at random for each scan from a file (one per line), or give the URL of such a list |
 | Generic Usernames | names such as `admin` or `info` that are never treated as one person's account |
-| Internet TLD List URL, TLD List Cache | where the list of internet top-level domains comes from, and how long it is kept |
+| Internet TLD List URL, TLD List Cache | where the list of internet top-level domains comes from, and how long it is kept. If it can not be downloaded, a scan uses the last copy, or the one that comes with SpiderFoot |
 
 **Tor**: Use Tor, and the Tor SOCKS host and port (`sf-tor`, `9050` in the stack). Tor is used only to reach `.onion`
 addresses for the dark-web modules; ordinary sites never go through it. Turning it off stops all Tor use, and the
