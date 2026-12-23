@@ -45,6 +45,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Fixed: names with apostrophes, hyphens, initials or accents were refused.** `John O'Brien`, `Mary-Jane Smith`, `J. R. Example`, `José García` and names in other alphabets were an "Invalid target". A name is now two or more words of letters in any alphabet, and a word may contain an apostrophe or hyphen or end with a full stop. Digits still make it a username (`"Pat Example 2"`), and a lone space is no longer read as a name.
 - **Fixed: phone numbers written with spaces, dashes or brackets could be refused.** The phone check counted those characters towards its 15-character limit, so `+1 (415) 555-2671` was an "Invalid target". It now counts digits: 7 to 15, as E.164 allows. No new routes.
 
+## Unreleased: failed lookups are no longer findings
+
+- **A DNS filter that did not answer no longer marks a host malicious.** Quad9, CleanBrowsing and Comodo Secure DNS block by answering "no such name", and the modules took every failure for a block: a timeout, a server error, or a name that only the local network knows. Now only "no such name" counts, and only when Quad9's unfiltered service does find the name. A host with only an IPv6 address is no longer reported either.
+- CleanBrowsing's family filter uses its real second address (185.228.169.168), and Quad9 has a second address to fall back on.
+- **DNSTwist separates look-alike names that exist from ones it could not check.** When a DNS lookup failed, DNSTwist itself counted the name as registered, so a slow resolver could turn thousands of made-up names into look-alike domains, each followed by a Whois lookup. Each failed name is now looked up once more (for up to five minutes per domain). Names that exist are reported as before. Names still without an answer go into one new *Similar Domains - Unconfirmed* result (`SIMILARDOMAIN_UNCONFIRMED`), which no other module follows up; scan a name yourself to look into it.
+- **SSLyze no longer reports the ROBOT attack on safe servers** ("NOT_VULNERABLE" was read as "VULNERABLE"). It now really checks which TLS versions a server accepts, and reports SSL 2.0, SSL 3.0, TLS 1.0 and TLS 1.1 as weak; those checks were never asked for. A check that sslyze could not finish no longer ends the module's work on that host.
+- **SSLScan reports Heartbleed.** It looked for the wrong wording, so a vulnerable server was never reported.
+- Recorded Future and Luminar no longer store "No results found" as a vulnerability or as threat intelligence, Cisco Umbrella no longer stores an empty answer, and TikTok OSINT no longer stores an empty profile for a user name nobody has.
+- UCEPROTECT counts only the answers that mean "listed" (127.0.0.x), not the address of a resolver's search or block page.
+- Results already stored by earlier scans are not changed.
+
 ## Unreleased: Security upgrades
 
 - **Four dependencies move to versions with published security fixes**: Vite 6.4.6 (CVE-2026-140097, critical: code execution through a development server exposed to the network), pypdf 7.3.1 (CVE-2026-150312, high: a crafted PDF could use a very large amount of memory), es-toolkit 1.53.2 (CVE-2026-144776, high: code injection through its `template` function; comes in with Mermaid) and axios 1.22.0 (CVE-2026-139876, high: a crash in request clean-up when another flaw has already polluted object prototypes). No way to exploit any of them was found in the standard deployment.

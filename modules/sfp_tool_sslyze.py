@@ -18,6 +18,18 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
+# sslyze's flag, the start of its key in the JSON result, and the name to show
+TLS_VERSIONS = (
+    ("sslv2", "ssl_2_0", "SSL 2.0"),
+    ("sslv3", "ssl_3_0", "SSL 3.0"),
+    ("tlsv1", "tls_1_0", "TLS 1.0"),
+    ("tlsv1_1", "tls_1_1", "TLS 1.1"),
+    ("tlsv1_2", "tls_1_2", "TLS 1.2"),
+    ("tlsv1_3", "tls_1_3", "TLS 1.3"),
+)
+WEAK_VERSIONS = ("SSL 2.0", "SSL 3.0", "TLS 1.0", "TLS 1.1")
+
+
 class sfp_tool_sslyze(SpiderFootAsyncPlugin):
     """Deep SSL/TLS analysis via SSLyze."""
 
@@ -143,6 +155,9 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
         if self.opts["certinfo"]:
             cmd.append("--certinfo")
 
+        # One flag for each version: without them sslyze leaves the versions out
+        cmd.extend(f"--{flag}" for flag, _, _ in TLS_VERSIONS)
+
         try:
             proc = subprocess.run(
                 cmd, capture_output=True, text=True,
@@ -165,8 +180,12 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
                     # scan_result is null (not missing) when sslyze could not connect to the server
                     scan_result = server_result.get("scan_result") or {}
 
+                    def check(name):
+                        # A check that was not run, or that failed, is there with a null result
+                        return (scan_result.get(name) or {}).get("result") or {}
+
                     # Certificate info
-                    certinfo = scan_result.get("certificate_info", {}).get("result", {})
+                    certinfo = check("certificate_info")
                     if certinfo:
                         deployments = certinfo.get("certificate_deployments", [])
                         for deployment in deployments:
@@ -211,7 +230,7 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
                                 self.notifyListeners(evt)
 
                     # Heartbleed
-                    heartbleed = scan_result.get("heartbleed", {}).get("result", {})
+                    heartbleed = check("heartbleed")
                     if heartbleed.get("is_vulnerable_to_heartbleed"):
                         evt = SpiderFootEvent(
                             "VULNERABILITY_CVE_CRITICAL",
@@ -222,7 +241,7 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
                         self.notifyListeners(evt)
 
                     # OpenSSL CCS
-                    ccs = scan_result.get("openssl_ccs_injection", {}).get("result", {})
+                    ccs = check("openssl_ccs_injection")
                     if ccs.get("is_vulnerable_to_ccs_injection"):
                         evt = SpiderFootEvent(
                             "VULNERABILITY_CVE_HIGH",
@@ -233,9 +252,10 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
                         self.notifyListeners(evt)
 
                     # ROBOT
-                    robot = scan_result.get("robot", {}).get("result", {})
+                    robot = check("robot")
                     robot_result = robot.get("robot_result", "")
-                    if "VULNERABLE" in str(robot_result).upper():
+                    # The other two results are NOT_VULNERABLE_NO_ORACLE and NOT_VULNERABLE_RSA_NOT_SUPPORTED
+                    if str(robot_result).upper().startswith("VULNERABLE"):
                         evt = SpiderFootEvent(
                             "VULNERABILITY_CVE_HIGH",
                             f"{data}: Vulnerable to ROBOT attack ({robot_result})",
@@ -244,26 +264,21 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
                         )
                         self.notifyListeners(evt)
 
-                    # Check for weak protocols
-                    for proto in ("ssl_2_0", "ssl_3_0", "tls_1_0"):
-                        proto_result = scan_result.get(proto, {}).get("result", {})
-                        accepted = proto_result.get("accepted_cipher_suites", [])
-                        if accepted:
+                    # Protocol versions
+                    tls_versions = []
+                    for _, key, label in TLS_VERSIONS:
+                        accepted = check(f"{key}_cipher_suites").get("accepted_cipher_suites") or []
+                        if not accepted:
+                            continue
+                        tls_versions.append(f"{label}: {len(accepted)} ciphers")
+                        if label in WEAK_VERSIONS:
                             evt = SpiderFootEvent(
                                 "VULNERABILITY_GENERAL",
-                                f"{data}: Accepts weak protocol {proto.replace('_', '.')} ({len(accepted)} cipher suites)",
+                                f"{data}: Accepts weak protocol {label} ({len(accepted)} cipher suites)",
                                 self.__name__,
                                 event,
                             )
                             self.notifyListeners(evt)
-
-                    # Raw scan summary
-                    tls_versions = []
-                    for proto in ("ssl_2_0", "ssl_3_0", "tls_1_0", "tls_1_1", "tls_1_2", "tls_1_3"):
-                        proto_result = scan_result.get(proto, {}).get("result", {})
-                        accepted = proto_result.get("accepted_cipher_suites", [])
-                        if accepted:
-                            tls_versions.append(f"{proto}: {len(accepted)} ciphers")
 
                     if tls_versions:
                         evt = SpiderFootEvent(

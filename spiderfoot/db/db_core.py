@@ -191,6 +191,7 @@ class DbCore:
         ("DNS_SRV", "DNS SRV record", 0, "DATA"),
         ("DOMAIN_REGISTRAR", "Domain registrar", 0, "ENTITY"),
         ("DOMAIN_WHOIS", "Domain WHOIS data", 1, "DATA"),
+        ("SIMILARDOMAIN_UNCONFIRMED", "Similar domains - unconfirmed", 0, "DATA"),
         ("SIMILARDOMAIN_WHOIS", "Similar domain WHOIS data", 1, "DATA"),
         ("NETBLOCK_WHOIS", "Netblock WHOIS data", 1, "DATA"),
         ("PROVIDER_DNS", "DNS provider", 0, "DESCRIPTOR"),

@@ -18,7 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.sflib.provider_dns import provider_resolver
+from spiderfoot.sflib.provider_dns import BLOCKED, provider_resolver, provider_verdict
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -94,20 +94,13 @@ class sfp_quad9(SpiderFootAsyncPlugin):
             "MALICIOUS_COHOST",
         ]
 
-    def query(self, qry: str) -> bool:
-        """Query the data source."""
-        res = provider_resolver([("9.9.9.9", "dns.quad9.net")])
+    def query(self, qry: str) -> str:
+        """Ask Quad9 about a name: blocked, allowed or unknown."""
+        res = provider_resolver([("9.9.9.9", "dns.quad9.net"), ("149.112.112.112", "dns.quad9.net")])
 
-        try:
-            addrs = res.resolve(qry)
-            self.debug(f"Addresses returned: {addrs}")
-        except Exception as e:
-            self.debug(f"Unable to resolve {qry}")
-            return False
-
-        if addrs:
-            return True
-        return False
+        verdict = provider_verdict(res, qry)
+        self.debug(f"{qry}: {verdict}")
+        return verdict
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -138,14 +131,11 @@ class sfp_quad9(SpiderFootAsyncPlugin):
             return
 
         # Check that it resolves first, as it becomes a valid
-        # malicious host only if NOT resolved by Quad9.
+        # malicious host only if Quad9 blocks it.
         if not self.resolve_host(eventData) and not self.resolve_host6(eventData):
             return
 
-        found = self.query(eventData)
-
-        # Host was found, not blocked
-        if found:
+        if self.query(eventData) != BLOCKED:
             return
 
         evt = SpiderFootEvent(

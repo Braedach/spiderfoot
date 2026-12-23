@@ -105,14 +105,14 @@ class TestSFPCiscoUmbrella(TestModuleBase):
         self.assertIsNone(result)
         self.assertTrue(module.errorState)
 
-    @patch('spiderfoot.sflib.SpiderFoot.fetchUrl')
-    def test_handleEvent_domain_not_found(self, mock_fetch):
+    def test_handleEvent_domain_not_found(self):
         module = sfp_cisco_umbrella()
         module.__name__ = "sfp_cisco_umbrella"
         module.setup(self.sf, {'api_key': 'API_KEY', '_fetchtimeout': 30})
         evt = SpiderFootEvent(
             "DOMAIN_NAME", "thisdomaindoesnotexist.com", self.__class__.__name__, None)
-        mock_fetch.return_value = {'code': 200, 'content': '{"domain": "thisdomaindoesnotexist.com", "data": null}'}
+        module.opts['delay'] = 0
+        module.fetch_url = MagicMock(return_value={'code': '200', 'content': '{"domain": "thisdomaindoesnotexist.com", "data": null}'})
         module.notifyListeners = MagicMock()
         result = module.handleEvent(evt)
         self.assertIsNone(result)
