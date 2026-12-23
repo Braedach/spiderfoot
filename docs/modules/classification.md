@@ -28,11 +28,11 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | Field | Count |
 |---|---|
 | Kind | Passive 234, Active 25, Invasive 15, Storage 3 |
-| Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 25 |
+| Contacts (a module may have more than one) | third party 208, DNS 53, target 40, none 24 |
 | Reach | public 207, any 68, internal 2 |
 | Key | none 166, required 104, optional 7 |
 | Runs an external tool | 33 |
-| Speed | normal 224, slow 38, fast 15 |
+| Speed | normal 225, slow 37, fast 15 |
 | Network | direct 274, Tor 3 |
 | Reliability | normal 271, unreliable 6 |
 | Results | general 263, identifier check 8, person record 6 |

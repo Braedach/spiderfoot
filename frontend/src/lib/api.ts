@@ -170,6 +170,8 @@ export interface ScanCreateRequest {
   scope?: 'external' | 'internal';
   /** Optional, web-app-test only: request headers ('Name: value') sent to the target so the logged-in part is tested. A credential: kept in Redis for the scan only. */
   request_headers?: string[];
+  /** Optional: ids of uploaded documents to investigate with the target. */
+  documents?: string[];
   /** Optional: scans sharing a label are about one subject; each report also sees the others. */
   subject_label?: string;
 }
@@ -785,6 +787,52 @@ export const aiConfigApi = {
 
   modules: (params?: { category?: string; passive_only?: boolean; target_type?: string }, signal?: AbortSignal) =>
     api.get<{ modules: Array<Record<string, unknown>>; total: number }>('/api/v1/ai-config/modules', { params, signal }).then((r) => r.data),
+};
+
+// ── Documents ─────────────────────────────────────────────────
+/** A file that was uploaded: what was read from it. The file itself is not kept. */
+export interface SpiderDocument {
+  id: string;
+  name: string;
+  kind: string;
+  kind_label: string;
+  size: number;
+  sha256: string;
+  pages: number;
+  created: number;
+  created_by: string;
+  /** Characters of text kept. */
+  characters: number;
+  metadata: Record<string, string>;
+  /** Kind of finding (see `indicator_types`) -> values, in the order they appear. */
+  indicators: Record<string, string[]>;
+  total_indicators: number;
+  warnings: string[];
+}
+
+export interface DocumentList {
+  documents: SpiderDocument[];
+  indicator_types: Record<string, string>;
+  limits: { file_bytes: number; documents: number; per_scan: number };
+}
+
+export const documentApi = {
+  list: (signal?: AbortSignal) => api.get<DocumentList>('/api/v1/documents', { signal }).then((r) => r.data),
+
+  /** One document with the first 20,000 characters of its text. */
+  get: (id: string, signal?: AbortSignal) =>
+    api.get<SpiderDocument & { text: string }>(`/api/v1/documents/${id}`, { signal }).then((r) => r.data),
+
+  upload: (file: File, onProgress?: (fraction: number) => void) => {
+    const body = new FormData();
+    body.append('file', file);
+    return api.post<SpiderDocument & { already_uploaded: boolean }>('/api/v1/documents', body, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (e) => onProgress?.(e.total ? e.loaded / e.total : 0),
+    }).then((r) => r.data);
+  },
+
+  delete: (id: string, signal?: AbortSignal) => api.delete(`/api/v1/documents/${id}`, { signal }).then((r) => r.data),
 };
 
 // ── Agents Service API ────────────────────────────────────────

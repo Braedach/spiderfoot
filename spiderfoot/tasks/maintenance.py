@@ -63,7 +63,6 @@ def service_health_check() -> dict[str, Any]:
 
     services = {
         "api": os.environ.get("SF_API_URL", "http://api:8001/api/docs"),
-        "tika": "http://tika:9998/tika",
         "qdrant": "http://qdrant:6333/readyz",
         "loki": "http://loki:3100/ready",
     }

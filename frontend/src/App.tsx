@@ -22,6 +22,7 @@ const SSOSettingsPage = lazy(() => import('./pages/SSOSettings'));
 const ApiKeysPage = lazy(() => import('./pages/ApiKeys'));
 const AccountPage = lazy(() => import('./pages/Account'));
 const SchedulesPage = lazy(() => import('./pages/Schedules'));
+const DocumentsPage = lazy(() => import('./pages/Documents'));
 const AgentsPage = lazy(() => import('./pages/Agents'));
 
 function LazyFallback() {
@@ -126,6 +127,9 @@ export default function App() {
 
         {/* Schedules — recurring scan management */}
         <Route path="schedules" element={<Suspense fallback={<LazyFallback />}><SchedulesPage /></Suspense>} />
+
+        {/* Documents — files uploaded to investigate */}
+        <Route path="documents" element={<Suspense fallback={<LazyFallback />}><DocumentsPage /></Suspense>} />
 
         {/* AI Agents — agent status and metrics */}
         <Route path="agents" element={<Suspense fallback={<LazyFallback />}><AgentsPage /></Suspense>} />

@@ -38,6 +38,7 @@ _DEFAULT_MAX_UPLOAD = 50 * 1024 * 1024     # 50 MB
 _UPLOAD_PATHS = {
     "/workspaces/import",
     "/config/import",
+    "/api/v1/documents",
 }
 
 

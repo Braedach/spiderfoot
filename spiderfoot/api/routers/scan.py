@@ -99,6 +99,10 @@ class ScanRequest(BaseModel):
                     "logged-in part of the application is tested. A credential: held in Redis for the scan, never "
                     "stored with it or logged, and gone when the scan has started.",
     )
+    documents: list[str] | None = Field(
+        None, max_length=10,
+        description="Optional: ids of uploaded documents (POST /api/v1/documents) to investigate with the target.",
+    )
     scope: Literal["external", "internal"] = Field(
         "external",
         description="External (the default): a target on the internet. Internal: a target on this network. Decides "
@@ -212,7 +216,30 @@ def _subject_context(scan_request: "ScanRequest") -> dict:
         value = " ".join(str(getattr(scan_request, field, "") or "").split())
         if value:
             out[key] = value[:120]
-    return out
+    return {**out, **_attached_documents(scan_request)}
+
+
+def _attached_documents(scan_request: "ScanRequest") -> dict:
+    """The scan configuration entry that names the documents attached to the scan (empty without any).
+
+    Raises HTTPException(422) when one of them is not stored. ``dispatch_scan`` adds the module that reads them.
+    """
+    if not scan_request.documents:
+        return {}
+    from spiderfoot.documents.store import SCAN_KEY, DocumentStore, valid_id
+    from spiderfoot.db.repositories import RepositoryFactory, get_repository_factory
+    ids = list(dict.fromkeys(scan_request.documents))
+    unknown = [i for i in ids if not valid_id(i)]
+    if not unknown:
+        dbh = (get_repository_factory() or RepositoryFactory(get_app_config().get_config())).create_dbh()
+        try:
+            unknown = DocumentStore(dbh).missing(ids)
+        finally:
+            dbh.close()
+    if unknown:
+        raise HTTPException(status_code=422, detail="A document attached to this scan no longer exists. Remove it and "
+                                                    "start the scan again.")
+    return {SCAN_KEY: ",".join(ids)}
 
 
 class ScheduleCreateRequest(BaseModel):
@@ -292,7 +319,8 @@ def _with_module_option_overrides(sf_config: dict, overrides: dict) -> dict:
 
 # Global options a scan's own start sets (a profile's, the scope guard, stealth). Everything else global (database, Redis,
 # LLM and storage settings) stays as it is now: an old scan must not put back an old infrastructure setting.
-_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
+_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check",
+                               "_documents"})
 
 _CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.IGNORECASE)
 
@@ -489,6 +517,10 @@ def dispatch_scan(
 
     Returns "celery" or "process".
     """
+    # Here, not where the modules are chosen, so that a rerun and a clone read the attached documents too
+    if config.get("_documents") and "sfp_document_analyzer" not in modules:
+        modules = [*modules, "sfp_document_analyzer"]
+
     celery_error = None
     try:
         from spiderfoot.celery_app import is_celery_available

@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Search, LayoutDashboard, Radar, PlusCircle, Settings,
   Briefcase, BookOpen, Cpu, Users, Fingerprint, Lock, Sparkles,
-  ArrowRight, Command,
+  ArrowRight, Command, FileSearch,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { scanApi, type Scan } from '../lib/api';
@@ -30,6 +30,7 @@ const staticItems: PaletteItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/', section: 'Pages' },
   { id: 'new-scan', label: 'New Scan', description: 'Start a new reconnaissance', icon: PlusCircle, href: '/scans/new', section: 'Pages' },
   { id: 'scans', label: 'Scans', icon: Radar, href: '/scans', section: 'Pages' },
+  { id: 'documents', label: 'Documents', description: 'Upload a file and investigate what is in it', icon: FileSearch, href: '/documents', section: 'Pages' },
   { id: 'modules', label: 'Modules', icon: Cpu, href: '/modules', section: 'Pages' },
   { id: 'workspaces', label: 'Workspaces', icon: Briefcase, href: '/workspaces', section: 'Pages' },
   { id: 'documentation', label: 'Documentation', icon: BookOpen, href: '/documentation', section: 'Pages' },

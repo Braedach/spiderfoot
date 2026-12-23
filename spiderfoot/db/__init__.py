@@ -115,6 +115,23 @@ def get_schema_queries(db_type: str) -> list[str]:
                 correlation_id      VARCHAR NOT NULL REFERENCES tbl_scan_correlation_results(id), \
                 event_hash          VARCHAR NOT NULL \
             )",
+            # Uploaded documents: the text read from each file and what was found in it, never the file
+            # (spiderfoot/documents/store.py)
+            "CREATE TABLE IF NOT EXISTS tbl_documents ( \
+                id          VARCHAR PRIMARY KEY, \
+                name        VARCHAR NOT NULL, \
+                kind        VARCHAR NOT NULL, \
+                size        BIGINT NOT NULL, \
+                sha256      VARCHAR NOT NULL UNIQUE, \
+                pages       INT NOT NULL DEFAULT 0, \
+                created     BIGINT NOT NULL, \
+                created_by  VARCHAR NOT NULL DEFAULT '', \
+                characters  INT NOT NULL DEFAULT 0, \
+                metadata    TEXT NOT NULL, \
+                indicators  TEXT NOT NULL, \
+                warnings    TEXT NOT NULL, \
+                content     TEXT NOT NULL \
+            )",
             # Workspaces: created with the schema (it used to be created on first use by spiderfoot/workspace.py).
             # The ALTERs bring tables made by older builds up to date.
             "CREATE TABLE IF NOT EXISTS tbl_workspaces ( \

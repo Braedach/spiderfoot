@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   dataApi, scanApi, type Module, type ScanCreateRequest, type ScanProfile, type SearchType,
@@ -17,6 +17,7 @@ import { moduleCredentialStatus } from '../lib/settingsMeta';
 import { getErrorMessage } from '../lib/errors';
 import { detectTargetType } from '../lib/targetType';
 import { TargetExamples } from '../components/scan/TargetExamples';
+import { AttachDocuments } from '../components/documents/AttachDocuments';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
@@ -41,7 +42,10 @@ export default function NewScanPage() {
   useDocumentTitle('New Scan');
   const navigate = useNavigate();
   const [tab, setTab] = useState<TabKey>('usecase');
-  const [target, setTarget] = useState('');
+  /* The Documents page links here with a document to attach and, for one finding in it, the target. */
+  const [params] = useSearchParams();
+  const [target, setTarget] = useState(params.get('target') ?? '');
+  const [documents, setDocuments] = useState<string[]>(params.getAll('document'));
   const [scanName, setScanName] = useState('');
   const [useCase, setUseCase] = useState('all');
   const [userPickedUseCase, setUserPickedUseCase] = useState(false);
@@ -236,6 +240,7 @@ export default function NewScanPage() {
       target: target.trim(),
       scope,
     };
+    if (documents.length > 0) payload.documents = documents;
     if (tab === 'module' && selectedModules.size > 0) {
       payload.modules = [...selectedModules];
     } else if (tab === 'profile' && selectedProfile) {
@@ -359,6 +364,8 @@ export default function NewScanPage() {
           />
         </div>
       </div>
+
+      <AttachDocuments attached={documents} onChange={setDocuments} />
 
       {/* Stealth Level */}
       <div className="card animate-fade-in-up" style={{ animationDelay: '120ms' }}>

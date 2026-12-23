@@ -23,6 +23,7 @@ import {
   Cpu,
   Calendar,
   ChevronRight,
+  FileSearch,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ModalShell } from './ui';
@@ -62,6 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: 'New Scan', to: '/scans/new', icon: PlusCircle },
       { name: 'Scans', to: '/scans', icon: Radar },
+      { name: 'Documents', to: '/documents', icon: FileSearch },
       { name: 'Schedules', to: '/schedules', icon: Calendar },
       { name: 'Workspaces', to: '/workspaces', icon: Briefcase },
     ],

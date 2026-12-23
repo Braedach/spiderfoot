@@ -175,6 +175,23 @@ means everything).
 `DELETE /api/v1/scans/{id}` deletes a scan and its results. There is no undo. `POST /api/v1/scans/{id}/archive` hides a
 scan instead.
 
+### Documents
+
+[Upload a document](documents.md), then name it in a scan (up to 10):
+
+```bash
+curl -X POST https://spiderfoot.example.com/api/v1/documents \
+  -H "Authorization: Bearer $SF_TOKEN" -F "file=@supplier-review.docx"
+
+curl -X POST https://spiderfoot.example.com/api/v1/scans \
+  -H "Authorization: Bearer $SF_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "example.com with documents", "target": "example.com", "modules": ["sfp_dnsresolve"],
+       "documents": ["DOCUMENT_ID"]}'
+```
+
+`GET /documents` lists them, `GET /documents/{id}` adds the first 20,000 characters of the text, and
+`DELETE /documents/{id}` removes one. Uploading needs the analyst role, deleting the operator role.
+
 ### Workspaces
 
 A workspace groups the scans and targets of one piece of work ([Workspaces](../design/workspaces.md) has every route):

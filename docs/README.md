@@ -6,6 +6,7 @@
 |---|---|
 | [Install](guide/install.md) | a first install, step by step, then upgrading and backing up |
 | [Searches and profiles](guide/searches-and-profiles.md) | what each kind of search and profile runs |
+| [Documents](guide/documents.md) | uploading a file, what is read from it, and scanning what it mentions |
 | [API keys](guide/api-keys.md) | adding and testing keys, which are worth having, how they are stored |
 | [Settings](guide/settings.md) | the Settings page, option by option |
 | [Accounts and sign-in](guide/accounts.md) | users and roles, two-factor sign-in, single sign-on, access tokens |
@@ -27,6 +28,7 @@
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
 | [Quota guard](design/quota-guard.md) | how a module stops when its API key's quota is used up |
+| [Uploaded documents](design/documents.md) | how an uploaded file is read safely, and what in the design is inferred |
 | [Internal and external testing](design/internal-network-plan.md) | scanning your own network from inside and outside |
 | [Workspaces](design/workspaces.md) | grouping scans into one piece of work, and its API (partly built) |
 
