@@ -1,14 +1,17 @@
-import { memo, useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { memo, useState } from 'react';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { scanApi, formatEpoch, type ScanEvent, type EventSummaryDetail } from '../../lib/api';
-import { Eye, EyeOff, List } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, List } from 'lucide-react';
 import { SearchInput, EmptyState, TableSkeleton } from '../ui';
+
+const PAGE_SIZE = 200;
 
 function BrowseTab({ scanId }: { scanId: string }) {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewUnique, setViewUnique] = useState(false);
   const [hideFP, setHideFP] = useState(false);
+  const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
 
   const { data: summaryData } = useQuery({
@@ -17,9 +20,13 @@ function BrowseTab({ scanId }: { scanId: string }) {
   });
 
   const { data: eventsData, isLoading: eventsLoading } = useQuery({
-    queryKey: ['scan-events', scanId, selectedType, false],
-    queryFn: ({ signal }) => scanApi.events(scanId, { event_type: selectedType ?? undefined }, signal),
+    queryKey: ['scan-events', scanId, selectedType, searchQuery, hideFP, page],
+    queryFn: ({ signal }) => scanApi.events(scanId, {
+      event_type: selectedType ?? undefined, q: searchQuery || undefined, filter_fp: hideFP,
+      limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
+    }, signal),
     enabled: !!selectedType && !viewUnique,
+    placeholderData: keepPreviousData,
   });
 
   const { data: uniqueData, isLoading: uniqueLoading } = useQuery({
@@ -30,6 +37,8 @@ function BrowseTab({ scanId }: { scanId: string }) {
 
   const details: EventSummaryDetail[] = summaryData?.details ?? [];
   const events: ScanEvent[] = eventsData?.events ?? [];
+  const totalEvents = eventsData?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalEvents / PAGE_SIZE));
   const uniqueEvents = uniqueData?.events ?? [];
 
   /* False positive mutation */
@@ -44,16 +53,6 @@ function BrowseTab({ scanId }: { scanId: string }) {
     },
   });
 
-  const filteredEvents = useMemo(() => {
-    let list = events;
-    if (hideFP) list = list.filter((e: ScanEvent) => !e.false_positive);
-    if (!searchQuery) return list;
-    const q = searchQuery.toLowerCase();
-    return list.filter(
-      (e: ScanEvent) => e.data?.toLowerCase().includes(q) || e.module?.toLowerCase().includes(q) || e.source_data?.toLowerCase().includes(q),
-    );
-  }, [events, searchQuery, hideFP]);
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
       {/* Type list */}
@@ -65,7 +64,7 @@ function BrowseTab({ scanId }: { scanId: string }) {
           {details.sort((a, b) => b.total - a.total).map((d) => (
             <button
               key={d.key}
-              onClick={() => { setSelectedType(d.key); setSearchQuery(''); }}
+              onClick={() => { setSelectedType(d.key); setSearchQuery(''); setPage(1); }}
               className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-sm transition-colors ${
                 selectedType === d.key
                   ? 'bg-spider-600/10 text-spider-400 border-l-2 border-spider-500'
@@ -86,10 +85,10 @@ function BrowseTab({ scanId }: { scanId: string }) {
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-foreground">{selectedType}</h3>
               <div className="flex items-center gap-2">
-                <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Filter events..." className="w-60" debounceMs={250} />
+                <SearchInput value={searchQuery} onChange={(v: string) => { setSearchQuery(v); setPage(1); }} placeholder="Filter events..." className="w-60" debounceMs={250} />
                 <button
                   className={hideFP ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
-                  onClick={() => setHideFP(!hideFP)}
+                  onClick={() => { setHideFP(!hideFP); setPage(1); }}
                   title={hideFP ? 'Show false positives' : 'Hide false positives'}
                 >
                   {hideFP ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
@@ -131,7 +130,8 @@ function BrowseTab({ scanId }: { scanId: string }) {
                 <p className="text-dark-500 text-sm text-center py-8">No unique data</p>
               )
             ) : (
-              filteredEvents.length > 0 ? (
+              events.length > 0 ? (
+                <>
                 <div className="overflow-y-auto max-h-[500px]">
                   <table className="w-full">
                     <thead className="sticky top-0 bg-dark-800">
@@ -144,7 +144,7 @@ function BrowseTab({ scanId }: { scanId: string }) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-dark-700/30">
-                      {filteredEvents.map((e: ScanEvent, i: number) => (
+                      {events.map((e: ScanEvent, i: number) => (
                         <tr key={e.hash || i} className={`table-row ${e.false_positive ? 'opacity-40' : ''}`}>
                           <td className="table-cell font-mono text-xs text-dark-200 break-all max-w-md">
                             <span className={`line-clamp-3 ${e.false_positive ? 'line-through' : ''}`}>{e.data}</span>
@@ -176,6 +176,20 @@ function BrowseTab({ scanId }: { scanId: string }) {
                     </tbody>
                   </table>
                 </div>
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between mt-3">
+                    <p className="text-sm text-dark-500">Page {page} of {totalPages} ({totalEvents} total)</p>
+                    <div className="flex gap-2">
+                      <button className="btn-secondary text-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                        <ChevronLeft className="h-4 w-4" /> Previous
+                      </button>
+                      <button className="btn-secondary text-sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+                        Next <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+                </>
               ) : (
                 <p className="text-dark-500 text-sm text-center py-8">
                   {searchQuery ? 'No matching events' : 'No events for this type'}

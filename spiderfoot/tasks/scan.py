@@ -30,6 +30,9 @@ from spiderfoot.celery_app import celery_app
 
 logger = logging.getLogger("sf.tasks.scan")
 
+# What a scan that ended is called in the task's result and in its notification, by its status in the database
+_OUTCOMES = {"FINISHED": "completed", "ABORTED": "aborted", "ABORT-REQUESTED": "aborted", "ERROR-FAILED": "failed"}
+
 
 # ---------------------------------------------------------------------------
 # Progress polling (feeds Redis from outside the scanner — see note below)
@@ -353,9 +356,13 @@ def run_scan(
 
         # Stop polling and push one final 100% update with the real event count
         _progress_stop.set()
+        outcome = "completed"          # the scanner returns normally from a scan that failed or was stopped, too
         try:
             from spiderfoot.db import SpiderFootDb
             _final_dbh = SpiderFootDb(global_opts)
+            _final_scan = _final_dbh.scanInstanceGet(scan_id)
+            if _final_scan:
+                outcome = _OUTCOMES.get(_final_scan[6], "completed")
             _final_rows = _final_dbh.scanResultSummary(scan_id, by="module")
             _final_dbh.close()
             _final_events = sum(r[3] for r in _final_rows) if _final_rows else 0
@@ -401,7 +408,7 @@ def run_scan(
             "scan_id": scan_id,
             "scan_name": scan_name,
             "target": target_value,
-            "status": "completed",
+            "status": outcome,
             "duration_seconds": round(duration, 2),
             "engine": engine_name,
             "celery_task_id": self.request.id,
@@ -410,7 +417,7 @@ def run_scan(
             result["stealth_stats"] = stealth_stats
 
         logger.info(
-            "scan.completed",
+            "scan.%s", outcome,
             extra={
                 "scan_id": scan_id,
                 "duration": round(duration, 2),
@@ -421,9 +428,9 @@ def run_scan(
         try:
             from spiderfoot.notifications.channels import notify, NotificationEvent
             notify(
-                event=NotificationEvent.SCAN_COMPLETED,
-                title=f"Scan Complete: {scan_name}",
-                message=f"Scan '{scan_name}' targeting {target_value} completed in {round(duration, 1)}s.",
+                event=NotificationEvent.SCAN_COMPLETED if outcome == "completed" else NotificationEvent.SCAN_FAILED,
+                title=f"Scan {'Complete' if outcome == 'completed' else outcome.capitalize()}: {scan_name}",
+                message=f"Scan '{scan_name}' targeting {target_value} {outcome} after {round(duration, 1)}s.",
                 data={"scan_id": scan_id, "target": target_value, "duration": round(duration, 1)},
             )
         except Exception as ne:

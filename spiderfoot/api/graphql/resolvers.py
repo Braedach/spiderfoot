@@ -9,8 +9,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import time
-import uuid
 from typing import Optional, AsyncGenerator
 from collections import Counter, defaultdict
 
@@ -56,9 +54,17 @@ def _normalize_scan_row(row):
       - A list of rows from the database
       - A tuple for ApiClient
     We detect DictRow by checking for .keys() method.
+
+    The database row starts with the scan ID, which is left out here: name, target, created, started, ended, status.
     """
     if row is None:
         return None
+    r = _single_scan_row(row)
+    return r[1:] if len(r) >= 7 else r
+
+
+def _single_scan_row(row):
+    """The one scan row in whichever of these shapes it came, as a plain list."""
     if hasattr(row, 'keys'):
         # Single DictRow from PostgreSQL
         return [row[i] for i in range(len(row))]
@@ -258,12 +264,12 @@ class Query:
                 cl = _row_to_list(c)
                 results.append(CorrelationType(
                     correlation_id=str(cl[0]) if cl else "",
-                    title=str(cl[3]) if len(cl) > 3 else "",
-                    severity=str(cl[4]) if len(cl) > 4 else "",
-                    rule_id=str(cl[5]) if len(cl) > 5 else "",
-                    rule_name=str(cl[5]) if len(cl) > 5 else "",
-                    description=str(cl[6]) if len(cl) > 6 else "",
-                    matched_event_count=0,
+                    title=str(cl[1]) if len(cl) > 1 else "",
+                    rule_id=str(cl[2]) if len(cl) > 2 else "",
+                    severity=str(cl[3]) if len(cl) > 3 else "",
+                    rule_name=str(cl[4]) if len(cl) > 4 else "",
+                    description=str(cl[5]) if len(cl) > 5 else "",
+                    matched_event_count=int(cl[7] or 0) if len(cl) > 7 else 0,
                 ))
             return results
         except Exception as e:
@@ -470,21 +476,18 @@ class Query:
 
     @strawberry.field(description="List workspaces")
     def workspaces(self) -> list[WorkspaceType]:
-        dbh = _get_db()
         try:
-            ws_list = dbh.workspaceList() if hasattr(dbh, 'workspaceList') else []
-            results = []
-            for w in (ws_list or []):
-                wl = _row_to_list(w)
-                results.append(WorkspaceType(
-                    workspace_id=str(wl[0]) if wl else "",
-                    name=str(wl[1]) if len(wl) > 1 else "",
-                    description=str(wl[2]) if len(wl) > 2 else "",
-                    created_time=float(wl[3]) if len(wl) > 3 and wl[3] else 0.0,
-                    modified_time=float(wl[4]) if len(wl) > 4 and wl[4] else 0.0,
-                    scan_count=0,
-                    target_count=0,
-                ))
+            from spiderfoot.api.dependencies import get_app_config
+            from spiderfoot.workspace import SpiderFootWorkspace
+            results = [WorkspaceType(
+                workspace_id=w["workspace_id"],
+                name=w["name"],
+                description=w["description"],
+                created_time=float(w["created_time"] or 0),
+                modified_time=float(w["modified_time"] or 0),
+                scan_count=w["scan_count"],
+                target_count=w["target_count"],
+            ) for w in SpiderFootWorkspace.list_workspaces(get_app_config().get_config())]
             return results
         except Exception as e:
             _log.error("GraphQL workspaces() error: %s", e, exc_info=True)
@@ -652,6 +655,9 @@ def _require(permission: str):
     return _Perm
 
 
+_USE_REST = "Scans cannot be started through GraphQL. Use {}."
+
+
 # ── Mutation Root ───────────────────────────────────────────────────
 
 @strawberry.type
@@ -660,56 +666,27 @@ class Mutation:
 
     @strawberry.mutation(description="Start a new scan", permission_classes=[_require("scan:create")])
     def start_scan(self, input: ScanCreateInput) -> ScanCreateResult:
-        """Create and start a new OSINT scan."""
-        try:
-            scan_id = str(uuid.uuid4())
-            dbh = _get_db()
-
-            # Create scan instance
-            dbh.scanInstanceCreate(scan_id, input.name, input.target)
-
-            # Set status to STARTED
-            dbh.scanInstanceSet(scan_id, status="STARTED")
-
-            scan = ScanType(
-                scan_id=scan_id,
-                name=input.name,
-                target=input.target,
-                status="STARTED",
-                created=time.time(),
-                started=time.time(),
-                ended=0.0,
-            )
-
-            _log.info("GraphQL startScan: %s target=%s", scan_id, input.target)
-            return ScanCreateResult(
-                success=True,
-                message=f"Scan started for target: {input.target}",
-                scan_id=scan_id,
-                scan=scan,
-            )
-
-        except Exception as e:
-            _log.error("GraphQL startScan() error: %s", e, exc_info=True)
-            return ScanCreateResult(
-                success=False,
-                message="Failed to start scan",
-            )
+        """Not available here: a scan is started through the REST API, which checks the target and the modules."""
+        return ScanCreateResult(success=False, message=_USE_REST.format("POST /api/v1/scans"))
 
     @strawberry.mutation(description="Stop a running scan", permission_classes=[_require("scan:abort")])
     def stop_scan(self, scan_id: str) -> MutationResult:
-        """Stop a running scan by setting its status to ABORTED."""
+        """Ask a running scan to stop; the scan ends itself and then shows as ABORTED."""
         try:
             dbh = _get_db()
             row = dbh.scanInstanceGet(scan_id)
             if not row:
                 return MutationResult(success=False, message="Scan not found")
 
-            dbh.scanInstanceSet(scan_id, status="ABORTED")
+            status = _normalize_scan_row(row)[5]
+            if status not in ("RUNNING", "STARTING", "STARTED"):
+                return MutationResult(success=False, message=f"The scan is not running ({status})")
+
+            dbh.scanInstanceSet(scan_id, status="ABORT-REQUESTED")
             _log.info("GraphQL stopScan: %s", scan_id)
             return MutationResult(
                 success=True,
-                message=f"Scan {scan_id} stopped",
+                message=f"Scan {scan_id} is stopping",
             )
         except Exception as e:
             _log.error("GraphQL stopScan() error: %s", e, exc_info=True)
@@ -724,15 +701,6 @@ class Mutation:
             if not row:
                 return MutationResult(success=False, message="Scan not found")
 
-            # Delete related data first, then the instance
-            try:
-                dbh.scanResultDelete(scan_id)
-            except Exception:
-                pass
-            try:
-                dbh.scanConfigDelete(scan_id)
-            except Exception:
-                pass
             dbh.scanInstanceDelete(scan_id)
             try:
                 from spiderfoot.workspace import unlink_scan_from_workspaces
@@ -780,45 +748,10 @@ class Mutation:
             _log.error("GraphQL setFalsePositive() error: %s", e, exc_info=True)
             return FalsePositiveResult(success=False, message="An internal error occurred")
 
-    @strawberry.mutation(description="Rerun a completed scan with same configuration")
+    @strawberry.mutation(description="Rerun a completed scan", permission_classes=[_require("scan:create")])
     def rerun_scan(self, scan_id: str) -> ScanCreateResult:
-        """Clone a previous scan's config and start a new scan."""
-        try:
-            dbh = _get_db()
-            row = dbh.scanInstanceGet(scan_id)
-            if not row:
-                return ScanCreateResult(
-                    success=False, message="Original scan not found",
-                )
-
-            r = _normalize_scan_row(row)
-            name = str(r[0]) if r else "Rerun"
-            target = str(r[1]) if r and len(r) > 1 else ""
-
-            new_scan_id = str(uuid.uuid4())
-            dbh.scanInstanceCreate(new_scan_id, f"{name} (rerun)", target)
-            dbh.scanInstanceSet(new_scan_id, status="STARTED")
-
-            scan = ScanType(
-                scan_id=new_scan_id,
-                name=f"{name} (rerun)",
-                target=target,
-                status="STARTED",
-                created=time.time(),
-                started=time.time(),
-                ended=0.0,
-            )
-
-            _log.info("GraphQL rerunScan: %s -> %s", scan_id, new_scan_id)
-            return ScanCreateResult(
-                success=True,
-                message=f"Rerun scan created: {new_scan_id}",
-                scan_id=new_scan_id,
-                scan=scan,
-            )
-        except Exception as e:
-            _log.error("GraphQL rerunScan() error: %s", e, exc_info=True)
-            return ScanCreateResult(success=False, message="An internal error occurred")
+        """Not available here: a scan is started through the REST API, which checks the target and the modules."""
+        return ScanCreateResult(success=False, message=_USE_REST.format(f"POST /api/v1/scans/{scan_id}/rerun"))
 
 
 # ── Subscription Root ───────────────────────────────────────────────

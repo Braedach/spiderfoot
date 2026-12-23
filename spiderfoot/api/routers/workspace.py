@@ -189,11 +189,11 @@ async def update_workspace(
     try:
         config = get_app_config()
         workspace = SpiderFootWorkspace(config.get_config(), workspace_id)
-        if name is not None:
-            workspace.name = name
-        if description is not None:
-            workspace.description = description
-        workspace.save_workspace()
+        with workspace.editing():
+            if name is not None:
+                workspace.name = name
+            if description is not None:
+                workspace.description = description
         return {"success": True, "message": "Workspace updated successfully"}
     except ValueError as e:
         raise HTTPException(status_code=404, detail="Workspace not found") from e
@@ -474,32 +474,6 @@ async def run_workspace_correlations(workspace_id: SafeId, api_key: str = api_ke
         raise HTTPException(status_code=500, detail="Cross-scan correlation failed") from e
 
 
-@router.post("/workspaces/{workspace_id}/set-active")
-async def set_active_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> dict:
-    """
-    Set the active workspace for the current session/user.
-
-    Args:
-        workspace_id (str): Workspace ID.
-        api_key (str): API key for authentication.
-
-    Returns:
-        dict: Success message.
-
-    Raises:
-        HTTPException: On error.
-    """
-    try:
-        config = get_app_config()
-        SpiderFootWorkspace(config.get_config(), workspace_id)
-        return {"message": f"Workspace {workspace_id} set as active"}
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail="Workspace not found") from e
-    except Exception as e:
-        log.error("Failed to set active workspace %s: %s", workspace_id, e)
-        raise HTTPException(status_code=500, detail="Failed to set active workspace") from e
-
-
 @router.patch("/workspaces/{workspace_id}/metadata")
 async def update_workspace_metadata(
     workspace_id: SafeId,
@@ -525,8 +499,8 @@ async def update_workspace_metadata(
         workspace = SpiderFootWorkspace(config.get_config(), workspace_id)
         if not isinstance(metadata, dict):
             raise HTTPException(status_code=422, detail="Metadata must be a dictionary")
-        workspace.metadata.update(metadata)
-        workspace.save_workspace()
+        with workspace.editing():
+            workspace.metadata.update(metadata)
         return {"success": True, "metadata": workspace.metadata}
     except HTTPException:
         raise
@@ -707,15 +681,8 @@ async def clear_workspace(workspace_id: SafeId, api_key: str = api_key_dep) -> d
     try:
         config = get_app_config()
         ws = SpiderFootWorkspace(config.get_config(), workspace_id)
-        ws.auto_correlate = False
-        # Remove all scans
-        for scan_id in list(ws.get_scan_ids()):
-            ws.remove_scan(scan_id)
-        # Remove all targets
-        for target in list(ws.get_targets()):
-            ws.remove_target(target['target_id'])
-        ws.correlations = []
-        ws.save_workspace()
+        with ws.editing():
+            ws.scans, ws.targets, ws.correlations = [], [], []
         return {"success": True, "message": "Workspace cleared (all scans and targets removed)"}
     except ValueError as e:
         raise HTTPException(status_code=404, detail="Workspace not found") from e
@@ -732,8 +699,8 @@ async def archive_workspace(workspace_id: SafeId, api_key: str = api_key_dep) ->
     try:
         config = get_app_config()
         ws = SpiderFootWorkspace(config.get_config(), workspace_id)
-        ws.metadata['archived'] = True
-        ws.save_workspace()
+        with ws.editing():
+            ws.metadata['archived'] = True
         return {"success": True, "message": "Workspace archived"}
     except ValueError as e:
         raise HTTPException(status_code=404, detail="Workspace not found") from e
@@ -750,8 +717,8 @@ async def unarchive_workspace(workspace_id: SafeId, api_key: str = api_key_dep) 
     try:
         config = get_app_config()
         ws = SpiderFootWorkspace(config.get_config(), workspace_id)
-        ws.metadata['archived'] = False
-        ws.save_workspace()
+        with ws.editing():
+            ws.metadata['archived'] = False
         return {"success": True, "message": "Workspace unarchived"}
     except ValueError as e:
         raise HTTPException(status_code=404, detail="Workspace not found") from e

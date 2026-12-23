@@ -239,9 +239,8 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
             if self.checkForStop():
                 return
 
-            if len(targetList) <= self.opts['batch_size']:
-                targetList.append([tryDomain, tld])
-            else:
+            targetList.append([tryDomain, tld])
+            if len(targetList) >= self.opts['batch_size']:
                 self.tryTldWrapper(targetList, event)
                 targetList = list()
 

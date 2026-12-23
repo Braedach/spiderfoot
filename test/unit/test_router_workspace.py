@@ -7,6 +7,7 @@ a database.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 
 import pytest
@@ -68,6 +69,13 @@ class _FakeWorkspace:
             "metadata": self.metadata, "targets": self._targets,
             "scans": self._scans,
         }
+
+    @contextlib.contextmanager
+    def editing(self):
+        self.scans, self.targets, self.correlations = self._scans, self._targets, []
+        yield self
+        self._scans, self._targets = self.scans, self.targets
+        self.save_workspace()
 
     def delete_workspace(self):
         self._store.pop(self.workspace_id, None)
@@ -263,13 +271,6 @@ class TestCloneAndScans:
         assert client.post(f"/workspaces/{wid}/clear").status_code == 200
         # Clear really empties it (it once removed nothing and raised on the first target).
         assert _FakeWorkspace._store[wid]["scans"] == [] and _FakeWorkspace._store[wid]["targets"] == []
-
-    def test_set_active(self, client):
-        wid = _create(client).json()["workspace_id"]
-        assert client.post(f"/workspaces/{wid}/set-active").status_code == 200
-
-    def test_set_active_unknown_404(self, client):
-        assert client.post("/workspaces/nope/set-active").status_code == 404
 
 
 class TestNotFoundStatusPreserved:

@@ -838,6 +838,7 @@ async def list_scans(
 
 @router.get("/scans/search")
 async def search_scans(
+    q: str | None = Query(None, description="Filter by name, target or scan ID (substring match)"),
     target: str | None = Query(None, description="Filter by target (substring match)"),
     status: str | None = Query(None, description="Filter by status (RUNNING, FINISHED, ABORTED, etc.)"),
     tag: str | None = Query(None, description="Filter by tag"),
@@ -858,10 +859,15 @@ async def search_scans(
     try:
         records = svc.list_scans()
         dicts = [r.to_dict() for r in records]
+        metadata = svc.all_metadata() if tag else {}
+        modules_of = svc.all_modules() if module else {}
 
         # Apply filters
         filtered = []
         for s in dicts:
+            if q and not any(q.lower() in str(s.get(k) or "").lower() for k in ("name", "target", "scan_id")):
+                continue
+
             # Target substring match
             if target:
                 scan_target = str(s.get("target", s.get("name", "")))
@@ -876,8 +882,7 @@ async def search_scans(
 
             # Tag match
             if tag:
-                meta = s.get("metadata", s.get("meta", {})) or {}
-                scan_tags = meta.get(_TAGS_KEY, [])
+                scan_tags = metadata.get(s.get("scan_id"), {}).get(_TAGS_KEY, [])
                 if tag.lower() not in [t.lower() for t in scan_tags]:
                     continue
 
@@ -902,12 +907,8 @@ async def search_scans(
                     pass
 
             # Module filter
-            if module:
-                scan_modules = s.get("modules", s.get("module_list", []))
-                if isinstance(scan_modules, str):
-                    scan_modules = [m.strip() for m in scan_modules.split(",")]
-                if module not in scan_modules:
-                    continue
+            if module and module not in modules_of.get(s.get("scan_id"), []):
+                continue
 
             filtered.append(s)
 
@@ -1136,6 +1137,8 @@ async def compare_scans(
         def _event_key(e):
             if isinstance(e, dict):
                 return (e.get("type", e.get("eventType", "")), str(e.get("data", "")))
+            if isinstance(e, (list, tuple)):            # a database row: (generated, data, module, hash, type, ...)
+                return (str(e[4]), str(e[1]))
             return (getattr(e, "eventType", ""), str(getattr(e, "data", "")))
 
         set_a = {_event_key(e) for e in events_a}
@@ -1204,13 +1207,31 @@ async def get_scan_events(
     scan_id: SafeId,
     event_type: str = Query(None, description="Filter by event type"),
     filter_fp: bool = Query(False, description="Filter false positives"),
+    q: str | None = Query(None, max_length=500, description="Text in the data, the module or the source data"),
+    correlation_id: str | None = Query(None, max_length=64, description="Only the results behind this correlation"),
+    limit: int | None = Query(None, ge=1, le=5000, description="Results per page; without it, all results at once"),
+    offset: int = Query(0, ge=0, description="Results to skip"),
     api_key: str = optional_auth_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> dict:
-    """Get scan result events as JSON."""
+    """Get scan result events as JSON.
+
+    With ``limit``, ``q`` or ``correlation_id`` the answer is one page (200 results unless ``limit`` says otherwise),
+    ``total`` counts every match, and each result also has ``source_data`` and ``false_positive``.
+    """
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
+    if limit or q or correlation_id:
+        rows, total = svc.get_events_page(
+            scan_id, eventType=event_type or "", query=q or "", filterFp=filter_fp,
+            correlationId=correlation_id or "", limit=limit or 200, offset=offset)
+        keys = ("generated", "data", "module", "hash", "type", "source_event_hash", "confidence", "visibility", "risk",
+                "false_positive", "source_data")
+        events = [dict(zip(keys, row)) for row in rows]
+        for event in events:
+            event["false_positive"] = bool(event["false_positive"])
+        return {"events": events, "total": total}
     rows = svc.get_events(scan_id, event_type=event_type or "ALL", filter_fp=filter_fp)
     events = []
     for row in rows:
@@ -2423,6 +2444,8 @@ async def clear_scan(
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
+    if record.status.upper() in ("RUNNING", "STARTING", "STARTED", "ABORT-REQUESTED"):
+        raise HTTPException(status_code=409, detail="The scan is still running: stop it before clearing its results")
     try:
         svc.clear_results(scan_id)
         return MessageResponse(message="Scan results cleared (scan entry retained)")

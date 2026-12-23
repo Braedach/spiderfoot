@@ -4,7 +4,7 @@ import { scanApi, type ScanEvent } from '../../lib/api';
 import { MapPin } from 'lucide-react';
 import { TableSkeleton, EmptyState } from '../ui';
 import MiniStat from './MiniStat';
-import { GEO_EVENT_TYPES, COUNTRY_COORDS, COUNTRY_NAME_TO_CODE, WORLD_MAP_IMAGE } from '../../lib/geo';
+import { GEO_EVENT_TYPES, COUNTRY_COORDS, MAP_HEIGHT, MAP_WIDTH, WORLD_MAP_IMAGE, countryOf, projectOnMap } from '../../lib/geo';
 
 function GeoMapTab({ scanId }: { scanId: string }) {
   /* Fetch all geo-related event types in parallel via useQueries */
@@ -26,33 +26,13 @@ function GeoMapTab({ scanId }: { scanId: string }) {
     const geoEvents: ScanEvent[] = q0.data?.events ?? [];
     const countryNameEvents: ScanEvent[] = q2.data?.events ?? [];
 
-    geoEvents.forEach((e) => {
-      const d = e.data?.trim();
-      if (!d) return;
-      if (d.length === 2 && /^[A-Z]{2}$/i.test(d)) {
-        const code = d.toUpperCase();
-        const prev = map.get(code) ?? { count: 0 };
-        map.set(code, { ...prev, count: prev.count + 1 });
-      } else {
-        const parts = d.split(',').map((p: string) => p.trim());
-        const lastPart = parts[parts.length - 1];
-        if (lastPart && lastPart.length === 2 && /^[A-Z]{2}$/i.test(lastPart)) {
-          const code = lastPart.toUpperCase();
-          const prev = map.get(code) ?? { count: 0 };
-          const city = parts[0];
-          map.set(code, { count: prev.count + 1, city: prev.city ?? city, full: d });
-        }
-      }
-    });
-
-    countryNameEvents.forEach((e) => {
-      const name = e.data?.trim().toLowerCase();
-      if (!name) return;
-      const code = COUNTRY_NAME_TO_CODE[name];
-      if (code) {
-        const prev = map.get(code) ?? { count: 0 };
-        map.set(code, { ...prev, count: prev.count + 1 });
-      }
+    [...geoEvents, ...countryNameEvents].forEach((e) => {
+      const place = e.data?.trim();
+      const code = countryOf(place);
+      if (!place || !code) return;
+      const prev = map.get(code) ?? { count: 0 };
+      const first = place.includes(',') ? place.split(',')[0].trim() : undefined;
+      map.set(code, { count: prev.count + 1, city: prev.city ?? first, full: prev.full ?? place });
     });
 
     return map;
@@ -91,14 +71,6 @@ function GeoMapTab({ scanId }: { scanId: string }) {
   const maxCount = countryList[0]?.count ?? 1;
   const totalGeoEvents = countryList.reduce((s, c) => s + c.count, 0) + coordinates.length + addresses.length;
 
-  /* SVG World Map — viewport matches world-map.svg viewBox (2000×857) */
-  const mapWidth = 2000;
-  const mapHeight = 857;
-  const LAT_TOP = 83.65;
-  const LAT_BOT = -56.0;
-  const projectLon = (lon: number) => ((lon + 180) / 360) * mapWidth;
-  const projectLat = (lat: number) => ((LAT_TOP - lat) / (LAT_TOP - LAT_BOT)) * mapHeight;
-
   return (
     <div className="space-y-6">
       {/* Stats */}
@@ -123,32 +95,36 @@ function GeoMapTab({ scanId }: { scanId: string }) {
           <div className="card">
             <h3 className="text-sm font-semibold text-foreground mb-4">Geographic Distribution</h3>
             <div className="w-full overflow-x-auto">
-              <svg viewBox={`0 0 ${mapWidth} ${mapHeight}`} role="img" aria-label="Geographic distribution of scan results" className="w-full min-w-[600px] rounded-lg overflow-hidden">
-                <image href={WORLD_MAP_IMAGE} x={0} y={0} width={mapWidth} height={mapHeight} preserveAspectRatio="xMidYMid slice" opacity={0.55} />
+              <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label="Geographic distribution of scan results" className="w-full min-w-[600px] rounded-lg overflow-hidden">
+                <image href={WORLD_MAP_IMAGE} x={0} y={0} width={MAP_WIDTH} height={MAP_HEIGHT} preserveAspectRatio="xMidYMid slice" opacity={0.55} />
 
                 {/* Subtle grid overlay */}
-                {[-60, -30, 0, 30, 60].map((lat) => (
-                  <line key={`lat-${lat}`} x1={0} y1={projectLat(lat)} x2={mapWidth} y2={projectLat(lat)}
+                {[-30, 0, 30, 60].map((lat) => (
+                  <line key={`lat-${lat}`} x1={projectOnMap(lat, -180).x} y1={projectOnMap(lat, 0).y}
+                    x2={projectOnMap(lat, 180).x} y2={projectOnMap(lat, 0).y}
                     stroke="#ffffff" strokeWidth={0.8} opacity={0.08} />
                 ))}
                 {[-120, -60, 0, 60, 120].map((lon) => (
-                  <line key={`lon-${lon}`} x1={projectLon(lon)} y1={0} x2={projectLon(lon)} y2={mapHeight}
-                    stroke="#ffffff" strokeWidth={0.8} opacity={0.08} />
+                  <polyline key={`lon-${lon}`} fill="none" stroke="#ffffff" strokeWidth={0.8} opacity={0.08}
+                    points={[-55, -30, 0, 30, 60, 80].map((lat) => {
+                      const { x, y } = projectOnMap(lat, lon);
+                      return `${x},${y}`;
+                    }).join(' ')} />
                 ))}
 
                 {/* Country markers */}
                 {countryList.map((c) => {
                   const pos = COUNTRY_COORDS[c.code];
                   if (!pos) return null;
-                  const [lat, lon] = pos;
+                  const { x, y } = projectOnMap(pos[0], pos[1]);
                   const r = 10 + (c.count / maxCount) * 40;
                   return (
                     <g key={c.code}>
-                      <circle cx={projectLon(lon)} cy={projectLat(lat)} r={r}
+                      <circle cx={x} cy={y} r={r}
                         fill="#6366f1" fillOpacity={0.3} stroke="#6366f1" strokeWidth={2} />
-                      <circle cx={projectLon(lon)} cy={projectLat(lat)} r={7}
+                      <circle cx={x} cy={y} r={7}
                         fill="#818cf8" />
-                      <text x={projectLon(lon)} y={projectLat(lat) - r - 8}
+                      <text x={x} y={y - r - 8}
                         textAnchor="middle" fill="#c7d2fe" fontSize={24} fontFamily="Inter, system-ui, sans-serif">
                         {c.code} ({c.count})
                       </text>
@@ -157,14 +133,15 @@ function GeoMapTab({ scanId }: { scanId: string }) {
                 })}
 
                 {/* Coordinate pins */}
-                {coordinates.map((c, i) => (
-                  <g key={`coord-${i}`}>
-                    <circle cx={projectLon(c.lon)} cy={projectLat(c.lat)} r={12}
-                      fill="#f59e0b" fillOpacity={0.5} stroke="#f59e0b" strokeWidth={3} />
-                    <circle cx={projectLon(c.lon)} cy={projectLat(c.lat)} r={5}
-                      fill="#fbbf24" />
-                  </g>
-                ))}
+                {coordinates.map((c, i) => {
+                  const { x, y } = projectOnMap(c.lat, c.lon);
+                  return (
+                    <g key={`coord-${i}`}>
+                      <circle cx={x} cy={y} r={12} fill="#f59e0b" fillOpacity={0.5} stroke="#f59e0b" strokeWidth={3} />
+                      <circle cx={x} cy={y} r={5} fill="#fbbf24" />
+                    </g>
+                  );
+                })}
               </svg>
             </div>
             <div className="flex items-center gap-6 mt-3 text-xs text-dark-500">

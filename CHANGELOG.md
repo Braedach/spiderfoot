@@ -183,6 +183,40 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **New: AI Endpoint Probe** (invasive, for authorised targets). Asks the open ports these tools use (11434, 1234, 3000, 4000, 5000, 5678, 7860, 8000, 8080, 8188, 8265, 80, 443, 8443) what they are, with GET requests only: the root page, `/v1/models` for an OpenAI-compatible API that lists its models without a key, and `/mcp` for an MCP server. On a match it reads what the product shows anyone: Ollama's model list and version, whether Open WebUI needs a login or has sign-up open, ComfyUI's system stats, Ray's and MLflow's open APIs, and the version of the others. It never sends a POST, runs a model or logs in. Any scan with it asks for the authorisation statement. In Vulnerability Assessment, Full Footprint and Investigation Mode.
 - Neither module has been run against a real exposed service yet: the markers come from these projects' documentation and source.
 
+## Unreleased: Smaller faults in the pages, the API and the modules
+
+**Pages**
+
+- **Scan search** finds a scan by its name or ID as well as its target.
+- **Correlations** show what they are about in the title, and opening one lists the results it was made from.
+- **Browse** loads 200 results at a time instead of all of them, and its filter searches every page.
+- **GeoMap** counts places that end in a country's name, not only a two-letter code, knows every country, and draws the
+  markers where the countries are on the picture. They were about 25 pixels off.
+- **New Scan** no longer starts with nothing ticked. The page said "0 modules selected", but every module ran.
+- **Workspaces:** two changes at the same moment no longer undo each other. "Set as active" is gone, because nothing
+  used it (`POST /api/v1/workspaces/{id}/set-active` too).
+
+**API**
+
+- **Tags, notes, annotations, archive and clear now work.** They answered "success" and kept nothing. They are stored in a
+  new table, `tbl_scan_metadata`, which is made when the new version starts. Clear refuses a scan that is still running.
+- `/scans/{id}/events` can return pages (`limit`, `offset`), search (`q`) and list the results behind a correlation
+  (`correlation_id`). `/scans/search` takes `q`, and its `tag` and `module` filters work.
+- Comparing two scans gives their real differences. It reported every pair as equal, or failed.
+- `/data/sources`, `/config/sources`, `/config/environment`, `/health/startup` and `/health/shutdown` answer instead of
+  failing, and a request body sent without a length is accepted.
+- GraphQL gives the right values for scans, correlations and workspaces. `startScan` and `rerunScan` only wrote an entry that
+  never ran, so they now point to the REST API. `stopScan` stops the scan.
+- A scan that failed or was stopped is no longer called completed in its task result and its notification.
+
+**Modules**
+
+- Name-guessing modules (sfp_dnsbrute, sfp_tldsearch) skipped one name in every batch. The Azure, S3, Google and
+  DigitalOcean storage modules never checked the last batch, often the only one. They now check every name, so expect
+  more requests and more results.
+- sfp_hosting uses a maintained copy of its list of hosting providers and reads it once per scan.
+- A module's lines in the scan log show the module's name instead of "plugin".
+
 ## Unreleased: Package typosquats
 
 - **New: Package Typosquats** (passive, no key). For each of the target's domains, looks on npm and PyPI for packages named after the brand (the domain's keyword, plus any names in its Brands setting): the brand itself, the brand with common suffixes and prefixes such as -sdk, -internal and py-, one-letter misspellings, and npm search results that copy it. Each one found is reported with its maintainers and first publication date; packages that link to the target's own domains, or whose maintainers are listed as the target's own accounts, are left out. At most 50 a brand are reported, the most telling first (known-malicious, misspellings, the bare brand, then the brand with a suffix or prefix). Every lookalike name is checked against OSV, which carries OpenSSF's malicious-packages list (MAL- records): a match, or an npm "0.0.1-security" holding package, is reported as a known-malicious package, also when the registry has already taken it down. In Passive Only, Quick Reconnaissance, Full Footprint and Investigation Mode.

@@ -114,6 +114,9 @@ async def _lifespan(application: FastAPI):
     except Exception as e:
         _log.warning("SpiderFootDb init failed (non-fatal): %s", e)
 
+    from spiderfoot.api.routers.health import mark_startup_complete
+    mark_startup_complete()
+
     yield
     # On shutdown, run all registered cleanup callbacks
     results = mgr.shutdown(reason="fastapi_lifespan")

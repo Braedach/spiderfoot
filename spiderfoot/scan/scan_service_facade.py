@@ -231,6 +231,10 @@ class ScanService:
             "regex": "",
         }) or []
 
+    def get_events_page(self, scan_id: str, **filters: Any) -> tuple[list, int]:
+        """One page of a scan's results and the number that match (see ``scanResultEventPage``)."""
+        return self._ensure_dbh().scanResultEventPage(scan_id, **filters)
+
     def get_correlations(self, scan_id: str) -> list:
         """Return scan correlation rows."""
         dbh = self._ensure_dbh()
@@ -283,6 +287,14 @@ class ScanService:
         """Save metadata for a scan."""
         self._metadata_svc.set_metadata(scan_id, metadata)
 
+    def all_metadata(self) -> dict[str, dict[str, Any]]:
+        """The metadata of every scan that has some, by scan ID."""
+        return self._metadata_svc.all_metadata()
+
+    def all_modules(self) -> dict[str, list[str]]:
+        """The modules every scan was started with, by scan ID."""
+        return self._metadata_svc.all_modules()
+
     def get_notes(self, scan_id: str) -> str:
         """Return analyst notes for a scan."""
         return self._metadata_svc.get_notes(scan_id)
@@ -306,6 +318,7 @@ class ScanService:
     def clear_results(self, scan_id: str) -> None:
         """Delete all results/events for scan, keeping the scan entry."""
         self._metadata_svc.clear_results(scan_id)
+        _delete_scan_vectors(scan_id)
 
     def set_false_positive(self, scan_id: str, result_ids: list[str],
                            fp: str) -> dict[str, str]:
