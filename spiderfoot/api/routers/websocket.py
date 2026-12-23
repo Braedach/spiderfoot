@@ -80,42 +80,34 @@ def _check_origin(websocket: WebSocket) -> bool:
 
 
 async def _verify_ws_token(websocket: WebSocket) -> bool:
-    """Verify the WebSocket connection token from query parameters.
+    """Whether the caller may read scans.
 
-    Accepts ``?token=<jwt_or_api_key>`` since browsers cannot set custom
-    headers in the WebSocket constructor.  Returns *True* if auth is
-    disabled or the token is valid; *False* otherwise.
+    The HTTP middleware does not see WebSocket connections, so the same rules are applied here: a valid access token or
+    API key in ``?token=`` (a browser cannot set headers on a WebSocket), a role that may read scans, and the
+    endpoint list of a limited API key.
     """
-    try:
-        config = get_app_config()
-        cfg = config.get_config() if config else {}
-    except Exception:
-        cfg = {}
+    from spiderfoot.auth.middleware import auth_is_required
+    from spiderfoot.auth.rbac import has_permission
+    from spiderfoot.auth.token_restrictions import check_endpoint
 
-    # If no API key is configured, auth is effectively disabled
-    api_key = cfg.get("__webaddr_apikey", "")
-    if not api_key:
+    if not auth_is_required():
         return True
-
     token = websocket.query_params.get("token", "")
     if not token:
         return False
-
-    # Check direct API-key match
-    if token == api_key:
-        return True
-
-    # Check JWT / sf_ API key via auth service
     try:
         from spiderfoot.auth.service import get_auth_service
         auth_svc = get_auth_service()
         if token.startswith("sf_"):
-            auth_svc.api_key_to_user_context(token)
+            user = auth_svc.api_key_to_user_context(token)
+            if not check_endpoint(user.metadata, websocket.url.path):
+                return False
         else:
-            auth_svc.token_to_user_context(token)
-        return True
-    except Exception:
+            user = auth_svc.token_to_user_context(token)
+    except Exception as e:
+        log.debug("WebSocket token refused: %s", e)
         return False
+    return has_permission(user.role, "scan:read")
 
 
 class WebSocketManager:

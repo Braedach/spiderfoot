@@ -292,9 +292,17 @@ describe('Auth Store', () => {
       expect(localStorage.getItem('sf_access_token')).toBe('new_acc');
     });
 
+    it('stays signed in when the server cannot answer', async () => {
+      useAuthStore.setState({ refreshToken: 'ref', accessToken: 'old', isAuthenticated: true });
+      mockedApi.post.mockRejectedValueOnce({ response: { status: 503 } });
+
+      expect(await useAuthStore.getState().refreshAccessToken()).toBe(false);
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    });
+
     it('clears state on refresh failure', async () => {
       useAuthStore.setState({ refreshToken: 'ref', accessToken: 'old', isAuthenticated: true });
-      mockedApi.post.mockRejectedValueOnce(new Error('expired'));
+      mockedApi.post.mockRejectedValueOnce({ response: { status: 401 } });
 
       const result = await useAuthStore.getState().refreshAccessToken();
       expect(result).toBe(false);

@@ -139,7 +139,7 @@ curl -H "Authorization: Bearer $SF_TOKEN" https://spiderfoot.example.com/api/v1/
 The first call returns the scan with its `status` (`STARTING`, `RUNNING`, `FINISHED`, `ABORTED`, or `ERROR-FAILED` when
 it failed) and `result_count`. The second gives the percentage done, the modules still running and an estimate of the
 time left. Poll every few seconds. `/progress/stream` sends the same information as a server-sent event stream, and the
-interface's live view uses the WebSocket at `/ws/scans/{id}`.
+WebSocket at `/ws/scans/{id}?token=<access token or API key>` sends each result as it arrives.
 
 `POST /api/v1/scans/{id}/stop` stops a running scan. It answers `409` if the scan has already finished.
 

@@ -15,7 +15,7 @@ import logging
 from typing import Any
 
 from spiderfoot.auth.rbac import require_permission, require_read_write
-from spiderfoot.db.secret_options import SECRET_MASK, drop_masked, is_secret_option, mask_config, mask_secrets, restore_masked
+from spiderfoot.db.secret_options import SECRET_MASK, drop_masked, hide_password, is_secret_option, mask_config, mask_secrets, restore_masked
 
 # Reading the configuration needs config:read (analyst and above), changing it config:write (administrators). Every
 # secret in a response is masked (SECRET_MASK); a write that sends the mask back keeps the saved value.
@@ -745,7 +745,7 @@ async def get_config_summary(api_key: str = optional_auth_dep) -> dict[str, Any]
                     "proxy_type": ac.network.proxy_type or "none",
                 },
                 "database": {
-                    "db_path": ac.database.db_path,
+                    "db_path": hide_password(ac.database.db_path),
                     "pg_host": ac.database.pg_host or "none",
                 },
                 "web": {"host": ac.web.host, "port": ac.web.port},

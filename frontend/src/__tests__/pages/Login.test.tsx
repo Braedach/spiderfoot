@@ -257,12 +257,12 @@ describe('LoginPage', () => {
     expect(screen.getByText('GitHub SSO')).toBeInTheDocument();
   });
 
-  it('renders SAML SSO buttons when providers exist', () => {
+  it('shows no button for a SAML provider, which cannot sign anyone in', () => {
     storeFns.ssoProviders = [
       { id: 'okta', name: 'Okta SAML', protocol: 'saml', enabled: true, default_role: 'analyst' },
     ];
     render(<LoginPage />);
-    expect(screen.getByText('Okta SAML')).toBeInTheDocument();
+    expect(screen.queryByText('Okta SAML')).not.toBeInTheDocument();
   });
 
   /* ── Redirect when already authenticated ──────────────── */

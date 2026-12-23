@@ -8,7 +8,7 @@ Provides endpoints for:
 - User CRUD (admin only)
 - Password management
 - Session management
-- SSO provider CRUD & login flows (OAuth2, SAML, LDAP)
+- SSO provider CRUD & login flows (OAuth2, LDAP)
 - Auth status and configuration
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ import secrets
 import time
 from typing import Any, Optional
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -376,24 +377,30 @@ async def refresh_token(body: RefreshRequest):
     svc = _get_auth_svc()
     try:
         return svc.refresh_access_token(body.refresh_token)
-    except ValueError as e:
+    except (ValueError, jwt.InvalidTokenError) as e:
         log.debug("Token refresh rejected: %s", e)
-        raise HTTPException(status_code=401, detail="Token refresh failed")
+        raise HTTPException(status_code=401, detail="Token refresh failed") from e
     except Exception as e:
         log.exception("Token refresh failed")
-        raise HTTPException(status_code=401, detail="Token refresh failed")
+        raise HTTPException(status_code=503, detail="Sign-in is not available right now, try again shortly") from e
 
 
 @router.post("/logout")
-async def logout(request: Request):
-    """Revoke all sessions for the current user."""
+async def logout(
+    request: Request,
+    everywhere: bool = Query(default=False, description="End every session of this user, not only this one"),
+):
+    """Sign out: this session's tokens stop working."""
     user: UserContext | None = getattr(request.state, "user", None)
     if not user or not user.user_id:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     svc = _get_auth_svc()
-    count = svc.revoke_all_sessions(user.user_id)
-    return {"message": f"Revoked {count} sessions"}
+    if everywhere:
+        count = svc.revoke_all_sessions(user.user_id)
+    else:
+        count = int(bool(user.session_id) and svc.revoke_session(user.session_id, user.user_id))
+    return {"message": f"Ended {count} sessions"}
 
 
 @router.get("/me")
@@ -501,7 +508,7 @@ async def update_user(
         return updated.to_dict()
     except ValueError as e:
         log.warning("User update failed for %s: %s", user_id, e)
-        raise HTTPException(status_code=400, detail="User update failed")
+        raise HTTPException(status_code=400, detail="User update failed: check the role, the status and that no field is empty")
 
 
 @router.delete("/users/{user_id}", status_code=204)
@@ -556,7 +563,7 @@ async def change_own_password(body: ChangePasswordRequest, request: Request):
             raise HTTPException(status_code=401, detail="Current password incorrect")
 
     try:
-        svc.change_password(user.user_id, body.new_password)
+        svc.change_password(user.user_id, body.new_password, keep_session=user.session_id or "")
         return {"message": "Password changed"}
     except ValueError as e:
         log.warning("Password change failed for %s: %s", user.user_id, e)
@@ -587,7 +594,9 @@ async def revoke_session(session_id: str, request: Request):
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     svc = _get_auth_svc()
-    if not svc.revoke_session(session_id):
+    from spiderfoot.auth.rbac import has_permission
+    owner = None if has_permission(user.role, "user:update") else user.user_id
+    if not svc.revoke_session(session_id, owner):
         raise HTTPException(status_code=404, detail="Session not found")
     return {"message": "Session revoked"}
 
@@ -813,7 +822,7 @@ async def list_sso_providers():
     svc = _get_auth_svc()
     providers = svc.list_sso_providers()
     return {
-        "items": [p.to_dict(include_secrets=False) for p in providers if p.enabled],
+        "items": [p.to_dict(include_secrets=False) for p in providers if p.enabled and p.protocol != "saml"],
     }
 
 
@@ -833,6 +842,8 @@ async def create_sso_provider(
     user: UserContext = Depends(require_permission("config:write")),
 ):
     """Create an SSO provider (admin only)."""
+    if body.protocol == "saml":
+        raise HTTPException(status_code=501, detail=SAML_UNAVAILABLE)
     svc = _get_auth_svc()
     provider = svc.create_sso_provider(body.model_dump())
     return provider.to_dict(include_secrets=True)
@@ -988,21 +999,14 @@ async def oauth2_callback(
         # Find or create user
         user = svc.process_oauth2_userinfo(provider, userinfo)
 
-        # Issue JWT tokens
-        access_token = svc.create_access_token(user)
-        refresh_token = svc.create_refresh_token(user)
-
         client = _get_client_info(request)
-        svc._create_session(
-            user, access_token,
-            client["ip_address"], client["user_agent"], "oauth2"
-        )
+        tokens = svc._issue_login(user, client["ip_address"], client["user_agent"], "oauth2")
 
         # Redirect to frontend with tokens in hash fragment (not query params)
         # Hash fragments are never sent to the server in HTTP requests,
         # preventing token leakage via server logs, Referer headers, etc.
         return RedirectResponse(
-            url=f"/#access_token={access_token}&refresh_token={refresh_token}",
+            url=f"/#access_token={tokens['access_token']}&refresh_token={tokens['refresh_token']}",
             status_code=302,
         )
     except Exception as e:
@@ -1010,77 +1014,13 @@ async def oauth2_callback(
         return RedirectResponse(url="/login?error=SSO+authentication+failed", status_code=302)
 
 
+SAML_UNAVAILABLE = (
+    "SAML sign-in is not available in this version. Use an OpenID Connect provider (most SAML providers offer it) or LDAP."
+)
+
+
 @router.post("/sso/saml/acs/{provider_id}")
-async def saml_acs(provider_id: str, request: Request):
-    """SAML Assertion Consumer Service — process SAML response."""
-    svc = _get_auth_svc()
-    provider = svc.get_sso_provider(provider_id)
-    if not provider or not provider.enabled:
-        raise HTTPException(status_code=404, detail="Provider not found")
-
-    form = await request.form()
-    saml_response = form.get("SAMLResponse", "")
-    if not saml_response:
-        raise HTTPException(status_code=400, detail="Missing SAMLResponse")
-
-    try:
-        attrs = svc.process_saml_response(provider, saml_response)
-        email = attrs.get("email", "")
-        name = attrs.get("name", "")
-        subject = attrs.get("subject", email)
-
-        # Find or create user
-        user_obj = svc.get_user_by_sso(provider.id, subject)
-        if not user_obj:
-            user_obj = svc.get_user_by_email(email)
-
-        if not user_obj:
-            if not provider.auto_create_users:
-                raise ValueError("User not found and auto-creation is disabled")
-            username = email.split("@")[0] if email else f"saml_{subject}"
-            if svc.get_user_by_username(username):
-                username = f"{username}_{secrets.token_hex(4)}"
-            user_obj = svc.create_user(
-                username=username,
-                email=email,
-                role=provider.default_role,
-                display_name=name or username,
-                auth_method="saml",
-                sso_provider_id=provider.id,
-                sso_subject=subject,
-            )
-
-        access_token = svc.create_access_token(user_obj)
-        refresh_token = svc.create_refresh_token(user_obj)
-
-        client = _get_client_info(request)
-        svc._create_session(
-            user_obj, access_token,
-            client["ip_address"], client["user_agent"], "saml"
-        )
-
-        from fastapi.responses import RedirectResponse as _Redir
-        return _Redir(
-            url=f"/#access_token={access_token}&refresh_token={refresh_token}",
-            status_code=302,
-        )
-    except Exception as e:
-        log.exception("SAML ACS error for provider %s", provider_id)
-        from fastapi.responses import RedirectResponse as _Redir
-        return _Redir(url="/login?error=SSO+authentication+failed", status_code=302)
-
-
 @router.get("/sso/saml/login/{provider_id}")
-async def saml_login(provider_id: str, request: Request):
-    """Initiate SAML login — redirects to IdP SSO URL."""
-    svc = _get_auth_svc()
-    provider = svc.get_sso_provider(provider_id)
-    if not provider or not provider.enabled:
-        raise HTTPException(status_code=404, detail="Provider not found")
-    if provider.protocol != "saml":
-        raise HTTPException(status_code=400, detail="Not a SAML provider")
-
-    base_url = str(request.base_url).rstrip("/")
-    acs_url = f"{base_url}/api/v1/auth/sso/saml/acs/{provider_id}"
-    url = svc.get_saml_login_url(provider, acs_url)
-    return RedirectResponse(url=url, status_code=302)
+async def saml_unavailable(provider_id: str):
+    """SAML sign-in is switched off until it is rebuilt on a maintained SAML library."""
+    raise HTTPException(status_code=501, detail=SAML_UNAVAILABLE)

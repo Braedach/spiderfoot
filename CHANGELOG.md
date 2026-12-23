@@ -56,6 +56,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **CVEs by Software Version** knows Ubiquiti's NVD names (vendor `ui`). NVD files UniFi OS flaws once for each console model (`unifi_dream_machine_pro_firmware`, `unifi_cloud_gateway_ultra_firmware` and so on), so a UniFi OS version is checked against all of those models' records, but not against UniFi switch and access-point firmware, which have their own version numbers. EdgeOS is checked against the EdgeRouter records and airOS against airOS. Checked live against NVD: UniFi OS 4.1.13 is affected by CVE-2026-34908 and 5.1.12 is not, airOS 5.3.4 is affected by CVE-2010-5330 and 8.7.11 is not, and EdgeOS 2.0.9-hotfix.7 is past CVE-2023-2373 (fixed after hotfix.6).
 - Not yet run against real Ubiquiti devices. The probe's page titles come from published descriptions of these pages.
 
+## Unreleased: Sessions and sign-in
+
+- **Everyone signs in once more after this update**: tokens issued by earlier versions are not accepted.
+- **Signing out, a new password, and disabling or deleting an account now end the sessions concerned at once.** Tokens are tied to the session they were issued in. Signing out ends that session (`?everywhere=true` ends them all); changing your password ends your other sessions. A new role also applies at once. See [Sessions](docs/guide/accounts.md).
+- **Locked accounts unlock by themselves.** After too many wrong passwords an account is locked for 30 minutes; before, it stayed locked until an administrator unlocked it.
+- **The sign-in service recovers by itself** when the database restarts or a request fails. Before, every request could fail until the API was restarted. While the database cannot be reached the API answers 503, and the page keeps you signed in.
+- **LDAP sign-in works**: its address was itself behind the sign-in check.
+- **SAML sign-in is switched off** until it is rebuilt on a maintained SAML library, and the settings page no longer offers it. OpenID Connect and LDAP are not affected.
+- Single sign-on follows the status of the SpiderFoot account, and needs a user id or email address from the provider.
+- The live scan WebSocket (`/ws/scans/{id}`) uses the same sign-in, role and token rules as the rest of the API.
+- The settings API no longer shows the password in the database address.
+- Editing a user with an empty email, an unknown status or an unknown role is refused with a clear message.
+- No new routes. No database migration.
+
 ## Unreleased: Cloudflare Radar
 
 - **New: Cloudflare Radar** (passive, free Cloudflare API token). For the target's domains: the popularity rank or rank bucket, the countries where the domain ranks highest and its content categories, with a link to its Radar page. For addresses: the network (AS) they belong to, and the hosting provider when Radar classes the network as hosting, cloud or content delivery. With the account ID set, it also reads the recent public URL Scanner scans of each domain and reports the domain as malicious when a scan of the domain itself was judged malicious, linking each scan. It never starts a scan.

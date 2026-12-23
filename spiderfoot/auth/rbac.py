@@ -296,6 +296,7 @@ class UserContext:
     email: str = ""
     role: Role = Role.VIEWER
     api_key_id: str = ""
+    session_id: str = ""
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def has_permission(self, permission: str) -> bool:
