@@ -108,6 +108,8 @@ class sfp_zoomeye(SpiderFootAsyncPlugin):
         return [
             "INTERNET_NAME",
             "DOMAIN_NAME",
+            "AFFILIATE_INTERNET_NAME",
+            "CO_HOSTED_SITE",
             "RAW_RIR_DATA",
         ]
 
@@ -165,6 +167,10 @@ class sfp_zoomeye(SpiderFootAsyncPlugin):
             return None
         return pages
 
+    def _is_targets(self, name: str) -> bool:
+        """True when the name belongs to the target."""
+        return self.getTarget().matches(name, includeChildren=True, includeParents=True)
+
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """
         Handle incoming events, query ZoomEye, and emit relevant events.
@@ -216,8 +222,11 @@ class sfp_zoomeye(SpiderFootAsyncPlugin):
                 self.debug("Found web results in ZoomEye")
                 for match in matches:
                     host = match.get("hostname") or self.sf.urlFQDN(match.get("url") or "") or match.get("domain")
-                    if host and self.getTarget().matches(host, includeChildren=True, includeParents=True):
-                        emit("INTERNET_NAME", host.lower())
+                    if host:
+                        # Not confirmed as the target's: kept as an affiliate, not as one of its own hosts
+                        emit("INTERNET_NAME" if self._is_targets(host) else "AFFILIATE_INTERNET_NAME", host.lower())
+
+                    emit("RAW_RIR_DATA", str(match))
 
         elif eventName in ["IP_ADDRESS", "IPV6_ADDRESS"]:
             ret = self.query(eventData, "host")
@@ -232,9 +241,9 @@ class sfp_zoomeye(SpiderFootAsyncPlugin):
 
                 self.debug("Found host results in ZoomEye")
                 for match in matches:
-                    # Other customers of a shared address turn up here too: only the target's own names are reported
+                    # Other customers of a shared address turn up here too: those are co-hosted sites, not the target's
                     domain = match.get("domain")
-                    if domain and self.getTarget().matches(domain, includeChildren=True, includeParents=True):
-                        emit("DOMAIN_NAME", domain.lower())
+                    if domain:
+                        emit("DOMAIN_NAME" if self._is_targets(domain) else "CO_HOSTED_SITE", domain.lower())
 
                     emit("RAW_RIR_DATA", str(match))

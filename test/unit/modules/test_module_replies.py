@@ -187,3 +187,15 @@ def test_snov_waits_for_the_search_and_follows_the_pages():
 def test_a_closed_service_says_so(name):
     cls = getattr(importlib.import_module(f"modules.{name}"), name)
     assert cls.service_closed and cls.meta["summary"].startswith("No longer available.")
+
+
+def test_zoomeye_keeps_names_not_confirmed_as_the_targets_apart():
+    records = [{"hostname": "www.example.com", "ip": "192.0.2.1"}, {"hostname": "Shop.Other.test", "ip": "192.0.2.2"}]
+    m = run("sfp_zoomeye", "DOMAIN_NAME", {"code": 60000, "total": 2, "data": records})
+    assert found(m, "INTERNET_NAME") == ["www.example.com"]
+    assert found(m, "AFFILIATE_INTERNET_NAME") == ["shop.other.test"]
+    assert found(m, "RAW_RIR_DATA") == [str(r) for r in records]
+
+    records = [{"domain": "example.com", "ip": "192.0.2.10"}, {"domain": "other.test", "ip": "192.0.2.10"}]
+    m = run("sfp_zoomeye", "IP_ADDRESS", {"code": 60000, "total": 2, "data": records})
+    assert found(m, "DOMAIN_NAME") == ["example.com"] and found(m, "CO_HOSTED_SITE") == ["other.test"]

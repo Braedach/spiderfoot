@@ -36,7 +36,7 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
     def test_producedEvents(self):
         module = sfp_zoomeye()
         self.assertEqual(module.producedEvents(), [
-                         "INTERNET_NAME", "DOMAIN_NAME", "RAW_RIR_DATA"])
+                         "INTERNET_NAME", "DOMAIN_NAME", "AFFILIATE_INTERNET_NAME", "CO_HOSTED_SITE", "RAW_RIR_DATA"])
 
     def test_handleEvent(self):
         sf = SpiderFoot(self.default_options)
@@ -97,10 +97,9 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
             module.handleEvent(event)
         types = [e.eventType for e in events]
         self.assertIn('INTERNET_NAME', types)
-        # Only INTERNET_NAME is expected for DOMAIN_NAME input
         self.assertNotIn('DOMAIN_NAME', types)
         self.assertNotIn('IP_ADDRESS', types)
-        # RAW_RIR_DATA is not emitted for DOMAIN_NAME input
+        self.assertEqual(types.count('RAW_RIR_DATA'), 2)
 
     def test_handleEvent_deduplication(self):
         sf = SpiderFoot(self.default_options)
