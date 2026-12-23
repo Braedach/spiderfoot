@@ -279,7 +279,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       saveTokens(access_token, refreshToken);
       set({ accessToken: access_token, isAuthenticated: true });
       return true;
-    } catch {
+    } catch (error) {
+      // Only a refused refresh ends the session; a restart of the server does not
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (!status || status >= 500) return false;
       clearTokens();
       set({
         user: null,

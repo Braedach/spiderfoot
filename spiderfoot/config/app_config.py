@@ -1035,10 +1035,12 @@ class AppConfig:
 
     def summary(self) -> dict[str, Any]:
         """Return a concise overview suitable for logging."""
+        from spiderfoot.db.secret_options import hide_password
+
         return {
             "debug": self.core.debug,
             "max_threads": self.core.max_threads,
-            "db_path": self.database.db_path,
+            "db_path": hide_password(self.database.db_path),
             "web": f"{self.web.host}:{self.web.port}",
             "api": f"{self.api.host}:{self.api.port}",
             "proxy": self.network.proxy_type or "none",

@@ -24,7 +24,7 @@ def tokens(monkeypatch):
     for role in ("viewer", "analyst", "admin"):
         name = f"{role}-{uuid.uuid4().hex[:8]}"
         user = svc.create_user(name, f"{name}@example.invalid", "Str0ng-Test-Passw0rd!x", role=role)
-        out[role] = svc.create_access_token(user)
+        out[role] = svc._issue_login(user, "", "")["access_token"]
     return out
 
 

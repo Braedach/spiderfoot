@@ -103,7 +103,10 @@ api.interceptors.response.use(
           const newToken = await refreshPromise;
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
           return api(originalRequest);
-        } catch {
+        } catch (refreshError) {
+          // Only a refused refresh ends the session; a restart of the server does not
+          const status = (refreshError as { response?: { status?: number } })?.response?.status;
+          if (!status || status >= 500) return Promise.reject(error);
           try {
             localStorage.removeItem('sf_access_token');
             localStorage.removeItem('sf_refresh_token');

@@ -2,7 +2,7 @@
  * SpiderFoot SSO Settings Page (admin only)
  *
  * Full CRUD for SSO providers: OAuth2/OIDC (Keycloak, Azure AD, etc.),
- * LDAP, and SAML. Includes group→role mapping configuration.
+ * and LDAP. Includes group→role mapping configuration.
  * Only accessible to users with config:write permission.
  */
 import { useState, useEffect } from 'react';
@@ -62,20 +62,15 @@ interface SSOProviderRecord {
   ldap_tls?: boolean;
   ldap_bind_dn?: string;
   ldap_bind_password?: string;
-  // SAML fields
-  idp_entity_id?: string;
-  idp_sso_url?: string;
-  sp_entity_id?: string;
-  sp_acs_url?: string;
 }
 
-const PROTOCOLS = ['oauth2', 'ldap', 'saml'] as const;
+const PROTOCOLS = ['oauth2', 'ldap'] as const;
 const ROLES = ['viewer', 'analyst', 'operator', 'admin'] as const;
 
 const PROTOCOL_LABELS: Record<string, string> = {
   oauth2: 'OAuth2 / OIDC',
   ldap: 'LDAP',
-  saml: 'SAML 2.0',
+  saml: 'SAML 2.0 (not available)',
 };
 
 const PROTOCOL_ICON: Record<string, React.ReactNode> = {
@@ -157,7 +152,7 @@ export default function SSOSettingsPage() {
             SSO Settings
           </h1>
           <p className="text-dark-400 text-sm mt-1">
-            Configure Single Sign-On providers — OAuth2/OIDC (Keycloak), LDAP, SAML
+            Configure Single Sign-On providers — OAuth2/OIDC (Keycloak) and LDAP
           </p>
         </div>
         <button
@@ -199,8 +194,6 @@ export default function SSOSettingsPage() {
         <p className="font-medium text-blue-400 mb-1">Callback URLs for IDP configuration</p>
         <p className="text-xs text-dark-400">
           OAuth2 Redirect: <code className="text-blue-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/v1/auth/sso/callback/{'<provider_id>'}</code>
-          <br />
-          SAML ACS: <code className="text-purple-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/v1/auth/sso/saml/acs/{'<provider_id>'}</code>
         </p>
       </div>
 
@@ -269,11 +262,6 @@ export default function SSOSettingsPage() {
                       <div className="mt-1 text-xs text-dark-500">
                         URL: <span className="text-dark-400 font-mono">{p.ldap_url}</span>
                         <span className="ml-3">Base DN: <span className="text-dark-400">{p.ldap_base_dn}</span></span>
-                      </div>
-                    )}
-                    {p.protocol === 'saml' && p.idp_sso_url && (
-                      <div className="mt-1 text-xs text-dark-500">
-                        IDP SSO URL: <span className="text-dark-400">{p.idp_sso_url}</span>
                       </div>
                     )}
                   </div>
@@ -396,11 +384,6 @@ function ProviderFormModal({
   const [ldapGroupFilter, setLdapGroupFilter] = useState(provider?.ldap_group_filter || '(member={dn})');
   const [ldapTls, setLdapTls] = useState(provider?.ldap_tls ?? true);
 
-  // SAML
-  const [idpEntityId, setIdpEntityId] = useState(provider?.idp_entity_id || '');
-  const [idpSsoUrl, setIdpSsoUrl] = useState(provider?.idp_sso_url || '');
-  const [spEntityId, setSpEntityId] = useState(provider?.sp_entity_id || '');
-  const [spAcsUrl, setSpAcsUrl] = useState(provider?.sp_acs_url || '');
 
   const [error, setError] = useState('');
 
@@ -489,13 +472,6 @@ function ProviderFormModal({
         ldap_user_filter: ldapUserFilter,
         ldap_group_filter: ldapGroupFilter,
         ldap_tls: ldapTls,
-      });
-    } else if (protocol === 'saml') {
-      Object.assign(body, {
-        idp_entity_id: idpEntityId,
-        idp_sso_url: idpSsoUrl,
-        sp_entity_id: spEntityId,
-        sp_acs_url: spAcsUrl,
       });
     }
 
@@ -602,29 +578,6 @@ function ProviderFormModal({
               <input type="checkbox" checked={ldapTls} onChange={(e) => setLdapTls(e.target.checked)} className="rounded border-dark-600 bg-dark-900 text-spider-600 focus:ring-spider-500/40" />
               Use TLS (StartTLS)
             </label>
-          </div>
-        )}
-
-        {/* SAML Fields */}
-        {protocol === 'saml' && (
-          <div className="space-y-4 pt-2 border-t border-dark-700/50">
-            <p className="text-xs text-dark-500 font-medium uppercase tracking-wider">SAML 2.0 Configuration</p>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField label="IDP Entity ID">
-                <input type="text" value={idpEntityId} onChange={(e) => setIdpEntityId(e.target.value)} className={inputClass} placeholder="https://idp.example.com/saml/metadata" />
-              </FormField>
-              <FormField label="IDP SSO URL">
-                <input type="url" value={idpSsoUrl} onChange={(e) => setIdpSsoUrl(e.target.value)} className={inputClass} placeholder="https://idp.example.com/saml/sso" />
-              </FormField>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField label="SP Entity ID">
-                <input type="text" value={spEntityId} onChange={(e) => setSpEntityId(e.target.value)} className={inputClass} placeholder="spiderfoot" />
-              </FormField>
-              <FormField label="SP ACS URL">
-                <input type="url" value={spAcsUrl} onChange={(e) => setSpAcsUrl(e.target.value)} className={inputClass} placeholder={`${window.location.origin}/api/v1/auth/sso/saml/acs/...`} />
-              </FormField>
-            </div>
           </div>
         )}
 
