@@ -183,7 +183,9 @@ def test_outliers(monkeypatch):
 
 
 @pytest.mark.parametrize("host,found", [("dev.example.com", True), ("api-test2.example.com", True),
-                                        ("latest.example.com", False), ("devices.example.com", False)])
+                                        ("testserver.example.com", True), ("mydevbox.example.com", True),
+                                        ("stage.example.com", True), ("latest.example.com", True),
+                                        ("backstage.example.com", False), ("www.example.com", False)])
 def test_development_hosts(monkeypatch, host, found):
     scan = Scan()
     scan.add("INTERNET_NAME", host, scan.domain)
