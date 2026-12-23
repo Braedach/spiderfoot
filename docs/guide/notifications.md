@@ -114,4 +114,5 @@ The routes are `/api/v1/notifications/...` and `/api/v1/monitor/...`; see the re
 `webhooks`, `webhook-delivery` and `notification-rules` routes, which forgot everything at a restart and never sent a
 scan's result.
 
-`SF_NOTIFY_*` variables from upstream still work and are separate from this page. The stacks in `deploy/` do not set them.
+Upstream's `SF_NOTIFY_*` variables are no longer read. If you set them yourself, add a destination and a rule here instead.
+A schedule's `notify_on_change` field has no effect: a rule covers scheduled scans like any other.

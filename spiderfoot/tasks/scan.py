@@ -426,18 +426,6 @@ def run_scan(
             },
         )
 
-        # Send completion notification
-        try:
-            from spiderfoot.notifications.channels import notify, NotificationEvent
-            notify(
-                event=NotificationEvent.SCAN_COMPLETED if outcome == "completed" else NotificationEvent.SCAN_FAILED,
-                title=f"Scan {'Complete' if outcome == 'completed' else outcome.capitalize()}: {scan_name}",
-                message=f"Scan '{scan_name}' targeting {target_value} {outcome} after {round(duration, 1)}s.",
-                data={"scan_id": scan_id, "target": target_value, "duration": round(duration, 1)},
-            )
-        except Exception as ne:
-            logger.debug("Notification send failed: %s", ne)
-
         return result
 
     except SoftTimeLimitExceeded:
@@ -504,18 +492,6 @@ def run_scan(
             log_listener.stop()
         except Exception:
             pass
-
-        # Send failure notification
-        try:
-            from spiderfoot.notifications.channels import notify, NotificationEvent
-            notify(
-                event=NotificationEvent.SCAN_FAILED,
-                title=f"Scan Failed: {scan_name}",
-                message=f"Scan '{scan_name}' targeting {target_value} failed: {error_msg}",
-                data={"scan_id": scan_id, "target": target_value, "error": error_msg},
-            )
-        except Exception as ne:
-            logger.debug("Notification send failed: %s", ne)
 
         # Raise so Celery marks the task as FAILURE
         raise

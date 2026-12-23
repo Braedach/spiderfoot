@@ -257,6 +257,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Why the old ones did not work:** webhooks, notification rules and monitoring lived in the memory of one API process, so each of the four had its own list and a restart emptied them. No scan ever triggered a rule, and nothing ran the domain checks. They now live in the database (new tables, made at start-up) and survive restarts. One API process sends the messages, and the general worker (`sf-celery-worker`) checks the domains.
 - Webhook addresses, passwords and secrets are stored encrypted and never returned. Private addresses need a tick on the destination, and the stack's own networks, loopback and link-local are refused.
 - API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
+- **Removed: upstream's `SF_NOTIFY_*` variables** and `spiderfoot/notifications/channels.py`, which sent a second message for the same scan. The stacks never set them; if you do, add a destination and a rule on the Notifications page instead. The API reference now says that a schedule's `notify_on_change` has no effect, because rules cover scheduled scans too.
 
 ## Unreleased: Cisco, Fortinet and MikroTik gateways
 
