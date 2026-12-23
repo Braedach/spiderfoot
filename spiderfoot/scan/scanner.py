@@ -204,6 +204,8 @@ class SpiderFootScanner():
         # All args validated — now create the DB connection and set instance vars
         self.__config = deepcopy(globalOpts)
         self.__dbh = SpiderFootDb(self.__config)
+        # A scan outlives a restart of the database: it waits for it instead of losing the rest of its results.
+        self.__dbh.wait_for_database(float(os.environ.get("SF_SCAN_DB_WAIT", "900")))
 
         self.__scanName = scanName
         self.__scanId = scanId
@@ -708,6 +710,10 @@ class SpiderFootScanner():
 
         except Exception as e:
             self.__sf.error(f"Scan [{self.__scanId}] failed: {str(e)}")
+            try:
+                self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
+            except Exception as status_error:
+                log.error("Could not mark scan %s as failed: %s", self.__scanId, status_error)
 
         finally:
             scan_end_time = time.time()

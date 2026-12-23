@@ -89,17 +89,24 @@ class ScanHeartbeat:
                 pass
 
 
-def reap_orphaned_scans(dbh: Any, now: float | None = None) -> list[str]:
-    """Mark scans with no live executor as failed. Returns the reaped scan ids."""
+def _claim_turn() -> Any | None:
+    """The Redis client when this process may run the reaper now, else None: one process at a time does it."""
     client = _redis()
     if client is None:
-        return []
+        return None
     try:
-        if not client.set(LOCK_KEY, "1", nx=True, ex=max(30, REAP_INTERVAL)):
-            return []
+        return client if client.set(LOCK_KEY, "1", nx=True, ex=max(30, REAP_INTERVAL)) else None
     except Exception:
-        return []
+        return None
 
+
+def reap_orphaned_scans(dbh: Any, now: float | None = None) -> list[str]:
+    """Mark scans with no live executor as failed. Returns the reaped scan ids."""
+    client = _claim_turn()
+    return _reap(dbh, client, now) if client is not None else []
+
+
+def _reap(dbh: Any, client: Any, now: float | None = None) -> list[str]:
     now = now or time.time()
     reaped: list[str] = []
     for row in dbh.scanInstanceList():
@@ -138,16 +145,20 @@ def start_reaper_thread() -> threading.Thread:
         time.sleep(REAP_GRACE)
         while True:
             try:
+                client = _claim_turn()
+                if client is None:
+                    continue
                 from spiderfoot.db import SpiderFootDb
 
                 dbh = SpiderFootDb({"__database": os.environ["SF_POSTGRES_DSN"], "__dbtype": "postgresql"})
                 try:
-                    reap_orphaned_scans(dbh)
+                    _reap(dbh, client)
                 finally:
                     dbh.close()
             except Exception as exc:
                 log.debug("scan reaper pass failed: %s", exc)
-            time.sleep(REAP_INTERVAL)
+            finally:
+                time.sleep(REAP_INTERVAL)
 
     t = threading.Thread(target=_loop, daemon=True, name="scan-reaper")
     t.start()

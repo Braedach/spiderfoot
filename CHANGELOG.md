@@ -31,6 +31,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `requirements.txt` now asks for pypdf 7.2.0 or later (below 8). All four releases were more than 14 days old when adopted. No settings or routes change.
 - **The active scanner's Go tools are built with Go 1.27.5 and golang.org/x/net 0.64.0** (were 1.27.3 and 0.62.0). The release scan stopped `v6.2.1-bd.3-rc.1` on five high-severity flaws published on 10 December 2026 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053), so that candidate was never published. The versions of the tools themselves do not change.
 
+## Unreleased: scans survive a database restart
+
+- **A database restart no longer costs a scan its results.** When PostgreSQL went away during a scan, even for a few seconds, the storage module gave up and every later result was thrown away, and the scan could stay "running" for good. A scan now waits for the database (up to 15 minutes, `SF_SCAN_DB_WAIT` in seconds), gets a new connection and carries on. A result that still can not be stored is counted in the scan log, and later ones are stored as normal.
+- The API, the scan log and the other services also replace a broken connection by themselves.
+- **A scan that stops with an error is marked failed at once**, instead of staying "running" until the clean-up finds it.
+- **Far fewer database writes.** Each time a part of SpiderFoot opened the database it set up all tables again and rewrote about 170 event types in as many transactions, and the clean-up of dead scans did this in every API worker, every minute, around the clock. Set-up now happens once when a process starts and writes only what changed, and one worker does the clean-up.
+- **Results are stored faster.** Four indexes that repeated others or that no query used are removed the first time this version starts; on a database with many results that can take a few seconds.
+- The storage module opens no second database connection, which failed for a database password with special characters, and its PostgreSQL settings, which repeated the server's own, are gone. All results now have their time in milliseconds; the timeline reads both old and new ones.
+- A result that contains a NUL character is stored without it, instead of being lost.
+
 ## Unreleased: Richer phone number lookups
 
 - **Phone lookups keep what their services already return.** Before, numverify dropped the line type, NeutrinoAPI kept only the location (and nothing at all when it had none), Twilio asked only for the caller name, and IPQualityScore kept its full record only for numbers it judged malicious. Now:

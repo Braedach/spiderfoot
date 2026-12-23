@@ -139,9 +139,6 @@ def get_schema_queries(db_type: str) -> list[str]:
             "  WHERE table_name = 'tbl_workspaces' AND column_name = 'workflows') THEN "
             "  ALTER TABLE tbl_workspaces ADD COLUMN workflows TEXT; END IF; "
             "END $$",
-            "CREATE INDEX IF NOT EXISTS idx_scan_results_id ON tbl_scan_results (scan_instance_id)",
-            "CREATE INDEX IF NOT EXISTS idx_scan_results_type ON tbl_scan_results (scan_instance_id, type)",
-            "CREATE INDEX IF NOT EXISTS idx_scan_results_hash ON tbl_scan_results (scan_instance_id, hash)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_module ON tbl_scan_results(scan_instance_id, module)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_srchash ON tbl_scan_results (scan_instance_id, source_event_hash)",
             "CREATE INDEX IF NOT EXISTS idx_scan_logs ON tbl_scan_log (scan_instance_id)",
@@ -161,12 +158,12 @@ def get_schema_queries(db_type: str) -> list[str]:
             "    UNIQUE (scan_instance_id, hash); "
             "END IF; "
             "END $$",
-        ]
-        # Cycle 73: GIN trigram index for substring search on event data.
-        # pg_trgm extension must be available. Failure is non-fatal.
-        trigram_queries = [
-            "CREATE EXTENSION IF NOT EXISTS pg_trgm",
-            "CREATE INDEX IF NOT EXISTS idx_scan_results_data_trgm ON tbl_scan_results USING gin(data gin_trgm_ops)",
+            # Indexes of older builds that only slowed down storing a result: the first three repeat the start of
+            # another index, and no query uses the last one.
+            "DROP INDEX IF EXISTS idx_scan_results_hash",
+            "DROP INDEX IF EXISTS idx_scan_results_id",
+            "DROP INDEX IF EXISTS idx_scan_results_type",
+            "DROP INDEX IF EXISTS idx_scan_results_data_trgm",
         ]
     else:
         raise ValueError(f"Unsupported database type: {db_type}")
@@ -503,7 +500,13 @@ class SpiderFootDb:
         # We must populate tbl_event_types with the REAL SpiderFoot event
         # types (ROOT, DOMAIN_NAME, IP_ADDRESS, etc.) so that the foreign
         # key constraint on tbl_scan_results.type is satisfiable.
-        self._populate_event_types()
+        # Once for each database in a process, like the tables themselves.
+        if opts['__database'] not in DbCore._schema_ready and self._populate_event_types():
+            DbCore._schema_ready.add(opts['__database'])
+
+    def wait_for_database(self, seconds: float) -> None:
+        """Let this handle wait up to ``seconds`` for the database to come back, instead of failing at once."""
+        self.conn.wait = seconds
 
     @staticmethod
     def build_config_from_env() -> dict:
@@ -525,12 +528,10 @@ class SpiderFootDb:
             "SF_POSTGRES_DSN environment variable is required for PostgreSQL connection"
         )
 
-    def _populate_event_types(self) -> None:
-        """Upsert the canonical SpiderFoot event types into tbl_event_types.
+    def _populate_event_types(self) -> bool:
+        """Bring tbl_event_types up to date with the event types that modules emit (ROOT, DOMAIN_NAME, IP_ADDRESS ...).
 
-        DbCore populates generic placeholder rows; this replaces/extends them
-        with the real event types that modules actually emit (ROOT,
-        DOMAIN_NAME, IP_ADDRESS, INTERNET_NAME …).
+        Only the rows that differ are written. Returns False when that failed.
         """
         from spiderfoot.db.db_utils import get_placeholder, get_upsert_clause
 
@@ -545,22 +546,20 @@ class SpiderFootDb:
 
         with self.dbhLock:
             try:
-                for row in self.eventDetails:
-                    try:
-                        self.dbh.execute(qry, (row[0], row[1], row[2], row[3]))
-                        self.conn.commit()
-                    except Exception:
-                        try:
-                            self.conn.rollback()
-                        except Exception:
-                            pass
-                        continue
+                self.dbh.execute("SELECT event, event_descr, event_raw, event_type FROM tbl_event_types")
+                stored = {row[0]: tuple(row) for row in self.dbh.fetchall()}
+                changed = [tuple(row) for row in self.eventDetails if stored.get(row[0]) != tuple(row)]
+                if changed:
+                    self.dbh.executemany(qry, changed)
+                self.conn.commit()
+                return True
             except Exception as e:
                 log.error("Failed to populate canonical event types: %s", e)
                 try:
                     self.conn.rollback()
                 except Exception:
                     pass
+                return False
 
     def _setup_managers(self) -> None:
         """
@@ -895,9 +894,6 @@ class SpiderFootDb:
             event_hash          {varchar_type} NOT NULL REFERENCES tbl_scan_results(hash) \
         )")
         # Indexes
-        queries.append(f"CREATE INDEX {index_if_not_exists}idx_scan_results_id ON tbl_scan_results (scan_instance_id)")
-        queries.append(f"CREATE INDEX {index_if_not_exists}idx_scan_results_type ON tbl_scan_results (scan_instance_id, type)")
-        queries.append(f"CREATE INDEX {index_if_not_exists}idx_scan_results_hash ON tbl_scan_results (scan_instance_id, hash)")
         queries.append(f"CREATE INDEX {index_if_not_exists}idx_scan_results_module ON tbl_scan_results(scan_instance_id, module)")
         queries.append(f"CREATE INDEX {index_if_not_exists}idx_scan_results_srchash ON tbl_scan_results (scan_instance_id, source_event_hash)")
         queries.append(f"CREATE INDEX {index_if_not_exists}idx_scan_logs ON tbl_scan_log (scan_instance_id)")
