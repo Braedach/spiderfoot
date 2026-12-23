@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 import pytest
 from spiderfoot.correlation.rule_executor import RuleExecutor
+from spiderfoot.correlation.workspace_correlations import run_workspace_correlations
 import yaml
 
 
@@ -230,6 +231,7 @@ def test_parametrized_threshold_and_type(dbh, event_type, threshold, should_matc
         # Could add more checks for non-match if engine supports
 
 def test_cross_scan_correlation(dbh):
+    """A workspace rule finds a value shared by two scans, and is left out when a single scan runs its rules."""
     dbh, scan_id = dbh
     scan_id2 = 'integration_scan2'
     dbh.dbh.execute(
@@ -239,6 +241,11 @@ def test_cross_scan_correlation(dbh):
     dbh.dbh.execute(
         "INSERT INTO tbl_scan_results (scan_id, type, data) VALUES (?, ?, ?)",
         (scan_id, 'EMAILADDR', 'shared@example.com')
+    )
+    # Twice in one scan only: reaches the threshold, but is not shared between scans
+    dbh.dbh.executemany(
+        "INSERT INTO tbl_scan_results (scan_id, type, data) VALUES (?, ?, ?)",
+        [(scan_id, 'EMAILADDR', 'repeated@example.com')] * 2
     )
     dbh.conn.commit()
     rule = {
@@ -251,11 +258,16 @@ def test_cross_scan_correlation(dbh):
         'analysis': [{'method': 'threshold', 'field': 'data', 'minimum': 2}],
         'headline': 'Cross scan headline {data}',
     }
-    executor = RuleExecutor(dbh, [rule], scan_ids=[scan_id, scan_id2])
-    results = executor.run()
-    assert 'cross_scan_rule' in results
-    assert 'Cross Scan Rule' in results['cross_scan_rule']['meta']['name']
-    assert results['cross_scan_rule']['matched'] is True
+    assert RuleExecutor(dbh, [rule], scan_ids=[scan_id, scan_id2]).run() == {}
+
+    findings = run_workspace_correlations(dbh, [rule], [scan_id, scan_id2])
+    assert len(findings) == 1
+    assert findings[0]['rule_id'] == 'cross_scan_rule'
+    assert findings[0]['rule_name'] == 'Cross Scan Rule'
+    assert findings[0]['data'] == 'shared@example.com'
+    assert findings[0]['title'] == 'Cross scan headline shared@example.com'
+    assert findings[0]['scan_ids'] == [scan_id, scan_id2]
+    assert findings[0]['event_count'] == 2
 
 def test_rule_loader_yaml():
     from spiderfoot.correlation.rule_loader import RuleLoader

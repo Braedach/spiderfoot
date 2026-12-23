@@ -1,13 +1,9 @@
 """Tests for spiderfoot.api.routers.rag_correlation — REST endpoints."""
 from __future__ import annotations
 
-import os
 import pytest
 from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
-
-# Disable auth for these functional tests
-os.environ.setdefault("SF_AUTH_REQUIRED", "false")
 
 # Reset singletons before importing
 import spiderfoot.api.routers.rag_correlation as rag_mod
@@ -26,8 +22,12 @@ API = "/api/v1/rag"
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(autouse=True)
-def _reset_singletons():
-    """Clear singletons between tests."""
+def _reset_singletons(monkeypatch):
+    """Clear singletons between tests, and switch sign-in off for these tests only.
+
+    Setting the variable at import time switched it off for every test collected in the same run.
+    """
+    monkeypatch.setenv("SF_AUTH_REQUIRED", "false")
     rag_mod._vector_engine = None
     rag_mod._multidim_analyzer = None
     yield
