@@ -115,7 +115,7 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if sum(1 for v in self.results.values() if v) > self.opts["max_targets"]:
+        if self.pastTargetLimit("sslyze", self.opts["max_targets"], data):
             return
 
         binary = self._find_binary()
@@ -145,9 +145,11 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"] + 30,
             )
+            if self.toolFailed("sslyze", proc, data, output_path):
+                return
 
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:

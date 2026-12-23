@@ -282,9 +282,11 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         started = time.monotonic()
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=maxtime + 60,
             )
+            if self.toolFailed("nikto", proc, target, output_path):
+                return
 
             # Parse CSV output
             vuln_count = 0

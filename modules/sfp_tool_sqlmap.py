@@ -295,7 +295,7 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
         with tempfile.TemporaryDirectory(prefix="sf-sqlmap-") as outdir:
             try:
                 proc = subprocess.run(
-                    self._command(binary, url, outdir, forms=forms), capture_output=True, text=True,
+                    self._command(binary, url, outdir, forms=forms), stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=int(self.opts["timeout"]) + 30,
                 )
             except subprocess.TimeoutExpired:
