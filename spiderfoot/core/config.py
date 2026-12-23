@@ -103,9 +103,9 @@ class ConfigManager:
         '_debug': "Enable debugging?",
         '_maxthreads': "Max number of modules to run concurrently",
         '_useragent': (
-            "User-Agent string to use for HTTP requests. Prefix with an '@' to pick one at random for each scan"
-            " from a file with one user agent per line, e.g. @/home/bob/useragents.txt. Or supply a URL to load"
-            " the list from there."
+            "User-Agent string to use for HTTP requests. Prefix with an '@' to randomly select the"
+            " User Agent from a file containing user agent strings for each request, e.g."
+            " @C:\\useragents.txt or @/home/bob/useragents.txt. Or supply a URL to load the list from there."
         ),
         '_dnsserver': (
             "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted"
