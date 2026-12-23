@@ -25,6 +25,9 @@ from ..config.constants import DB_RETRY_BACKOFF_BASE
 
 log = logging.getLogger(__name__)
 
+# Results are stored with the time in milliseconds; those of builds before 6.2.1 may have it in seconds.
+_SECONDS = "CASE WHEN generated > 100000000000 THEN generated / 1000 ELSE generated END"
+
 class EventManager:
     """Manage scan event persistence in the SpiderFoot database.
 
@@ -330,7 +333,7 @@ class EventManager:
         if not isinstance(instanceId, str):
             raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
         if self.db_type == 'postgresql':
-            qry = f"SELECT to_char(to_timestamp(generated), 'HH24:MI D') AS hourmin, type, COUNT(*) FROM tbl_scan_results WHERE scan_instance_id = {self._ph} GROUP BY hourmin, type"
+            qry = f"SELECT to_char(to_timestamp({_SECONDS}), 'HH24:MI D') AS hourmin, type, COUNT(*) FROM tbl_scan_results WHERE scan_instance_id = {self._ph} GROUP BY hourmin, type"
         else:
             qry = f"SELECT STRFTIME('%H:%M %w', generated, 'unixepoch') AS hourmin, type, COUNT(*) FROM tbl_scan_results WHERE scan_instance_id = {self._ph} GROUP BY hourmin, type"
         qvars = [instanceId]
@@ -409,7 +412,7 @@ class EventManager:
             raise TypeError(f"sfEvent.sourceEventHash is {type(sfEvent.sourceEventHash)}; expected str()")
         if not sfEvent.sourceEventHash:
             raise ValueError("sfEvent.sourceEventHash is empty")
-        storeData = sfEvent.data
+        storeData = sfEvent.data.replace("\x00", "")               # PostgreSQL text can not hold a NUL character
         if isinstance(truncateSize, int) and truncateSize > 0:
             storeData = storeData[0:truncateSize]
         # Always store generated as int (ms)
@@ -472,7 +475,7 @@ class EventManager:
         for sfEvent in events:
             if not isinstance(sfEvent, SpiderFootEvent):
                 continue
-            storeData = sfEvent.data
+            storeData = sfEvent.data.replace("\x00", "")
             if isinstance(truncateSize, int) and truncateSize > 0:
                 storeData = storeData[:truncateSize]
             generated_ms = int(sfEvent.generated * 1000)
