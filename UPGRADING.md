@@ -10,10 +10,33 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 The first public release was **6.2.0**, tag `v6.2.0-bd.1`. The newest release is **6.2.1**, tag `v6.2.1-bd.2`, which
 also moves `:latest`. Builds in between are release candidates, tagged `v6.2.1-bd.1-rc.N`; only a release moves `:latest`.
 
-## Upgrading to the next build after `v6.2.1-bd.2`
+## Upgrading to the next build after `v6.2.1-bd.2` (`v6.2.1-bd.3` and its candidates)
 
-- **Censys users:** the old API ID and secret are ignored. Create a Personal Access Token at platform.censys.io and enter it in Settings (paid plans also the Organization ID), then use **Test key**.
-- No database or stack-file change.
+Set `SPIDERFOOT_TAG` to the new tag, then `pull` and redeploy, and reload the interface. No stack-file change is needed.
+The database updates itself at the first start, which can take a few seconds. Let running scans finish first.
+
+Before the update:
+
+- **Saved scan schedules start running.** Until now a schedule never started a scan. An overdue one starts within a minute
+  of the update, so delete or disable any you do not want.
+- **SAML sign-in is switched off** until it is rebuilt. If you use it, make sure you can sign in another way first. OpenID
+  Connect and LDAP are still available.
+
+After the update:
+
+- **Everyone signs in again.** API keys keep working.
+- **Censys users:** the old API ID and secret are ignored. Create a Personal Access Token at platform.censys.io and enter it
+  in Settings (paid plans also the Organization ID), then use **Test key**.
+- **Site Search (was Google), PasteBin and Social Media Profile Finder search through your own SearXNG server.** Allow the
+  `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > Web Search** and enter the server's
+  address. No Google key is needed. Without SearXNG these modules are skipped, and the scan log says so.
+- **Notifications** are set up on the new Notifications page. Nothing is sent until there is a destination and a rule.
+- **Expect different results from the same target.** Correlation rules now run as they were written, and failed lookups no
+  longer count as findings. Earlier scans keep their results.
+- **Scripts:** `/api/v1/notifications` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and
+  `/api/v1/notification-rules`. Schedules are at `/api/v1/schedules` only. The document upload routes (`/enrichment`,
+  `/user-input`, `/agents/analyze`) are gone.
+- **Importing a workspace file over 1 MB** may need a higher upload limit in a proxy in front of SpiderFoot.
 
 ## Upgrading to 6.2.1 (`v6.2.1-bd.2`, from `v6.2.1-bd.1`)
 
