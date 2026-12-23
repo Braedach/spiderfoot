@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Save, Loader2, AlertTriangle, PlugZap } from 'lucide-react';
 import { configApi, dataApi, type KeyTestResult, type Module } from '../lib/api';
 import { SECRET_MASK, isCredentialOption, moduleHasCredential } from '../lib/settingsMeta';
+import { moduleKeyOptions, moduleKeySteps } from '../lib/moduleKind';
+import KeySteps from './KeySteps';
 
 const KEY_TEST_STYLE: Record<KeyTestResult['status'], string> = {
   ok: 'text-green-400',
@@ -66,6 +68,7 @@ export default function ModuleOptionsEditor({
 
   return (
     <div className="sm:col-span-2" onClick={(e) => e.stopPropagation()}>
+      {hasKey && <KeySteps steps={moduleKeySteps(module)} open={moduleKeyOptions(module).some((k) => !module.opts?.[k])} />}
       <div className="space-y-4">
         {entries.map(([k, v]) => {
           const raw = String(v ?? '');

@@ -91,6 +91,12 @@ export function moduleSource(m: Module): { tool?: string; website?: string; serv
   };
 }
 
+/** The steps to get a module's key. A step may have sub-items, one per line after its first. */
+export function moduleKeySteps(m: Module): string[] {
+  const steps = (m.meta?.dataSource as { apiKeyInstructions?: string | string[] } | undefined)?.apiKeyInstructions;
+  return (Array.isArray(steps) ? steps : [steps]).filter((s): s is string => typeof s === 'string' && s.trim() !== '');
+}
+
 export function moduleReach(m: Module): ModuleTypeInfo['reach'] | undefined {
   return m.type?.reach;
 }

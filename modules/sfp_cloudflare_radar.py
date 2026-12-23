@@ -64,12 +64,18 @@ class sfp_cloudflare_radar(SpiderFootAsyncPlugin):
                            "https://developers.cloudflare.com/api/resources/radar/",
                            "https://developers.cloudflare.com/radar/investigate/url-scanner/"],
             'apiKeyInstructions': [
-                "Sign in to the Cloudflare dashboard (a free account is enough)",
-                "Go to My Profile > API Tokens > Create Token > Custom token",
-                "Add the permission Account > Radar > Read",
-                "For URL Scanner results also add Account > URL Scanner > Read, and enter your account ID "
-                "(on the dashboard's account home page)",
-                "Create the token and enter it here",
+                "Open [API Tokens](https://dash.cloudflare.com/profile/api-tokens) in Cloudflare (a free account is "
+                "enough)",
+                "Press Create Token, then choose Custom token",
+                "Name it spiderfoot",
+                "Add these three permissions, all set to Read (one token serves both Cloudflare Radar and Cloudflare "
+                "Threat Intelligence):\n"
+                "Account > Radar\n"
+                "Account > URL Scanner\n"
+                "Account > Intel",
+                "Under account resources, choose your own account only",
+                "Create the token and enter it here; Cloudflare shows it only once",
+                "For URL Scanner results also enter your account ID (on the dashboard's account home page)",
             ],
             'description': "Cloudflare Radar publishes what Cloudflare sees of the Internet: a ranking of the most "
             "used domains with their content categories, the networks (autonomous systems) addresses belong to, "

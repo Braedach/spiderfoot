@@ -78,6 +78,31 @@ describe('ModuleOptionsEditor', () => {
     expect(result.className).toContain('text-red-400');
   });
 
+  it('shows how to get the key: numbered steps, links and sub-items, open while the key is missing', () => {
+    const withSteps = (key: string) => ({
+      ...mod,
+      opts: { api_key: key },
+      meta: { dataSource: { apiKeyInstructions: [
+        'Open [API Tokens](https://example.com/tokens) there',
+        'Visit https://example.com/keys.',
+        'Add these:\nAccount > Radar\nAccount > Intel',
+      ] } },
+    }) as unknown as Module;
+    const editor = (m: Module) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <ModuleOptionsEditor module={m} onResult={vi.fn()} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(editor(withSteps('')));
+    const details = screen.getByText('How to get a key').closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    expect(screen.getByRole('link', { name: 'API Tokens' }).getAttribute('href')).toBe('https://example.com/tokens');
+    expect(screen.getByRole('link', { name: 'https://example.com/keys' }).getAttribute('href')).toBe('https://example.com/keys');
+    expect([...details.querySelectorAll('ol > li > ul > li')].map((e) => e.textContent)).toEqual(['Account > Radar', 'Account > Intel']);
+    rerender(editor(withSteps('********')));
+    expect((screen.getByText('How to get a key').closest('details') as HTMLDetailsElement).open).toBe(false);
+  });
+
   it('has no Test key button for a module without a key', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

@@ -28,7 +28,9 @@ you have just created, try again later before assuming it is wrong.
 **Censys** now uses the Censys Platform API (version 3). Create a Personal Access Token in your Censys account and paste
 it as the API key. If your plan has an organization, enter its ID in the organization field. The old API ID and secret no
 longer work. **Test key** reads your credit balance and costs no credit. **Google Maps** uses the Geocoding API (version
-4) and the same Google Cloud key as before; the Geocoding API must be enabled for that key's project.
+4) and the same Google Cloud key as before; the Geocoding API must be enabled for that key's project, and the project
+must have Google Cloud billing set up. Google lists it as an Essentials service: 10,000 free requests a month, then US$5
+per 1,000 ([Google's price list](https://developers.google.com/maps/billing-and-pricing/pricing), December 2026).
 
 **Have I Been Pwned** needs a key for anything beyond breaches of the target's own website. Core plans check e-mail
 addresses and, for domains verified on your HIBP dashboard, list every breached address on the domain. A Pro plan (Pro
@@ -37,14 +39,25 @@ and the websites they were captured for. The module checks your plan once per sc
 plan. The option **stealer_website_logins** (off by default) also lists every address whose login to the target's own
 website was captured, customers included; turn it on only when that is in scope.
 
-**Cloudflare Radar** takes a Cloudflare API token (a free account is enough). Create a custom token with
-**Account > Radar > Read**. For URL Scanner results also add **Account > URL Scanner > Read** and enter your account ID
-(shown on the dashboard's account home page); without the account ID the module still gives rank and network details.
+**Cloudflare Radar** and **Cloudflare Threat Intelligence** can share one Cloudflare API token (a free account is
+enough):
+
+1. Open [API Tokens](https://dash.cloudflare.com/profile/api-tokens) in Cloudflare.
+2. Press Create Token, then choose Custom token.
+3. Name it `spiderfoot`.
+4. Add these three permissions, all set to Read:
+   - Account > Radar
+   - Account > URL Scanner
+   - Account > Intel
+5. Under account resources, choose your own account only.
+6. Create the token (Cloudflare shows it only once) and enter it in both modules, with your account ID, which is on the
+   dashboard's account home page.
+
+**Cloudflare Radar** needs the URL Scanner permission and the account ID only for URL Scanner results; without them it
+still gives rank and network details.
 **Test key** makes one Radar rank lookup.
 
-**Cloudflare Threat Intelligence** takes a Cloudflare API token and your account ID (a free account is enough for
-the lookups it makes). Create a custom token with **Account > Intel > Read** for your account, and copy the account ID
-from the dashboard's account home page. Passive DNS goes back at most 7 days; Cloudflare refuses an older start.
+**Cloudflare Threat Intelligence** needs the Intel permission and the account ID. Passive DNS goes back at most 7 days; Cloudflare refuses an older start.
 **Test key** reads one ASN overview.
 
 ## Keys worth adding
