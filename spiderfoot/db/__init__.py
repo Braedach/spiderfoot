@@ -317,6 +317,7 @@ class SpiderFootDb:
         ['SOCIAL_MEDIA', 'Social Media Presence', 0, 'ENTITY'],
         ['SIMILAR_ACCOUNT_EXTERNAL', 'Similar Account on External Site', 0, 'ENTITY'],
         ['SIMILARDOMAIN', 'Similar Domain', 0, 'ENTITY'],
+        ['SIMILARDOMAIN_UNCONFIRMED', 'Similar Domains - Unconfirmed', 0, 'DATA'],
         ['SIMILARDOMAIN_WHOIS', 'Similar Domain - Whois', 1, 'DATA'],
         ['SOFTWARE_USED', 'Software Used', 0, 'SUBENTITY'],
         ['SSL_CERTIFICATE_RAW', 'SSL Certificate - Raw Data', 1, 'DATA'],
