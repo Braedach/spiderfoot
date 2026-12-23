@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent, phone_facts
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -198,7 +199,7 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
@@ -277,18 +278,15 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
 
         if eventName in ['IP_ADDRESS', 'IPV6_ADDRESS']:
             data = self.queryIpInfo(eventData)
-            # Always emit GEOINFO, even if data is None
-            if data and data.get('city') is not None and data.get('region') is not None and data.get('country-code') is not None:
-                location = data.get('city') + ', ' + data.get('region') + ', ' + data.get('country-code')
-            else:
-                location = ''
-            evt = SpiderFootEvent(
-                "GEOINFO", location, "sfp_neutrinoapi", event)
-            self.notifyListeners(evt)
-            # Always emit RAW_RIR_DATA, even if data is None
-            evt = SpiderFootEvent(
-                "RAW_RIR_DATA", str(data) if data else '{}', "sfp_neutrinoapi", event)
-            self.notifyListeners(evt)
+            if data:
+                location = ', '.join(str(data[k]) for k in ('city', 'region', 'country-code') if data.get(k))
+                if location:
+                    evt = SpiderFootEvent(
+                        "GEOINFO", location, "sfp_neutrinoapi", event)
+                    self.notifyListeners(evt)
+                evt = SpiderFootEvent(
+                    "RAW_RIR_DATA", str(data), "sfp_neutrinoapi", event)
+                self.notifyListeners(evt)
 
             data = self.queryIpBlocklist(eventData)
 

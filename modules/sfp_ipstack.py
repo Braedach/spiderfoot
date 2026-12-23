@@ -15,11 +15,11 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -155,7 +155,7 @@ class sfp_ipstack(SpiderFootAsyncPlugin):
             return
 
         try:
-            hostip = json.loads(res['content'])
+            hostip = json_object(res['content'])
             if 'success' in hostip and hostip['success'] is False:
                 self.error(
                     "Invalid ipstack.com API key or usage limits exceeded.")

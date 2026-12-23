@@ -107,7 +107,6 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
             "JOB_TITLE",
             "COMPANY_NAME",
             "PHONE_NUMBER",
-            "ACCOUNT_EXTERNAL_OWNED",
             "RAW_RIR_DATA",
             "USERNAME",
         ]
@@ -148,6 +147,11 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
             self.error(f"Error parsing JSON response from Social Links: {e}")
             return None
 
+    @staticmethod
+    def _first(items) -> dict:
+        """The first entry of a reply's list, or {} when there is none."""
+        return items[0] if isinstance(items, list) and items and isinstance(items[0], dict) else {}
+
     def queryTelegram(self, qry: str, eventName: str) -> dict:
         """Query Telegram."""
         if eventName == "PHONE_NUMBER":
@@ -160,12 +164,6 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
     def queryFlickr(self, qry: str) -> dict:
         """Query Flickr."""
         queryString = f"https://osint.rest/api/flickr/email?email={qry}"
-
-        return self.query(queryString)
-
-    def querySkype(self, qry: str) -> dict:
-        """Query Skype."""
-        queryString = f"https://osint.rest/api/skype/search/v2?query={qry}"
 
         return self.query(queryString)
 
@@ -201,7 +199,7 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
 
         if eventName == "PHONE_NUMBER":
             data = self.queryTelegram(eventData, eventName)
-            if data is None:
+            if not isinstance(data, dict):
                 return
 
             resultSet = data.get('result')
@@ -221,7 +219,7 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
 
         elif eventName == "USERNAME":
             data = self.queryTelegram(eventData, eventName)
-            if data is None:
+            if not isinstance(data, dict):
                 return
 
             resultSet = data.get('result')
@@ -247,40 +245,16 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
             if data is None:
                 failedModules += 1
             else:
-                resultSet = data[0].get('entities')[0].get('data')
+                resultSet = self._first(self._first(data).get('entities')).get('data')
                 if resultSet:
-                    if resultSet.get('realname').get('_content'):
-                        humanNames.add(resultSet.get(
-                            'realname').get('_content'))
-                    if resultSet.get('location').get('_content'):
-                        geoInfos.add(resultSet.get('location').get('_content'))
-                    if resultSet.get('profileurl').get('_content'):
+                    if (resultSet.get('realname') or {}).get('_content'):
+                        humanNames.add((resultSet.get('realname') or {}).get('_content'))
+                    if (resultSet.get('location') or {}).get('_content'):
+                        geoInfos.add((resultSet.get('location') or {}).get('_content'))
+                    if (resultSet.get('profileurl') or {}).get('_content'):
                         evt = SpiderFootEvent(
-                            "SOCIAL_MEDIA", f"Flickr: <SFURL>{resultSet.get('profileurl').get('_content')}</SFURL>", self.__name__, event)
+                            "SOCIAL_MEDIA", f"Flickr: <SFURL>{(resultSet.get('profileurl') or {}).get('_content')}</SFURL>", self.__name__, event)
                         self.notifyListeners(evt)
-
-                    evt = SpiderFootEvent('RAW_RIR_DATA', str(
-                        resultSet), self.__name__, event)
-                    self.notifyListeners(evt)
-
-            data = self.querySkype(eventData)
-            if data is None:
-                failedModules += 1
-            else:
-                resultSet = data.get('result')
-                if resultSet:
-                    resultSet = data.get('result')[0].get('nodeProfileData')
-                    if resultSet.get('name'):
-                        humanNames.add(resultSet.get('name'))
-                    if resultSet.get('skypeId'):
-                        evt = SpiderFootEvent(
-                            "ACCOUNT_EXTERNAL_OWNED", f"Skype [{resultSet.get('skypeId')}]", self.__name__, event)
-                        self.notifyListeners(evt)
-                        evt = SpiderFootEvent("USERNAME", resultSet.get(
-                            'skypeId'), self.__name__, event)
-                        self.notifyListeners(evt)
-                    if resultSet.get('address'):
-                        geoInfos.add(resultSet.get('address'))
 
                     evt = SpiderFootEvent('RAW_RIR_DATA', str(
                         resultSet), self.__name__, event)
@@ -290,9 +264,8 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
             if data is None:
                 failedModules += 1
             else:
-                resultSet = data.get('result')
+                resultSet = self._first(data.get('result') if isinstance(data, dict) else None)
                 if resultSet:
-                    resultSet = data.get('result')[0]
                     if resultSet.get('displayName'):
                         humanNames.add(resultSet.get('displayName'))
                     if resultSet.get('location'):
@@ -306,9 +279,10 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
                             'headline'), self.__name__, event)
                         self.notifyListeners(evt)
 
-                    evt = SpiderFootEvent(
-                        "SOCIAL_MEDIA", f"LinkedIn: <SFURL>{resultSet.get('linkedInUrl')}</SFURL>", self.__name__, event)
-                    self.notifyListeners(evt)
+                    if resultSet.get('linkedInUrl'):
+                        evt = SpiderFootEvent(
+                            "SOCIAL_MEDIA", f"LinkedIn: <SFURL>{resultSet.get('linkedInUrl')}</SFURL>", self.__name__, event)
+                        self.notifyListeners(evt)
 
                     evt = SpiderFootEvent('RAW_RIR_DATA', str(
                         resultSet), self.__name__, event)
@@ -323,7 +297,7 @@ class sfp_sociallinks(SpiderFootAsyncPlugin):
                 evt = SpiderFootEvent("GEOINFO", geoInfo, self.__name__, event)
                 self.notifyListeners(evt)
 
-            if failedModules == 3:
+            if failedModules == 2:
                 self.info(f"No data found for {eventData}")
                 return
 

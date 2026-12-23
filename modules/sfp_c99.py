@@ -14,11 +14,11 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import requests
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -151,7 +151,7 @@ class sfp_c99(SpiderFootAsyncPlugin):
             return None
 
         try:
-            info = json.loads(res["content"])
+            info = json_object(res["content"])
         except Exception as e:
             self.errorState = True
             self.error(f"Error processing response from C99: {e}")

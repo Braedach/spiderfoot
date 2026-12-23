@@ -21,6 +21,7 @@ from ipaddress import ip_network
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, combine, opt, no_key
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -168,7 +169,7 @@ class sfp_bugbounty(SpiderFootAsyncPlugin):
             return []
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except json.JSONDecodeError:
             self.error("Failed to parse HackerOne response")
             return []

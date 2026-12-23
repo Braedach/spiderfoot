@@ -14,12 +14,12 @@ from __future__ import annotations
 
 """SpiderFoot plug-in module: whatcms."""
 
-import json
 import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, refused, limited
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -161,7 +161,7 @@ class sfp_whatcms(SpiderFootAsyncPlugin):
             return None
 
         if res['code'] != '200':
-            self.error('Unexpected reply from WhatCMS.org: ' + res['code'])
+            self.error(f"Unexpected reply from WhatCMS.org: {res['code'] or 'no answer'}")
             self.errorState = True
             return None
 
@@ -170,13 +170,13 @@ class sfp_whatcms(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
 
         result = data.get('result')
-        if result is None:
+        if not isinstance(result, dict):
             self.error('API error: no results')
             return None
 

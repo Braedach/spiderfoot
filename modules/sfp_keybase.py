@@ -16,12 +16,12 @@ from __future__ import annotations
 
 """SpiderFoot plug-in module: keybase."""
 
-import json
 import re
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -131,13 +131,13 @@ class sfp_keybase(SpiderFootAsyncPlugin):
             return None
 
         try:
-            content = json.loads(res['content'])
+            content = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
 
         status = content.get('status')
-        if not status:
+        if not isinstance(status, dict):
             return None
 
         code = status.get('code')

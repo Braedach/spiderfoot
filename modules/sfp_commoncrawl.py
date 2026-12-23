@@ -110,7 +110,7 @@ class sfp_commoncrawl(SpiderFootAsyncPlugin):
         res = self.fetch_url("https://index.commoncrawl.org/collinfo.json", timeout=60, useragent="SpiderFoot")
         try:
             ids = [c["id"] for c in json.loads(res.get('content') or "[]") if str(c.get("id", "")).startswith("CC-MAIN-")]
-        except (ValueError, TypeError, KeyError):
+        except (AttributeError, ValueError, TypeError, KeyError):
             ids = []
         newest = sorted(set(ids), reverse=True)[0:self.opts['indexes']]
         if not newest:

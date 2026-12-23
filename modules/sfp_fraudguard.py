@@ -15,7 +15,6 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import base64
-import json
 import time
 from datetime import datetime
 
@@ -23,6 +22,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -189,7 +189,7 @@ class sfp_fraudguard(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.error(
                 f"Error processing JSON response from Fraudguard.io: {e}")
@@ -277,9 +277,12 @@ class sfp_fraudguard(SpiderFootAsyncPlugin):
             self.debug(f"Found results for {addr} in Fraudguard.io")
 
             # Format: 2016-12-24T07:25:35+00:00'
-            created_dt = datetime.strptime(
-                data.get('discover_date'), '%Y-%m-%d %H:%M:%S')
-            created_ts = int(time.mktime(created_dt.timetuple()))
+            try:
+                created_dt = datetime.strptime(str(data.get('discover_date')), '%Y-%m-%d %H:%M:%S')
+                created_ts = int(time.mktime(created_dt.timetuple()))
+            except ValueError:
+                self.debug(f"Fraudguard gave no usable date for {addr}: {data.get('discover_date')!r}")
+                continue
             age_limit_ts = int(time.time()) - \
                 (86400 * self.opts['age_limit_days'])
             if self.opts['age_limit_days'] > 0 and created_ts < age_limit_ts:

@@ -14,12 +14,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import re
 import time
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -157,7 +157,7 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.error(
                 f"Error processing JSON response from StackOverflow: {e}")
@@ -169,29 +169,27 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
         """Extract Username."""
         query_results = self.query(questionId, "questions")
 
-        items = query_results.get('items')
-
-        if items is None:
-            return None
+        items = (query_results or {}).get('items') or []
 
         for item in items:
-            owner = item['owner']
-            username = owner.get('display_name')
+            username = (item.get('owner') or {}).get('display_name')
+            if username:
+                return str(username)
 
-        return str(username)
+        return None
 
     def extractIP4s(self, text: str) -> list:
         """Extract IP4s."""
         ips = list()
 
-        matches = re.findall(r'^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$', text)
+        matches = re.findall(r'(?<![\d.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![\d.])', text)
 
         if not matches:
             return ips
 
         for m in matches:
             if self.sf.validIP(m) and not self.sf.isValidLocalOrLoopbackIp(m):
-                ips.add(m)
+                ips.append(m)
 
         return list(set(ips))
 
@@ -205,8 +203,9 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
             return ips
 
         for m in matches:
+            m = m[0]    # the pattern has groups: the whole address is the first
             if self.sf.validIP6(m) and not self.sf.isValidLocalOrLoopbackIp(m):
-                ips.add(m)
+                ips.append(m)
 
         return list(set(ips))
 
@@ -224,7 +223,7 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
         self.results[eventData] = True
 
         query_results = self.query(eventData, "excerpts")
-        items = query_results.get('items')
+        items = (query_results or {}).get('items')
         allEmails = []
         allUsernames = []
         allIP4s = []
@@ -238,9 +237,11 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
             if self.checkForStop():
                 return
 
-            body = item["body"]
-            excerpt = item["excerpt"]
-            question = item["question_id"]
+            body = item.get("body") or ""
+            excerpt = item.get("excerpt") or ""
+            question = item.get("question_id")
+            if not question:
+                continue
             text = body + excerpt
 
             # create raw_rir_data event
@@ -257,18 +258,17 @@ class sfp_stackoverflow(SpiderFootAsyncPlugin):
                 for email in emails:
                     allEmails.append(str(email))
 
-            questionId = item["question_id"]
-            username = self.extractUsername(questionId)
+            username = self.extractUsername(question)
             if username:
                 allUsernames.append(username)
 
             ip4s = self.extractIP4s(text)
             if ip4s:
-                allIP4s.append(ip4s)
+                allIP4s.extend(ip4s)
 
             ip6s = self.extractIP6s(text)
             if ip6s:
-                allIP6s.append(ip6s)
+                allIP6s.extend(ip6s)
 
         # create events for emails, username and IPs
         for email in set(allEmails):

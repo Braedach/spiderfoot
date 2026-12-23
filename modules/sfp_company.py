@@ -107,7 +107,7 @@ class sfp_company(SpiderFootAsyncPlugin):
             return
 
         if eventName == "TARGET_WEB_CONTENT":
-            url = event.actualSource
+            url = event.actualSource or ""
             if self.opts['filterjscss'] and (".js" in url or ".css" in url):
                 self.debug("Ignoring web content from CSS/JS.")
                 return

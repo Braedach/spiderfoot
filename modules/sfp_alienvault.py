@@ -14,7 +14,6 @@ from __future__ import annotations
 
 """SpiderFoot plug-in module: alienvault."""
 
-import json
 import time
 import urllib.parse
 from datetime import datetime
@@ -23,6 +22,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -189,7 +189,7 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.error(
                 f"Error processing JSON response from AlienVault OTX: {e}")
@@ -319,7 +319,7 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
                 data = self.queryHostnameUrlList(eventData, page=page)
                 page += 1
 
-                url_list = data.get('url_list')
+                url_list = (data or {}).get('url_list')
                 if not url_list:
                     break
 
@@ -343,7 +343,7 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
                     data = self.queryDomainUrlList(eventData, page=page)
                     page += 1
 
-                    url_list = data.get('url_list')
+                    url_list = (data or {}).get('url_list')
                     if not url_list:
                         break
 
@@ -431,7 +431,7 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
                         if self.getTarget().matches(host, includeParents=True):
                             evtType = "INTERNET_NAME"
                             if not self.resolve_host(host) and not self.resolve_host6(host):
-                                evtType = "INTERNET_NAME_UNRESOVLED"
+                                evtType = "INTERNET_NAME_UNRESOLVED"
                             evt = SpiderFootEvent(
                                 evtType, host, self.__class__.__name__, event)
                             self.notifyListeners(evt)

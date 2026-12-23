@@ -15,11 +15,11 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, etherscan_judge
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -123,7 +123,7 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
 
@@ -158,7 +158,12 @@ class sfp_etherscan(SpiderFootAsyncPlugin):
             return
 
         # Value returned by etherscan was too large in comparison to actual wallet balance
-        balance = float(data.get('result')) / 1000000000000000000
+        try:
+            balance = float(data.get('result')) / 1000000000000000000
+        except (TypeError, ValueError):
+            # an error is reported in "result" (or "message") with status 0
+            self.error(f"Etherscan gave no balance for {eventData}: {data.get('result') or data.get('message')}")
+            return
 
         evt = SpiderFootEvent("ETHEREUM_BALANCE",
                               f"{str(balance)} ETH", self.__name__, event)
