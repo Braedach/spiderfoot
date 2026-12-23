@@ -122,15 +122,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: Sessions and sign-in
 
-- **Everyone signs in once more after this update**: tokens issued by earlier versions are not accepted.
-- **Signing out, a new password, and disabling or deleting an account now end the sessions concerned at once.** Tokens are tied to the session they were issued in. Signing out ends that session (`?everywhere=true` ends them all); changing your password ends your other sessions. A new role also applies at once. See [Sessions](docs/guide/accounts.md).
-- **Locked accounts unlock by themselves.** After too many wrong passwords an account is locked for 30 minutes; before, it stayed locked until an administrator unlocked it.
-- **The sign-in service recovers by itself** when the database restarts or a request fails. Before, every request could fail until the API was restarted. While the database cannot be reached the API answers 503, and the page keeps you signed in.
-- **LDAP sign-in works**: its address was itself behind the sign-in check.
+- **Everyone signs in once more after this update.** API keys keep working.
+- **Sign-in and session handling are stricter.** Signing out, a new password, and disabling or deleting an account end the sessions concerned at once, and a new role applies at once. Signing out can also end all your sessions (`?everywhere=true`). See [Sessions](docs/guide/accounts.md).
+- **Locked accounts unlock by themselves** after 30 minutes. An administrator can still unlock one sooner.
+- **The sign-in service recovers by itself** when the database restarts. While the database cannot be reached the API answers 503, and the page keeps you signed in.
+- **LDAP sign-in works.**
 - **SAML sign-in is switched off** until it is rebuilt on a maintained SAML library, and the settings page no longer offers it. OpenID Connect and LDAP are not affected.
-- Single sign-on follows the status of the SpiderFoot account, and needs a user id or email address from the provider.
-- The live scan WebSocket (`/ws/scans/{id}`) uses the same sign-in, role and token rules as the rest of the API.
-- The settings API no longer shows the password in the database address.
+- Single sign-on needs a user id or email address from the provider.
 - Editing a user with an empty email, an unknown status or an unknown role is refused with a clear message.
 - No new routes. No database migration.
 
@@ -161,7 +159,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **All module lookups go through the scan's DNS.** Some modules asked the server from Settings directly, unencrypted, instead of through sf-dns, and a setting such as `tls://1.1.1.1` broke those lookups. The zone transfer check also works when the name server has only an IPv6 address, and reports the names in the zone correctly.
 - **A scan no longer fails because the list of internet domain endings can not be downloaded.** It uses the last copy, or the one that comes with SpiderFoot. An error page is no longer taken for the list.
 - **The stealth level covers every web request of SpiderFoot's own modules.** Modules that use the newer request code ignored it. The user agent, proxy and timeout settings now also apply from the next scan; a scan worker kept those of its first scan. A user agent list is used one line per scan; the whole file was sent as one header, which failed.
-- **API keys no longer stay in Redis after a scan.** Each scan's task record held the full configuration for 7 days, about half a megabyte a time. Records now hold the outcome only. Old ones expire by themselves within 7 days.
+- **Scan task records are much smaller.** They hold only the outcome of a scan.
 - sf-dns keeps its answers packed, in about a quarter of the memory.
 - Marking a result as a false positive reaches everything found from it; from the third level down only one branch was marked.
 
@@ -186,10 +184,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: API keys stay out of the logs
 
-- **Keys and passwords are hidden in every log line.** Some services take their key in the web address or in the DNS name, and SpiderFoot logs the address when a request fails and the name when a lookup finds nothing. The scan worker's log, the log files and a scan's Log tab now show `***` in place of the key. It works where log lines are made, so it also covers the libraries SpiderFoot uses, error traces, the API's access log and a key that is typed and tested but not saved.
-- Every key and password in Settings and in the environment is recognised, also in its URL-encoded form. The usual places for a key (`?api_key=`, `Bearer`, `user:password@`, the names of Spamhaus DQS and Project Honey Pot) are hidden even when the key is not known. Values shorter than 8 characters are left alone, because hiding them would blank out ordinary text.
-- The DNS service (sf-dns) hides the keys in Spamhaus and Project Honey Pot names in its own log.
-- **Telegram's API hash is treated as a secret**: Settings shows it masked, and a scan no longer stores a copy of it.
+- **Keys and passwords are masked in the logs.** The scan worker's log, the log files and a scan's Log tab show `***` in place of a key. Values shorter than 8 characters are left alone, because hiding them would blank out ordinary text.
+- **Telegram's API hash is treated as a secret**: Settings shows it masked.
 - No new settings or routes.
 
 ## Unreleased: exposed AI and LLM services
