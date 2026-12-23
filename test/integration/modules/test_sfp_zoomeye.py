@@ -36,7 +36,7 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
     def test_producedEvents(self):
         module = sfp_zoomeye()
         self.assertEqual(module.producedEvents(), [
-                         "INTERNET_NAME", "DOMAIN_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "RAW_RIR_DATA"])
+                         "INTERNET_NAME", "DOMAIN_NAME", "RAW_RIR_DATA"])
 
     def test_handleEvent(self):
         sf = SpiderFoot(self.default_options)
@@ -80,13 +80,14 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
         module = sfp_zoomeye()
         opts = dict(api_key='DUMMY_KEY', _fetchtimeout=15)
         module.setup(sf, opts)
+        module.setTarget(SpiderFootTarget('example.com', 'INTERNET_NAME'))
         event = SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None)
         # Simulate a response with all event types
         mock_response = [
             {
                 'matches': [
-                    {'site': 'site1.com', 'ip': '1.2.3.4', 'domain': 'domain1.com'},
-                    {'site': 'site2.com', 'ip': '1.2.3.5', 'domain': 'domain2.com'}
+                    {'hostname': 'site1.example.com', 'ip': '1.2.3.4', 'domain': 'domain1.com'},
+                    {'hostname': 'site2.example.com', 'ip': '1.2.3.5', 'domain': 'domain2.com'}
                 ]
             }
         ]
@@ -106,11 +107,12 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
         module = sfp_zoomeye()
         opts = dict(api_key='DUMMY_KEY', _fetchtimeout=15)
         module.setup(sf, opts)
+        module.setTarget(SpiderFootTarget('example.com', 'INTERNET_NAME'))
         event = SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None)
         mock_response = [
             {'matches': [
-                {'site': 'site1.com'},
-                {'site': 'site1.com'}
+                {'hostname': 'site1.example.com'},
+                {'hostname': 'site1.example.com'}
             ]}
         ]
         events = []
@@ -118,7 +120,7 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
         with unittest.mock.patch.object(module, 'query', return_value=mock_response):
             module.handleEvent(event)
             module.handleEvent(event)
-        # Only one INTERNET_NAME event for 'site1.com' should be emitted
+        # Only one INTERNET_NAME event for 'site1.example.com' should be emitted
         self.assertEqual(len([e for e in events if e.eventType == 'INTERNET_NAME']), 1)
 
     def test_handleEvent_error_handling(self):
@@ -126,6 +128,7 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
         module = sfp_zoomeye()
         opts = dict(api_key='', _fetchtimeout=15)
         module.setup(sf, opts)
+        module.setTarget(SpiderFootTarget('example.com', 'INTERNET_NAME'))
         event = SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None)
         events = []
         module.notifyListeners = lambda e: events.append(e)
@@ -137,6 +140,7 @@ class TestModuleIntegrationZoomEye(TestModuleBase):
         module = sfp_zoomeye()
         opts = dict(api_key='DUMMY_KEY', _fetchtimeout=15)
         module.setup(sf, opts)
+        module.setTarget(SpiderFootTarget('example.com', 'INTERNET_NAME'))
         event = SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None)
         # Simulate a response with no 'matches' key
         mock_response = [{}]

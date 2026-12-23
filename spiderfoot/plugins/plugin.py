@@ -129,6 +129,9 @@ class SpiderFootPlugin:
     the required methods.
     """
 
+    # Set by a module whose service has shut down: the scanner does not start it, and logs this text instead
+    service_closed = ""
+
     # Module metadata
     _name = "module_template"
     _description = "Base SpiderFoot Plugin"

@@ -21,6 +21,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -185,7 +186,7 @@ class sfp_intelx(SpiderFootAsyncPlugin):
             return None
 
         try:
-            ret = json.loads(res['content'])
+            ret = json_object(res['content'])
         except Exception as e:
             self.error(
                 f"Error processing JSON response from IntelligenceX: {e}")
@@ -214,13 +215,13 @@ class sfp_intelx(SpiderFootAsyncPlugin):
                     return None
 
                 try:
-                    ret = json.loads(res['content'])
+                    ret = json_object(res['content'])
                 except Exception as e:
                     self.error(
                         "Error processing JSON response from IntelligenceX: " + str(e))
                     return None
 
-                status = ret['status']
+                status = ret.get('status', 2)
                 count += 1
 
                 retdata.append(ret)
@@ -279,29 +280,32 @@ class sfp_intelx(SpiderFootAsyncPlugin):
         for info in pages:
             for rec in info.get("records") or []:
                 try:
-                    last_seen = int(datetime.datetime.strptime(rec['added'].split(".")[
-                                    0], '%Y-%m-%dT%H:%M:%S').strftime('%s')) * 1000
+                    last_seen = int(datetime.datetime.strptime(rec['added'][:19],
+                                    '%Y-%m-%dT%H:%M:%S').strftime('%s')) * 1000
                     if self.opts['maxage'] > 0 and last_seen < agelimit:
                         self.debug("Record found but too old, skipping.")
                         continue
 
                     val = None
                     evt = None
-                    if "pastes" in rec['bucket']:
+                    bucket = rec.get('bucket') or ''
+                    if "pastes" in bucket:
+                        # the paste's own address, when the record carries it
+                        values = [kv.get('value') for kv in rec.get('keyvalues') or [] if isinstance(kv, dict)]
                         evt = "LEAKSITE_URL"
-                        val = rec['keyvalues'][0]['value']
-                    if rec['bucket'].startswith("darknet."):
+                        val = next((v for v in values if v), None)
+                    if bucket.startswith("darknet."):
                         evt = "DARKNET_MENTION_URL"
-                        val = rec['name']
+                        val = rec.get('name')
 
                     if not val or not evt:
                         # Try generically extracting it
-                        if "systemid" not in rec:
+                        if not rec.get('systemid'):
                             continue
                         evt = "LEAKSITE_URL"
                         val = "https://intelx.io/?did=" + rec['systemid']
                 except Exception as e:
-                    self.error(f"Error processing content from IntelX: {e}")
+                    self.error(f"Error processing content from IntelX: {type(e).__name__}: {e}")
                     continue
 
                 # Notify other modules of what you've found

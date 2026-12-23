@@ -15,11 +15,11 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -161,7 +161,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.error(f"Error parsing Validin JSON: {e}")
             return None
@@ -227,7 +227,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
 
             # Extract IP addresses from DNS records
             for record_type in ['a', 'aaaa']:
-                for record in dns_data.get('records', {}).get(record_type, []):
+                for record in (dns_data.get('records') or {}).get(record_type) or []:
                     ip = record.get('value', '') if isinstance(record, dict) else str(record)
                     if ip and ip not in self.results:
                         self.results[ip] = True
@@ -236,7 +236,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
                         self.notifyListeners(evt)
 
             # Extract TXT records
-            for record in dns_data.get('records', {}).get('txt', []):
+            for record in (dns_data.get('records') or {}).get('txt') or []:
                 txt = record.get('value', '') if isinstance(record, dict) else str(record)
                 if txt:
                     evt = SpiderFootEvent("DNS_TEXT", txt, self.__name__, event)
@@ -249,7 +249,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
         if self.opts.get('fetch_subdomains', True):
             sub_data = self.queryDomainSubdomains(domain)
             if sub_data:
-                subdomains = sub_data.get('subdomains', [])
+                subdomains = sub_data.get('subdomains') or []
                 if isinstance(subdomains, list):
                     for sub in subdomains:
                         subdomain = sub.get('domain', sub) if isinstance(sub, dict) else str(sub)
@@ -288,7 +288,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
                             self.notifyListeners(evt)
 
                         # Extract domains from certificate SANs
-                        sans = cert.get('sans', []) if isinstance(cert, dict) else []
+                        sans = (cert.get('sans') or []) if isinstance(cert, dict) else []
                         for san in sans:
                             if san and san not in self.results and not san.startswith('*'):
                                 self.results[san] = True
@@ -329,7 +329,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
             # hostnames too, which must be flagged AFFILIATE if they don't
             # match the target (see sfp_internetdb.py for the incident this
             # exact misclassification caused, 2026-11-13).
-            for record in dns_data.get('records', {}).get('a', []):
+            for record in (dns_data.get('records') or {}).get('a') or []:
                 hostname = record.get('domain', '') if isinstance(record, dict) else str(record)
                 if hostname and hostname not in self.results:
                     self.results[hostname] = True
@@ -345,7 +345,7 @@ class sfp_validin(SpiderFootAsyncPlugin):
                             "AFFILIATE_INTERNET_NAME_UNRESOLVED", hostname, self.__name__, event)
                         self.notifyListeners(evt)
 
-            for record in dns_data.get('records', {}).get('aaaa', []):
+            for record in (dns_data.get('records') or {}).get('aaaa') or []:
                 hostname = record.get('domain', '') if isinstance(record, dict) else str(record)
                 if hostname and hostname not in self.results:
                     self.results[hostname] = True

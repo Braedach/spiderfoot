@@ -15,12 +15,12 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import base64
-import json
 import re
 import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -192,6 +192,7 @@ class sfp_circllu(SpiderFootAsyncPlugin):
         self.results[eventData] = True
 
         if eventName in ['IP_ADDRESS', 'NETBLOCK_OWNER']:
+            ret = None
             # CIRCL.LU limit the maximum subnet size to 23
             # http://circl.lu/services/passive-ssl/
             if "/" in eventData:
@@ -214,16 +215,19 @@ class sfp_circllu(SpiderFootAsyncPlugin):
                 try:
                     # Generate an event for the IP first, and then link the cert
                     # to that event.
-                    j = json.loads(ret)
-                    for ip in j:
+                    j = json_object(ret)
+                    for ip, record in j.items():
+                        if not isinstance(record, dict):  # a message about the query, not an address
+                            self.info(f"CIRCL.LU replied {ip}: {record}")
+                            continue
                         ipe = event
                         if ip != eventData:
                             ipe = SpiderFootEvent(
                                 "IP_ADDRESS", ip, self.__name__, event)
                             self.notifyListeners(ipe)
-                        for crt in j[ip]['subjects']:
+                        for crt in record.get('subjects') or {}:
                             r = re.findall(r".*[\"\'](.+CN=([a-zA-Z0-9\-\*\.])+)[\"\'].*",
-                                           str(j[ip]['subjects'][crt]), re.IGNORECASE)
+                                           str(record['subjects'][crt]), re.IGNORECASE)
                             if r:
                                 e = SpiderFootEvent(
                                     "SSL_CERTIFICATE_ISSUED", r[0][0], self.__name__, ipe)
@@ -245,32 +249,33 @@ class sfp_circllu(SpiderFootAsyncPlugin):
                 if len(line) < 2:
                     continue
                 try:
-                    rec = json.loads(line)
+                    rec = json_object(line)
+                    seen, rrtype, rrname, rdata = rec['time_last'], rec['rrtype'], rec['rrname'], rec['rdata']
                 except Exception as e:
                     self.error(
-                        "Invalid response returned from CIRCL.LU: " + str(e))
+                        "Invalid response returned from CIRCL.LU: " + repr(e))
                     continue
 
                 age_limit_ts = int(time.time()) - \
                     (86400 * self.opts['age_limit_days'])
-                if self.opts['age_limit_days'] > 0 and rec['time_last'] < age_limit_ts:
+                if self.opts['age_limit_days'] > 0 and seen < age_limit_ts:
                     self.debug("Record found but too old, skipping.")
                     continue
 
                 cohosts = list()
                 if eventName == "IP_ADDRESS":
                     # Record could be pointing to our IP, or from our IP
-                    if rec['rrtype'] == "A" and rec['rdata'] == eventData:
-                        if not self.getTarget().matches(rec['rrname']):
+                    if rrtype == "A" and rdata == eventData:
+                        if not self.getTarget().matches(rrname):
                             # We found a co-host
-                            cohosts.append(rec['rrname'])
+                            cohosts.append(rrname)
 
                 if eventName in ["INTERNET_NAME", "DOMAIN_NAME"]:
                     # Record could be an A/CNAME of this entity, or something pointing to it
-                    if rec['rdata'] == eventData:
-                        if not self.getTarget().matches(rec['rrname']):
+                    if rdata == eventData:
+                        if not self.getTarget().matches(rrname):
                             # We found a co-host
-                            cohosts.append(rec['rrname'])
+                            cohosts.append(rrname)
 
                 for co in cohosts:
                     if eventName == "IP_ADDRESS" and (self.opts['verify'] and not self.sf.validateIP(co, eventData)):

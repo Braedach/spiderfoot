@@ -156,8 +156,11 @@ class sfp_phishtank(SpiderFootAsyncPlugin):
                 continue
             if line.startswith('#'):
                 continue
-            phish_id = line.strip().split(",")[0]
-            url = str(line.strip().split(",")[1]).lower()
+            fields = line.strip().split(",")
+            if len(fields) < 2 or not fields[0].isdigit():
+                continue    # the header, or a line that is not a record
+            phish_id = fields[0]
+            url = fields[1].strip('"').lower()
             # Note: URL parsing and validation with sf.validHost() is too slow to use here
             if len(url.split("/")) < 3:
                 continue

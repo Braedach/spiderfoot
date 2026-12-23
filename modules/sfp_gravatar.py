@@ -16,11 +16,11 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import hashlib
-import json
 import time
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -111,7 +111,7 @@ class sfp_gravatar(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None

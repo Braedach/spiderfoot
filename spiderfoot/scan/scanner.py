@@ -565,6 +565,11 @@ class SpiderFootScanner():
                             f"Module {modName} initialization failed: {e}")
                         continue
 
+                    closed = getattr(mod, 'service_closed', '')
+                    if closed and isinstance(closed, str):
+                        self.__sf.status(f"Module {modName} was not started: {closed}")
+                        continue
+
                     # Defensive: handle missing or malformed module config
                     modcfg = self.__config['__modules__'].get(modName)
                     if not isinstance(modcfg, dict):

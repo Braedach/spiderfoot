@@ -14,10 +14,10 @@ from __future__ import annotations
 # Licence:     GPL
 # -------------------------------------------------------------------------------
 
-import json
 import time
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -124,7 +124,7 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
             return None
 
         try:
-            info = json.loads(res['content'])
+            info = json_object(res['content'])
             self.info(f"result_count {info.get('result_count')}, page {page}")
             if info.get("result_count", 0) > 100:
                 domains = [item.get("punycode", "")
@@ -142,7 +142,7 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
                     accum.extend(domains)
                     return accum
             else:
-                return info.get('results', [])
+                return info.get('results') or []
         except Exception as e:
             self.error(
                 "Error processing JSON response from Deepinfo: " + str(e))
@@ -167,7 +167,7 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.error(
                 "Error processing JSON response from Deepinfo: " + str(e))
@@ -218,7 +218,7 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
             domain = eventData
             rec = self.query_passive_dns(domain)
             if rec is not None:
-                for r in rec.get("results", []):
+                for r in rec.get("results") or []:
                     host = r.get("hostname")
                     if not host:
                         continue

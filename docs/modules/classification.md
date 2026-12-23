@@ -176,3 +176,17 @@ Profiles select on traits and categories, with an include or exclude list of nam
 A new field or value changes what every reader may do, so it is a change of its own: add it to
 `spiderfoot/module_type.py` with its check, update this page and the readers that need it, and give every module a
 value where the field is required. Never add a free-text field: every value comes from an enumeration.
+
+### Reading a service's reply
+
+- Read JSON with `json_object` or `json_records` from `spiderfoot/plugins/json_reply.py`, not `json.loads`. They raise
+  a `JSONDecodeError` when the reply is JSON of another shape (a list, a string, `null` where records should be), so
+  the code after them can rely on the type. A module that raises on a reply is switched off for the rest of the scan
+  after a few of them.
+- Any field may be missing or `null`: use `reply.get('items') or []`.
+- Add the module to `test/unit/modules/test_module_replies.py`, which gives it empty, broken and unexpected replies.
+
+### When a service shuts down
+
+Set `service_closed` on the class to a sentence with the date, and start the summary with "No longer available.". The
+scanner then leaves the module out and logs the sentence, and the module stays in the list so that people can see why.
