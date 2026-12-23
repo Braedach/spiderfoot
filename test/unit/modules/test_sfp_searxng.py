@@ -9,8 +9,7 @@ from unittest import mock
 
 from modules.sfp_searxng import sfp_searxng
 from spiderfoot import SpiderFootEvent
-from spiderfoot.config.app_config import NetworkConfig
-from spiderfoot.core.config import ConfigManager
+from spiderfoot.config.app_config import AppConfig, NetworkConfig
 from spiderfoot.sflib import SpiderFoot
 from test.unit.utils.test_module_base import TestModuleBase
 
@@ -31,11 +30,11 @@ class TestDefaults(TestModuleBase):
     def test_it_is_off_with_no_address_by_default_everywhere(self):
         net = NetworkConfig()
         assert net.searxng_enabled is False and net.searxng_url == ""
-        cfg = ConfigManager.DEFAULT_CONFIG
+        cfg = AppConfig().to_dict()
         assert cfg['_searxng_enabled'] is False and cfg['_searxng_url'] == ""
         for key in ("_searxng_enabled", "_searxng_url", "_searxng_max_queries", "_searxng_delay", "_searxng_timeout",
                     "_searxng_results"):
-            assert key in ConfigManager.CONFIG_DESCRIPTIONS, key         # every setting is described
+            assert key in cfg["__globaloptdescs__"], key         # every setting is described
 
     def test_the_limits_are_modest(self):
         net = NetworkConfig()
@@ -54,7 +53,7 @@ class TestDefaults(TestModuleBase):
         root = os.path.join(os.path.dirname(__file__), "..", "..", "..")
         module = open(os.path.join(root, "modules", "sfp_searxng.py")).read().lower()
         assert "braedach" not in module and "baden" not in module
-        for rel in ("spiderfoot/core/config.py", "spiderfoot/config/app_config.py", "frontend/src/lib/settingsMeta.ts"):
+        for rel in ("spiderfoot/config/app_config.py", "frontend/src/lib/settingsMeta.ts"):
             for line in open(os.path.join(root, rel)).read().splitlines():
                 if "searxng" in line.lower():
                     assert "braedach" not in line.lower() and "baden" not in line.lower(), (rel, line)

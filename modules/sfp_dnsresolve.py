@@ -80,7 +80,7 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
     # module ground through a large backlog with dozens of other modules
     # also mid-scan contending for the same pool. DNS lookups are I/O-wait,
     # not CPU, so a higher in-flight cap here is cheap. Raised alongside the
-    # global _maxthreads bump (see spiderfoot/core/config.py).
+    # global _maxthreads bump (see spiderfoot/config/app_config.py).
     maxThreads = 30
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:

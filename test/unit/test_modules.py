@@ -466,7 +466,7 @@ class TestSpiderFootModuleLoading(TestModuleBase):
         """
         import importlib
         from copy import deepcopy
-        from spiderfoot.core.config import ConfigManager
+        from spiderfoot.config.app_config import AppConfig
 
         sf = SpiderFoot(self.default_options)
         # Replicate SpiderFootScanner's exact per-module opts: the module's
@@ -475,7 +475,7 @@ class TestSpiderFootModuleLoading(TestModuleBase):
         # matters) - an empty dict understates what setup() actually
         # receives in a real scan and would wrongly flag modules that read
         # a global key directly.
-        global_config = ConfigManager().initialize()
+        global_config = AppConfig().to_dict()
         mod_dir = os.path.dirname(os.path.abspath(__file__)) + '/../../modules/'
         failures = []
 
