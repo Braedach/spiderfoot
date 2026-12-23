@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: bootstrap-spiderfoot-env.sh
-# Version: 1.4.1
+# Version: 1.4.2
 # Created: 2026-08-06
-# Updated: 2026-11-14
+# Updated: 2026-12-22
 #
 # Summary:
 #   Purpose:
@@ -60,6 +60,8 @@
 #       since a human has to get the values out to store them elsewhere
 #
 # Changelog:
+#   1.4.2 (2026-12-22) - The env file is private from the moment it is created
+#     (umask 077), not only after the chmod that follows.
 #   1.4.1 (2026-11-14) - Comments only: the header's
 #     version line had stayed at 1.3.0 through 1.4.0 and is corrected.
 #   1.4.0 (2026-11-05) - No longer writes or asks for ANTHROPIC_API_KEY: the LLM provider and key are set in the GUI
@@ -127,6 +129,8 @@ PG_PASSWORD=$(openssl rand -hex 24)
 JWT_SECRET=$(openssl rand -hex 32)
 ADMIN_PASSWORD=$(openssl rand -hex 16)
 
+# Private from the first byte: created empty with mode 600, then filled.
+( umask 077; : > "$ENV_FILE" )
 cat > "$ENV_FILE" << ENVEOF
 # =============================================================================
 # stack-spiderfoot-env.env

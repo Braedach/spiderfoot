@@ -16,6 +16,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **RocketReach works again, and is covered by the guard.** It called an address the API does not have (`/v2/person/search` with GET), so every lookup failed, and it bypassed the shared request code. It now uses RocketReach's v2 API: for a domain, a people search (POST `/api/v2/person/search`, current employer; no credits) that reports each person's name and LinkedIn and social links; for an email address, a person lookup (`/api/v2/person/lookup`) that reports their other addresses and phone numbers. Lookups use a credit when RocketReach has the person, so there are two new settings: `lookup_emails` (on) and `max_lookups` (25 a scan, 0 for no limit). A refused key stops the module. Not yet run against the live API: the answers are mocked, and whether the employer search accepts a domain still needs a live check.
 - No new routes. Not yet run against a live used-up quota: the provider answers are mocked in the tests.
 
+## Unreleased: Build credentials do not stay behind
+
+- **`deploy/publish.sh` runs without anyone present.** The token prompts, the question about saving the token and the optional Docker Hub login are gone. A missing token stops the run with an error; a failed registry login is tried 3 times and then stops it, before anything is built.
+- **`deploy/publish.sh` reads the build host's one shared token again**, `/etc/davros/ghcr-token`, instead of a second copy at `/etc/spiderfoot/ghcr-token`. `GHCR_TOKEN_FILE` still changes the path.
+- **`deploy/publish.sh` no longer leaves the GitHub token in Docker's config.** `docker login` saved it, only base64-encoded, on the build host. The login now uses a private temporary config that is deleted on any exit, and other projects built on the same host keep their own logins. The final clean-up removes only this project's leftover images.
+- **`deploy/bootstrap-spiderfoot-env.sh` creates the settings file private from the start**, instead of making it private just after the secrets were written. No new routes.
+
 ## Unreleased: How to enter a target
 
 - **New Scan shows how to enter each kind of target.** Under the target box, "How to enter a target" lists one or more examples for each kind the scanner accepts (domain or host name, IP address, network range, email address, phone number, person name, username, ASN and Bitcoin address), with a short tip on the format, such as "start with + and the country code" for phone numbers. The kind the typed target matches is highlighted. Every example is checked by a test against the server's own reading of targets, so an example always starts the scan it promises.
