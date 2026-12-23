@@ -85,10 +85,6 @@ import pytest
     # correlation
     ("spiderfoot.correlation", "VectorCollectionManager"),
     ("spiderfoot.correlation", "get_collection_manager"),
-    # ecosystem
-    ("spiderfoot.ecosystem", "ModuleSubmissionPipeline"),
-    ("spiderfoot.ecosystem", "ModuleSigner"),
-    ("spiderfoot.ecosystem", "SDKGenerator"),
 ])
 def test_symbol_importable(module: str, symbol: str) -> None:
     """Every wired symbol must be importable from its package."""
@@ -112,7 +108,6 @@ def test_symbol_importable(module: str, symbol: str) -> None:
     ("spiderfoot.recon", "FingerprintEvasionEngine"),
     ("spiderfoot.scan", "WorkStealingScheduler"),
     ("spiderfoot.api", "APIChangelog"),
-    ("spiderfoot.ecosystem", "SDKGenerator"),
 ])
 def test_symbol_in_all(module: str, symbol: str) -> None:
     """Key symbols must appear in __all__."""
@@ -295,28 +290,6 @@ def test_version_manager_registers() -> None:
     ))
     vm.register_version(APIVersion("v2", status=VersionStatus.CURRENT))
     assert len(vm._versions) >= 2
-
-
-# ===================================================================
-# 15. Ecosystem tooling basics
-# ===================================================================
-
-def test_module_submission_pipeline() -> None:
-    """ModuleSubmissionPipeline must accept a submission."""
-    from spiderfoot.ecosystem.ecosystem_tooling import (
-        ModuleSubmission,
-        ModuleSubmissionPipeline,
-    )
-    pipeline = ModuleSubmissionPipeline()
-    sub = ModuleSubmission(
-        module_name="sfp_test",
-        author="test",
-        version="1.0.0",
-        description="Test module",
-        source_code="class sfp_test: pass",
-    )
-    result = pipeline.submit(sub)
-    assert result is not None
 
 
 # ===================================================================

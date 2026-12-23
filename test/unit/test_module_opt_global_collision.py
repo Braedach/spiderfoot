@@ -28,7 +28,7 @@ import importlib
 import unittest
 from copy import deepcopy
 
-from spiderfoot.core.config import ConfigManager
+from spiderfoot.config.app_config import AppConfig
 
 AFFECTED_MODULES = [
     ("sfp_accounts", "sfp_accounts", 20),
@@ -45,7 +45,7 @@ class TestModuleOptGlobalCollision(unittest.TestCase):
 
     def _merged_opts(self, module_opts: dict) -> dict:
         """Replicate SpiderFootScanner's exact per-module opts merge."""
-        global_config = ConfigManager().initialize()
+        global_config = AppConfig().to_dict()
         merged = deepcopy(module_opts)
         for opt in list(global_config.keys()):
             merged[opt] = deepcopy(global_config[opt])
@@ -55,7 +55,7 @@ class TestModuleOptGlobalCollision(unittest.TestCase):
         # The actual regression check: whatever name each affected module
         # now uses for its own batch-size option must NOT be a key in the
         # global scan config, or it will be silently overwritten again.
-        global_config = ConfigManager().initialize()
+        global_config = AppConfig().to_dict()
         for modname, importname, _ in AFFECTED_MODULES:
             mod = importlib.import_module(f"modules.{importname}")
             cls = getattr(mod, modname)

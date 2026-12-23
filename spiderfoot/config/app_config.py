@@ -3,7 +3,7 @@ Typed Application Configuration for SpiderFoot.
 
 Single source of truth for all SpiderFoot global configuration fields.
 Replaces the duplicated default-config dicts scattered across sf.py,
-core/config.py, api/dependencies.py, and webui/routes.py.
+api/dependencies.py, and webui/routes.py.
 
 Features:
   - Typed dataclass sections with defaults matching legacy behaviour
@@ -98,13 +98,15 @@ class LogLevel(str, Enum):
 class CoreConfig:
     """Core / general settings."""
     debug: bool = False
-    # Was 3, then 12 - see the matching comment on DEFAULT_CONFIG in
-    # spiderfoot/core/config.py for why (validated live 2026-11-13).
+    # Was 3, then 12. The pool is shared by every module and the work is
+    # nearly all DNS/HTTP waiting, so a small pool stalled large scans while
+    # the host was idle. 12 gave about 10x the throughput of 3 with no rate
+    # limiting; 24 cleared a 28-minute stall behind sfp_dnsresolve
+    # (both validated live 2026-11-13).
     max_threads: int = 24
     logging_enabled: bool = True
     output_filter: str | None = None
-    # Was Firefox/62.0 (2018) - see core/config.py's comment, updated to
-    # current stable (2026-11-13).
+    # Was Firefox/62.0 (2018); updated to current stable 2026-11-13.
     user_agent: str = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) "
         "Gecko/20100101 Firefox/160.0"
@@ -116,8 +118,9 @@ class CoreConfig:
 @dataclass
 class NetworkConfig:
     """HTTP / DNS / proxy settings."""
-    # Was "" (system resolver) - see spiderfoot/core/config.py's
-    # DEFAULT_CONFIG comment for why (changed 2026-11-13).
+    # Was "" (system resolver) until 2026-11-13. An internal resolver can give
+    # split-horizon answers an outside attacker would not see, and a large
+    # scan can flood it with lookups.
     dns_server: str = "1.1.1.1"
     dns_timeout: int = 10
     fetch_timeout: int = 5

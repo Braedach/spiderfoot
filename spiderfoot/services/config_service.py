@@ -280,12 +280,8 @@ class ConfigService:
         v = self._validator
 
         v.add_rule("_debug", type=bool, default=False)
-        # Was 3 - see spiderfoot/core/config.py's DEFAULT_CONFIG comment
-        # for why (validated live 2026-11-13). This fork has three
-        # independent config-default systems for this one key (this
-        # validator, ConfigManager.DEFAULT_CONFIG, AppConfig.CoreConfig) -
-        # kept all three in step rather than consolidating them, which is
-        # a separate, larger refactor.
+        # Was 3 - see AppConfig's CoreConfig.max_threads for why. The default
+        # is written in both places: keep them in step.
         v.add_rule("_maxthreads", type=int, default=24, min_value=1, max_value=100)
         v.add_rule("_fetchtimeout", type=int, default=15, min_value=1, max_value=300)
         v.add_rule("_dnstimeout", type=int, default=10, min_value=1, max_value=60)

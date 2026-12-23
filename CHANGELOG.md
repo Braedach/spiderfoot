@@ -256,6 +256,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **CVEs by Software Version finds CVEs for FortiOS, Cisco ASA, IOS XE and RouterOS.** It asked NVD for these as applications, but NVD files them as operating systems, so it found none, even for a declared version. It also knows the names banners and Censys use for them (asa, fortigate, ios-xe, mikrotik and others).
 - Neither module has been run against a real gateway yet: the login-page markers come from published descriptions of these pages.
 
+## Unreleased: Unused code and the document analyzer removed
+
+- **The document analyzer is gone.** It was meant to read files a user uploads, but it never ran: nothing sent it files, and the Tika service it needs is not part of the stack. Accepting any file from a user is also a risk not worth taking. Removed: the `sfp_document_analyzer` module and its older disabled version `sfp_doc_upload`, its AI agent, and the five event types only it used (`DOCUMENT_UPLOAD`, `DOCUMENT_TEXT`, `REPORT_UPLOAD`, `USER_DOCUMENT`, `USER_INPUT_DATA`). `RAW_FILE_META_DATA` stays: other modules use it. 276 modules remain.
+- **API addresses removed:** everything under `/enrichment` and `/user-input` (the old upload services inside the API process), and `/agents/analyze`. No page used them. Importing a workspace from its JSON file still works, and is now the only file upload.
+- **Code that SpiderFoot never loads is gone.** Nothing used any of it: the WAF bypass, DNS stealth, stealth enforcement and adversarial validation engines in `spiderfoot/recon/` (the stealth settings that scans use stay), the module marketplace tooling (`spiderfoot/ecosystem/`), the API gateway (`spiderfoot/api/gateway.py`), the old configuration and scan managers (`spiderfoot/core/config.py`, `spiderfoot/core/scan.py`), the empty or deprecated `spiderfoot/module_mgmt/` and `spiderfoot/scan_service/` packages, and the notice for the removed command line client (`spiderfoot/services/__main__.py`).
+- In all, 9,840 lines of code and 4,467 lines of tests that only tested them. Tests that read default settings from the removed `core/config.py` now read the ones scans use (`spiderfoot/config/app_config.py`).
+
 ## Unreleased: Scamalytics module
 
 - **New: Scamalytics.** Scores each IP address in the scan for fraud risk (0 to 100) and gives the risk of its ISP. An address at or over the threshold (60, "high", by default) is reported as malicious, with the ISP's risk and a link to its Scamalytics page. Addresses on the external blocklists Scamalytics checks (ipsum, Spamhaus DROP, FireHOL, IP2Proxy, X4BNet) are reported as blacklisted, and VPN, Tor, proxy and data-centre addresses as such. IPv4 and IPv6.

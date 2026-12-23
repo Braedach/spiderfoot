@@ -298,7 +298,6 @@ class DbCore:
         ("TARGET_WEB_CONTENT_TYPE", "Target web content MIME type", 0, "DESCRIPTOR"),
         ("TARGET_WEB_COOKIE", "Web cookie", 0, "DATA"),
         ("SEARCH_ENGINE_WEB_CONTENT", "Search engine result content", 1, "DATA"),
-        ("DOCUMENT_TEXT", "Extracted document text", 0, "DATA"),
         ("BASE64_DATA", "Base64 encoded data", 1, "DATA"),
         # --- Files ---
         ("INTERESTING_FILE", "Interesting file discovered", 0, "DESCRIPTOR"),
@@ -385,10 +384,6 @@ class DbCore:
         # canonical catalog in spiderfoot/db/__init__.py (SpiderFootDb.eventDetails),
         # which is upserted last and therefore wins at runtime. Keeping these in
         # sync avoids the static list here disagreeing with the live table.
-        ("DOCUMENT_UPLOAD", "Uploaded document", 0, "DATA"),
-        ("REPORT_UPLOAD", "Uploaded report", 0, "DATA"),
-        ("USER_DOCUMENT", "User document", 0, "DATA"),
-        ("USER_INPUT_DATA", "User-supplied input data", 0, "DATA"),
         # --- Additional social media platforms ---
         ("INSTAGRAM_POST", "Instagram post", 0, "DESCRIPTOR"),
         ("MASTODON_POST", "Mastodon post", 0, "DESCRIPTOR"),

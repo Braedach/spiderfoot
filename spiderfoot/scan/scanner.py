@@ -404,7 +404,7 @@ class SpiderFootScanner():
         self.__setStatus("INITIALIZING", time.time() * 1000, None)
 
         # Fallback only - the real default lives in
-        # spiderfoot/core/config.py's DEFAULT_CONFIG, kept in step with it.
+        # spiderfoot/config/app_config.py's CoreConfig.max_threads.
         self.__sharedThreadPool = SpiderFootThreadPool(
             threads=self.__config.get("_maxthreads", 12), name='sharedThreadPool')
 

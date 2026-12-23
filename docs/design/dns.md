@@ -79,7 +79,7 @@ Any core service that is down or degraded is shown first, in a "Needs attention"
 | sfp_dnszonexfer | the target's own name servers | A zone transfer must ask them directly |
 | Spamhaus and other DNS blocklists | through sf-dns, to the DNS server in Settings | Spamhaus refuses queries that arrive through public resolvers such as 1.1.1.1 or 8.8.8.8 ("Rejected DNS Query"). Use a free Spamhaus DQS key (Modules page). Some lists (for example `rbl.megarbl.net`, `dnsbl.spfbl.net`) answer every address the same way: their results are not listings |
 | testssl | sf-dns | Reports "Internal error" for a name that does not resolve |
-| sf-api (Web Search, AI connections, the GUI) | this network's DNS, never sf-dns | Your own services (SearXNG, Ollama, Tika) resolve as before |
+| sf-api (Web Search, AI connections, the GUI) | this network's DNS, never sf-dns | Your own services (SearXNG, Ollama) resolve as before |
 
 Outside the stack (a scan run from the command line, or a stack file without sf-dns), the scanner uses its own in-process encrypted resolver, which external tools do not see. There, only DNS over TLS is available: DNS over HTTPS is done by sf-dns itself (dnspython's own needs the `httpx2` package, which is not installed).
 

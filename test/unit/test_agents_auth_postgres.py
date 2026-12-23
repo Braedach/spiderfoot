@@ -34,8 +34,8 @@ def test_roles_decide_what_the_agents_service_allows(tokens):
     h = {r: {"Authorization": f"Bearer {t}"} for r, t in tokens.items()}
     assert c.get("/health").status_code == 200
     assert c.get("/status").status_code == 401
-    assert c.post("/analyze", json={"events": []}).status_code == 401
+    assert c.post("/process", json={"events": []}).status_code == 401
     assert c.get("/status", headers=h["viewer"]).status_code == 200
-    assert c.post("/analyze", json={"events": []}, headers=h["viewer"]).status_code == 403
-    assert c.post("/analyze", json={"events": []}, headers=h["analyst"]).status_code not in (401, 403)
-    assert c.post("/analyze", json={"events": []}, headers=h["admin"]).status_code not in (401, 403)
+    assert c.post("/process", json={"events": []}, headers=h["viewer"]).status_code == 403
+    assert c.post("/process", json={"events": []}, headers=h["analyst"]).status_code not in (401, 403)
+    assert c.post("/process", json={"events": []}, headers=h["admin"]).status_code not in (401, 403)
