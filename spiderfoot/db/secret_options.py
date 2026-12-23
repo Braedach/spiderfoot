@@ -24,7 +24,7 @@ _URL_WITH_CREDENTIALS = frozenset({
 def is_secret_option(opt: str) -> bool:
     """True when the option name (``name`` or ``module:name``) holds a secret."""
     name = str(opt).split(":", 1)[-1].lower()
-    if name in _URL_WITH_CREDENTIALS:
+    if name in _URL_WITH_CREDENTIALS or name == "api_hash":     # Telegram's name for its key
         return True
     return any(w in _WORDS or w.endswith(_ENDINGS) for w in re.split(r"[^a-z0-9]+", name) if w)
 

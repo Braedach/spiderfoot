@@ -28,8 +28,9 @@ from collections import OrderedDict
 
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
-from spiderfoot import cdn_ranges
+from spiderfoot import auth_headers, cdn_ranges
 from spiderfoot.scan import egress_health, scope_policy
+from spiderfoot.log_redaction import remember_secrets, remember_values
 from spiderfoot.observability.logger import logWorkerSetup
 from spiderfoot import SpiderFootDb
 from .scan_state_map import (
@@ -172,6 +173,8 @@ class SpiderFootScanner():
                 f"globalOpts is {type(globalOpts)}; expected dict()")
         if not globalOpts:
             raise ValueError("globalOpts is empty")
+        remember_secrets(globalOpts)
+        remember_values(*(header.split(":", 1)[-1] for header in globalOpts.get(auth_headers.OPT_KEY) or []))
 
         # Validate all arguments BEFORE creating expensive resources (DB connection)
         if not isinstance(scanName, str):

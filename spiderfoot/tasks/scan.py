@@ -27,6 +27,7 @@ from celery import states
 from celery.exceptions import SoftTimeLimitExceeded
 
 from spiderfoot.celery_app import celery_app
+from spiderfoot.log_redaction import remember_secrets
 
 logger = logging.getLogger("sf.tasks.scan")
 
@@ -152,6 +153,7 @@ def run_scan(
         dict with scan_id, status, duration, and event count.
     """
     start_time = time.time()
+    remember_secrets(global_opts)
 
     # ── Deduplication guard ─────────────────────────────────────────────
     # When acks_late=True + reject_on_worker_lost=True, Celery will
