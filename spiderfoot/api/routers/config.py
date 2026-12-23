@@ -95,6 +95,12 @@ class ConfigSummaryResponse(BaseModel):
     version: str = ""
 
 
+def _saved(done: bool) -> None:
+    """Report a change that did not reach the database, instead of a success the next reload would undo."""
+    if not done:
+        raise HTTPException(status_code=503, detail="Not saved: the database could not be written. Try again shortly.")
+
+
 @router.get("/config", response_model=ConfigSummaryResponse)
 async def get_config_endpoint(api_key: str = optional_auth_dep) -> ConfigSummaryResponse:
     """
@@ -140,15 +146,12 @@ async def update_config(body: ConfigUpdateRequest, api_key: str = optional_auth_
         # Validate the merged state before applying
         is_valid, errors = cfg.validate_config(options)
         if not is_valid:
-            return {
-                "success": False,
-                "message": "Validation failed",
-                "errors": errors,
-            }
+            raise HTTPException(status_code=422, detail="Not saved. " + "; ".join(
+                f"{e['field']}: {e['message']}" for e in errors))
 
         for k, v in options.items():
             cfg.set_config_option(k, v)
-        cfg.save_config()
+        _saved(cfg.save_config())
         return {"success": True, "message": "Config updated"}
     except HTTPException:
         raise
@@ -175,8 +178,16 @@ async def update_config_endpoint(
     """
     try:
         config = get_app_config()
-        config.update_config(drop_masked(new_config))
+        options = drop_masked(new_config)
+        is_valid, errors = config.validate_config(options)
+        if not is_valid:
+            raise HTTPException(status_code=422, detail="Not saved. " + "; ".join(
+                f"{e['field']}: {e['message']}" for e in errors))
+        config.update_config(options)
+        _saved(config.save_config())
         return {"status": "success"}
+    except HTTPException:
+        raise
     except Exception as e:
         log.error("Failed to update config: %s", e)
         raise HTTPException(status_code=500, detail="Failed to update configuration") from e
@@ -322,11 +333,11 @@ async def update_module_config(
     api_key: str = Depends(optional_auth)
 ) -> dict[str, Any]:
     """
-    Update configuration for a specific module.
+    Update the options of a specific module, and save them.
 
     Parameters:
         module_name (str): The name of the module.
-        new_config (dict): The new configuration values.
+        new_config (dict): The options to change, as ``{"opts": {...}}`` (as GET returns them) or on their own.
         api_key (str): Optional API key for authentication.
     Returns:
         dict: Status of the update operation.
@@ -334,11 +345,14 @@ async def update_module_config(
         HTTPException: If the update fails.
     """
     try:
-        config = get_app_config()
-        if isinstance(new_config.get("opts"), dict):
-            new_config = {**new_config, "opts": drop_masked(new_config["opts"])}
-        config.update_module_config(module_name, drop_masked(new_config))
+        options = new_config.get("opts", new_config)
+        if not isinstance(options, dict):
+            raise HTTPException(status_code=422, detail="opts must be an object of option names and values")
+        if not get_app_config().set_module_options(module_name, drop_masked(options)):
+            raise HTTPException(status_code=404, detail="Module not found")
         return {"status": "success"}
+    except HTTPException:
+        raise
     except Exception as e:
         log.error("Failed to update module config: %s", e)
         raise HTTPException(status_code=500, detail="Failed to update module configuration") from e
@@ -357,6 +371,17 @@ async def reload_config(api_key: str = Depends(optional_auth)) -> dict[str, Any]
     except Exception as e:
         log.error("Failed to reload config: %s", e)
         raise HTTPException(status_code=500, detail="Failed to reload configuration") from e
+
+
+@router.post("/config/reset")
+async def reset_config(api_key: str = Depends(optional_auth)) -> dict[str, Any]:
+    """Put every setting back to its factory value. Deletes the saved API keys and module options."""
+    try:
+        get_app_config().factory_reset()
+        return {"success": True, "message": "All settings were reset"}
+    except Exception as e:
+        log.error("Failed to reset config: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to reset the configuration") from e
 
 
 @router.post("/config/validate", response_model=ValidationResponse)
@@ -781,13 +806,12 @@ async def get_config_summary(api_key: str = optional_auth_dep) -> dict[str, Any]
 @router.post("/config/import")
 async def import_config(body: ConfigImportRequest, api_key: str = optional_auth_dep) -> dict[str, Any]:
     """
-    Import/replace the current configuration.
+    Take the settings of an exported configuration. A secret that is masked in the file keeps its saved value.
     """
     try:
         config = get_app_config()
-        config.replace_config(restore_masked(body.config, config.get_config()))
-        config.save_config()
-        return {"success": True, "message": "Config imported"}
+        changed = config.import_config(restore_masked(body.config, config.get_config()))
+        return {"success": True, "message": f"Config imported: {changed} settings changed", "changed": changed}
     except Exception as e:
         log.error("Failed to import config: %s", e)
         raise HTTPException(status_code=500, detail="Failed to import config") from e

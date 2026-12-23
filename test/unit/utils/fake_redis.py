@@ -27,8 +27,11 @@ class FakeRedis:
         return value if isinstance(value, str) else value.decode()
 
     # -- strings -----------------------------------------------------------
-    def set(self, key, value, ex=None, keepttl=False):
+    def set(self, key, value, ex=None, keepttl=False, nx=False):
+        if nx and self.exists(key):
+            return None
         self._store[key] = self._s(value)
+        return True
 
     def get(self, key):
         return self._store.get(key)

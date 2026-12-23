@@ -13,7 +13,9 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 | scans that repeat on a schedule | **Schedules** |
 
 Settings has three tabs. Changes are saved with **Save Changes**; **Export** and **Import** copy the whole configuration
-as a JSON file, and **Reset** returns every option to its default.
+as a JSON file, and **Reset** returns every option to its default. Reset also deletes the saved API keys and passwords,
+which can not be undone: use Export first if you want the other options back. A change that could not be written to the
+database, or that has a value out of range, is refused with the reason; it is not reported as saved.
 
 **The Export file holds no secrets.** Module API keys and passwords are written as `********`, and an Import that
 contains `********` keeps the value already saved. So Export and Import copy options between installs, not keys: to

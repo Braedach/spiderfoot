@@ -197,8 +197,8 @@ class EventManager:
         if not isinstance(eventType, str) and not isinstance(eventType, list):
             raise TypeError(f"eventType is {type(eventType)}; expected str() or list()")
         # Fix: Use LEFT JOIN for parent event, and allow source_event_hash = 'ROOT' to include root events
-        # Legacy tuple order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk
-        qry = ("SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, c.confidence, c.visibility, c.risk "
+        # Tuple order: generated (ms, or seconds in older scans), data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive
+        qry = ("SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, c.confidence, c.visibility, c.risk, c.false_positive "
                "FROM tbl_scan_results c "
                f"WHERE c.scan_instance_id = {self._ph} ")
         qvars = [instanceId]
@@ -715,8 +715,8 @@ class EventManager:
         scan_id = criteria.get('scan_id')
         if not scan_id or not isinstance(scan_id, str):
             raise ValueError("criteria must include a valid 'scan_id' string")
-        # Legacy tuple order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk
-        qry = ("SELECT ROUND(generated) AS generated, data, module, hash, type, source_event_hash, confidence, visibility, risk "
+        # Tuple order: generated (ms, or seconds in older scans), data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive
+        qry = ("SELECT ROUND(generated) AS generated, data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive "
                f"FROM tbl_scan_results WHERE scan_instance_id = {self._ph}")
         qvars = [scan_id]
         if 'type' in criteria and criteria['type']:

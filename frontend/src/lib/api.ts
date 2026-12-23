@@ -575,6 +575,9 @@ export const configApi = {
 
   reload: (signal?: AbortSignal) => api.post('/api/v1/config/reload', null, { signal }).then((r) => r.data),
 
+  /** Every setting back to its factory value; deletes the saved API keys. */
+  reset: (signal?: AbortSignal) => api.post('/api/v1/config/reset', null, { signal }).then((r) => r.data),
+
   validate: (options: Record<string, unknown>, signal?: AbortSignal) =>
     api.post('/api/v1/config/validate', { options }, { signal }).then((r) => r.data),
 
@@ -594,7 +597,7 @@ export const configApi = {
     api.get('/api/v1/config/export', { signal }).then((r) => r.data),
 
   importConfig: (config: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post('/api/v1/config/import', config, { signal }).then((r) => r.data),
+    api.post<{ message: string; changed: number }>('/api/v1/config/import', { config }, { signal }).then((r) => r.data),
 
   history: (params?: { limit?: number; section?: string }, signal?: AbortSignal) =>
     api.get('/api/v1/config/history', { params, signal }).then((r) => r.data),
@@ -1053,6 +1056,8 @@ export interface Schedule {
   id: string;
   name: string;
   target: string;
+  profile: string | null;
+  scope: 'external' | 'internal';
   engine: string | null;
   modules: string[] | null;
   interval_hours: number;
@@ -1064,12 +1069,17 @@ export interface Schedule {
   runs_completed: number;
   last_run_at: number | null;
   next_run_at: number | null;
+  last_scan_id: string | null;
+  /** Why the last run did not start (empty when it did). */
+  last_error: string;
   created_at: number;
 }
 
 export interface ScheduleCreate {
   name: string;
   target: string;
+  profile?: string | null;
+  scope?: 'external' | 'internal';
   engine?: string;
   modules?: string[];
   interval_hours?: number;

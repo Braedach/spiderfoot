@@ -691,6 +691,9 @@ class SpiderFootDb:
     def configGetAll(self, *args, **kwargs) -> dict:
         """Retrieve all configuration values."""
         return self._config.configGetAll(*args, **kwargs)
+    def configClear(self) -> None:
+        """Delete every saved setting."""
+        return self._config.configClear()
     def scanConfigSet(self, scan_id: str, optMap: dict) -> None:
         """Save scan-specific configuration."""
         return self._config.scanConfigSet(scan_id, optMap)

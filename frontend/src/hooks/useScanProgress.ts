@@ -61,45 +61,34 @@ interface UseScanProgressOpts {
 /* SSE line parser — processes `event:` / `data:` / blank-line frames */
 /* ------------------------------------------------------------------ */
 
-interface SSEFrame {
+export interface SSEFrame {
   event: string;
   data: string;
 }
 
-function parseSSEChunk(
+/** Hands over every complete frame in the buffer and returns the rest, which the next chunk continues. */
+export function parseSSEChunk(
   buffer: string,
   onFrame: (frame: SSEFrame) => void,
 ): string {
-  const lines = buffer.split('\n');
-  let currentEvent = 'message';
-  let currentData = '';
-  let incomplete = '';
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    // Last element may be an incomplete line (no trailing \n)
-    if (i === lines.length - 1 && !buffer.endsWith('\n')) {
-      incomplete = line;
-      break;
+  // A chunk can end between the \r and the \n of a line end: leave the \r for the next one
+  const frames = buffer.replace(/\r\n/g, '\n').split('\n\n');
+  const rest = frames.pop() ?? '';
+  for (const text of frames) {
+    let event = 'message';
+    const data: string[] = [];
+    for (const line of text.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+      // Ignore `id:`, `retry:`, comments (`:`)
     }
-
-    if (line === '' || line === '\r') {
-      // Blank line = dispatch frame
-      if (currentData) {
-        onFrame({ event: currentEvent, data: currentData.trimEnd() });
-      }
-      currentEvent = 'message';
-      currentData = '';
-    } else if (line.startsWith('event:')) {
-      currentEvent = line.slice(6).trim();
-    } else if (line.startsWith('data:')) {
-      currentData += (currentData ? '\n' : '') + line.slice(5).trimStart();
-    }
-    // Ignore `id:`, `retry:`, comments (`:`)
+    if (data.length) onFrame({ event, data: data.join('\n') });
   }
-  return incomplete;
+  return rest;
 }
+
+/** Wait before connecting again after the stream was cut (a proxy timeout, a restart of the API). */
+const RECONNECT_MS = 3000;
 
 export function useScanProgress(
   scanId: string | undefined,
@@ -131,6 +120,9 @@ export function useScanProgress(
     abortRef.current = controller;
 
     const url = `/api/v1/scans/${encodeURIComponent(scanId)}/progress/stream?interval=${interval}`;
+
+    let complete = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const handleFrame = (frame: SSEFrame) => {
       if (frame.event === 'progress') {
@@ -166,8 +158,15 @@ export function useScanProgress(
           // Ignore malformed progress events
         }
       } else if (frame.event === 'complete') {
+        complete = true;
+        let status = 'FINISHED';
+        try {
+          status = JSON.parse(frame.data).status || status;
+        } catch {
+          // An old server sends no status
+        }
         setProgress((prev) =>
-          prev ? { ...prev, status: 'FINISHED', overall_percent: 100 } : null,
+          prev ? { ...prev, status, overall_percent: status === 'FINISHED' ? 100 : prev.overall_percent } : null,
         );
         onCompleteRef.current?.();
         disconnect();
@@ -175,7 +174,7 @@ export function useScanProgress(
       // heartbeat events — no action needed
     };
 
-    (async () => {
+    const connect = async () => {
       try {
         const res = await fetch(url, {
           headers: {
@@ -206,14 +205,20 @@ export function useScanProgress(
             handleFrame,
           );
         }
+        setConnected(false);
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setError('Connection lost');
         setConnected(false);
       }
-    })();
+      if (!complete && !controller.signal.aborted) timer = setTimeout(connect, RECONNECT_MS);
+    };
+    connect();
 
-    return disconnect;
+    return () => {
+      clearTimeout(timer);
+      disconnect();
+    };
   }, [scanId, enabled, interval, disconnect]);
 
   return { progress, connected, error, disconnect };
