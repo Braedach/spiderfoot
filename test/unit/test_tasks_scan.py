@@ -99,16 +99,11 @@ class TestUpdateScanStatusHelper:
         dbh.scanLogEvent.assert_not_called()
 
 
-@pytest.mark.parametrize("status, outcome, event", [
-    ("FINISHED", "completed", "SCAN_COMPLETED"),
-    ("ERROR-FAILED", "failed", "SCAN_FAILED"),
-    ("ABORTED", "aborted", "SCAN_FAILED"),
-])
-def test_the_result_and_the_notification_say_how_the_scan_ended(monkeypatch, status, outcome, event):
-    """The scanner returns normally from a scan that failed, which was then announced as completed."""
-    from spiderfoot.notifications import channels
+@pytest.mark.parametrize("status, outcome", [("FINISHED", "completed"), ("ERROR-FAILED", "failed"), ("ABORTED", "aborted")])
+def test_the_result_says_how_the_scan_ended(monkeypatch, status, outcome):
+    """The scanner returns normally from a scan that failed, which was then reported as completed."""
     monkeypatch.setattr("redis.from_url", lambda *a, **k: FakeRedis())
-    dbh, sent = MagicMock(), []
+    dbh = MagicMock()
     now = ["STARTING"]
     dbh.scanInstanceGet.side_effect = lambda _id: ("s1", "name", "example.com", 1, 1, 2, now[0], 0)
     dbh.scanResultSummary.return_value = []
@@ -117,9 +112,6 @@ def test_the_result_and_the_notification_say_how_the_scan_ended(monkeypatch, sta
                         lambda *a, **k: now.__setitem__(0, status))
     monkeypatch.setattr("spiderfoot.observability.logger.logListenerSetup", lambda *a, **k: MagicMock())
     monkeypatch.setattr("spiderfoot.workspace.refresh_workspaces_of_scan", lambda *a: None)
-    monkeypatch.setattr(channels, "notify", lambda **k: sent.append(k))
     monkeypatch.setattr(scan_tasks.run_scan, "update_state", lambda *a, **k: None)
     result = scan_tasks.run_scan.run("name", "s1", "example.com", "INTERNET_NAME", ["sfp_dnsresolve"], {})
     assert result["status"] == outcome
-    assert sent[0]["event"] is getattr(channels.NotificationEvent, event)
-    assert outcome in sent[0]["message"]

@@ -52,7 +52,7 @@ class ScheduleCreateRequest(BaseModel):
     enabled: bool = Field(True, description="Whether the schedule is active")
     description: str = ""
     tags: list[str] = []
-    notify_on_change: bool = Field(True, description="Kept with the schedule; no notification is sent yet")
+    notify_on_change: bool = Field(True, description="Kept with the schedule, but has no effect: notification rules decide which scans send a message")
     max_runs: int = Field(0, ge=0, description="Max runs (0 = unlimited)")
 
 
@@ -68,7 +68,7 @@ class ScheduleUpdateRequest(BaseModel):
     enabled: bool | None = Field(None, description="Whether the schedule is active")
     description: str | None = Field(None)
     tags: list[str] | None = Field(None)
-    notify_on_change: bool | None = Field(None, description="Kept with the schedule; no notification is sent yet")
+    notify_on_change: bool | None = Field(None, description="Kept with the schedule, but has no effect: notification rules decide which scans send a message")
     max_runs: int | None = Field(None, ge=0, description="Max runs (0 = unlimited)")
 
 
