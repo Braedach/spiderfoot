@@ -254,13 +254,14 @@ class SpiderFootScanner():
             mode=str(self.__config.get('_scope_guard_mode', 'enforce')).lower(),
             asn_authorised=bool(self.__config.get('_scope_asn_authorised', False)),
             asn_max_addresses=int(self.__config.get('_scope_asn_max_addresses', 256)),
-            cdn_lookup=lambda ip: self.__target.isKnownCdnIP(ip, self.__cdnRanges, self._cdnAsnLookup()),
+            cdn_lookup=self._sharedProvider,
             resolver=self._resolveForScope,
             local_resolver=self._resolveLocally,
             internal=scope_policy.scan_is_internal(self.__config, self.__target.targetType,
                                                    self.__target.targetValue),
         )
         self.__target.scopePolicy = self.__scopePolicy
+        self.__target.sharedProviderLookup = self._sharedProvider
 
         # Egress health: warns when web requests stop getting any answer (docs: spiderfoot/scan/egress_health.py)
         self.__egressHealth = egress_health.EgressHealth(notify=lambda msg: self.__sf.status(msg))
@@ -623,6 +624,7 @@ class SpiderFootScanner():
                             self.__target = newTarget
                             self.__scopePolicy.target = self.__target
                             self.__target.scopePolicy = self.__scopePolicy
+                            self.__target.sharedProviderLookup = self._sharedProvider
                     except Exception as e:
                         self._log_module_error(modName, "target enrichment failed", e)
                         continue
@@ -951,6 +953,10 @@ class SpiderFootScanner():
             return False
         self.__scopePolicy.record_withheld(mod.__name__, sfEvent.data, reason)
         return True
+
+    def _sharedProvider(self, ip: str) -> str | None:
+        """The shared network an address is on, by the published ranges and the ASN list, or None."""
+        return self.__target.isKnownCdnIP(ip, self.__cdnRanges, self._cdnAsnLookup())
 
     def _cdnAsnLookup(self):
         """Address -> origin ASN for the shared-edge ASN check, or None when switched off (_cdn_asn_check = False)."""

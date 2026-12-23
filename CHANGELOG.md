@@ -99,6 +99,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A record that marks every version of a product as affected, with no range, is no longer reported for a particular version.
 - The gateway modules have not yet been run against real devices of these vendors.
 
+## Unreleased: Leak searches and shared hosting
+
+- **Leaks found for a shared address are no longer reported.** A site on Squarespace, Wix, WordPress.com or behind a CDN shares its address with thousands of others, so a leak, paste or dark web search for the address returned links about all of them. Intelligence X and Onyphe now skip that search and say so in the scan's log. LeakIX keeps only the leaks that name a host of the target. Host names, domains and email addresses are searched as before, and so is an address that is itself the target of the scan.
+- **Squarespace, Wix and Automattic (WordPress.com) count as shared networks.** Active modules therefore no longer contact these addresses as if they were the target's own; the target's host names there are still tested.
+- No new settings or routes.
+
 ## Unreleased: Cisco, Fortinet and MikroTik gateways
 
 - **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.

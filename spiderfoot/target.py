@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 import typing
+from collections.abc import Callable
 
 import netaddr
 
@@ -53,6 +54,8 @@ class SpiderFootTarget():
         self.targetValue = targetValue
         self.targetAliases = list()
         self._sharedIPs: set[str] = set()
+        # address -> provider of a shared network, or None; the scanner sets it, with the ranges and ASN check of the scan
+        self.sharedProviderLookup: Callable[[str], str | None] | None = None
 
     def __repr__(self) -> str:
         """Return a string representation of the target."""
@@ -277,6 +280,20 @@ class SpiderFootTarget():
             return knownCdnProvider(value, cdnRanges, asnLookup)
         from spiderfoot.cdn_ranges import isKnownCdnIP as _isKnownCdnIP
         return _isKnownCdnIP(value, cdnRanges)
+
+    def sharedWith(self, value: str) -> str | None:
+        """Who else is behind this address: the provider's name, "other sites", or None when it is not known to be shared.
+
+        For passive modules that search an address in leaks, pastes or the dark web: what they find for a shared address
+        is about any of the sites on it. The address the scan was started for is never called shared.
+
+        Args:
+            value (str): the IP or IPv6 address to check.
+        """
+        if not isinstance(value, str) or not value or self.isDirectlyAuthorisedScope(value.lower()):
+            return None
+        provider = self.sharedProviderLookup(value) if self.sharedProviderLookup else self.isKnownCdnIP(value)
+        return provider or ("other sites" if self.isSharedIP(value) else None)
 
     def _getEquivalents(self, typeName: str) -> list[str]:
         """Get all aliases of the specfied target data type.

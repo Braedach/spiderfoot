@@ -391,7 +391,9 @@ def isKnownCdnIP(ip: str, ranges: dict[str, list[str]] | None = None) -> str | N
 # edge addresses the lists miss. Only networks that are shared edge by nature are listed: every address in them
 # serves many unrelated customers' sites. Cloud platforms (AWS, Google, Azure) and bulk hosters are NOT listed:
 # most of their addresses are one customer's own server, and a scan of that customer must be allowed to run.
-# Every number below was checked against Team Cymru's ASN database on 2026-11-16.
+# The numbers below were checked against Team Cymru's ASN database on 2026-11-16. The site builders were added on
+# 2026-12-24 and checked against ipinfo.io and PeeringDB: a customer's domain points at the same few addresses as
+# everybody else's.
 CDN_ASNS: dict[int, str] = {
     13335: "Cloudflare", 209242: "Cloudflare",
     54113: "Fastly",
@@ -401,6 +403,7 @@ CDN_ASNS: dict[int, str] = {
     22822: "Edgio (Limelight)", 15133: "Edgecast",
     60068: "CDN77",
     200325: "Bunny CDN",
+    53831: "Squarespace", 58182: "Wix", 2635: "Automattic (WordPress.com)",
 }
 
 __all__ += ["CDN_ASNS", "cymruAsnLookup", "knownCdnProvider"]

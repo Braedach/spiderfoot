@@ -81,7 +81,13 @@ sites behind the same CDN:
 - an ASN-based check for providers without a list (Akamai, Sucuri, Edgio/Limelight, Edgecast, CDN77, and the
   Cloudflare, Fastly, Imperva and Bunny networks again), using Team Cymru's DNS service for the origin ASN
   (`cdn_ranges.CDN_ASNS`). A failed lookup never marks an address shared; `_cdn_asn_check = False` switches it off.
-  Cloud platforms and bulk hosters are deliberately not listed.
+  Cloud platforms and bulk hosters are deliberately not listed. The site builders Squarespace, Wix and Automattic
+  (WordPress.com) are: their customers' domains all point at the same few addresses.
+
+Passive modules that search leaks, pastes and the dark web (Intelligence X, Onyphe, LeakIX) ask
+`SpiderFootTarget.sharedWith()`, which uses the same lists and the addresses proven shared during the scan. They leave
+out what they would find for a shared address, because it is about any of the sites on it. The address a scan was
+started for is always searched.
 
 ## Resolvers for modules
 

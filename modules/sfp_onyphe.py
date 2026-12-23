@@ -354,7 +354,11 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
 
                     self.emitDomainData(result, eventData, event)
 
-        pastriesDataArr = self.query("pastries", eventData)
+        shared = self.getTarget().sharedWith(eventData)
+        if shared:
+            self.info(f"Not searching pastes for {eventData} on Onyphe: the address is shared ({shared}), so the results "
+                      "would be about other sites.")
+        pastriesDataArr = None if shared else self.query("pastries", eventData)
 
         if pastriesDataArr is not None:
             evt = SpiderFootEvent(

@@ -287,12 +287,17 @@ class sfp_leakix(SpiderFootAsyncPlugin):
             leaks = data.get("Leaks")
 
             if leaks:
+                shared = eventName == "IP_ADDRESS" and self.getTarget().sharedWith(eventData)
                 for leak in leaks:
                     leak_protocol = leak.get('type')
                     hostname = leak.get('host')
                     # If protocol is web, our hostname not empty and is not an IP ,
                     # and doesn't belong to our target, discard ( happens when sharing Hosting/CDN IPs )
                     if leak_protocol == "web" and hostname and not self.sf.validIP(hostname) and not self.getTarget().matches(hostname):
+                        continue
+                    # On a shared address a leak without a host name of the target can be any customer's
+                    if shared and not (hostname and self.getTarget().matches(hostname)):
+                        self.debug(f"Skipping a leak on {eventData}: the address is shared ({shared})")
                         continue
                     leak_data = leak.get('data')
                     if leak_data:

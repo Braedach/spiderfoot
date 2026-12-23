@@ -263,6 +263,13 @@ class sfp_intelx(SpiderFootAsyncPlugin):
         if eventName == 'CO_HOSTED_SITE' and not self.opts['checkcohosts']:
             return
 
+        if eventName in ("IP_ADDRESS", "AFFILIATE_IPADDR"):
+            shared = self.getTarget().sharedWith(eventData)
+            if shared:
+                self.info(f"Not searching {eventData} on Intelligence X: the address is shared ({shared}), so the results "
+                          "would be about other sites. Host names and email addresses are searched.")
+                return
+
         data = self.query(eventData, "intelligent")
         if data is None:
             return
