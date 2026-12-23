@@ -28,6 +28,12 @@ client.interceptors.request.use((request, _options) => {
 });
 
 // ── Error interceptor — 401 token refresh ──────────────────────────
+class RefreshRefused extends Error {
+  constructor(readonly status: number) {
+    super(`Token refresh failed (${status})`);
+  }
+}
+
 let refreshPromise: Promise<string> | null = null;
 
 client.interceptors.error.use(async (error, response, request, _options) => {
@@ -49,7 +55,10 @@ client.interceptors.error.use(async (error, response, request, _options) => {
             },
             body: JSON.stringify({ refresh_token: refreshToken }),
           })
-            .then((res) => res.json())
+            .then((res) => {
+              if (!res.ok) throw new RefreshRefused(res.status);
+              return res.json();
+            })
             .then((data: { access_token: string }) => {
               try {
                 localStorage.setItem('sf_access_token', data.access_token);
@@ -61,7 +70,9 @@ client.interceptors.error.use(async (error, response, request, _options) => {
             });
         }
         await refreshPromise;
-      } catch {
+      } catch (refreshError) {
+        // Only a refused refresh ends the session; a restart of the server does not
+        if (!(refreshError instanceof RefreshRefused) || refreshError.status >= 500) return error;
         try {
           localStorage.removeItem('sf_access_token');
           localStorage.removeItem('sf_refresh_token');

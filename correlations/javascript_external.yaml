@@ -13,14 +13,12 @@ collections:
   collect:
       - method: exact
         field: type
-        value: URL_JAVASCRIPT
-      - method: regex
-        field: source.type
-        value: LINKED_URL_EXTERNAL
+        value: PROVIDER_JAVASCRIPT
 aggregation:
   field: entity.data
 analysis:
   - method: threshold
     minimum: 3
     field: data
+    count_unique_only: true
 headline: "Multiple external JavaScript resources on: {entity.data}"

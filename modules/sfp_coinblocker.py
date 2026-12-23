@@ -23,6 +23,9 @@ from spiderfoot.module_type import (
 
 class sfp_coinblocker(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to check if a domain appears on CoinBlocker lists."""
+    # The scanner leaves the module out and puts this line in the scan log
+    service_closed = "The CoinBlocker lists are no longer public: their address asks for a GitLab sign-in."
+
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.THIRD_PARTY},
@@ -38,7 +41,7 @@ class sfp_coinblocker(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "CoinBlocker Lists",
-        'summary': "Check if a domain appears on CoinBlocker lists.",
+        'summary': "No longer available. Check if a domain appears on CoinBlocker lists.",
         'dataSource': {
             'website': "https://zerodot1.gitlab.io/CoinBlockerListsWeb/",
             'model': "FREE_NOAUTH_UNLIMITED",

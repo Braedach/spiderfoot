@@ -156,26 +156,18 @@ class sfp_azureblobstorage(SpiderFootAsyncPlugin):
         # Return once the scanning has completed
         return self.s3results
 
-    def batchSites(self, sites: list) -> None:
-        """BatchSites."""
-        i = 0
+    def batchSites(self, sites: list) -> list:
+        """Check the addresses in groups of batch_size and return those that exist."""
         res = list()
-        siteList = list()
+        size = max(1, int(self.opts["batch_size"]))
+        for start in range(0, len(sites), size):
+            data = self.threadSites(sites[start:start + size])
+            if data is None:
+                return res
 
-        for site in sites:
-            if i >= self.opts["batch_size"]:
-                data = self.threadSites(siteList)
-                if data is None:
-                    return res
-
-                for ret in list(data.keys()):
-                    if data[ret]:
-                        res.append(ret)
-                i = 0
-                siteList = list()
-
-            siteList.append(site)
-            i += 1
+            for ret in list(data.keys()):
+                if data[ret]:
+                    res.append(ret)
 
         return res
 

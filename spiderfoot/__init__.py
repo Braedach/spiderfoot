@@ -26,6 +26,10 @@ from .target import SpiderFootTarget
 from .threadpool import SpiderFootThreadPool
 from .sflib import SpiderFoot
 
+# Before anything else logs: keys and passwords never reach a log
+from .log_redaction import install as _install_log_redaction
+_install_log_redaction()
+
 # Logger import - assuming it exists in the package
 try:
     from .observability.logger import logger

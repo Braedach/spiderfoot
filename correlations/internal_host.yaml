@@ -9,19 +9,20 @@ meta:
     infrastructure and workings of the target.
   risk: MEDIUM
 collections:
-  collect:
+  - collect:
       - method: exact
         field: type
         value: INTERNAL_IP_ADDRESS
-  collect:
+  - collect:
       - method: exact
         field: type
         value: IP_ADDRESS
       - method: regex
         field: data
         value:
-          - ^192\\.168\\..*
-          - ^10\\..*
+          - ^192\.168\.
+          - ^10\.
+          - ^172\.(1[6-9]|2[0-9]|3[01])\.
       - method: exact
         field: module
         value: sfp_dnsresolve

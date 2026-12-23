@@ -287,7 +287,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             full_cmd = cmd + ["-o", output_file.name]
             result = subprocess.run(
                 full_cmd,
-                capture_output=True,
+                stdin=subprocess.DEVNULL, capture_output=True,
                 text=True,
                 timeout=int(self.opts.get("max_runtime", self.opts.get("timeout", 30) * 10)),  # wall-clock limit
             )

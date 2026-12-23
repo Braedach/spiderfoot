@@ -103,14 +103,22 @@ export function SearchInput({
   const debounced = useDebounce(local, debounceMs ?? 0);
   const isDebounced = (debounceMs ?? 0) > 0;
 
-  // Sync debounced value back to parent
+  // Sync debounced value back to parent, once per new text: onChange is often a new function on every render, and a parent
+  // that goes back to page 1 on a search would never leave page 1 if this ran each time
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { onChangeRef.current = onChange; });
+  const reported = useRef(value);
   useEffect(() => {
-    if (isDebounced) onChange(debounced);
-  }, [debounced, isDebounced, onChange]);
+    if (!isDebounced || debounced === reported.current) return;
+    reported.current = debounced;
+    onChangeRef.current(debounced);
+  }, [debounced, isDebounced]);
 
   // Sync external value changes to local state
   useEffect(() => {
-    if (!isDebounced) setLocal(value);
+    if (isDebounced && value === reported.current) return;      // it is this field's own text coming back
+    reported.current = value;
+    setLocal(value);
   }, [value, isDebounced]);
 
   const handleChange = (v: string) => {

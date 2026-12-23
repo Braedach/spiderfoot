@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownItem, EmptyState, ConfirmDialog } from '../ui';
 import { downloadMarkdown, printReport } from '../../lib/reportExport';
 import { sanitizeHTML } from '../../lib/sanitize';
 import { renderMarkdownToHTML } from '../MarkdownRenderer';
-import { COUNTRY_NAME_TO_CODE } from '../../lib/geo';
+import { countryOf } from '../../lib/geo';
 
 /* ── Helpers ──────────────────────────────────────────────── */
 
@@ -250,32 +250,12 @@ function ReportTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
   const geoPayload = useMemo(() => {
     const countryMap = new Map<string, { count: number; name: string }>();
 
-    (geoInfoData?.events ?? []).forEach((e: ScanEvent) => {
-      const d = e.data?.trim();
-      if (!d) return;
-      if (d.length === 2 && /^[A-Z]{2}$/i.test(d)) {
-        const code = d.toUpperCase();
-        const prev = countryMap.get(code) ?? { count: 0, name: code };
-        countryMap.set(code, { count: prev.count + 1, name: prev.name });
-      } else {
-        const parts = d.split(',').map((p: string) => p.trim());
-        const lastPart = parts[parts.length - 1];
-        if (lastPart?.length === 2 && /^[A-Z]{2}$/i.test(lastPart)) {
-          const code = lastPart.toUpperCase();
-          const prev = countryMap.get(code) ?? { count: 0, name: code };
-          countryMap.set(code, { count: prev.count + 1, name: prev.name });
-        }
-      }
-    });
-
-    (geoCountryData?.events ?? []).forEach((e: ScanEvent) => {
-      const name = e.data?.trim().toLowerCase();
-      if (!name) return;
-      const code = COUNTRY_NAME_TO_CODE[name];
-      if (code) {
-        const prev = countryMap.get(code) ?? { count: 0, name: '' };
-        countryMap.set(code, { count: prev.count + 1, name: e.data!.trim() });
-      }
+    [...(geoInfoData?.events ?? []), ...(geoCountryData?.events ?? [])].forEach((e: ScanEvent) => {
+      const code = countryOf(e.data);
+      if (!code) return;
+      const last = e.data.split(',').pop()!.trim();
+      const prev = countryMap.get(code) ?? { count: 0, name: code };
+      countryMap.set(code, { count: prev.count + 1, name: last.length > 2 ? last : prev.name });
     });
 
     const countries = [...countryMap.entries()].map(([code, info]) => ({

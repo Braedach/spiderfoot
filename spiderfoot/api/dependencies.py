@@ -18,6 +18,7 @@ from spiderfoot.helpers import SpiderFootHelpers
 from spiderfoot.config.app_config import AppConfig
 from spiderfoot.sflib.superseded_defaults import drop_superseded
 import multiprocessing as mp
+import copy
 import logging
 import threading
 import time
@@ -61,6 +62,10 @@ class Config:
         self._lock = threading.RLock()
         self._synced: dict[str, Any] = {}
         self._synced_at = 0.0
+        # The settings as the code ships them, and the keys the database held at the last sync: a key that has gone
+        # from the database since then (a reset) takes its factory value again.
+        self._factory: dict[str, Any] = {}
+        self._stored_keys: set[str] = set()
 
         if _app_config is not None:
             self._app_config = _app_config
@@ -114,6 +119,7 @@ class Config:
             dbh.close()
         sf = SpiderFoot(self.defaultConfig)
         merged = sf.configUnserialize(stored, self.defaultConfig)
+        self._stored_keys = set(stored)
 
         # Load modules from filesystem (same as sf_orchestrator)
         if not merged.get('__modules__'):
@@ -131,6 +137,10 @@ class Config:
                     self.log.info("Loaded %d modules into config", len(modules))
                 except Exception as exc:
                     self.log.warning("Failed to load modules: %s", exc)
+
+        # through AppConfig, which knows the default of every setting; defaultConfig names only some of them
+        self._factory = AppConfig.from_dict(copy.deepcopy(self.defaultConfig)).to_dict()
+        self._factory["__modules__"] = copy.deepcopy(merged.get("__modules__") or {})
 
         # Load correlation rules from filesystem. Unlike modules, these are
         # never persisted to tbl_config, so dbh.configGet() never returns a
@@ -216,8 +226,8 @@ class Config:
         """The keys in ``current`` whose value differs from what was last synced."""
         return {k: v for k, v in current.items() if k not in synced or synced[k] != v}
 
-    def save_config(self) -> None:
-        """Persist this worker's changes to the database, then pick up everyone else's.
+    def save_config(self) -> bool:
+        """Persist this worker's changes to the database, then pick up everyone else's. False if that failed.
 
         Only keys that changed since the last sync are written. Writing the whole config
         from one worker's (possibly stale) memory used to overwrite changes saved through
@@ -235,9 +245,36 @@ class Config:
                         _db.close()
                     self.log.info("Configuration saved to database (%d changed keys)", len(changed))
             except Exception as exc:
-                self.log.warning("Failed to save config to DB: %s", exc)
-                return
+                self.log.error("Failed to save config to DB: %s", exc)
+                return False
             self.reload()
+            return True
+
+    def factory_reset(self) -> None:
+        """Delete every saved setting, API keys included, so that all of them take their factory value again."""
+        with self._lock:
+            _db = SpiderFootDb(self.get_config())
+            try:
+                _db.configClear()
+            finally:
+                _db.close()
+            self._stored_keys |= set(self._synced)
+            self.reload()
+            self.log.warning("All settings were reset to their factory values")
+
+    def _with_factory_values(self, flat: dict[str, Any], keys: set[str]) -> dict[str, Any]:
+        """``flat`` with the settings named in ``keys`` (``name`` or ``module:option``) put back to what the code ships."""
+        flat = copy.deepcopy(flat)
+        for key in keys:
+            module, _, option = key.partition(":")
+            if option:
+                shipped = ((self._factory.get("__modules__") or {}).get(module) or {}).get("opts") or {}
+                target = ((flat.get("__modules__") or {}).get(module) or {}).get("opts")
+                if option in shipped and isinstance(target, dict):
+                    target[option] = copy.deepcopy(shipped[option])
+            elif key in self._factory:
+                flat[key] = copy.deepcopy(self._factory[key])
+        return flat
 
     def reload(self) -> None:
         """Re-read config from DB and apply env overrides."""
@@ -249,8 +286,12 @@ class Config:
                     stored = dbh.configGet()
                 finally:
                     dbh.close()
+                gone = self._stored_keys - set(stored)
+                if gone:
+                    flat = self._with_factory_values(flat, gone)
                 sf = SpiderFoot(flat)
                 merged = sf.configUnserialize(stored, flat)
+                self._stored_keys = set(stored)
                 self._app_config = AppConfig.from_dict(merged)
                 self._app_config.apply_env_overrides()
                 self._mark_synced()
@@ -270,7 +311,8 @@ class Config:
             if module_name not in modules:
                 return False
             modules[module_name].setdefault("opts", {}).update(options)
-            self.save_config()
+            if not self.save_config():
+                raise RuntimeError("The settings could not be written to the database")
             return True
 
     # ------------------------------------------------------------------
@@ -364,9 +406,27 @@ class Config:
     # Full replace / import
     # ------------------------------------------------------------------
 
-    def replace_config(self, new_config: dict) -> None:
-        """Replace the entire config (e.g. import)."""
-        self._app_config = AppConfig.from_dict(new_config)
+    def import_config(self, imported: dict) -> int:
+        """Take the settings of an exported configuration that exist here, and save them. Returns how many changed.
+
+        Only values are taken: the version, the database address and what each module is belong to this installation.
+        """
+        with self._lock:
+            current = self.get_config()
+            before = self._serialise()
+            self._app_config.merge({
+                k: v for k, v in imported.items() if not k.startswith("__") and k in current
+            })
+            modules = self.get_config().get("__modules__") or {}
+            for name, meta in (imported.get("__modules__") or {}).items():
+                saved = (meta or {}).get("opts") if isinstance(meta, dict) else None
+                here = (modules.get(name) or {}).get("opts")
+                if isinstance(saved, dict) and isinstance(here, dict):
+                    here.update({k: v for k, v in saved.items() if k in here})
+            changed = len(self._changed_keys(self._serialise(), before))
+            if not self.save_config():
+                raise RuntimeError("The settings could not be written to the database")
+            return changed
 
     # ------------------------------------------------------------------
     # Module config helpers
@@ -376,14 +436,6 @@ class Config:
         """Return the configuration for a specific module."""
         modules = self._app_config.modules or {}
         return modules.get(module_name)
-
-    def update_module_config(self, module_name: str, new_config: dict) -> None:
-        """Update the configuration for a specific module."""
-        modules = self._app_config.modules or {}
-        if module_name not in modules:
-            raise KeyError("404: Module not found")
-        modules[module_name] = new_config
-        self._app_config.modules = modules
 
     # ------------------------------------------------------------------
     # Misc stubs kept for interface compatibility

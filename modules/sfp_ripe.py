@@ -15,12 +15,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import re
 import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -161,12 +161,12 @@ class sfp_ripe(SpiderFootAsyncPlugin):
             return None
 
         try:
-            j = json.loads(res['content'])
+            j = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
 
-        prefix = j["data"].get("prefix")
+        prefix = (j.get("data") or {}).get("prefix")
         if prefix is None:
             self.debug("Could not identify network prefix.")
             return None
@@ -183,7 +183,7 @@ class sfp_ripe(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
             return data.get("data")
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
@@ -267,7 +267,7 @@ class sfp_ripe(SpiderFootAsyncPlugin):
             return None
 
         try:
-            j = json.loads(res['content'])
+            j = json_object(res['content'])
             data = j["data"]["prefixes"]
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
@@ -292,7 +292,7 @@ class sfp_ripe(SpiderFootAsyncPlugin):
             return None
 
         try:
-            j = json.loads(res['content'])
+            j = json_object(res['content'])
             data = j["data"]["neighbours"]
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")

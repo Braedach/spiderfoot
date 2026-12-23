@@ -51,7 +51,6 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
         },
     }
 
-    _runs = 0  # runs started so far this scan (reset in setup); the cap counts these, not URLs seen
 
     opts = {
         "dalfox_path": "",
@@ -83,7 +82,7 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
-        self._runs = 0
+        self._targets_used = 0
 
     def watchedEvents(self):
         return ["URL_FORM", "LINKED_URL_INTERNAL"]
@@ -124,9 +123,8 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
         if key is None or key in self.results:
             return
         self.results[key] = True
-        if self._runs >= self.opts["max_targets"]:
+        if self.pastTargetLimit("dalfox", self.opts["max_targets"], data):
             return
-        self._runs += 1
 
         binary = self._find_binary()
         if not binary:
@@ -158,9 +156,11 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"] + 30,
             )
+            if self.toolFailed("dalfox", proc, data, output_path):
+                return
 
             vuln_count = 0
             if os.path.exists(output_path):

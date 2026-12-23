@@ -13,12 +13,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import time
 import urllib
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -145,7 +145,7 @@ class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
@@ -193,8 +193,10 @@ class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
             if not data:
                 return
 
-            for row in data.get('buckets'):
+            for row in data.get('buckets') or []:
                 bucketName = row.get('bucket')
+                if not bucketName:
+                    continue
                 bucketKeyword = bucketName.split('.')[0]
                 self.debug(bucketKeyword)
                 if bucketKeyword.startswith(keyword) or bucketKeyword.endswith(keyword):
@@ -211,7 +213,7 @@ class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
                     self.notifyListeners(evt)
 
             currentPage += 1
-            if data.get('buckets_count') < perPage:
+            if int(data.get('buckets_count') or 0) < perPage:
                 break
 
 # End of sfp_grayhatwarfare class

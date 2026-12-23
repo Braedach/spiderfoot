@@ -5,6 +5,7 @@ from __future__ import annotations
 # test_spiderfootscanner.py
 import pytest
 import unittest
+import unittest.mock
 import uuid
 
 from spiderfoot.scan.scanner import SpiderFootScanner
@@ -55,6 +56,17 @@ class TestSpiderFootScanner(TestScannerBase):
         # Verify the scanner was created and has expected status
         self.assertIsInstance(self.scanner, SpiderFootScanner)
         self.assertEqual(self.scanner.status, "ERROR-FAILED")
+
+    def test_a_module_whose_service_has_closed_is_not_started(self):
+        said = []
+        opts = self.default_options.copy()
+        opts["__modules__"] = {"sfp_binaryedge": {"opts": {}}}
+        with unittest.mock.patch("spiderfoot.sflib.core.SpiderFoot.status", lambda sf, text: said.append(text)):
+            self.scanner = SpiderFootScanner(
+                "example scan name", str(uuid.uuid4()), "spiderfoot.net", "INTERNET_NAME",
+                ["sfp_binaryedge"], opts, start=True)
+        self.assertIn("Module sfp_binaryedge was not started: BinaryEdge closed on 31 March 2025.", said)
+        self.assertFalse([line for line in said if "sfp_binaryedge module loaded" in line])
 
     def test_init_argument_scanName_of_invalid_type_should_raise_TypeError(self):
         """Test __init__(self, scanName, scanId, scanTarget, targetType,

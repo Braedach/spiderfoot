@@ -7,6 +7,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
 
+## Unreleased: Correlation rules run as written
+
+- **The correlation engine now does what the rule files say.** It handled only part of the rule language, so most of the 67 single-scan rules gave no result or the wrong one:
+  - a rule with several `collect` blocks ran with only the last one (10 rules, such as *Stale host found* and *Host found only through bruteforcing*);
+  - `not X` was looked for as text instead of excluding it (12 rules), and an exact match against a list never matched;
+  - `source.`, `child.` and `entity.` fields were not looked up, so *considered malicious by multiple sources*, *email in multiple breaches*, *cloud bucket open* and *found in Whois* never fired, and results that should be grouped by host were not;
+  - the `outlier`, `first_collection_only` and `match_all_to_first_collection` analysis methods and the `count_unique_only` and `maximum` thresholds were ignored;
+  - titles showed `{entity.data}` instead of the host's name.
+- **Expect different correlations on the next scan**: more results from the rules above, and fewer from rules that reported too much because their conditions were ignored. Earlier scans keep their results until correlations are run again.
+- **Rule fixes.** *Malicious by multiple sources* (and its affiliate and co-host versions) counts the modules that reported it, because one module often reports both "malicious" and "blacklisted", and it now reads the `BLACKLISTED_` types it misspelled. *Test or development system* also finds hosts named "stage", and its text says that it goes by the name alone. *Internal host* also covers 172.16.0.0/12. *External JavaScript* reads the event type the page reader really produces. *High-risk cryptocurrency activity* needs cryptocurrency findings; any two kinds of malicious result used to be enough for the rule text. The `template.yaml` example no longer runs as a rule.
+- **Faster at the end of a scan**: a scan's results are read once for all rules instead of once per rule (about 70 times), and the extra per-result lookups whose answers were thrown away are gone.
+- Writing rules: `collections` may be a list of `- collect:` blocks ([correlations/README.md](correlations/README.md)). No new routes.
+
 ## Unreleased: stop API calls when a quota runs out
 
 - **A module whose API key's quota is used up stops asking for the rest of the scan.** At the first "429 Quota Exceeded" (or the provider's own code for used-up credits), the module logs one error naming the provider and when the quota resets, goes into error state, and every later request to that provider is refused without being sent. Before, a module could keep sending: a VirusTotal sweep of a netblock asked about every address after the daily allowance was gone. Applies to every module with an API key, through the module base class ([Quota guard](docs/design/quota-guard.md)).
@@ -15,6 +28,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Modules tuned for the guard: DeHashed and Netlas (they retry once), Datalastic, SubDomainRadar, LeakCheck and AbstractAPI (a single 429 is usually a per-second limit), Intelligence X, X-Force, SubDomainRadar, ipregistry, NeutrinoAPI, WhoisFreaks and Blockchain Analytics (402 means credits used up), and AbstractAPI, Blockchain Analytics, Bug Bounty and CVEs by Software Version (they use several providers, so only the one out of quota is cut off).
 - **RocketReach works again, and is covered by the guard.** It called an address the API does not have (`/v2/person/search` with GET), so every lookup failed, and it bypassed the shared request code. It now uses RocketReach's v2 API: for a domain, a people search (POST `/api/v2/person/search`, current employer; no credits) that reports each person's name and LinkedIn and social links; for an email address, a person lookup (`/api/v2/person/lookup`) that reports their other addresses and phone numbers. Lookups use a credit when RocketReach has the person, so there are two new settings: `lookup_emails` (on) and `max_lookups` (25 a scan, 0 for no limit). A refused key stops the module. Not yet run against the live API: the answers are mocked, and whether the employer search accepts a domain still needs a live check.
 - No new routes. Not yet run against a live used-up quota: the provider answers are mocked in the tests.
+
+## Unreleased: Google searches move to SearXNG
+
+- **Three modules stop using Google's search API, which closes on 1 January 2027** ([Google's notice](https://developers.google.com/custom-search/v1/overview)): Google (`sfp_googlesearch`, now shown as Site Search), PasteBin (`sfp_pastebin`) and Social Media Profile Finder (`sfp_socialprofiles`). They now search through your own SearXNG server, as Web Search already does. Turn it on and enter its address under Settings > Web Search; without it they are skipped with one line in the log.
+- They need no API key any more. A saved Google key stays in the database unused. Each module follows the search limits set on that page, counted per module and scan.
+- PasteBin and Social Media Profile Finder now run in the Email Address profile, and Social Media Profile Finder in the Person Name profile, without a key.
+- Social Media Profile Finder no longer looks for Google+, which closed in 2019.
 
 ## Unreleased: How to enter a target
 
@@ -25,11 +45,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Fixed: names with apostrophes, hyphens, initials or accents were refused.** `John O'Brien`, `Mary-Jane Smith`, `J. R. Example`, `José García` and names in other alphabets were an "Invalid target". A name is now two or more words of letters in any alphabet, and a word may contain an apostrophe or hyphen or end with a full stop. Digits still make it a username (`"Pat Example 2"`), and a lone space is no longer read as a name.
 - **Fixed: phone numbers written with spaces, dashes or brackets could be refused.** The phone check counted those characters towards its 15-character limit, so `+1 (415) 555-2671` was an "Invalid target". It now counts digits: 7 to 15, as E.164 allows. No new routes.
 
+## Unreleased: failed lookups are no longer findings
+
+- **A DNS filter that did not answer no longer marks a host malicious.** Quad9, CleanBrowsing and Comodo Secure DNS block by answering "no such name", and the modules took every failure for a block: a timeout, a server error, or a name that only the local network knows. Now only "no such name" counts, and only when Quad9's unfiltered service does find the name. A host with only an IPv6 address is no longer reported either.
+- CleanBrowsing's family filter uses its real second address (185.228.169.168), and Quad9 has a second address to fall back on.
+- **DNSTwist separates look-alike names that exist from ones it could not check.** When a DNS lookup failed, DNSTwist itself counted the name as registered, so a slow resolver could turn thousands of made-up names into look-alike domains, each followed by a Whois lookup. Each failed name is now looked up once more (for up to five minutes per domain). Names that exist are reported as before. Names still without an answer go into one new *Similar Domains - Unconfirmed* result (`SIMILARDOMAIN_UNCONFIRMED`), which no other module follows up; scan a name yourself to look into it.
+- **SSLyze no longer reports the ROBOT attack on safe servers** ("NOT_VULNERABLE" was read as "VULNERABLE"). It now really checks which TLS versions a server accepts, and reports SSL 2.0, SSL 3.0, TLS 1.0 and TLS 1.1 as weak; those checks were never asked for. A check that sslyze could not finish no longer ends the module's work on that host.
+- **SSLScan reports Heartbleed.** It looked for the wrong wording, so a vulnerable server was never reported.
+- Recorded Future and Luminar no longer store "No results found" as a vulnerability or as threat intelligence, Cisco Umbrella no longer stores an empty answer, and TikTok OSINT no longer stores an empty profile for a user name nobody has.
+- UCEPROTECT counts only the answers that mean "listed" (127.0.0.x), not the address of a resolver's search or block page.
+- Results already stored by earlier scans are not changed.
+
 ## Unreleased: Security upgrades
 
 - **Four dependencies move to versions with published security fixes**: Vite 6.4.6 (CVE-2026-140097, critical: code execution through a development server exposed to the network), pypdf 7.3.1 (CVE-2026-150312, high: a crafted PDF could use a very large amount of memory), es-toolkit 1.53.2 (CVE-2026-144776, high: code injection through its `template` function; comes in with Mermaid) and axios 1.22.0 (CVE-2026-139876, high: a crash in request clean-up when another flaw has already polluted object prototypes). No way to exploit any of them was found in the standard deployment.
 - `requirements.txt` now asks for pypdf 7.2.0 or later (below 8). All four releases were more than 14 days old when adopted. No settings or routes change.
 - **The active scanner's Go tools are built with Go 1.27.5 and golang.org/x/net 0.64.0** (were 1.27.3 and 0.62.0). The release scan stopped `v6.2.1-bd.3-rc.1` on five high-severity flaws published on 10 December 2026 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053), so that candidate was never published. The versions of the tools themselves do not change.
+
+## Unreleased: scans survive a database restart
+
+- **A database restart no longer costs a scan its results.** When PostgreSQL went away during a scan, even for a few seconds, the storage module gave up and every later result was thrown away, and the scan could stay "running" for good. A scan now waits for the database (up to 15 minutes, `SF_SCAN_DB_WAIT` in seconds), gets a new connection and carries on. A result that still can not be stored is counted in the scan log, and later ones are stored as normal.
+- The API, the scan log and the other services also replace a broken connection by themselves.
+- **A scan that stops with an error is marked failed at once**, instead of staying "running" until the clean-up finds it.
+- **Far fewer database writes.** Each time a part of SpiderFoot opened the database it set up all tables again and rewrote about 170 event types in as many transactions, and the clean-up of dead scans did this in every API worker, every minute, around the clock. Set-up now happens once when a process starts and writes only what changed, and one worker does the clean-up.
+- **Results are stored faster.** Four indexes that repeated others or that no query used are removed the first time this version starts; on a database with many results that can take a few seconds.
+- The storage module opens no second database connection, which failed for a database password with special characters, and its PostgreSQL settings, which repeated the server's own, are gone. All results now have their time in milliseconds; the timeline reads both old and new ones.
+- A result that contains a NUL character is stored without it, instead of being lost.
 
 ## Unreleased: Richer phone number lookups
 
@@ -42,6 +83,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Not yet run against the live services: tested with recorded answers in the shape each service documents. No new routes.
 - The older Twilio unit test now expects both packages in the request, as the module has asked for them since this change. Test only.
 
+## Unreleased: Tools that never ran
+
+- **gau, dnsx and gitleaks now work.** gau and dnsx were started with arguments they reject, and gitleaks never found the repository address in the event it was given. All three ended at once and the log said "found 0".
+- **testssl.sh results are kept.** Its exit code counts doubtful results, and any code but 0 threw the results away.
+- **A tool that fails says so.** A tool that ends with an error and no output is now an error in the scan log, with its exit code and message, instead of "0 found". Reaching a module's target limit is reported once and names the setting.
+- **Fewer processes.** dnsx, httpx and nuclei take all targets that are waiting in one run. Results are still linked to the target they came from.
+- **gowitness** records the page's title, status, technologies and a look-alike hash. It used to record the path of a picture it had deleted. Set `screenshot_dir` to a folder mounted into the scan worker to keep the pictures.
+- masscan banners are reported, wafw00f no longer reports a "None None" firewall, and tools no longer inherit the worker's standard input, which could leave them waiting for ever.
+
 ## Unreleased: More edge gateway vendors
 
 - **Edge Gateway Exposure and Edge Gateway Probe cover eight more vendors**: Barracuda (Email Security Gateway, CloudGen Firewall, Web Application Firewall, SSL VPN), Check Point Quantum Security Gateways (Gaia, Mobile Access, SSL Network Extender), Juniper SRX / Junos OS (J-Web, Dynamic VPN) and ScreenOS, Sophos Firewall (XG / SFOS), SG UTM and Cyberoam, WatchGuard Firebox (Fireware), F5 BIG-IP (management interface and APM), Zyxel firewalls (ZyWALL / USG FLEX / ATP / VPN, ZLD) and Array Networks AG / vxAG. They are recognised by product names and banners, login paths (`/cgi-mod/`, `/sslvpn/Login/`, `/clients/MyCRL`, `/jsdm/`, `/dynamic-vpn/`, `/webconsole/webpages/`, `/userportal/webpages/`, `/sslvpn_logon.shtml`, `/tmui/`, `/mgmt/tm/`, `/my.policy`, `/ztp/cgi-bin/`, `/prx/000/`), cookies (Barracuda WAF's `barra_counter_session`, BIG-IP's `BIGipServer*` and APM's `MRHSession`), default certificates (Sophos, WatchGuard, Zyxel, BIG-IP's `O=MyCompany, L=Seattle`) and management ports that only they use (Check Point TCP 264 and 18264, WatchGuard TCP 4117, Barracuda CloudGen TCP 807).
@@ -50,11 +100,39 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **CVEs by Software Version** knows these vendors' NVD names: Barracuda's per-model Email Security Gateway firmware and the WAF, Check Point's Gaia OS, Gaia Embedded and Quantum gateway firmware, Junos and ScreenOS, SFOS (also filed as XG Firewall firmware), SG UTM and CyberoamOS, Fireware, every BIG-IP module (LTM, APM, ASM and so on, not NGINX), Zyxel's ZLD and per-model firewall firmware, and ArrayOS AG. A version may start with R, as Check Point's do (`R81.20`). Checked live against NVD: Gaia R81.20 is affected by CVE-2024-24919, Junos 22.4R2 by CVE-2023-36845 and 22.4R2-S2 is not, SFOS 18.5.3 by CVE-2022-1040 and 19.0.1 is not, Fireware 12.11.3 by CVE-2025-9242 and 12.11.4 is not, BIG-IP 16.1.2 by CVE-2022-1388 and 16.1.2.2 is not, ZLD 5.37 by CVE-2024-11667 and 5.39 is not, ArrayOS 9.4.0.481 by CVE-2023-28461 and 9.4.0.484 is not, and ESG 9.2.0.006 by CVE-2023-2868 and 9.2.0.007 is not.
 - Not yet run against real devices of these vendors. The probe's page markers come from ProjectDiscovery's nuclei panel templates.
 
+## Unreleased: Modules keep working on unexpected replies
+
+- **About 70 modules no longer raise an error when a service replies with something they did not expect** (an error page, `null`, an empty list, a missing field). After a few of these errors the scanner switched the module off for the rest of the scan, so one odd reply could cost every later result. Every module was run against 16 kinds of bad reply, and each one that raised is fixed. The new `json_object` and `json_records` helpers check a reply's shape, and are described in [Writing a module](docs/modules/classification.md).
+- **SEON uses the current API**: email v3 and phone v2 (both POST) and IP v1. The addresses it called before are retired. It no longer produces people's names, company names or social media profiles, which the current replies do not carry in the old form; the full reply is kept as raw data.
+- **Snov.io uses the v2 domain search**, which starts a search and then collects its pages. There is a new `max_pages` setting.
+- **ZoomEye uses the v2 search on api.zoomeye.ai.** Names that are not confirmed as the target's are still reported, but as affiliates (found by domain) or co-hosted sites (found on the target's address); before, they were reported as the target's own. The full record of each match, with its address, is kept as raw data.
+- **BinaryEdge and Coin Blocker Lists are no longer started.** BinaryEdge closed on 31 March 2025, and the Coin Blocker list has moved behind a sign-in. Scans that select them log why. A module can now declare this with `service_closed`.
+- **grep.app reads every page again**: the total had moved in its reply, so only the first page was used.
+- **StackOverflow** reports addresses and names again: it failed on the first one it found. **Intelligence X** keeps a paste that has no address of its own, and no longer drops records dated without fractions of a second.
+- **GreyNoise Community** no longer takes netblocks, which its API refuses. **Social Links** no longer runs its Skype search (Skype closed in May 2025).
+- **crt.sh** checks that a downloaded certificate is one, and lists the ones it could not read in a single error.
+- **NeutrinoAPI** no longer stores an empty location. **CIRCL.LU** no longer mistakes a message in the reply for an address.
+- No new routes. SEON, Snov.io and ZoomEye follow their published documentation but have not been run with a real key.
+
 ## Unreleased: Ubiquiti edge devices
 
 - **Edge Gateway Exposure and Edge Gateway Probe cover Ubiquiti**: UniFi OS gateways and consoles (Dream Machine, Cloud Gateway, Cloud Key, NVR), the UniFi Network application, EdgeRouter / EdgeOS and airOS. They are recognised by product names and banners, the `unifises` and `AIROS_` cookies, Ubiquiti's default certificates, the UniFi Network login path and an open discovery port (UDP 10001, which floods use for amplification). Each is reported with CISA's exploited flaws for Ubiquiti (three UniFi OS flaws added in June 2026, and one airOS flaw). The probe looks at the root page of each open web port for the UniFi OS, UniFi Network, EdgeOS or airOS login page, by its title or cookie, and runs nuclei with the ubiquiti, unifi, edgeos and airos tags.
 - **CVEs by Software Version** knows Ubiquiti's NVD names (vendor `ui`). NVD files UniFi OS flaws once for each console model (`unifi_dream_machine_pro_firmware`, `unifi_cloud_gateway_ultra_firmware` and so on), so a UniFi OS version is checked against all of those models' records, but not against UniFi switch and access-point firmware, which have their own version numbers. EdgeOS is checked against the EdgeRouter records and airOS against airOS. Checked live against NVD: UniFi OS 4.1.13 is affected by CVE-2026-34908 and 5.1.12 is not, airOS 5.3.4 is affected by CVE-2010-5330 and 8.7.11 is not, and EdgeOS 2.0.9-hotfix.7 is past CVE-2023-2373 (fixed after hotfix.6).
 - Not yet run against real Ubiquiti devices. The probe's page titles come from published descriptions of these pages.
+
+## Unreleased: Sessions and sign-in
+
+- **Everyone signs in once more after this update**: tokens issued by earlier versions are not accepted.
+- **Signing out, a new password, and disabling or deleting an account now end the sessions concerned at once.** Tokens are tied to the session they were issued in. Signing out ends that session (`?everywhere=true` ends them all); changing your password ends your other sessions. A new role also applies at once. See [Sessions](docs/guide/accounts.md).
+- **Locked accounts unlock by themselves.** After too many wrong passwords an account is locked for 30 minutes; before, it stayed locked until an administrator unlocked it.
+- **The sign-in service recovers by itself** when the database restarts or a request fails. Before, every request could fail until the API was restarted. While the database cannot be reached the API answers 503, and the page keeps you signed in.
+- **LDAP sign-in works**: its address was itself behind the sign-in check.
+- **SAML sign-in is switched off** until it is rebuilt on a maintained SAML library, and the settings page no longer offers it. OpenID Connect and LDAP are not affected.
+- Single sign-on follows the status of the SpiderFoot account, and needs a user id or email address from the provider.
+- The live scan WebSocket (`/ws/scans/{id}`) uses the same sign-in, role and token rules as the rest of the API.
+- The settings API no longer shows the password in the database address.
+- Editing a user with an empty email, an unknown status or an unknown role is refused with a clear message.
+- No new routes. No database migration.
 
 ## Unreleased: Cloudflare Radar
 
@@ -62,11 +140,30 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Needs a custom token with Account > Radar > Read, plus Account > URL Scanner > Read for URL Scanner results. "Test key" makes one Radar rank lookup. A refused token stops the module; a token without the URL Scanner permission skips only URL Scanner results. Checked against a live Cloudflare account on 2026-12-18: rank, network and URL Scanner search answer on the free plan.
 - Classified as a passive Search Engines module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its token is saved. No new routes.
 
+## Unreleased: pages and buttons that did nothing
+
+- **Scheduled scans now run.** A schedule was saved and shown, but nothing ever started it, and "Run now" failed. The API now starts each scan when it is due (one worker takes each run) and once after a restart if it was missed. A schedule has a scan profile and says whether its target is on the internet or on this network, and the page shows the next run, the last scan and why a run did not start. A run is skipped while the previous one is still going. Scheduled scans leave out the modules that probe a target for weaknesses, because each such scan has to be confirmed when it starts.
+- **Clone and Retry start a scan.** Clone made an empty copy that never ran, and Retry failed. Both now start a new scan with the modules and options of the first, as Rerun does. Rerun answers at once instead of waiting for a scan worker to be free, and rerunning several scans says which were refused and why. A scan that tested its target still has to be started again from New Scan.
+- **Settings: Reset resets, and a failed save says so.** Reset only read the saved settings again. It now deletes them, API keys included, in every API worker. A value out of range, or a database that can not be reached, was reported as saved; it is now an error with the reason. Import takes the values of the settings that exist here, says how many changed, and no longer replaces what this installation knows about its modules.
+- **Exports have the right date, and the F/P column is filled.** Dates in the CSV, Excel and JSON downloads were wrong for results stored in milliseconds, and F/P was always empty. The download of several scans had the wrong value under Module and Source, and the graph of several scans (GEXF) failed. The timeline showed an identifier instead of the module.
+- **Live progress keeps up.** An update split over two network packets was dropped, and the page did not reconnect after a lost connection. New results sent over the WebSocket were sometimes old ones, because results are not in order of time.
+- API: `POST /api/v1/config/reset` is new. `/api/v1/scans/schedules`, a second list of schedules that nothing read, is gone: use `/api/v1/schedules`. `PATCH /api/v1/config` answers 422 for a value out of range and 503 when nothing was saved, where it answered 200 before. No stack or settings-file change: schedules use the Redis that is already there.
+
 ## Unreleased: Cloudflare Threat Intelligence
 
 - **New: Cloudflare Threat Intelligence** (passive, free Cloudflare API token and account ID). Domains: Cloudflare's content and security categories and recent resolutions, reported as a description, the domain as malicious when it is in a threat category (malware, phishing, command and control and so on; new and parked domains are only described), and the WHOIS record and registrar. Addresses: the AS and hosting provider, Tor exit, VPN and proxy addresses from Cloudflare's lists, and malicious addresses from its malware and botnet lists. IPv4 addresses also get the host names seen on them in the last 7 days (in the target: host names; others: co-hosted sites, unless more than 100 share the address). An AS the target owns gets its announced networks, unless there are more than 500.
 - Needs a custom token with Account > Intel > Read and the account ID. "Test key" reads one ASN overview. A refused token stops the module. Checked against a live Cloudflare account (free plan) on 2026-12-18: domain, domain history, IP, passive DNS (at most 7 days back), WHOIS and ASN lookups answer; URL Intelligence returned nothing there and is not used.
 - Classified as a passive Reputation Systems module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan, Investigation Mode and Vulnerability Assessment once its token and account ID are saved. No new routes.
+
+## Unreleased: certificates, DNS and scan settings
+
+- **Expired and wrong certificates are found.** The certificate check refused exactly the certificates it was looking for: one that was expired, self-signed or for another name ended the connection before it was read, and the date comparison failed for all others, so "expired" and "expiring" were never reported. Wildcard names and certificates for an address no longer count as a mismatch, nor do certificates without a common name. The expiry date is shown instead of "Unknown", and the subject and issuer without `<Name(...)>` around them.
+- **All module lookups go through the scan's DNS.** Some modules asked the server from Settings directly, unencrypted, instead of through sf-dns, and a setting such as `tls://1.1.1.1` broke those lookups. The zone transfer check also works when the name server has only an IPv6 address, and reports the names in the zone correctly.
+- **A scan no longer fails because the list of internet domain endings can not be downloaded.** It uses the last copy, or the one that comes with SpiderFoot. An error page is no longer taken for the list.
+- **The stealth level covers every web request of SpiderFoot's own modules.** Modules that use the newer request code ignored it. The user agent, proxy and timeout settings now also apply from the next scan; a scan worker kept those of its first scan. A user agent list is used one line per scan; the whole file was sent as one header, which failed.
+- **API keys no longer stay in Redis after a scan.** Each scan's task record held the full configuration for 7 days, about half a megabyte a time. Records now hold the outcome only. Old ones expire by themselves within 7 days.
+- sf-dns keeps its answers packed, in about a quarter of the memory.
+- Marking a result as a false positive reaches everything found from it; from the third level down only one branch was marked.
 
 ## Unreleased: Have I Been Pwned stealer logs
 
@@ -74,11 +171,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Optional: captured logins to the target's own website** (`stealer_website_logins`, off by default). Lists every address, of any domain and customers included, whose login to the target's website was captured. It can be large and names people outside the organisation, so turn it on only when that is in scope.
 - On by default for keys whose plan includes stealer logs (`stealer_logs`); no new routes, no change for Core plans or for scans without a key. Not yet run against the live service with a Pro key.
 
+## Unreleased: CVE ratings
+
+- **Vulnerabilities get their score again.** CIRCL, which SpiderFoot asked first, now answers in the CVE Program's own format. SpiderFoot could not read the score in it, reported "Score: Unknown" as a general vulnerability, and never went on to ask NVD. It now reads that format, and asks NVD whenever CIRCL has no score. This affects the vulnerabilities found by Shodan, InternetDB, Onyphe, BinaryEdge and testssl.sh.
+- **Many CVEs take few requests.** The first four of these modules ask NVD for all CVEs of a host together, 50 in a request, and CIRCL only for what NVD does not rate. Requests to NVD keep to its limit of 5 in 30 seconds, or 50 with the NVD API key saved in "CVEs by Software Version". When NVD does not answer, scans go on with CIRCL alone and the log says so.
+- A CVE that was withdrawn is reported as rejected, with the reason, and gets no rating.
+- No new settings or routes.
+
 ## Unreleased: Ransomware leak sites
 
 - **New: Ransomware.live** (passive, free key). Reports when the target's domain or organisation name, or a supplier listed in its "Suppliers" setting, is named on a ransomware or extortion group's leak site, using Ransomware.live's API PRO. Each listing is a dark-web mention with the group, the date the listing was seen, the attack date when given, and the victim's website, country and sector, linked to Ransomware.live. Only listings about the name itself are reported (`example.com` does not match `notexample.com`; `ACME Pty. Ltd` matches `Acme Pty Ltd`). Affiliates are checked only when turned on; old listings can be left out by age.
 - Needs the free API PRO key from my.ransomware.live (500,000 calls a month, fair use). Ransomware.live's terms allow non-commercial use; commercial use needs its written approval. "Test key" uses its key check. A refused key or the fair-use limit stops the module and says so in the scan log.
 - Classified as a passive Leaks, Dumps and Breaches module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its key is saved. Not yet run against the live service with a real key.
+
+## Unreleased: API keys stay out of the logs
+
+- **Keys and passwords are hidden in every log line.** Some services take their key in the web address or in the DNS name, and SpiderFoot logs the address when a request fails and the name when a lookup finds nothing. The scan worker's log, the log files and a scan's Log tab now show `***` in place of the key. It works where log lines are made, so it also covers the libraries SpiderFoot uses, error traces, the API's access log and a key that is typed and tested but not saved.
+- Every key and password in Settings and in the environment is recognised, also in its URL-encoded form. The usual places for a key (`?api_key=`, `Bearer`, `user:password@`, the names of Spamhaus DQS and Project Honey Pot) are hidden even when the key is not known. Values shorter than 8 characters are left alone, because hiding them would blank out ordinary text.
+- The DNS service (sf-dns) hides the keys in Spamhaus and Project Honey Pot names in its own log.
+- **Telegram's API hash is treated as a secret**: Settings shows it masked, and a scan no longer stores a copy of it.
+- No new settings or routes.
 
 ## Unreleased: exposed AI and LLM services
 
@@ -86,10 +198,48 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **New: AI Endpoint Probe** (invasive, for authorised targets). Asks the open ports these tools use (11434, 1234, 3000, 4000, 5000, 5678, 7860, 8000, 8080, 8188, 8265, 80, 443, 8443) what they are, with GET requests only: the root page, `/v1/models` for an OpenAI-compatible API that lists its models without a key, and `/mcp` for an MCP server. On a match it reads what the product shows anyone: Ollama's model list and version, whether Open WebUI needs a login or has sign-up open, ComfyUI's system stats, Ray's and MLflow's open APIs, and the version of the others. It never sends a POST, runs a model or logs in. Any scan with it asks for the authorisation statement. In Vulnerability Assessment, Full Footprint and Investigation Mode.
 - Neither module has been run against a real exposed service yet: the markers come from these projects' documentation and source.
 
+## Unreleased: Smaller faults in the pages, the API and the modules
+
+**Pages**
+
+- **Scan search** finds a scan by its name or ID as well as its target.
+- **Correlations** show what they are about in the title, and opening one lists the results it was made from.
+- **Browse** loads 200 results at a time instead of all of them, and its filter searches every page.
+- **GeoMap** counts places that end in a country's name, not only a two-letter code, knows every country, and draws the
+  markers where the countries are on the picture. They were about 25 pixels off.
+- **New Scan** no longer starts with nothing ticked. The page said "0 modules selected", but every module ran.
+- **Workspaces:** two changes at the same moment no longer undo each other. "Set as active" is gone, because nothing
+  used it (`POST /api/v1/workspaces/{id}/set-active` too).
+
+**API**
+
+- **Tags, notes, annotations, archive and clear now work.** They answered "success" and kept nothing. They are stored in a
+  new table, `tbl_scan_metadata`, which is made when the new version starts. Clear refuses a scan that is still running.
+- `/scans/{id}/events` can return pages (`limit`, `offset`), search (`q`) and list the results behind a correlation
+  (`correlation_id`). `/scans/search` takes `q`, and its `tag` and `module` filters work.
+- Comparing two scans gives their real differences. It reported every pair as equal, or failed.
+- `/data/sources`, `/config/sources`, `/config/environment`, `/health/startup` and `/health/shutdown` answer instead of
+  failing, and a request body sent without a length is accepted.
+- GraphQL gives the right values for scans, correlations and workspaces. `startScan` and `rerunScan` only wrote an entry that
+  never ran, so they now point to the REST API. `stopScan` stops the scan.
+- A scan that failed or was stopped is no longer called completed in its task result and its notification.
+
+**Modules**
+
+- Name-guessing modules (sfp_dnsbrute, sfp_tldsearch) skipped one name in every batch. The Azure, S3, Google and
+  DigitalOcean storage modules never checked the last batch, often the only one. They now check every name, so expect
+  more requests and more results.
+- sfp_hosting uses a maintained copy of its list of hosting providers and reads it once per scan.
+- A module's lines in the scan log show the module's name instead of "plugin".
+
 ## Unreleased: Package typosquats
 
 - **New: Package Typosquats** (passive, no key). For each of the target's domains, looks on npm and PyPI for packages named after the brand (the domain's keyword, plus any names in its Brands setting): the brand itself, the brand with common suffixes and prefixes such as -sdk, -internal and py-, one-letter misspellings, and npm search results that copy it. Each one found is reported with its maintainers and first publication date; packages that link to the target's own domains, or whose maintainers are listed as the target's own accounts, are left out. At most 50 a brand are reported, the most telling first (known-malicious, misspellings, the bare brand, then the brand with a suffix or prefix). Every lookalike name is checked against OSV, which carries OpenSSF's malicious-packages list (MAL- records): a match, or an npm "0.0.1-security" holding package, is reported as a known-malicious package, also when the registry has already taken it down. In Passive Only, Quick Reconnaissance, Full Footprint and Investigation Mode.
 - Not yet run against the live services from a scan: OSV (api.osv.dev) cannot be reached from the cloud test environment, so the OSV answers are mocked in the tests. npm and PyPI were checked by hand.
+
+## Unreleased: Workspace import size
+
+- **Fixed: importing a workspace export over 1 MB failed with "413 Request Entity Too Large".** nginx in the frontend container refuses larger request bodies by default, although the API accepts up to 50 MB for an import, and an export holds every result of its scans (6,000 results came to 1.8 MB). The import route now takes 50 MB there too; every other route keeps the 1 MB limit. If another proxy stands in front, check its limit too. No new routes.
 
 ## Unreleased: Ivanti, Palo Alto, Citrix and SonicWall gateways
 

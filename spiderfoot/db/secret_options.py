@@ -13,18 +13,18 @@ import re
 
 _WORDS = frozenset({"key", "apikey", "credential", "credentials"})
 # A word that ends in one of these also counts (``pgpassword``, ``socks5pwd``); ``passwordpages`` and ``keyserver`` do not.
-_ENDINGS = ("password", "passwd", "pwd", "secret", "token", "apikey")
+_ENDINGS = ("password", "passwd", "pwd", "secret", "token", "apikey", "dsn")
 
 # Connection strings that can carry a password in the address
 _URL_WITH_CREDENTIALS = frozenset({
-    "_redis_url", "_cache_redis_url", "_eventbus_redis_url", "_eventbus_nats_url", "_database_url", "_pgdsn",
+    "__database", "_redis_url", "_cache_redis_url", "_eventbus_redis_url", "_eventbus_nats_url", "_database_url", "_pgdsn",
 })
 
 
 def is_secret_option(opt: str) -> bool:
     """True when the option name (``name`` or ``module:name``) holds a secret."""
     name = str(opt).split(":", 1)[-1].lower()
-    if name in _URL_WITH_CREDENTIALS:
+    if name in _URL_WITH_CREDENTIALS or name == "api_hash":     # Telegram's name for its key
         return True
     return any(w in _WORDS or w.endswith(_ENDINGS) for w in re.split(r"[^a-z0-9]+", name) if w)
 
@@ -32,6 +32,12 @@ def is_secret_option(opt: str) -> bool:
 def without_secrets(opt_map: dict) -> dict:
     """The option map without its secrets."""
     return {k: v for k, v in opt_map.items() if not is_secret_option(k)}
+
+
+def hide_password(address: str) -> str:
+    """A connection string without its password: ``postgresql://user:***@host/db`` or ``host=... password=***``."""
+    text = re.sub(r"(://[^:/@\s]*):.*@", r"\1:***@", str(address or ""))
+    return re.sub(r"(?i)(password\s*=\s*)('(?:[^'\\]|\\.)*'|\S+)", r"\1***", text)
 
 
 # What the API shows in place of a saved secret. A write that sends it back means "unchanged".

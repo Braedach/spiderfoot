@@ -30,13 +30,13 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | Kind | Passive 233, Active 25, Invasive 15, Storage 3 |
 | Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 24 |
 | Reach | public 207, any 67, internal 2 |
-| Key | none 165, required 104, optional 7 |
+| Key | none 168, required 101, optional 7 |
 | Runs an external tool | 33 |
 | Speed | normal 224, slow 37, fast 15 |
 | Network | direct 273, Tor 3 |
 | Reliability | normal 270, unreliable 6 |
 | Results | general 262, identifier check 8, person record 6 |
-| Service cost (third-party modules) | free 100, free with a key 92, paid 16; 6 ask many sites |
+| Service cost (third-party modules) | free 103, free with a key 89, paid 16; 6 ask many sites |
 
 Categories: Reputation Systems 70, Search Engines 54, Crawling and Scanning 35, Content Analysis 28, Social Media 21,
 Leaks, Dumps and Breaches 13, Passive DNS 13, DNS 12, Real World 11, Public Registries 10, Secondary Networks 6,
@@ -176,3 +176,17 @@ Profiles select on traits and categories, with an include or exclude list of nam
 A new field or value changes what every reader may do, so it is a change of its own: add it to
 `spiderfoot/module_type.py` with its check, update this page and the readers that need it, and give every module a
 value where the field is required. Never add a free-text field: every value comes from an enumeration.
+
+### Reading a service's reply
+
+- Read JSON with `json_object` or `json_records` from `spiderfoot/plugins/json_reply.py`, not `json.loads`. They raise
+  a `JSONDecodeError` when the reply is JSON of another shape (a list, a string, `null` where records should be), so
+  the code after them can rely on the type. A module that raises on a reply is switched off for the rest of the scan
+  after a few of them.
+- Any field may be missing or `null`: use `reply.get('items') or []`.
+- Add the module to `test/unit/modules/test_module_replies.py`, which gives it empty, broken and unexpected replies.
+
+### When a service shuts down
+
+Set `service_closed` on the class to a sentence with the date, and start the summary with "No longer available.". The
+scanner then leaves the module out and logs the sentence, and the module stays in the list so that people can see why.

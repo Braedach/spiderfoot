@@ -14,9 +14,9 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import re
-
+import dns.name
 import dns.query
+import dns.rdatatype
 import dns.zone
 
 from spiderfoot import SpiderFootEvent
@@ -88,27 +88,15 @@ class sfp_dnszonexfer(SpiderFootAsyncPlugin):
 
         self.events[eventDataHash] = True
 
-        res = dns.resolver.Resolver()
-        if self.opts.get('_dnsserver', "") != "":
-            res.nameservers = [self.opts['_dnsserver']]
-
         # Get the name server's IP. This is to avoid DNS leaks
         # when attempting to resolve the name server during
         # the zone transfer.
         if not self.sf.validIP(eventData) and not self.sf.validIP6(eventData):
             nsips = self.resolve_host(eventData)
             if not nsips:
+                self.info(f"Couldn't resolve the name server {eventData}, so not attempting a zone transfer.")
                 return
-
-            if not nsips:
-                self.error(
-                    "Couldn't resolve the name server, so not attempting zone transfer.")
-                return
-
-            for n in nsips:
-                if self.sf.validIP(n):
-                    nsip = n
-                    break
+            nsip = nsips[0]
         else:
             nsip = eventData
 
@@ -126,22 +114,14 @@ class sfp_dnszonexfer(SpiderFootAsyncPlugin):
                     ret), self.__name__, parentEvent)
                 self.notifyListeners(evt)
 
-                # Try and pull out individual records
-                for row in ret:
-                    pat = re.compile(
-                        r"^(\S+)\.?\s+\d+\s+IN\s+[AC].*", re.IGNORECASE | re.DOTALL)
-                    grps = re.findall(pat, row)
-                    if len(grps) > 0:
-                        for strdata in grps:
-                            self.debug("Matched: " + strdata)
-                            if strdata.endswith("."):
-                                strdata = strdata[:-1]
-                            else:
-                                strdata = strdata + "." + name
-
-                            evt = SpiderFootEvent(
-                                "INTERNET_NAME", strdata, self.__name__, parentEvent)
-                            self.notifyListeners(evt)
+                # The names in the zone that have an address or are an alias
+                for n in names:
+                    if n == dns.name.empty or not any(
+                            rds.rdtype in (dns.rdatatype.A, dns.rdatatype.AAAA, dns.rdatatype.CNAME)
+                            for rds in z[n].rdatasets):
+                        continue
+                    host = n.derelativize(z.origin).to_text(omit_final_dot=True)
+                    self.notifyListeners(SpiderFootEvent("INTERNET_NAME", host, self.__name__, parentEvent))
 
             except Exception as e:
                 self.info(

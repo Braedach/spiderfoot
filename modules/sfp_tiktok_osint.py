@@ -264,6 +264,11 @@ class sfp_tiktok_osint(SpiderFootAsyncPlugin):
                 'videos': self._extract_recent_videos(html_content)
             }
             
+            # TikTok answers 200 with a page that holds no profile for a name nobody has, or when it asks for a sign-in.
+            if not any(profile_data[k] is not None for k in ('display_name', 'bio', 'follower_count', 'video_count')):
+                self.debug(f"No TikTok profile in the page for {username}")
+                return None
+
             return profile_data
             
         except Exception as e:

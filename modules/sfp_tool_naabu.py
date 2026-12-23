@@ -211,9 +211,11 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         started = time.monotonic()
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"],
             )
+            if self.toolFailed("naabu", proc, data, output_path):
+                return
 
             port_count = 0
             if os.path.exists(output_path):

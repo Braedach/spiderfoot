@@ -229,9 +229,11 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["run_timeout"],
             )
+            if self.toolFailed("ffuf", proc, base_url, output_path):
+                return
 
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:

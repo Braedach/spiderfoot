@@ -15,13 +15,13 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import math
 import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -106,7 +106,7 @@ class sfp_grep_app(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
 
@@ -145,31 +145,22 @@ class sfp_grep_app(SpiderFootAsyncPlugin):
             if res is None:
                 return
 
-            facets = res.get('facets')
+            hits = res.get('hits') or {}
 
-            if facets is None:
+            # The total moved: it was facets.count, and facets now only holds counts by path, repository and language
+            total = hits.get('total')
+            if isinstance(total, dict):
+                total = total.get('value')
+            if not total:
                 return
 
-            count = facets.get('count')
-
-            if count is None:
-                return
-
-            last_page = math.ceil(count / per_page)
-
-            if last_page is None:
-                pages = 0
+            last_page = math.ceil(total / per_page)
 
             if last_page < pages:
                 pages = last_page
 
             self.info("Parsing page " + str(page) + " of " + str(pages))
             page += 1
-
-            hits = res.get('hits')
-
-            if hits is None:
-                return
 
             data = hits.get('hits')
 

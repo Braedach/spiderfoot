@@ -528,10 +528,9 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
     "_maxthreads": "Max number of modules to run concurrently",
     "_useragent": (
         "User-Agent string to use for HTTP requests. Prefix with an '@' "
-        "to randomly select the User Agent from a file containing user "
-        "agent strings for each request, e.g. @C:\\useragents.txt or "
-        "@/home/bob/useragents.txt. Or supply a URL to load the list "
-        "from there."
+        "to pick one at random for each scan from a file with one user "
+        "agent per line, e.g. @/home/bob/useragents.txt. Or supply a URL "
+        "to load the list from there."
     ),
     "_dnsserver": (
         "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted "
@@ -1038,10 +1037,12 @@ class AppConfig:
 
     def summary(self) -> dict[str, Any]:
         """Return a concise overview suitable for logging."""
+        from spiderfoot.db.secret_options import hide_password
+
         return {
             "debug": self.core.debug,
             "max_threads": self.core.max_threads,
-            "db_path": self.database.db_path,
+            "db_path": hide_password(self.database.db_path),
             "web": f"{self.web.host}:{self.web.port}",
             "api": f"{self.api.host}:{self.api.port}",
             "proxy": self.network.proxy_type or "none",

@@ -90,6 +90,12 @@ async def _lifespan(application: FastAPI):
     except Exception as e:
         _log.warning("Scan reaper not started (non-fatal): %s", e)
 
+    try:
+        from spiderfoot.scan.schedules import start_schedule_thread
+        start_schedule_thread()
+    except Exception as e:
+        _log.warning("Scheduled scans not started (non-fatal): %s", e)
+
     # Initialize core SpiderFoot DB schema (creates tbl_scan_instance etc.)
     # Also warm up the global RepositoryFactory singleton so every request
     # reuses the same ThreadedConnectionPool instead of creating a new one.
@@ -107,6 +113,9 @@ async def _lifespan(application: FastAPI):
             _log.info("RepositoryFactory singleton initialized")
     except Exception as e:
         _log.warning("SpiderFootDb init failed (non-fatal): %s", e)
+
+    from spiderfoot.api.routers.health import mark_startup_complete
+    mark_startup_complete()
 
     yield
     # On shutdown, run all registered cleanup callbacks

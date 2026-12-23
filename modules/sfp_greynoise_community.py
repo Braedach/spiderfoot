@@ -22,6 +22,7 @@ from datetime import datetime
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -103,13 +104,14 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
-        return ["IP_ADDRESS", "AFFILIATE_IPADDR", "NETBLOCK_MEMBER", "NETBLOCK_OWNER"]
+        return ["IP_ADDRESS", "AFFILIATE_IPADDR"]
 
     # What events this module produces
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
         return [
             "MALICIOUS_IPADDR",
+            "MALICIOUS_AFFILIATE_IPADDR",
             "COMPANY_NAME",
             "RAW_RIR_DATA",
         ]
@@ -131,7 +133,7 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
             )
             if ip_response["code"] == "200":
                 try:
-                    res = json.loads(ip_response["content"])
+                    res = json_object(ip_response["content"])
                 except json.JSONDecodeError:
                     self.debug("Failed to parse GreyNoise community response as JSON")
 
@@ -167,14 +169,11 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
 
         self.results[eventData] = True
 
+        evtType = "MALICIOUS_AFFILIATE_IPADDR"
         if eventName == "IP_ADDRESS":
             evtType = "MALICIOUS_IPADDR"
-            qryType = "ip"
-        if eventName == "AFFILIATE_IPADDR":
-            evtType = "MALICIOUS_AFFILIATE_IPADDR"
-            qryType = "ip"
 
-        ret = self.queryIP(eventData, qryType)
+        ret = self.queryIP(eventData, "ip")
 
         if not ret:
             return
@@ -184,7 +183,7 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
 
         if "noise" in ret:
             if ret.get("noise"):
-                lastseen = ret.get("last_seen", "1970-01-01")
+                lastseen = ret.get("last_seen") or "1970-01-01"
                 lastseen_dt = datetime.strptime(lastseen, "%Y-%m-%d")
                 lastseen_ts = int(time.mktime(lastseen_dt.timetuple()))
                 age_limit_ts = int(time.time()) - \
@@ -197,7 +196,7 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
                 self.notifyListeners(e)
 
                 # Only report meta data about the target, not affiliates
-                if ret.get("name", "unknown") != "unknown":
+                if (ret.get("name") or "unknown") != "unknown":
                     e = SpiderFootEvent("COMPANY_NAME", ret.get(
                         "name"), self.__name__, event)
                     self.notifyListeners(e)
@@ -210,7 +209,7 @@ class sfp_greynoise_community(SpiderFootAsyncPlugin):
                         ret.get("classification")
                     )
                     descr += "\n<SFURL>https://viz.greynoise.io/ip/" + \
-                        ret.get("ip") + "</SFURL>"
+                        eventData + "</SFURL>"
                     e = SpiderFootEvent(evtType, descr, self.__name__, event)
                     self.notifyListeners(e)
 

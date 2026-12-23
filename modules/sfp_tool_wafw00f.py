@@ -170,13 +170,14 @@ class sfp_tool_wafw00f(SpiderFootAsyncPlugin):
                 continue
 
             firewall = waf.get('firewall')
-            if not firewall:
+            # wafw00f answers "no firewall found" with the word None in both fields
+            if not firewall or firewall == 'None':
                 continue
             if firewall == 'Generic':
                 continue
 
             manufacturer = waf.get('manufacturer')
-            if not manufacturer:
+            if not manufacturer or manufacturer == 'None':
                 continue
 
             software = ' '.join(filter(None, [manufacturer, firewall]))

@@ -65,7 +65,6 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         },
     }
 
-    _runs = 0  # runs started so far this scan (reset in setup); the cap counts these, not URLs seen
 
     opts = {
         "arjun_path": "",
@@ -95,7 +94,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
-        self._runs = 0
+        self._targets_used = 0
         self._set_paths = {}
 
     def watchedEvents(self):
@@ -132,9 +131,8 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         if key is None or key in self.results:
             return
         self.results[key] = True
-        if self._runs >= self.opts["max_targets"]:
+        if self.pastTargetLimit("arjun", self.opts["max_targets"], data):
             return
-        self._runs += 1
 
         binary = self._find_binary()
         if not binary:
@@ -162,9 +160,11 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             cmd.extend(["--headers", auth_headers.joined(self.opts)])  # authenticated test, never logged
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["run_timeout"],
             )
+            if self.toolFailed("arjun", proc, data, output_path):
+                return
 
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:

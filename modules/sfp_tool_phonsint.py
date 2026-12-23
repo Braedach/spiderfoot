@@ -100,21 +100,6 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
                             "phonsint's Facebook check walks Facebook's account-recovery flow to read the account's masked "
                             "email address, and it is not known whether that can send the owner a code or a notification. "
                             "Turn it off if you do not want a number's owner to possibly be contacted.",
-        'run_timeout': 300,
-        'use_proxy': True,
-        'person_targets_only': True,
-    }
-
-    # Option descriptions
-    optdescs = {
-        'phonsintpath': "Path to the phonsint binary. Blank searches PATH.",
-        'timeout': "Seconds to wait for each site.",
-        'concurrency': "How many sites to contact at once.",
-        'max_numbers': "Most phone numbers to check in one scan.",
-        'include_facebook': "ALSO check Facebook. OFF by default and not tested: after finding an account, phonsint's Facebook "
-                            "check walks Facebook's account-recovery flow to read the account's masked email address, and "
-                            "it is not known whether that can send the owner a code or a notification. Leave it off until "
-                            "you have tested it with a number and an account of your own.",
         'run_timeout': "Seconds to allow one number's check before giving up on it.",
         'person_targets_only': "Only act when the scan is about a person (a name, email address, username or phone number). "
                                "Off = also look up every phone number discovered during other scans, such as numbers found "

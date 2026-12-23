@@ -19,6 +19,8 @@ import dns.resolver
 # Nothing listens at this address (TEST-NET-1, RFC 5737): an answer from it can only come from something in the path.
 _PROBE_ADDRESS = "192.0.2.53"
 _PROBE_TTL = 600.0
+# Quad9's service without a block list.
+UNFILTERED: list[tuple[str, str | None]] = [("9.9.9.10", "dns10.quad9.net"), ("149.112.112.10", "dns10.quad9.net")]
 _probe_lock = threading.Lock()
 _probe: tuple[float, bool] | None = None
 
@@ -33,6 +35,37 @@ def provider_resolver(servers: list[tuple[str, str | None]], timeout: float = 5.
     res.timeout = timeout
     res.lifetime = timeout * max(1, len(servers))
     return res
+
+
+BLOCKED = "blocked"
+ALLOWED = "allowed"
+UNKNOWN = "unknown"
+
+
+def provider_verdict(resolver: dns.resolver.Resolver, name: str) -> str:
+    """What a provider that blocks by answering "no such name" says about a name: BLOCKED, ALLOWED or UNKNOWN.
+
+    A timeout or a server failure says nothing about the name. "No such name" is also the true answer for a name that
+    only the local network knows, so it counts as blocked only when an unfiltered public resolver does find the name.
+    """
+    try:
+        resolver.resolve(name)
+        return ALLOWED
+    except dns.resolver.NoAnswer:
+        return ALLOWED                                      # the name exists, it only has no IPv4 address
+    except dns.resolver.NXDOMAIN:
+        pass
+    except Exception:
+        return UNKNOWN
+    try:
+        provider_resolver(UNFILTERED).resolve(name)
+    except dns.resolver.NoAnswer:
+        return BLOCKED
+    except dns.resolver.NXDOMAIN:
+        return ALLOWED
+    except Exception:
+        return UNKNOWN
+    return BLOCKED
 
 
 def plain_dns_intercepted(timeout: float = 3.0) -> bool:

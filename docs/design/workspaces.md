@@ -35,7 +35,8 @@ workspace. When a linked scan finishes, the workspace's cross-scan correlations 
 
 **Export** is a JSON download of the details, targets and scans, with each scan's results. **Import** creates a new
 workspace with those targets and links each scan that exists in this install's database; scans that do not are listed
-in `scans_missing`, because a scan's results cannot be imported. A **clone** copies the targets, not the scans.
+in `scans_missing`, because a scan's results cannot be imported. The file can be up to 50 MB
+(`SF_API_MAX_UPLOAD_SIZE`, and the same limit in `frontend/nginx.conf`); a proxy in front may set a lower one. A **clone** copies the targets, not the scans.
 
 ## API
 
@@ -51,7 +52,7 @@ call them, with examples: [The REST API](../guide/api.md).
 | `GET`, `POST /api/v1/workspaces/{id}/targets`, `DELETE .../targets/{target_id}` | targets |
 | `POST`, `DELETE /api/v1/workspaces/{id}/scans/{scan_id}` | add or remove a scan |
 | `POST /api/v1/workspaces/{id}/correlations/run` | recalculate the cross-scan correlations now |
-| `POST /api/v1/workspaces/{id}/set-active`, `/clone`, `/clear`, `/archive`, `/unarchive` | as named |
+| `POST /api/v1/workspaces/{id}/clone`, `/clear`, `/archive`, `/unarchive` | as named |
 | `GET /api/v1/workspaces/{id}/export`, `POST /api/v1/workspaces/import` | export and import |
 | `POST /api/v1/agents/report/start` with `workspace_id` and the workspace's `scan_ids` | the workspace AI report (a background job; `GET /api/v1/reports?workspace_id=` lists the reports) |
 | `GET /api/v1/workspaces/{id}/launch-plan?scope=external` | for each target, the search a launch would run and whether it tests the target actively |

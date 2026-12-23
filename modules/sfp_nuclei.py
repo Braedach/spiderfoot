@@ -186,7 +186,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
         try:
             result = subprocess.run(
                 [nuclei_path, '-version'],
-                capture_output=True,
+                stdin=subprocess.DEVNULL, capture_output=True,
                 text=True,
                 timeout=15,
             )
@@ -217,7 +217,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
         try:
             subprocess.run(
                 [nuclei_path, '-ut'],
-                capture_output=True,
+                stdin=subprocess.DEVNULL, capture_output=True,
                 text=True,
                 timeout=120,
             )
@@ -346,7 +346,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                 label = " ".join(selection) or "all templates"
                 self.info(f"Running Nuclei ({label}) against {len(targets)} target(s)...")
                 try:
-                    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=max_duration)
+                    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max_duration)
                     found = self._parse_jsonl(proc.stdout)
 
                     if proc.returncode != 0 and not found:
@@ -530,11 +530,50 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                        + (" ..." if len(new) > 50 else ""))
         super().finish()
 
+    def _claim(self, event) -> str | None:
+        """What nuclei should test for an event, or None when it is covered already or not wanted."""
+        # One run per host or web origin. Running the full template set for every discovered URL turned a scan of a
+        # small site into thousands of multi-minute runs; a host is probed on both schemes by a single run.
+        target, key = self._target_for(event.eventType, event.data)
+        if not target:
+            return None
+        with self._lock:
+            seen = key in self.results
+            self.results[key] = True
+        if seen:
+            self.debug(f"Skipping {event.data}, already covered by an earlier run.")
+            return None
+        if event.eventType == "IP_ADDRESS" and not self.opts.get('scan_ips', True):
+            return None
+        if event.eventType == "LINKED_URL_INTERNAL" and not self.opts.get('scan_urls', True):
+            return None
+        return target
+
+    @staticmethod
+    def _host_of(target: str) -> str:
+        """Host name or address of a target, a URL or "host:port"."""
+        try:
+            return (urllib.parse.urlsplit(target if "://" in target else f"//{target}").hostname or "").lower()
+        except ValueError:
+            return ""
+
+    def _source_of(self, finding: dict, sources: dict):
+        """The event a finding belongs to. `sources` maps each target of the run to its event."""
+        if len(sources) > 1:
+            found = [str(finding.get(k) or "") for k in ("url", "matched-at", "host")]
+            for value in found:
+                origin = self._origin(value)
+                if origin in sources:
+                    return sources[origin]
+            for value in (*found, str(finding.get("ip") or "")):
+                host = self._host_of(value)
+                for target, event in sources.items():
+                    if host and host == self._host_of(target):
+                        return event
+        return next(iter(sources.values()))
+
     def handleEvent(self, event):
         """Handle an incoming event by running Nuclei scans."""
-        eventName = event.eventType
-        eventData = event.data
-
         if self.errorState:
             return
 
@@ -543,44 +582,39 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        # One run per host or web origin. Running the full template set for every discovered URL turned a scan of a
-        # small site into thousands of multi-minute runs; a host is probed on both schemes by a single run.
-        target, key = self._target_for(eventName, eventData)
-        if not target:
-            return
-        with self._lock:
-            seen = key in self.results
-            self.results[key] = True
-        if seen:
-            self.debug(f"Skipping {eventData}, already covered by an earlier run.")
+        # Targets that are already waiting share one process: nuclei loads its templates once, and works on
+        # bulk_size hosts side by side.
+        sources: dict = {}
+        allowance = 0.0
+        batch = max(1, int(self.opts.get('bulk_size', 25) or 1))
+        for waiting in [event, *self.waitingEvents(batch - 1)]:
+            target = self._claim(waiting)
+            if not target or self.checkForStop():
+                continue
+            with self._lock:
+                share = self._allowance()
+                if share is None:
+                    self._skip(target)
+                    continue
+                self._runs += 1
+            sources[target] = waiting
+            allowance += share
+        if not sources:
             return
 
-        if eventName == "IP_ADDRESS" and not self.opts.get('scan_ips', True):
-            return
-        if eventName == "LINKED_URL_INTERNAL" and not self.opts.get('scan_urls', True):
-            return
-
-        if self.checkForStop():
-            return
-
-        with self._lock:
-            allowance = self._allowance()
-            if allowance is None:
-                self._skip(target)
-                return
-            self._runs += 1
         started = time.monotonic()
         try:
-            findings = self._run_nuclei([target], allowance)
+            findings = self._run_nuclei(list(sources), allowance)
         finally:
             with self._lock:
                 self._spent += time.monotonic() - started
-                self._done += 1
+                self._done += len(sources)
 
         for finding in findings:
             if self.checkForStop():
                 return
 
+            event = self._source_of(finding, sources)
             info = finding.get("info", {})
             severity = info.get("severity", "info")
 

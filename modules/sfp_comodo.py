@@ -18,7 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.sflib.provider_dns import plain_dns_intercepted, provider_resolver
+from spiderfoot.sflib.provider_dns import BLOCKED, plain_dns_intercepted, provider_resolver, provider_verdict
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -97,20 +97,13 @@ class sfp_comodo(SpiderFootAsyncPlugin):
             "MALICIOUS_COHOST",
         ]
 
-    def query(self, qaddr: str) -> bool:
-        """Query the data source."""
+    def query(self, qaddr: str) -> str:
+        """Ask Comodo about a name: blocked, allowed or unknown."""
         res = provider_resolver([("8.26.56.26", None), ("8.20.247.20", None)])
 
-        try:
-            addrs = res.resolve(qaddr)
-            self.debug(f"Addresses returned: {addrs}")
-        except Exception as e:
-            self.debug(f"Unable to resolve {qaddr}")
-            return False
-
-        if addrs:
-            return True
-        return False
+        verdict = provider_verdict(res, qaddr)
+        self.debug(f"{qaddr}: {verdict}")
+        return verdict
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -146,14 +139,11 @@ class sfp_comodo(SpiderFootAsyncPlugin):
             return
 
         # Check that it resolves first, as it becomes a valid
-        # malicious host only if NOT resolved by Comodo Secure DNS.
+        # malicious host only if Comodo Secure DNS blocks it.
         if not self.resolve_host(eventData) and not self.resolve_host6(eventData):
             return
 
-        found = self.query(eventData)
-
-        # Host was found, not blocked
-        if found:
+        if self.query(eventData) != BLOCKED:
             return
 
         evt = SpiderFootEvent(

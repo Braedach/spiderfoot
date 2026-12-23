@@ -7,12 +7,10 @@ of all 25 endpoints, eliminating every raw ``SpiderFootDb`` call.
 
 from __future__ import annotations
 
-import asyncio
 import csv
 import json
 import logging
 import re
-import multiprocessing as mp
 import re as _re
 import time
 from copy import deepcopy
@@ -22,10 +20,10 @@ import openpyxl
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
-from typing import Literal
+from typing import Any, Literal
 
 from spiderfoot import SpiderFootHelpers
-from spiderfoot.scan.scanner import startSpiderFootScanner
+from spiderfoot.db.db_utils import epoch_seconds
 from spiderfoot.scan.scan_service_facade import ScanService, ScanServiceError
 from spiderfoot.sflib.core import SpiderFoot
 
@@ -213,19 +211,6 @@ def _subject_context(scan_request: "ScanRequest") -> dict:
         if value:
             out[key] = value[:120]
     return out
-
-
-class ScheduleCreateRequest(BaseModel):
-    """Request to create a recurring scan schedule."""
-    name: str = Field(..., description="Schedule name")
-    target: str = Field(..., description="Scan target")
-    interval_minutes: int = Field(0, ge=0, description="Run every N minutes (0 = one-shot)")
-    run_at: float | None = Field(None, description="Unix timestamp for one-shot execution")
-    modules: list[str] | None = Field(None, description="Module list")
-    type_filter: list[str] | None = Field(None, description="Event type filter")
-    max_runs: int = Field(0, ge=0, description="Max runs (0 = unlimited)")
-    description: str = ""
-    tags: list[str] | None = None
 
 
 # -----------------------------------------------------------------------
@@ -583,18 +568,15 @@ async def export_scan_json_multi(
         if record is None:
             continue
         scan_name = record.name
-        for row in svc.get_events(scan_id):
-            if row[4] == "ROOT":
-                continue
-            lastseen = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row[0]))
-            event_data = str(row[1]).replace("<SFURL>", "").replace("</SFURL>", "")
+        events = svc.get_events(scan_id)
+        for updated, etype, module, source, flagged, data in _export_rows(svc, scan_id, events, all_events=events):
             scaninfo.append({
-                "data": event_data,
-                "event_type": row[4],
-                "module": str(row[3]),
-                "source_data": str(row[2]),
-                "false_positive": row[13] if len(row) > 13 else None,
-                "last_seen": lastseen,
+                "data": data,
+                "event_type": etype,
+                "module": module,
+                "source_data": source,
+                "false_positive": flagged,
+                "last_seen": updated,
                 "scan_name": record.name,
                 "scan_target": record.target,
             })
@@ -633,7 +615,7 @@ async def export_scan_viz_multi(
         record = svc.get_scan(scan_id)
         if record is None:
             continue
-        data += svc.get_events(scan_id, filter_fp=True)
+        data += svc.get_graph_events(scan_id)
         roots.append(record.target)
         scan_name = record.name
 
@@ -657,6 +639,44 @@ async def export_scan_viz_multi(
     )
 
 
+def _start_copy(svc: ScanService, record, name: str) -> str:
+    """Start a new scan of the same target, with the modules and options of ``record``. Returns its id."""
+    scan_id = record.scan_id
+    if not record.target:
+        raise HTTPException(status_code=400, detail=f"Scan {scan_id} has no target defined.")
+    scanconfig = svc.dbh.scanConfigGet(scan_id)
+    if not scanconfig:
+        raise HTTPException(status_code=400, detail=f"Error loading config from scan: {scan_id}")
+    if _needs_fresh_authorisation(scanconfig):
+        raise HTTPException(
+            status_code=422,
+            detail="This scan tested its target actively and was started with a confirmation that you are authorised to "
+                   "test it. A new run does not reuse that confirmation: start it again from New Scan and confirm again.",
+        )
+    modules = [m for m in str(scanconfig.get("_modulesenabled") or "").split(",") if m and m != "sfp__stor_stdout"]
+    if not modules:
+        raise HTTPException(status_code=400, detail=f"Scan {scan_id} never got as far as choosing its modules.")
+    target_type = (SpiderFootHelpers.targetTypeFromString(record.target)
+                   or SpiderFootHelpers.targetTypeFromString(f'"{record.target}"'))
+    if not target_type:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot determine the target type. Target '{record.target}' is not recognized.",
+        )
+    target = record.target if target_type in ("HUMAN_NAME", "BITCOIN_ADDRESS") else record.target.lower()
+    config = _config_from_scan(deepcopy(with_fresh_settings(get_app_config()).get_config()), scanconfig)
+
+    new_scan_id = SpiderFootHelpers.genScanInstanceId()
+    svc.create_scan(new_scan_id, name, target)     # now, so that it shows even while the worker is busy
+    try:
+        dispatch_scan(new_scan_id, name, target, target_type, modules, config)
+    except Exception as e:
+        svc.dbh.scanInstanceSet(new_scan_id, status="ERROR-FAILED")
+        log.error("Could not start a new run of scan %s: %s", scan_id, e, exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to start the scan") from e
+    return new_scan_id
+
+
 @router.post("/scans/rerun-multi")
 async def rerun_scan_multi(
     ids: str,
@@ -664,38 +684,18 @@ async def rerun_scan_multi(
     svc: ScanService = Depends(get_scan_service),
 ) -> dict:
     """Rerun multiple scans."""
-    config = get_app_config()
-    cfg = deepcopy(config.get_config())
-    dbh = svc.dbh
-    new_scan_ids: list = []
-
-    id_parts_rerun = _validate_multi_ids(ids)
-
-    for scan_id in id_parts_rerun:
+    new_scan_ids: list[str] = []
+    refused: dict[str, str] = {}
+    for scan_id in _validate_multi_ids(ids):
         record = svc.get_scan(scan_id)
-        if record is None:
-            continue
-        scanconfig = dbh.scanConfigGet(scan_id)
-        if not record.target or not scanconfig:
-            continue
-        if _needs_fresh_authorisation(scanconfig):
-            continue          # an actively-testing scan needs its authorisation confirmed again: not rerun in bulk
-        modlist = scanconfig["_modulesenabled"].split(",")
-        if "sfp__stor_stdout" in modlist:
-            modlist.remove("sfp__stor_stdout")
-        target_type = SpiderFootHelpers.targetTypeFromString(record.target)
-        if target_type is None:
-            continue
-        new_scan_id = SpiderFootHelpers.genScanInstanceId()
         try:
-            dispatch_scan(new_scan_id, record.name, record.target, target_type, modlist, _config_from_scan(cfg, scanconfig))
-        except Exception as e:
-            continue
-        while dbh.scanInstanceGet(new_scan_id) is None:
-            await asyncio.sleep(1)
-        new_scan_ids.append(new_scan_id)
+            if record is None:
+                raise HTTPException(status_code=404, detail="Invalid scan ID.")
+            new_scan_ids.append(_start_copy(svc, record, record.name))
+        except HTTPException as e:
+            refused[scan_id] = str(e.detail)
 
-    return {"new_scan_ids": new_scan_ids, "message": f"{len(new_scan_ids)} scans rerun started"}
+    return {"new_scan_ids": new_scan_ids, "refused": refused, "message": f"{len(new_scan_ids)} scans rerun started"}
 
 
 # -----------------------------------------------------------------------
@@ -816,108 +816,6 @@ async def bulk_archive_scans(
 
 
 # -----------------------------------------------------------------------
-# Recurring scan schedules
-# -----------------------------------------------------------------------
-
-@router.get("/scans/schedules")
-async def list_schedules(api_key: str = optional_auth_dep) -> dict:
-    """List all recurring scan schedules."""
-    try:
-        from spiderfoot.scan.recurring_schedule import get_recurring_scheduler
-        scheduler = get_recurring_scheduler()
-        schedules = scheduler.list_all()
-        return {
-            "schedules": [s.to_dict() for s in schedules],
-            "count": len(schedules),
-            "stats": scheduler.stats(),
-        }
-    except Exception as e:
-        log.error("Failed to list schedules: %s", e)
-        raise HTTPException(status_code=500, detail="Failed to list schedules") from e
-
-
-@router.post("/scans/schedules", status_code=201)
-async def create_schedule(
-    body: ScheduleCreateRequest,
-    api_key: str = api_key_dep,
-) -> dict:
-    """Create a new recurring scan schedule."""
-    if not body.interval_minutes and not body.run_at:
-        raise HTTPException(
-            status_code=422,
-            detail="Either interval_minutes (>0) or run_at must be provided",
-        )
-    try:
-        from spiderfoot.scan.recurring_schedule import get_recurring_scheduler
-        scheduler = get_recurring_scheduler()
-        schedule = scheduler.add_schedule(
-            name=body.name,
-            target=body.target,
-            interval_minutes=body.interval_minutes,
-            run_at=body.run_at,
-            modules=body.modules,
-            type_filter=body.type_filter,
-            max_runs=body.max_runs,
-            description=body.description,
-            tags=body.tags,
-        )
-        return {
-            "schedule_id": schedule.schedule_id,
-            "message": "Schedule created",
-            **schedule.to_dict(),
-        }
-    except Exception as e:
-        log.error("Failed to create schedule: %s", e)
-        raise HTTPException(status_code=500, detail="Failed to create schedule") from e
-
-
-@router.get("/scans/schedules/{schedule_id}")
-async def get_schedule(schedule_id: str, api_key: str = optional_auth_dep) -> dict:
-    """Get details of a specific scan schedule."""
-    from spiderfoot.scan.recurring_schedule import get_recurring_scheduler
-    scheduler = get_recurring_scheduler()
-    s = scheduler.get(schedule_id)
-    if s is None:
-        raise HTTPException(status_code=404, detail="Schedule not found")
-    return s.to_dict()
-
-
-@router.delete("/scans/schedules/{schedule_id}")
-async def delete_schedule(schedule_id: str, api_key: str = api_key_dep) -> dict:
-    """Delete a scan schedule."""
-    from spiderfoot.scan.recurring_schedule import get_recurring_scheduler
-    scheduler = get_recurring_scheduler()
-    if not scheduler.remove(schedule_id):
-        raise HTTPException(status_code=404, detail="Schedule not found")
-    return {"schedule_id": schedule_id, "message": "Schedule deleted"}
-
-
-@router.post("/scans/schedules/{schedule_id}/pause")
-async def pause_schedule(schedule_id: str, api_key: str = api_key_dep) -> dict:
-    """Pause a recurring scan schedule."""
-    from spiderfoot.scan.recurring_schedule import get_recurring_scheduler
-    scheduler = get_recurring_scheduler()
-    if not scheduler.pause(schedule_id):
-        raise HTTPException(status_code=404, detail="Schedule not found or not active")
-    return {"schedule_id": schedule_id, "status": "paused"}
-
-
-@router.post("/scans/schedules/{schedule_id}/resume")
-async def resume_schedule(schedule_id: str, api_key: str = api_key_dep) -> dict:
-    """Resume a paused scan schedule."""
-    from spiderfoot.scan.recurring_schedule import get_recurring_scheduler
-    scheduler = get_recurring_scheduler()
-    if not scheduler.resume(schedule_id):
-        raise HTTPException(status_code=404, detail="Schedule not found or not paused")
-    s = scheduler.get(schedule_id)
-    return {
-        "schedule_id": schedule_id,
-        "status": "active",
-        "next_run_at": s.next_run_at if s else None,
-    }
-
-
-# -----------------------------------------------------------------------
 # Parameterized (CRUD + lifecycle) routes
 # -----------------------------------------------------------------------
 
@@ -940,6 +838,7 @@ async def list_scans(
 
 @router.get("/scans/search")
 async def search_scans(
+    q: str | None = Query(None, description="Filter by name, target or scan ID (substring match)"),
     target: str | None = Query(None, description="Filter by target (substring match)"),
     status: str | None = Query(None, description="Filter by status (RUNNING, FINISHED, ABORTED, etc.)"),
     tag: str | None = Query(None, description="Filter by tag"),
@@ -960,10 +859,15 @@ async def search_scans(
     try:
         records = svc.list_scans()
         dicts = [r.to_dict() for r in records]
+        metadata = svc.all_metadata() if tag else {}
+        modules_of = svc.all_modules() if module else {}
 
         # Apply filters
         filtered = []
         for s in dicts:
+            if q and not any(q.lower() in str(s.get(k) or "").lower() for k in ("name", "target", "scan_id")):
+                continue
+
             # Target substring match
             if target:
                 scan_target = str(s.get("target", s.get("name", "")))
@@ -978,8 +882,7 @@ async def search_scans(
 
             # Tag match
             if tag:
-                meta = s.get("metadata", s.get("meta", {})) or {}
-                scan_tags = meta.get(_TAGS_KEY, [])
+                scan_tags = metadata.get(s.get("scan_id"), {}).get(_TAGS_KEY, [])
                 if tag.lower() not in [t.lower() for t in scan_tags]:
                     continue
 
@@ -1004,12 +907,8 @@ async def search_scans(
                     pass
 
             # Module filter
-            if module:
-                scan_modules = s.get("modules", s.get("module_list", []))
-                if isinstance(scan_modules, str):
-                    scan_modules = [m.strip() for m in scan_modules.split(",")]
-                if module not in scan_modules:
-                    continue
+            if module and module not in modules_of.get(s.get("scan_id"), []):
+                continue
 
             filtered.append(s)
 
@@ -1045,6 +944,104 @@ async def search_scans(
         raise HTTPException(status_code=500, detail="Failed to search scans") from e
 
 
+def plan_scan(scan_request: ScanRequest, config, scan_id: str) -> tuple[list[str], dict]:
+    """The modules a scan request runs, and the configuration it runs them with (also used by the schedules).
+
+    Raises HTTPException(422) for a request that cannot be run.
+    """
+    sf = SpiderFoot(config.get_config())
+    sf_config = config.get_config()
+    selection = "All modules"
+
+    # If an engine profile is specified, load it and merge settings
+    if scan_request.engine:
+        try:
+            from spiderfoot.scan.scan_engine import ScanEngineLoader
+            loader = ScanEngineLoader()
+            engine = loader.load(scan_request.engine)
+            modules = engine.get_enabled_modules()
+            sf_config = engine.to_sf_config(sf_config)
+            selection = f"Engine: {scan_request.engine}"
+            log.info("Using scan engine '%s' for scan %s", scan_request.engine, scan_id)
+        except Exception as e:
+            log.warning("Invalid engine configuration: %s", e)
+            raise HTTPException(status_code=422, detail="Invalid engine configuration")
+    elif scan_request.profile:
+        # Load modules from a scan profile (e.g. "tools-only", "quick-recon")
+        try:
+            from spiderfoot.scan.scan_profile import get_profile_manager, modules_with_credentials
+            pm = get_profile_manager()
+            profile = pm.get(scan_request.profile)
+            if not profile:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Unknown scan profile: '{scan_request.profile}'",
+                )
+            all_mods = _get_all_modules_dict()
+            _require_test_authorisation(profile, scan_request)
+            _stash_request_headers(profile, scan_request, scan_id)
+            modules = profile.resolve_modules(all_mods, modules_with_credentials(sf_config.get("__modules__")))
+            # A profile is more than a module list: apply its settings to this scan only. Its per-module options
+            # (and, for the IP and ASN profiles, the switching off of neighbour expansion) used to be ignored here.
+            sf_config = {**sf_config, **(profile.option_overrides or {})}
+            module_overrides = profile.module_option_overrides(all_mods, modules)
+            if module_overrides:
+                sf_config = _with_module_option_overrides(sf_config, module_overrides)
+            if profile.max_threads:
+                sf_config["_maxthreads"] = int(profile.max_threads)
+            selection = f"Profile: {profile.display_name}"
+            log.info(
+                "Using scan profile '%s' (%d modules) for scan %s",
+                scan_request.profile, len(modules), scan_id,
+            )
+        except HTTPException:
+            raise
+        except Exception as e:
+            log.warning("Invalid scan profile: %s", e)
+            raise HTTPException(status_code=422, detail="Invalid scan profile")
+    elif scan_request.modules:
+        modules = list(scan_request.modules)
+        selection = scan_request.selection or f"Custom module list ({len(modules)} modules)"
+    elif scan_request.type_filter:
+        # "By Required Data": run the modules that can produce the requested data types.
+        modules = _modules_for_required_data(sf, scan_request.type_filter)
+        if not modules:
+            raise HTTPException(status_code=422, detail="No module produces the requested data types")
+        selection = f"Required data: {len(scan_request.type_filter)} types"
+    else:
+        # "All modules": everything that is reliable. Includes active tools and dark-web modules.
+        modules = _reliable_modules(sf, sf.modulesProducing(["*"]))
+        selection = "All modules"
+
+    # Rule 2 of docs/modules/classification.md: an automatic selection follows the target. An internal target leaves
+    # out the modules that only work on public targets, a public one those that only work on an internal network.
+    # A module list the person picked (or an engine file) is used as it is.
+    internal = scan_request.scope == "internal"
+    sf_config = {**sf_config, "_scan_scope": scan_request.scope}
+    if not (scan_request.engine or scan_request.modules):
+        from spiderfoot.scan.scan_profile import apply_reach_rule
+        modules, left_out = apply_reach_rule(sf_config.get("__modules__") or {}, modules, internal)
+        if left_out["modules"]:
+            log.info("Scan %s leaves out %d module(s): %s (%s)", scan_id, len(left_out["modules"]),
+                     left_out["reason"], ", ".join(left_out["modules"]))
+            sf_config = {**sf_config, "_reach_left_out": ",".join(left_out["modules"])}
+
+    # Recorded with the scan's configuration so Scan Settings can show how it was launched.
+    sf_config = {**sf_config, "_scan_selection": "".join(c for c in selection if c.isprintable())[:120],
+                 **_subject_context(scan_request), **_authorisation_record(scan_request)}
+
+    if not modules:
+        modules = ["sfp__stor_db"]
+
+    # Always ensure storage modules are included
+    # sfp__stor_db watches all events and stores results to the database
+    # It won't appear in modulesProducing() since it doesn't produce events
+    for storage_mod in ["sfp__stor_db"]:
+        if storage_mod not in modules:
+            modules.append(storage_mod)
+    return modules, sf_config
+
+
 @router.post("/scans", status_code=201, response_model=ScanCreateResponse)
 async def create_scan(
     request: Request,
@@ -1061,97 +1058,7 @@ async def create_scan(
         if not target_type:
             raise HTTPException(status_code=422, detail="Invalid target")
 
-        sf = SpiderFoot(config.get_config())
-        sf_config = config.get_config()
-        selection = "All modules"
-
-        # If an engine profile is specified, load it and merge settings
-        if scan_request.engine:
-            try:
-                from spiderfoot.scan.scan_engine import ScanEngineLoader
-                loader = ScanEngineLoader()
-                engine = loader.load(scan_request.engine)
-                modules = engine.get_enabled_modules()
-                sf_config = engine.to_sf_config(sf_config)
-                selection = f"Engine: {scan_request.engine}"
-                log.info("Using scan engine '%s' for scan %s", scan_request.engine, scan_id)
-            except Exception as e:
-                log.warning("Invalid engine configuration: %s", e)
-                raise HTTPException(status_code=422, detail="Invalid engine configuration")
-        elif scan_request.profile:
-            # Load modules from a scan profile (e.g. "tools-only", "quick-recon")
-            try:
-                from spiderfoot.scan.scan_profile import get_profile_manager, modules_with_credentials
-                pm = get_profile_manager()
-                profile = pm.get(scan_request.profile)
-                if not profile:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Unknown scan profile: '{scan_request.profile}'",
-                    )
-                all_mods = _get_all_modules_dict()
-                _require_test_authorisation(profile, scan_request)
-                _stash_request_headers(profile, scan_request, scan_id)
-                modules = profile.resolve_modules(all_mods, modules_with_credentials(sf_config.get("__modules__")))
-                # A profile is more than a module list: apply its settings to this scan only. Its per-module options
-                # (and, for the IP and ASN profiles, the switching off of neighbour expansion) used to be ignored here.
-                sf_config = {**sf_config, **(profile.option_overrides or {})}
-                module_overrides = profile.module_option_overrides(all_mods, modules)
-                if module_overrides:
-                    sf_config = _with_module_option_overrides(sf_config, module_overrides)
-                if profile.max_threads:
-                    sf_config["_maxthreads"] = int(profile.max_threads)
-                selection = f"Profile: {profile.display_name}"
-                log.info(
-                    "Using scan profile '%s' (%d modules) for scan %s",
-                    scan_request.profile, len(modules), scan_id,
-                )
-            except HTTPException:
-                raise
-            except Exception as e:
-                log.warning("Invalid scan profile: %s", e)
-                raise HTTPException(status_code=422, detail="Invalid scan profile")
-        elif scan_request.modules:
-            modules = list(scan_request.modules)
-            selection = scan_request.selection or f"Custom module list ({len(modules)} modules)"
-        elif scan_request.type_filter:
-            # "By Required Data": run the modules that can produce the requested data types.
-            modules = _modules_for_required_data(sf, scan_request.type_filter)
-            if not modules:
-                raise HTTPException(status_code=422, detail="No module produces the requested data types")
-            selection = f"Required data: {len(scan_request.type_filter)} types"
-        else:
-            # "All modules": everything that is reliable. Includes active tools and dark-web modules.
-            modules = _reliable_modules(sf, sf.modulesProducing(["*"]))
-            selection = "All modules"
-
-        # Rule 2 of docs/modules/classification.md: an automatic selection follows the target. An internal target leaves
-        # out the modules that only work on public targets, a public one those that only work on an internal network.
-        # A module list the person picked (or an engine file) is used as it is.
-        internal = scan_request.scope == "internal"
-        sf_config = {**sf_config, "_scan_scope": scan_request.scope}
-        if not (scan_request.engine or scan_request.modules):
-            from spiderfoot.scan.scan_profile import apply_reach_rule
-            modules, left_out = apply_reach_rule(sf_config.get("__modules__") or {}, modules, internal)
-            if left_out["modules"]:
-                log.info("Scan %s leaves out %d module(s): %s (%s)", scan_id, len(left_out["modules"]),
-                         left_out["reason"], ", ".join(left_out["modules"]))
-                sf_config = {**sf_config, "_reach_left_out": ",".join(left_out["modules"])}
-
-        # Recorded with the scan's configuration so Scan Settings can show how it was launched.
-        sf_config = {**sf_config, "_scan_selection": "".join(c for c in selection if c.isprintable())[:120],
-                     **_subject_context(scan_request), **_authorisation_record(scan_request)}
-
-        if not modules:
-            modules = ["sfp__stor_db"]
-
-        # Always ensure storage modules are included
-        # sfp__stor_db watches all events and stores results to the database
-        # It won't appear in modulesProducing() since it doesn't produce events
-        for storage_mod in ["sfp__stor_db"]:
-            if storage_mod not in modules:
-                modules.append(storage_mod)
-
+        modules, sf_config = plan_scan(scan_request, config, scan_id)
         modules = _apply_token_module_limit(request, modules, bool(scan_request.modules or scan_request.engine))
         _require_authorisation_for_invasive(modules, scan_request)
 
@@ -1230,6 +1137,8 @@ async def compare_scans(
         def _event_key(e):
             if isinstance(e, dict):
                 return (e.get("type", e.get("eventType", "")), str(e.get("data", "")))
+            if isinstance(e, (list, tuple)):            # a database row: (generated, data, module, hash, type, ...)
+                return (str(e[4]), str(e[1]))
             return (getattr(e, "eventType", ""), str(getattr(e, "data", "")))
 
         set_a = {_event_key(e) for e in events_a}
@@ -1298,13 +1207,31 @@ async def get_scan_events(
     scan_id: SafeId,
     event_type: str = Query(None, description="Filter by event type"),
     filter_fp: bool = Query(False, description="Filter false positives"),
+    q: str | None = Query(None, max_length=500, description="Text in the data, the module or the source data"),
+    correlation_id: str | None = Query(None, max_length=64, description="Only the results behind this correlation"),
+    limit: int | None = Query(None, ge=1, le=5000, description="Results per page; without it, all results at once"),
+    offset: int = Query(0, ge=0, description="Results to skip"),
     api_key: str = optional_auth_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> dict:
-    """Get scan result events as JSON."""
+    """Get scan result events as JSON.
+
+    With ``limit``, ``q`` or ``correlation_id`` the answer is one page (200 results unless ``limit`` says otherwise),
+    ``total`` counts every match, and each result also has ``source_data`` and ``false_positive``.
+    """
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
+    if limit or q or correlation_id:
+        rows, total = svc.get_events_page(
+            scan_id, eventType=event_type or "", query=q or "", filterFp=filter_fp,
+            correlationId=correlation_id or "", limit=limit or 200, offset=offset)
+        keys = ("generated", "data", "module", "hash", "type", "source_event_hash", "confidence", "visibility", "risk",
+                "false_positive", "source_data")
+        events = [dict(zip(keys, row)) for row in rows]
+        for event in events:
+            event["false_positive"] = bool(event["false_positive"])
+        return {"events": events, "total": total}
     rows = svc.get_events(scan_id, event_type=event_type or "ALL", filter_fp=filter_fp)
     events = []
     for row in rows:
@@ -1804,84 +1731,38 @@ async def retry_scan(
     api_key: str = api_key_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> dict:
-    """Retry a failed or aborted scan by creating a new scan with the same configuration.
-
-    The original scan is preserved for reference.  A new scan is created
-    with the same target, modules, and configuration, and optionally
-    started immediately.
-    """
+    """Start a failed or stopped scan again as a new scan with the same configuration. The original is kept."""
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
-
-    scan_dict = record.to_dict()
-    status = str(scan_dict.get("status", "")).upper()
-
-    # Only allow retry of non-running scans
+    status = str(record.status or "").upper()
     if status in (DB_STATUS_RUNNING, DB_STATUS_STARTING, DB_STATUS_STARTED):
         raise HTTPException(
             status_code=409,
-            detail=f"Cannot retry a scan in '{status}' state — stop it first",
+            detail=f"Cannot retry a scan in '{status}' state: stop it first",
         )
-
-    try:
-        from spiderfoot import SpiderFootHelpers
-
-        # Get the original scan config
-        dbh = svc._dbh if hasattr(svc, '_dbh') else None
-        scan_config = {}
-        original_target = scan_dict.get("target", scan_dict.get("name", ""))
-        original_modules = scan_dict.get("modules", [])
-
-        if dbh and hasattr(dbh, 'scanConfigGet'):
-            try:
-                scan_config = dbh.scanConfigGet(scan_id) or {}
-            except Exception as e:
-                log.debug("Failed to retrieve scan config for %s: %s", scan_id, e)
-
-        new_scan_id = SpiderFootHelpers.genScanInstanceId()
-
-        # Create the new scan entry
-        if dbh and hasattr(dbh, 'scanInstanceCreate'):
-            scan_name = f"{scan_dict.get('name', original_target)} (Retry)"
-            dbh.scanInstanceCreate(new_scan_id, scan_name, original_target)
-            if scan_config:
-                dbh.scanConfigSet(new_scan_id, scan_config)
-
-        # Copy metadata (including tags, annotations) from original
-        try:
-            original_meta = svc.get_metadata(scan_id) or {}
-            if original_meta:
-                retry_meta = dict(original_meta)
-                retry_meta["_retry_of"] = scan_id
-                retry_meta["_retry_reason"] = status
-                svc.set_metadata(new_scan_id, retry_meta)
-        except Exception as e:
-            log.debug("Failed to copy metadata from scan %s to %s: %s", scan_id, new_scan_id, e)
-
-        if _hooks:
-            try:
-                _hooks.on_created(new_scan_id, original_target)
-            except Exception as e:
-                log.debug("on_created hook failed for retry scan %s: %s", new_scan_id, e)
-
-        return {
-            "original_scan_id": scan_id,
-            "original_status": status,
-            "new_scan_id": new_scan_id,
-            "target": original_target,
-            "message": "New scan created from original configuration. Start it with POST /scans/{id}/start.",
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        log.error("Failed to retry scan %s: %s", scan_id, e)
-        raise HTTPException(status_code=500, detail="Failed to retry scan") from e
+    new_scan_id = _start_copy(svc, record, f"{record.name} (Retry)")
+    return {
+        "original_scan_id": scan_id,
+        "original_status": status,
+        "new_scan_id": new_scan_id,
+        "target": record.target,
+        "message": "The scan was started again as a new scan.",
+    }
 
 
 # -----------------------------------------------------------------------
 # Export endpoints
 # -----------------------------------------------------------------------
+
+
+def _local_time(generated: float | None) -> str:
+    """A result's time as text."""
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(epoch_seconds(generated))) if generated else ""
+
+
+def _plain(value: Any) -> str:
+    return str(value).replace("<SFURL>", "").replace("</SFURL>", "")
 
 
 _EXPORT_HEADINGS = ["Updated", "Type", "Module", "Source", "F/P", "Data"]
@@ -1890,11 +1771,11 @@ _EXPORT_HEADINGS = ["Updated", "Type", "Module", "Source", "F/P", "Data"]
 def _export_rows(svc: ScanService, scan_id: str, events: list, all_events: list | None = None) -> list[list]:
     """The rows of a results download: Updated, Type, Module, Source, F/P, Data.
 
-    Each event row is (generated, data, module, hash, type, source_event_hash, confidence, visibility, risk), the 9
-    columns scanResultEvent() and search() select. Source is the data of the result this one was found from (the
+    Each event row is (generated, data, module, hash, type, source_event_hash, confidence, visibility, risk,
+    false_positive), the 10 columns scanResultEvent() and search() select. Source is the data of the result this one was found from (the
     target for the first results), as in upstream's download. It used to hold the module name, with the event hash
     under Module. ``all_events`` is every event of the scan, to look the sources up in; it is read when not given.
-    The F/P column stays empty: neither query selects the false positive flag.
+    F/P is 1 for a result marked as a false positive and 0 for any other.
     """
     if all_events is None:
         all_events = svc.get_events(scan_id, "ALL")
@@ -1903,10 +1784,9 @@ def _export_rows(svc: ScanService, scan_id: str, events: list, all_events: list 
     for row in events:
         if row[4] == "ROOT":
             continue
-        updated = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row[0]))
         source = source_data.get(str(row[5]), str(row[5]))
-        clean = lambda v: str(v).replace("<SFURL>", "").replace("</SFURL>", "")  # noqa: E731
-        rows.append([updated, str(row[4]), str(row[2]), clean(source), "", clean(row[1])])
+        flagged = row[9] if len(row) > 9 and row[9] is not None else 0
+        rows.append([_local_time(row[0]), str(row[4]), str(row[2]), _plain(source), flagged, _plain(row[1])])
     return rows
 
 
@@ -2210,7 +2090,7 @@ async def get_scan_timeline(
             elif isinstance(row, (list, tuple)):
                 ts = row[0] if len(row) > 0 else 0
                 data = str(row[1]) if len(row) > 1 else ""
-                module = str(row[3]) if len(row) > 3 else ""
+                module = str(row[2]) if len(row) > 2 else ""
                 et = str(row[4]) if len(row) > 4 else ""
             else:
                 continue
@@ -2417,55 +2297,10 @@ async def rerun_scan(
     svc: ScanService = Depends(get_scan_service),
 ) -> ScanRerunResponse:
     """Rerun a scan."""
-    config = get_app_config()
-    cfg = deepcopy(config.get_config())
-    dbh = svc.dbh
-
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Invalid scan ID.")
-    if not record.target:
-        raise HTTPException(status_code=400, detail=f"Scan {scan_id} has no target defined.")
-
-    scanconfig = dbh.scanConfigGet(scan_id)
-    if not scanconfig:
-        raise HTTPException(status_code=400, detail=f"Error loading config from scan: {scan_id}")
-    if _needs_fresh_authorisation(scanconfig):
-        raise HTTPException(
-            status_code=422,
-            detail="This scan tested its target actively and was started with a confirmation that you are authorised to "
-                   "test it. A rerun does not reuse that confirmation: start it again from New Scan and confirm again.",
-        )
-    cfg = _config_from_scan(cfg, scanconfig)
-
-    modlist = scanconfig["_modulesenabled"].split(",")
-    if "sfp__stor_stdout" in modlist:
-        modlist.remove("sfp__stor_stdout")
-
-    target_type = SpiderFootHelpers.targetTypeFromString(record.target)
-    if not target_type:
-        target_type = SpiderFootHelpers.targetTypeFromString(f'"{record.target}"')
-    if not target_type:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot determine target type for scan rerun. Target '{record.target}' is not recognized.",
-        )
-
-    scantarget = record.target
-    if target_type not in ("HUMAN_NAME", "BITCOIN_ADDRESS"):
-        scantarget = scantarget.lower()
-
-    new_scan_id = SpiderFootHelpers.genScanInstanceId()
-    try:
-        dispatch_scan(new_scan_id, record.name, scantarget, target_type, modlist, cfg)
-    except Exception as e:
-        log.error("Scan rerun failed for %s: %s", new_scan_id, e, exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to start scan rerun")
-
-    while dbh.scanInstanceGet(new_scan_id) is None:
-        await asyncio.sleep(1)
-
-    return ScanRerunResponse(new_scan_id=new_scan_id)
+    return ScanRerunResponse(new_scan_id=_start_copy(svc, record, record.name))
 
 
 @router.post("/scans/{scan_id}/clone", response_model=ScanCloneResponse)
@@ -2474,42 +2309,11 @@ async def clone_scan(
     api_key: str = api_key_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> ScanCloneResponse:
-    """Clone a scan configuration (without running it)."""
+    """Start a new scan with the target, modules and options of this one, named "(Clone)"."""
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Invalid scan ID.")
-
-    dbh = svc.dbh
-    scanconfig = dbh.scanConfigGet(scan_id)
-    if not scanconfig:
-        raise HTTPException(status_code=400, detail=f"Error loading config from scan: {scan_id}")
-
-    modlist = scanconfig["_modulesenabled"].split(",")
-    if "sfp__stor_stdout" in modlist:
-        modlist.remove("sfp__stor_stdout")
-
-    target_type = SpiderFootHelpers.targetTypeFromString(record.target)
-    if not target_type:
-        target_type = SpiderFootHelpers.targetTypeFromString(f'"{record.target}"')
-    if not target_type:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot determine target type for scan clone. Target '{record.target}' is not recognized.",
-        )
-
-    scantarget = record.target
-    if target_type not in ("HUMAN_NAME", "BITCOIN_ADDRESS"):
-        scantarget = scantarget.lower()
-
-    new_scan_id = SpiderFootHelpers.genScanInstanceId()
-    try:
-        dbh.scanInstanceCreate(new_scan_id, f"{record.name} (Clone)", scantarget)
-        dbh.scanConfigSet(new_scan_id, scanconfig)
-    except Exception as e:
-        log.error("Scan clone failed for %s: %s", new_scan_id, e, exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to clone scan") from e
-
-    return ScanCloneResponse(new_scan_id=new_scan_id)
+    return ScanCloneResponse(new_scan_id=_start_copy(svc, record, f"{record.name} (Clone)"))
 
 
 # -----------------------------------------------------------------------
@@ -2640,6 +2444,8 @@ async def clear_scan(
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
+    if record.status.upper() in ("RUNNING", "STARTING", "STARTED", "ABORT-REQUESTED"):
+        raise HTTPException(status_code=409, detail="The scan is still running: stop it before clearing its results")
     try:
         svc.clear_results(scan_id)
         return MessageResponse(message="Scan results cleared (scan entry retained)")

@@ -191,7 +191,7 @@ class TestModule(TestModuleBase):
 
     def test_it_waits_between_searches_but_not_before_the_first(self):
         m = self._module([answer([])] * 3, _searxng_delay=2)
-        with mock.patch("modules.sfp_searxng.time.sleep") as sleep:
+        with mock.patch("spiderfoot.web_search.time.sleep") as sleep:
             self._send(m, "HUMAN_NAME", "Alpha One")
             self._send(m, "HUMAN_NAME", "Beta Two")
             self._send(m, "HUMAN_NAME", "Gamma Three")

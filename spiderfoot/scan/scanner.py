@@ -13,6 +13,7 @@ from __future__ import annotations
 """Core scan orchestration including module loading, event processing, and scan lifecycle management."""
 
 import os
+import random
 import re
 import socket
 import time
@@ -27,8 +28,9 @@ from collections import OrderedDict
 
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
-from spiderfoot import cdn_ranges
+from spiderfoot import auth_headers, cdn_ranges
 from spiderfoot.scan import egress_health, scope_policy
+from spiderfoot.log_redaction import remember_secrets, remember_values
 from spiderfoot.observability.logger import logWorkerSetup
 from spiderfoot import SpiderFootDb
 from .scan_state_map import (
@@ -171,6 +173,8 @@ class SpiderFootScanner():
                 f"globalOpts is {type(globalOpts)}; expected dict()")
         if not globalOpts:
             raise ValueError("globalOpts is empty")
+        remember_secrets(globalOpts)
+        remember_values(*(header.split(":", 1)[-1] for header in globalOpts.get(auth_headers.OPT_KEY) or []))
 
         # Validate all arguments BEFORE creating expensive resources (DB connection)
         if not isinstance(scanName, str):
@@ -204,6 +208,8 @@ class SpiderFootScanner():
         # All args validated — now create the DB connection and set instance vars
         self.__config = deepcopy(globalOpts)
         self.__dbh = SpiderFootDb(self.__config)
+        # A scan outlives a restart of the database: it waits for it instead of losing the rest of its results.
+        self.__dbh.wait_for_database(float(os.environ.get("SF_SCAN_DB_WAIT", "900")))
 
         self.__scanName = scanName
         self.__scanId = scanId
@@ -367,8 +373,7 @@ class SpiderFootScanner():
         # Set the user agent
         # Improved exception handling for user agent setup
         try:
-            self.__config['_useragent'] = self.__sf.optValueToData(
-                self.__config['_useragent'])
+            self.__config['_useragent'] = self._pickUserAgent(self.__sf.optValueToData(self.__config['_useragent']))
         except Exception as e:
             self.__sf.status(f"Scan [{self.__scanId}] failed to set user agent: {e}")
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
@@ -376,17 +381,7 @@ class SpiderFootScanner():
 
         # Improved exception handling for TLD setup
         try:
-            tld_data = self.__sf.cacheGet(
-                "internet_tlds", self.__config['_internettlds_cache'])
-            if tld_data is None:
-                tld_data = self.__sf.optValueToData(self.__config['_internettlds'])
-                if tld_data is None:
-                    self.__sf.status(
-                        f"Scan [{self.__scanId}] failed: Could not update TLD list")
-                    self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
-                    raise ValueError("Could not update TLD list")
-                self.__sf.cachePut("internet_tlds", tld_data)
-            self.__config['_internettlds'] = tld_data.splitlines()
+            self.__config['_internettlds'] = self._loadTlds()
         except Exception as e:
             self.__sf.status(f"Scan [{self.__scanId}] failed to set up TLDs: {e}")
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
@@ -565,6 +560,11 @@ class SpiderFootScanner():
                             f"Module {modName} initialization failed: {e}")
                         continue
 
+                    closed = getattr(mod, 'service_closed', '')
+                    if closed and isinstance(closed, str):
+                        self.__sf.status(f"Module {modName} was not started: {closed}")
+                        continue
+
                     # Defensive: handle missing or malformed module config
                     modcfg = self.__config['__modules__'].get(modName)
                     if not isinstance(modcfg, dict):
@@ -708,6 +708,10 @@ class SpiderFootScanner():
 
         except Exception as e:
             self.__sf.error(f"Scan [{self.__scanId}] failed: {str(e)}")
+            try:
+                self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
+            except Exception as status_error:
+                log.error("Could not mark scan %s as failed: %s", self.__scanId, status_error)
 
         finally:
             scan_end_time = time.time()
@@ -735,21 +739,13 @@ class SpiderFootScanner():
             return
 
         from spiderfoot.correlation.rule_executor import RuleExecutor
-        from spiderfoot.correlation.event_enricher import EventEnricher
-        from spiderfoot.correlation.result_aggregator import ResultAggregator
 
         self.__sf.status(
             f"Running {len(rules)} correlation rules on scan {self.__scanId}.")
         executor = RuleExecutor(self.__dbh, rules, scan_ids=[self.__scanId])
         results = executor.run()
-        enricher = EventEnricher(self.__dbh)
-        for rule_id, result in results.items():
-            if 'events' in result:
-                result['events'] = enricher.enrich_sources(self.__scanId, result['events'])
-                result['events'] = enricher.enrich_entities(self.__scanId, result['events'])
-        aggregator = ResultAggregator()
-        agg_count = aggregator.aggregate(list(results.values()), method='count')
-        self.__sf.status(f"Correlated {agg_count} results for scan {self.__scanId}")
+        created = sum(r.get('correlations_created', 0) for r in results.values() if isinstance(r, dict))
+        self.__sf.status(f"Correlation rules made {created} result(s) for scan {self.__scanId}")
 
     def waitForThreads(self) -> None:
         """Dispatch events to modules and block until all processing is complete."""
@@ -965,6 +961,36 @@ class SpiderFootScanner():
             return list(self.__sf.resolveHost(name) or []) + list(self.__sf.resolveHost6(name) or [])
         except Exception:
             return []
+
+    @staticmethod
+    def _pickUserAgent(value: str | None) -> str | None:
+        """The user agent of this scan: the setting, or one line at random when the setting names a list."""
+        lines = [line.strip() for line in str(value or '').splitlines() if line.strip()]
+        return random.SystemRandom().choice(lines) if lines else value
+
+    def _loadTlds(self) -> list:
+        """The public suffix list, as lines: the cached copy, a new download, an older cached copy, or the one that
+        comes with SpiderFoot. The list changes slowly, so a scan must not fail because its site is down."""
+        def usable(data) -> bool:
+            # an error page is not a list: the real one has thousands of lines, "com" among them
+            return isinstance(data, str) and "\ncom\n" in f"\n{data}\n".replace("\r", "")
+
+        data = self.__sf.cacheGet("internet_tlds", self.__config['_internettlds_cache'])
+        if usable(data):
+            return data.splitlines()
+        data = self.__sf.optValueToData(self.__config['_internettlds'])
+        if usable(data):
+            self.__sf.cachePut("internet_tlds", data)
+            return data.splitlines()
+        data = self.__sf.cacheGet("internet_tlds", 0)
+        if usable(data):
+            self.__sf.status("The list of internet domain endings could not be downloaded: using the last copy.")
+            return data.splitlines()
+        from importlib.resources import files
+        data = files("publicsuffixlist").joinpath("public_suffix_list.dat").read_text(encoding="utf-8")
+        self.__sf.status("The list of internet domain endings could not be downloaded: using the copy that comes with"
+                         " SpiderFoot.")
+        return data.splitlines()
 
     def _useDnsService(self, dnsserver: str) -> None:
         """The stack's sf-dns resolves for this worker (and every tool it runs): check it, and the server it asks."""

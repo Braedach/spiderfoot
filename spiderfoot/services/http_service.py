@@ -36,6 +36,12 @@ except ImportError:
 log = logging.getLogger("spiderfoot.http_service")
 
 
+def _plain_user_agent(value: Any) -> str:
+    """The user agent setting when it is one, not a reference to a list (``@file`` or a URL) that was not loaded."""
+    text = str(value or "").strip()
+    return text if text and not text.startswith(("@", "http://", "https://")) and "\n" not in text else "SpiderFoot"
+
+
 @dataclass
 class HttpServiceConfig:
     """Configuration for the HTTP service.
@@ -52,8 +58,6 @@ class HttpServiceConfig:
         ssl_verify: Verify SSL certificates
         size_limit: Default response size limit (bytes), 0=unlimited
         fetch_max_retries: Max retry attempts for failed fetches
-        google_api_key: Google Custom Search API key
-        google_cse_id: Google Custom Search Engine ID
     """
     proxy_type: str = ""
     proxy_host: str = ""
@@ -69,8 +73,6 @@ class HttpServiceConfig:
     ssl_verify: bool = True
     size_limit: int = 10_000_000  # 10MB default
     fetch_max_retries: int = 1
-    google_api_key: str = ""
-    google_cse_id: str = ""
 
     @classmethod
     def from_sf_config(cls, opts: dict[str, Any]) -> "HttpServiceConfig":
@@ -89,10 +91,9 @@ class HttpServiceConfig:
             tor_enabled=as_bool(opts.get("_tor_enabled", False)),
             tor_host=str(opts.get("_tor_host") or ""),
             tor_port=int(opts.get("_tor_port") or 0) if str(opts.get("_tor_port") or "").isdigit() else 0,
+            user_agent=_plain_user_agent(opts.get("_useragent")),
             timeout=int(opts.get("_fetchtimeout") or 30),
             size_limit=int(opts.get("_fetchsizelimit") or 10_000_000),
-            google_api_key=opts.get("_googlecseapi", "") or "",
-            google_cse_id=opts.get("_googlecseid", "") or "",
         )
 
 
@@ -306,65 +307,6 @@ class HttpService:
             result["status"] = str(e)
         finally:
             session.close()
-
-        return result
-
-    # --- Search Engine APIs ---
-
-    def google_iterate(
-        self,
-        search_string: str,
-        opts: dict | None = None,
-    ) -> dict[str, Any]:
-        """Search Google Custom Search API.
-
-        Args:
-            search_string: Search query
-            opts: Override options (google_api_key, google_cse_id, pages)
-
-        Returns:
-            Dict with 'urls' list and 'webSearchUrl' string
-        """
-        result = {"urls": [], "webSearchUrl": ""}
-
-        api_key = (opts or {}).get("google_api_key", self.config.google_api_key)
-        cse_id = (opts or {}).get("google_cse_id", self.config.google_cse_id)
-        pages = int((opts or {}).get("pages", 1))
-
-        if not api_key or not cse_id:
-            self.log.warning("Google API key or CSE ID not configured")
-            return result
-
-        for page in range(pages):
-            start = page * 10 + 1
-            params = urllib.parse.urlencode({
-                "key": api_key,
-                "cx": cse_id,
-                "q": search_string,
-                "start": start,
-            })
-            google_url = f"https://www.googleapis.com/customsearch/v1?{params}"
-
-            resp = self.fetch_url(google_url)
-            if not resp["content"]:
-                break
-
-            try:
-                data = json.loads(resp["content"])
-            except (json.JSONDecodeError, TypeError):
-                break
-
-            if "items" in data:
-                for item in data["items"]:
-                    if "link" in item:
-                        result["urls"].append(item["link"])
-
-            # Capture web search URL from first page
-            if page == 0 and "url" in data:
-                result["webSearchUrl"] = data["url"]
-
-            if "queries" not in data or "nextPage" not in data.get("queries", {}):
-                break
 
         return result
 

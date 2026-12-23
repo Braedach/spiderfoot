@@ -124,15 +124,11 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
             return []
         return resolvers
 
-    def handleEvent(self, event):
-        data = event.data
-        if self.errorState:
-            return
-        if data in self.results:
-            return
-        self.results[data] = True
+    # Hosts looked up by one dnsx process, when that many are waiting
+    BATCH = 100
 
-        if len(self.results) > self.opts["max_hosts"]:
+    def handleEvent(self, event):
+        if self.errorState:
             return
 
         binary = self._find_binary()
@@ -141,8 +137,22 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
+        # host as dnsx reports it -> the event it came from
+        hosts = {}
+        for waiting in [event, *self.waitingEvents(self.BATCH - 1)]:
+            data = waiting.data
+            if data in self.results:
+                continue
+            self.results[data] = True
+            if self.pastTargetLimit("dnsx", self.opts["max_hosts"], data, "max_hosts"):
+                continue
+            hosts[data.strip().lower().rstrip(".")] = waiting
+        if not hosts:
+            return
+        label = next(iter(hosts)) if len(hosts) == 1 else f"{len(hosts)} hosts"
+
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as inf:
-            inf.write(data + "\n")
+            inf.write("\n".join(hosts) + "\n")
             input_path = inf.name
         output_path = input_path + ".json"
 
@@ -176,16 +186,17 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                 cmd.append(f"-{rtype}")
 
         if self.opts["wildcard_filter"]:
-            cmd.append("-wd")
+            # -wd needs a domain and answers for that one only; this finds the wildcard domains itself
+            cmd.append("-auto-wildcard")
         if self.opts["rate_limit"] > 0:
             cmd.extend(["-rl", str(self.opts["rate_limit"])])
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=120,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120 + 2 * len(hosts),
             )
-            if proc.returncode != 0 and proc.stderr:
-                self.debug(f"dnsx stderr: {proc.stderr[:500]}")
+            if self.toolFailed("dnsx", proc, label, output_path):
+                return
 
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:
@@ -200,13 +211,14 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                             result = json.loads(line)
                         except json.JSONDecodeError:
                             continue
+                        source = hosts.get(str(result.get("host", "")).lower().rstrip("."), event)
 
                         # A records
                         for ip in result.get("a", []):
                             if ip not in self.results:
                                 self.results[ip] = True
                                 evt = SpiderFootEvent(
-                                    "IP_ADDRESS", ip, self.__name__, event
+                                    "IP_ADDRESS", ip, self.__name__, source
                                 )
                                 self.notifyListeners(evt)
 
@@ -215,21 +227,21 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                             if ip6 not in self.results:
                                 self.results[ip6] = True
                                 evt = SpiderFootEvent(
-                                    "IPV6_ADDRESS", ip6, self.__name__, event
+                                    "IPV6_ADDRESS", ip6, self.__name__, source
                                 )
                                 self.notifyListeners(evt)
 
                         # MX records
                         for mx in result.get("mx", []):
                             evt = SpiderFootEvent(
-                                "PROVIDER_MAIL", mx, self.__name__, event
+                                "PROVIDER_MAIL", mx, self.__name__, source
                             )
                             self.notifyListeners(evt)
 
                         # NS records
                         for ns in result.get("ns", []):
                             evt = SpiderFootEvent(
-                                "PROVIDER_DNS", ns, self.__name__, event
+                                "PROVIDER_DNS", ns, self.__name__, source
                             )
                             self.notifyListeners(evt)
 
@@ -237,19 +249,19 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                         for txt in result.get("txt", []):
                             evt_type = "DNS_SPF" if "v=spf1" in txt.lower() else "DNS_TEXT"
                             evt = SpiderFootEvent(
-                                evt_type, txt, self.__name__, event
+                                evt_type, txt, self.__name__, source
                             )
                             self.notifyListeners(evt)
 
                         # Raw record data
                         raw = json.dumps(result, indent=2)
                         evt = SpiderFootEvent(
-                            "RAW_DNS_RECORDS", raw, self.__name__, event
+                            "RAW_DNS_RECORDS", raw, self.__name__, source
                         )
                         self.notifyListeners(evt)
 
         except subprocess.TimeoutExpired:
-            self.error(f"dnsx timed out for {data}")
+            self.error(f"dnsx timed out for {label}")
         except Exception as e:
             self.error(f"dnsx error: {e}")
         finally:

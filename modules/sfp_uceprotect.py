@@ -108,6 +108,11 @@ class sfp_uceprotect(SpiderFootAsyncPlugin):
         """ReverseAddr."""
         return '.'.join(reversed(ipaddr.split('.')))
 
+    @staticmethod
+    def _listed(answers: list | None) -> list:
+        """The answers that mean "listed" (127.0.0.x). A resolver that answers every name gives other addresses."""
+        return [a for a in answers or [] if str(a).startswith("127.0.0.")]
+
     def queryDnsblLevel1(self, qaddr: str) -> list | None:
         """Query UCEPROTECT DNS Level 1 for an IPv4 address.
 
@@ -124,7 +129,7 @@ class sfp_uceprotect(SpiderFootAsyncPlugin):
         try:
             lookup = self.reverseAddr(qaddr) + '.dnsbl-1.uceprotect.net'
             self.debug(f"Checking UCEPROTECT blacklist: {lookup}")
-            return self.resolve_host(lookup)
+            return self._listed(self.resolve_host(lookup))
         except Exception as e:
             self.debug(f"UCEPROTECT did not resolve {qaddr} / {lookup}: {e}")
 
@@ -146,7 +151,7 @@ class sfp_uceprotect(SpiderFootAsyncPlugin):
         try:
             lookup = self.reverseAddr(qaddr) + '.dnsbl-2.uceprotect.net'
             self.debug(f"Checking UCEPROTECT blacklist: {lookup}")
-            return self.resolve_host(lookup)
+            return self._listed(self.resolve_host(lookup))
         except Exception as e:
             self.debug(f"UCEPROTECT did not resolve {qaddr} / {lookup}: {e}")
 

@@ -58,15 +58,6 @@ export function useWorkspaceMutations(
     onError: () => showToast({ type: 'error', message: 'Failed to clone workspace' }),
   });
 
-  const setActiveMutation = useMutation({
-    mutationFn: (id: string) => workspaceApi.setActive(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workspaces'] });
-      showToast({ type: 'success', message: 'Workspace set as active' });
-    },
-    onError: () => showToast({ type: 'error', message: 'Failed to set active workspace' }),
-  });
-
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: { name?: string; description?: string } }) =>
       workspaceApi.update(id, data),
@@ -133,7 +124,6 @@ export function useWorkspaceMutations(
     createMutation,
     deleteMutation,
     cloneMutation,
-    setActiveMutation,
     updateMutation,
     addTargetMutation,
     deleteTargetMutation,

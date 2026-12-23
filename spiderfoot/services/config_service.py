@@ -613,7 +613,10 @@ def get_config_service() -> ConfigService:
     if _instance is None:
         with _instance_lock:
             if _instance is None:
-                _instance = ConfigService()
+                service = ConfigService()
+                service.load_defaults()
+                service.apply_env_overrides()
+                _instance = service
     return _instance
 
 

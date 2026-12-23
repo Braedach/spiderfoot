@@ -173,7 +173,9 @@ class VisualizationService:
                 if isinstance(ts, (int, float)):
                     import time as _time
                     from datetime import datetime
-                    dt = datetime.fromtimestamp(float(ts))
+                    ts = float(ts)
+                    # milliseconds, or seconds in results of older builds
+                    dt = datetime.fromtimestamp(ts / 1000 if ts > 1e11 else ts)
                 elif hasattr(ts, "strftime"):
                     dt = ts
                 else:

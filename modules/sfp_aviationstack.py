@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -154,13 +155,13 @@ class sfp_aviationstack(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except (json.JSONDecodeError, TypeError):
             self.error(f"AviationStack: Invalid JSON from {endpoint}")
             return None
 
         if 'error' in data:
-            err = data['error']
+            err = data['error'] if isinstance(data['error'], dict) else {'message': data['error']}
             self.error(
                 f"AviationStack API error: {err.get('message', err.get('code', 'unknown'))}"
             )

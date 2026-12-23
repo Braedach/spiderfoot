@@ -12,9 +12,35 @@ from __future__ import annotations
 
 """Loads and validates YAML-based correlation rules against a JSON schema."""
 
-import yaml
 import os
+
 import jsonschema
+import yaml
+
+
+class _RuleYamlLoader(yaml.SafeLoader):
+    """YAML loader for rule files: keeps every ``collect`` block of a rule that repeats the key.
+
+    Plain YAML keeps only the last of several equal keys, so such a rule silently ran with one of its blocks.
+    """
+
+    def construct_mapping(self, node, deep=False):
+        blocks = [v for k, v in node.value if getattr(k, "value", None) == "collect"]
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(blocks) > 1:
+            mapping["collect"] = [self.construct_object(b, deep=True) for b in blocks]
+        return mapping
+
+
+def parse_rule(text: str) -> dict:
+    """Parse the text of a correlation rule file."""
+    return yaml.load(text, Loader=_RuleYamlLoader)  # noqa: S506 - a SafeLoader
+
+
+def is_rule_file(name: str) -> bool:
+    """``template.yaml`` is an example to copy, not a rule."""
+    return name.endswith('.yaml') and name != 'template.yaml'
+
 
 RULE_SCHEMA = {
     "type": "object",
@@ -32,7 +58,7 @@ RULE_SCHEMA = {
             },
             "required": ["name", "description", "risk"]
         },
-        "collections": {"type": "object"},
+        "collections": {"type": ["object", "array"]},
         "headline": {"type": "string"},
         "enabled": {"type": "boolean"},
         "id": {"type": "string"},
@@ -51,14 +77,14 @@ class RuleLoader:
 
     def load_rules(self) -> list:
         """Load and validate all YAML rule files from the configured directory."""
-        for fname in os.listdir(self.rule_dir):
-            if not fname.endswith('.yaml'):
+        for fname in sorted(os.listdir(self.rule_dir)):
+            if not is_rule_file(fname):
                 continue
             path = os.path.join(self.rule_dir, fname)
             with open(path, encoding='utf-8') as f:
                 try:
                     raw = f.read()
-                    rule = yaml.safe_load(raw)
+                    rule = parse_rule(raw)
                     jsonschema.validate(instance=rule, schema=RULE_SCHEMA)
                     rule['rawYaml'] = raw
                     rule['filename'] = fname
