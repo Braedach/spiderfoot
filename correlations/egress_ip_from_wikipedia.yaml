@@ -9,11 +9,11 @@ meta:
     proxy/gateway.
   risk: MEDIUM
 collections:
-  collect:
+  - collect:
       - method: exact
         field: type
         value: NETBLOCK_OWNER
-  collect:
+  - collect:
       - method: exact
         field: type
         value: IP_ADDRESS

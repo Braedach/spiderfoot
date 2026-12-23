@@ -13,14 +13,14 @@ meta:
     bypassing domain-based security controls.
   risk: HIGH
 collections:
-  collect:
+  - collect:
       - method: exact
         field: type
         value: INTERNET_NAME
       - method: regex
         field: child.type
         value: HTTP_CODE
-  collect:
+  - collect:
       - method: exact
         field: type
         value: HTTP_CODE
@@ -30,7 +30,7 @@ collections:
       - method: regex
         field: data
         value: not 40[13]
-  collect:
+  - collect:
       - method: exact
         field: type
         value: ERROR_MESSAGE

@@ -12,7 +12,9 @@ from __future__ import annotations
 
 """Executes correlation rules against scan data using pluggable strategies."""
 
+import ipaddress
 import logging
+import re
 import threading
 from collections import defaultdict
 from typing import Any, Callable
@@ -34,44 +36,118 @@ class RuleExecutionStrategy:
         """Execute a correlation rule against scan data and return results."""
         raise NotImplementedError
 
+def _network(value: str):
+    try:
+        return ipaddress.ip_network(value.strip(), strict=False)
+    except ValueError:
+        return None
+
+
+_NEGATION = re.compile(r"^not\s+")
+_PLACEHOLDER = re.compile(r"\{([a-z_.]+)\}")
+MAX_TITLE_VALUE = 300
+
+
+def _as_list(value: Any) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def _entity_types() -> frozenset:
+    """The event types that count as an entity (a host, an address, a person), plus the scan target itself."""
+    global _ENTITY_TYPES
+    if _ENTITY_TYPES is None:
+        from spiderfoot.db.db_core import DbCore
+        _ENTITY_TYPES = frozenset(e[0] for e in DbCore.eventDetails if e[3] in ("ENTITY", "INTERNAL"))
+    return _ENTITY_TYPES
+
+
+_ENTITY_TYPES: frozenset | None = None
+
+
+def collect_blocks(rule: dict) -> list[list[dict]]:
+    """The rule's ``collect`` blocks, each a list of match methods.
+
+    Accepted: ``collections: {collect: [methods]}``, ``collections: {collect: [[methods], [methods]]}`` (what the loader
+    makes of a repeated ``collect`` key) and ``collections: [{collect: [methods]}, ...]``.
+    """
+    blocks: list[list[dict]] = []
+    for part in _as_list(rule.get('collections')):
+        collect = part.get('collect') if isinstance(part, dict) else None
+        if not collect:
+            continue
+        if isinstance(collect[0], list):
+            blocks.extend(c for c in collect if c)
+        else:
+            blocks.append(collect)
+    return blocks
+
+
+class _ScanData:
+    """One scan's results, with the links needed for the ``source.``, ``child.`` and ``entity.`` fields."""
+
+    def __init__(self, events: list[dict]) -> None:
+        self.events = events
+        self.by_hash = {e.get('hash'): e for e in events}
+        self.children: dict[str, list[dict]] = defaultdict(list)
+        for e in events:
+            parent = e.get('source_event_hash')
+            if parent and parent != e.get('hash'):
+                self.children[parent].append(e)
+        self._entities: dict[str, dict | None] = {}
+
+    def source(self, event: dict) -> dict | None:
+        parent = event.get('source_event_hash')
+        return self.by_hash.get(parent) if parent and parent != event.get('hash') else None
+
+    def entity(self, event: dict) -> dict | None:
+        """The nearest result above this one that is an entity: the host a page belongs to, for example."""
+        chain, seen, found = [], set(), None
+        current: dict | None = event
+        while current is not None and current.get('hash') not in seen:
+            key = current.get('hash')
+            if key in self._entities:
+                found = self._entities[key]
+                break
+            seen.add(key)
+            chain.append(key)
+            parent = self.source(current)
+            if parent is not None and parent.get('type') in _entity_types():
+                found = parent
+                break
+            current = parent
+        for key in chain:
+            self._entities[key] = found
+        return found
+
+
 class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
-    """Default strategy for executing correlation rules against scan data."""
+    """Default strategy: collect, aggregate, analyse, then store one result for each group that is left.
+
+    One instance reads each scan's results once and uses them for every rule, so create one per run.
+    """
+
+    def __init__(self) -> None:
+        self._scans: dict[str, _ScanData] = {}
+
     def execute(self, dbh: Any, rule: dict, scan_ids: list[str]) -> dict:
         """Execute correlation rule and save results to database."""
-        import uuid
-        from collections import defaultdict
-
         log = logging.getLogger("spiderfoot.correlation.strategy")
         log.debug("Processing rule %s for scans %s", rule.get('id', 'unknown'), scan_ids)
 
-        # Step 1: Collect data based on rule collections
         collected_events = self._collect_events(dbh, rule, scan_ids)
-        log.debug("Collected %s events", len(collected_events))
-
         if not collected_events:
-            log.debug("No events collected, skipping rule")
-            return {
-                'meta': rule['meta'],
-                'matched': False,
-                'events': [],
-                'correlations_created': 0
-            }
+            return {'meta': rule['meta'], 'matched': False, 'events': [], 'correlations_created': 0}
 
-        # Step 2: Apply aggregation if specified
-        aggregated_groups = self._aggregate_events(collected_events, rule.get('aggregation', {}))
-        log.debug("Created %s aggregated groups", len(aggregated_groups))
+        groups = self._aggregate_events(collected_events, rule.get('aggregation', {}))
+        groups = self._analyze_groups(groups, rule.get('analysis', []), rule)
+        log.debug("%s events, %s groups left", len(collected_events), len(groups))
 
-        # Step 3: Apply analysis if specified
-        filtered_groups = self._analyze_groups(aggregated_groups, rule.get('analysis', []), rule)
-        log.debug("Analysis filtered to %s groups", len(filtered_groups))
-
-        # Step 4: Create correlation results for valid groups
         correlations_created = 0
-        for group_key, events in filtered_groups.items():
-            correlation_id = self._create_correlation_result(dbh, rule, scan_ids, group_key, events)
-            if correlation_id:
+        for group_key, events in groups.items():
+            if self._create_correlation_result(dbh, rule, scan_ids, group_key, events):
                 correlations_created += 1
-                log.debug("Created correlation %s for group %s", correlation_id, group_key)
 
         return {
             'meta': rule['meta'],
@@ -81,36 +157,32 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
         }
 
     def _collect_events(self, dbh, rule, scan_ids) -> list:
-        """Collect events from database based on rule collections."""
-        log = logging.getLogger("spiderfoot.correlation.collect")
-
-        collections = rule.get('collections', {})
-
-        # Handle both dict and list formats for collections
-        if isinstance(collections, list):
-            # Test format: collections is a list of dicts with 'collect' key
-            collect_rules = []
-            for collection in collections:
-                if 'collect' in collection:
-                    collect_rules.extend(collection['collect'])
-        else:
-            # YAML format: collections is a dict with 'collect' key
-            collect_rules = collections.get('collect', [])
-
-        if not collect_rules:
-            log.warning("No collection rules defined")
+        """Every result matched by any of the rule's ``collect`` blocks; ``_collection`` says which block it was."""
+        blocks = collect_blocks(rule)
+        if not blocks:
+            logging.getLogger("spiderfoot.correlation.collect").warning(
+                "Rule %s has no collection rules", rule.get('id', 'unknown'))
             return []
-
-        # For each scan, collect matching events
-        all_events = []
-        for scan_id in scan_ids:
-            scan_events = self._get_scan_events(dbh, scan_id, collect_rules)
-            all_events.extend(scan_events)
-
-        return all_events
+        collected = []
+        for number, block in enumerate(blocks):
+            for scan_id in scan_ids:
+                collected.extend({**e, '_collection': number} for e in self._get_scan_events(dbh, scan_id, block))
+        return collected
 
     def _get_scan_events(self, dbh, scan_id, collect_rules) -> list:
-        """Get events for a specific scan that match collection rules."""
+        """The results of one scan that match every method of one ``collect`` block."""
+        if scan_id not in self._scans:
+            events = self._read_scan(dbh, scan_id)
+            if events is None:
+                return []
+            self._scans[scan_id] = _ScanData(events)
+        events = self._scans[scan_id].events
+        for collect_rule in collect_rules:
+            events = self._apply_collection_filter(events, collect_rule)
+        return events
+
+    def _read_scan(self, dbh, scan_id) -> list | None:
+        """Read a scan's results from the database; None when that failed."""
         log = logging.getLogger("spiderfoot.correlation.collect")
         from spiderfoot.db.db_utils import get_placeholder
 
@@ -214,122 +286,186 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
 
             log.debug("Retrieved %s base events for scan %s", len(events), scan_id)
 
-            # Apply collection filters
-            filtered_events = events
-            for collect_rule in collect_rules:
-                filtered_events = self._apply_collection_filter(filtered_events, collect_rule)
-                log.debug("After filter %s, %s events remain", collect_rule, len(filtered_events))
-
-            return filtered_events
+            return events
 
         except Exception as e:
             log.error("Error collecting events for scan %s: %s", scan_id, e)
-            return []
+            return None
 
     def _apply_collection_filter(self, events, collect_rule) -> list:
-        """Apply a single collection filter to events."""
+        """Apply one match method to events.
+
+        A value that starts with "not " excludes. With several values, an event is kept when none of the "not" values
+        match and, if there are other values, at least one of those does.
+        """
+        log = logging.getLogger("spiderfoot.correlation")
         method = collect_rule.get('method', '')
         field = collect_rule.get('field', '')
-        value = collect_rule.get('value', '')
 
-        if method == 'exact':
-            return [e for e in events if e.get(field) == value]
-        elif method == 'regex':
-            import re
-            log = logging.getLogger("spiderfoot.correlation")
-            patterns = value if isinstance(value, list) else [value]
-            # Pre-compile patterns once; skip (don't crash on) invalid ones so a
-            # single malformed regex in one correlation rule can't abort the
-            # entire correlation run.
-            compiled = []
-            for pattern in patterns:
-                try:
-                    compiled.append(re.compile(pattern))
-                except re.error as exc:
-                    log.warning(
-                        "Invalid regex %r in collection filter (field=%s): %s — "
-                        "skipping this pattern", pattern, field, exc)
-            if not compiled:
-                return []
-            filtered = []
-            for event in events:
-                event_value = str(event.get(field, ''))
-                for rx in compiled:
-                    if rx.search(event_value):
-                        filtered.append(event)
-                        break
-            return filtered
-        else:
-            # Unknown method, warn and return all events unfiltered
-            log = logging.getLogger("spiderfoot.correlation")
+        if method not in ('exact', 'regex'):
             log.warning("Unknown filter method '%s' — returning all events unfiltered", method)
             return events
 
-    def _aggregate_events(self, events, aggregation) -> dict:
-        """Group events according to aggregation rules."""
-        if not aggregation or not events:
-            # No aggregation, return all events in a single group
-            return {'all': events}
+        wanted, unwanted = [], []
+        for value in _as_list(collect_rule.get('value', '')):
+            value = str(value)
+            target = unwanted if _NEGATION.match(value) else wanted
+            value = _NEGATION.sub('', value)
+            if method == 'exact':
+                target.append(value.__eq__)
+                continue
+            try:
+                target.append(re.compile(value).search)
+            except re.error as exc:
+                # One malformed pattern must not stop the whole run.
+                log.warning("Invalid regex %r in collection filter (field=%s): %s — skipping this pattern",
+                            value, field, exc)
+        if not wanted and not unwanted:
+            return []
 
+        def matches(value: str) -> bool:
+            return not any(m(value) for m in unwanted) and (not wanted or any(m(value) for m in wanted))
+
+        if field.startswith('child.'):
+            # Keep the children that match, so later methods and the headline only see those.
+            name, kept = field[6:], []
+            for event in events:
+                children = [c for c in self._children(event) if matches(str(c.get(name, '')))]
+                if children:
+                    kept.append({**event, '_children': children})
+            return kept
+
+        def keep(event: dict) -> bool:
+            values = self._field_values(event, field)
+            return any(matches(v) for v in values) if values else not wanted
+
+        return [e for e in events if keep(e)]
+
+    def _children(self, event) -> list:
+        if '_children' in event:
+            return event['_children']
+        scan = self._scans.get(event.get('scan_id'))
+        return scan.children.get(event.get('hash'), []) if scan else []
+
+    def _field_values(self, event, field) -> list[str]:
+        """The values of a field: one for the event itself, its source or its entity, any number for its children."""
+        prefix, _, name = field.rpartition('.')
+        if not prefix:
+            return [str(event[field])] if event.get(field) is not None else []
+        if prefix == 'child':
+            related = self._children(event)
+        else:
+            scan = self._scans.get(event.get('scan_id'))
+            found = getattr(scan, prefix)(event) if scan and prefix in ('source', 'entity') else None
+            related = [found] if found else []
+        return [str(r[name]) for r in related if r.get(name) is not None]
+
+    def _aggregate_events(self, events, aggregation) -> dict:
+        """Group events by a field. Events that do not have the field belong to no group."""
+        if not aggregation or not events:
+            return {'all': events}
         field = aggregation.get('field', 'data')
         groups = defaultdict(list)
-
         for event in events:
-            # Handle nested field references like 'source.data'
-            key_value = self._get_field_value(event, field)
-            groups[str(key_value)].append(event)
-
+            for value in dict.fromkeys(self._field_values(event, field)):
+                groups[value].append(event)
         return dict(groups)
 
-    def _get_field_value(self, event, field) -> str:
-        """Get field value from event, supporting nested references."""
-        if '.' in field:
-            # Handle nested fields like 'source.data'
-            parts = field.split('.')
-            if parts[0] == 'source':
-                # For source fields, we'll use the event data as placeholder
-                return event.get('data', '')
-
-        return event.get(field, '')
-
     def _analyze_groups(self, groups, analysis_rules, rule=None) -> dict:
+        """Apply the analysis methods in order, dropping the groups that do not pass.
+
+        ``meta.type: multi-scan`` additionally needs results from more than one scan in a group.
         """
-        Apply analysis rules to filter groups. Also enforces multi-scan logic if required.
+        if rule and rule.get('meta', {}).get('type') == 'multi-scan':
+            groups = {k: v for k, v in groups.items() if len({e.get('scan_id') for e in v}) > 1}
+        for analysis in analysis_rules or []:
+            method = analysis.get('method', '')
+            handler = {
+                'threshold': self._threshold,
+                'outlier': self._outlier,
+                'first_collection_only': self._first_collection_only,
+                'match_all_to_first_collection': self._match_all_to_first_collection,
+            }.get(method)
+            if handler is None:
+                logging.getLogger("spiderfoot.correlation").warning(
+                    "Unknown analysis method '%s' in rule %s — ignored", method, (rule or {}).get('id', 'unknown'))
+                continue
+            groups = {k: v for k, v in handler(groups, analysis).items() if v}
+        return groups
 
-        Args:
-            groups (dict): Grouped events to analyze.
-            analysis_rules (list): List of analysis rule dicts.
-            rule (dict, optional): The correlation rule being processed.
+    def _threshold(self, groups, analysis) -> dict:
+        minimum = analysis.get('minimum', 1)
+        maximum = analysis.get('maximum')
+        field = analysis.get('field')
+        kept = {}
+        for key, events in groups.items():
+            events_once = {e.get('hash', id(e)): e for e in events}.values()
+            if analysis.get('count_unique_only') and field:
+                count = len({v for e in events_once for v in self._field_values(e, field)})
+            else:
+                count = len(events_once)
+            if count >= minimum and (maximum is None or count <= maximum):
+                kept[key] = events
+        return kept
 
-        Returns:
-            dict: Filtered groups that pass all analysis (and multi-scan) checks.
+    def _outlier(self, groups, analysis) -> dict:
+        """Groups holding no more than ``maximum_percent`` of all the results.
+
+        Nothing is an outlier when the groups are all small: below an average of ``noisy_percent`` per group.
         """
-        if not analysis_rules and not (rule and rule.get('meta', {}).get('type') == 'multi-scan'):
-            return groups
+        total = sum(len(v) for v in groups.values())
+        if not total or 100 / len(groups) < float(analysis.get('noisy_percent', 10)):
+            return {}
+        maximum = float(analysis.get('maximum_percent', 10))
+        return {k: v for k, v in groups.items() if len(v) / total * 100 <= maximum}
 
-        filtered_groups = {}
-        for group_key, events in groups.items():
-            keep_group = True
+    def _first_collection_only(self, groups, analysis) -> dict:
+        """Results of the first ``collect`` block whose value no other block found."""
+        field = analysis.get('field', 'data')
+        others = {v for events in groups.values() for e in events if e.get('_collection')
+                  for v in self._field_values(e, field)}
+        return {k: [e for e in events if not e.get('_collection')
+                    and not others.intersection(self._field_values(e, field))]
+                for k, events in groups.items()}
 
-            # Enforce multi-scan: only keep groups with >1 unique scan_id
-            if rule and rule.get('meta', {}).get('type') == 'multi-scan':
-                scan_ids = {e.get('scan_id') for e in events}
-                if len(scan_ids) <= 1:
-                    keep_group = False
+    def _match_all_to_first_collection(self, groups, analysis) -> dict:
+        """Results of the later ``collect`` blocks that match a value of the first (``exact``, ``contains``, ``subnet``)."""
+        field = analysis.get('field', 'data')
+        how = analysis.get('match_method', 'exact')
+        first = {v for events in groups.values() for e in events if not e.get('_collection')
+                 for v in self._field_values(e, field)}
+        if how == 'subnet':
+            networks = [n for n in (_network(v) for v in first) if n]
 
-            if keep_group:
-                for analysis_rule in analysis_rules or []:
-                    method = analysis_rule.get('method', '')
-                    if method == 'threshold':
-                        minimum = analysis_rule.get('minimum', 1)
-                        if len(events) < minimum:
-                            keep_group = False
-                            break
-                    # Add more analysis methods as needed
+            def found(value: str) -> bool:
+                address = _network(value)
+                return bool(address) and any(address.version == n.version and address.subnet_of(n) for n in networks)
+        elif how == 'contains':
+            def found(value: str) -> bool:
+                return any(f in value for f in first)
+        else:
+            found = first.__contains__
+        return {k: [e for e in events if e.get('_collection')
+                    and any(found(v) for v in self._field_values(e, field))]
+                for k, events in groups.items()}
 
-            if keep_group:
-                filtered_groups[group_key] = events
-        return filtered_groups
+    def _headline(self, rule, group_key, events) -> str:
+        """Fill in the headline's ``{data}``, ``{type}``, ``{count}``, ``{source.*}``, ``{entity.*}`` and ``{child.*}``."""
+        grouped_by = (rule.get('aggregation') or {}).get('field', 'data') if rule.get('aggregation') else None
+
+        def fill(match) -> str:
+            field = match.group(1)
+            if field == 'count':
+                return str(len({e.get('hash', id(e)) for e in events}))
+            if field == grouped_by:
+                value = str(group_key)
+            else:
+                values = self._field_values(events[0], field) if events else []
+                value = values[0] if values else str(group_key)
+            value = ' '.join(value.split())
+            return value if len(value) <= MAX_TITLE_VALUE else value[:MAX_TITLE_VALUE] + '…'
+
+        return _PLACEHOLDER.sub(fill, rule.get('headline', 'Correlation found'))
 
     def _create_correlation_result(self, dbh, rule, scan_ids, group_key, events) -> str | None:
         """
@@ -348,16 +484,7 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
         log = logging.getLogger("spiderfoot.correlation.create")
 
         try:
-            # Generate correlation title using headline template
-            headline = rule.get('headline', 'Correlation found')
-            try:
-                correlation_title = headline.format(
-                    data=group_key,
-                    count=len(events),
-                    type=events[0].get('type', '') if events else '',
-                )
-            except (KeyError, IndexError):
-                correlation_title = f"{headline} — {group_key}"
+            correlation_title = self._headline(rule, group_key, events)
 
             # Use first scan ID as the primary scan
             scan_id = scan_ids[0] if scan_ids else 'unknown'
@@ -373,7 +500,7 @@ class DefaultRuleExecutionStrategy(RuleExecutionStrategy):
             rule_yaml = rule.get('rawYaml', '')
 
             # Collect all event hashes
-            event_hashes = [event['hash'] for event in events]
+            event_hashes = list(dict.fromkeys(event['hash'] for event in events))
 
             # Check if dbh has correlationResultCreate method (production) or if it's a test
             if hasattr(dbh, 'correlationResultCreate') and callable(dbh.correlationResultCreate):
@@ -434,6 +561,7 @@ class RuleExecutor:
         self.scan_ids = scan_ids if scan_ids else []
         self.results = {}
         self.debug = debug
+        self._default_strategy = DefaultRuleExecutionStrategy()
 
     def run(self) -> dict:
         """Execute all enabled rules in sequence and return aggregated results.
@@ -453,6 +581,13 @@ class RuleExecutor:
         return self._run_rules()
 
     def _run_rules(self) -> dict:
+        self._default_strategy = DefaultRuleExecutionStrategy()          # reads each scan once, for all the rules
+        try:
+            return self._run_each_rule()
+        finally:
+            self._default_strategy = DefaultRuleExecutionStrategy()      # let go of the scan's results
+
+    def _run_each_rule(self) -> dict:
         for rule in self.rules:
             if str((rule.get('meta') or {}).get('scope', '')).strip().lower() == 'workspace':
                 continue
@@ -481,7 +616,7 @@ class RuleExecutor:
     def process_rule(self, rule: dict) -> dict:
         """Process a single rule by dispatching to the appropriate execution strategy."""
         rule_type = rule.get('meta', {}).get('type', 'default')
-        strategy = self._strategy_registry.get(rule_type, DefaultRuleExecutionStrategy())
+        strategy = self._strategy_registry.get(rule_type, self._default_strategy)
         if self.debug:
             self.log.debug("Using strategy: %s", strategy.__class__.__name__)
         return strategy.execute(self.dbh, rule, self.scan_ids)

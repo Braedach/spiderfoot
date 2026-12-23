@@ -12,14 +12,14 @@ meta:
     connections between seemingly unrelated online identities.
   risk: MEDIUM
 collections:
-  collect:
+  - collect:
       - method: exact
         field: type
         value: SOCIAL_MEDIA
       - method: regex
         field: data
-        value: .*tiktok.*
-  collect:
+        value: (?i)tiktok
+  - collect:
       - method: regex
         field: type
         value: USERNAME|HUMAN_NAME|EMAILADDR
