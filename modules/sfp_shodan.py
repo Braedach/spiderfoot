@@ -402,6 +402,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
                         self.notifyListeners(evt)
 
                 if vulns is not None:
+                    self.sf.loadCves(list(vulns))
                     for vuln in vulns.keys():
                         if vuln not in vulnlist:
                             vulnlist.append(vuln)

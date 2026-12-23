@@ -439,6 +439,7 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
                     if cves is None:
                         continue
 
+                    self.sf.loadCves([cve for cve in cves if cve])
                     for cve in cves:
                         if not cve:
                             continue

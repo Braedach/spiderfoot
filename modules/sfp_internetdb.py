@@ -196,7 +196,8 @@ class sfp_internetdb(SpiderFootAsyncPlugin):
                 self.notifyListeners(evt)
 
             # Vulnerabilities
-            for vuln in rec.get('vulns', []):
+            self.sf.loadCves(rec.get('vulns') or [])
+            for vuln in rec.get('vulns') or []:
                 etype, cvetext = self.sf.cveInfo(vuln)
                 evt = SpiderFootEvent(etype, cvetext, self.__name__, pevent)
                 self.notifyListeners(evt)
