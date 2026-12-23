@@ -433,6 +433,7 @@ class sfp_binaryedge(SpiderFootAsyncPlugin):
 
                     cves = rec.get('cves')
                     if cves:
+                        self.sf.loadCves([c['cve'] for c in cves])
                         for c in cves:
                             etype, cvetext = self.sf.cveInfo(c['cve'])
                             e = SpiderFootEvent(

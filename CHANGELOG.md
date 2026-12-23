@@ -171,6 +171,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Optional: captured logins to the target's own website** (`stealer_website_logins`, off by default). Lists every address, of any domain and customers included, whose login to the target's website was captured. It can be large and names people outside the organisation, so turn it on only when that is in scope.
 - On by default for keys whose plan includes stealer logs (`stealer_logs`); no new routes, no change for Core plans or for scans without a key. Not yet run against the live service with a Pro key.
 
+## Unreleased: CVE ratings
+
+- **Vulnerabilities get their score again.** CIRCL, which SpiderFoot asked first, now answers in the CVE Program's own format. SpiderFoot could not read the score in it, reported "Score: Unknown" as a general vulnerability, and never went on to ask NVD. It now reads that format, and asks NVD whenever CIRCL has no score. This affects the vulnerabilities found by Shodan, InternetDB, Onyphe, BinaryEdge and testssl.sh.
+- **Many CVEs take few requests.** The first four of these modules ask NVD for all CVEs of a host together, 50 in a request, and CIRCL only for what NVD does not rate. Requests to NVD keep to its limit of 5 in 30 seconds, or 50 with the NVD API key saved in "CVEs by Software Version". When NVD does not answer, scans go on with CIRCL alone and the log says so.
+- A CVE that was withdrawn is reported as rejected, with the reason, and gets no rating.
+- No new settings or routes.
+
 ## Unreleased: Ransomware leak sites
 
 - **New: Ransomware.live** (passive, free key). Reports when the target's domain or organisation name, or a supplier listed in its "Suppliers" setting, is named on a ransomware or extortion group's leak site, using Ransomware.live's API PRO. Each listing is a dark-web mention with the group, the date the listing was seen, the attack date when given, and the victim's website, country and sector, linked to Ransomware.live. Only listings about the name itself are reported (`example.com` does not match `notexample.com`; `ACME Pty. Ltd` matches `Acme Pty Ltd`). Affiliates are checked only when turned on; old listings can be left out by age.
