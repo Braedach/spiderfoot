@@ -31,15 +31,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `requirements.txt` now asks for pypdf 7.2.0 or later (below 8). All four releases were more than 14 days old when adopted. No settings or routes change.
 - **The active scanner's Go tools are built with Go 1.27.5 and golang.org/x/net 0.64.0** (were 1.27.3 and 0.62.0). The release scan stopped `v6.2.1-bd.3-rc.1` on five high-severity flaws published on 10 December 2026 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053), so that candidate was never published. The versions of the tools themselves do not change.
 
-## Unreleased: Notifications and monitoring
-
-- **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.
-- **New Monitoring page.** Watches a domain for hosts that appear, disappear, return or move to another network, using public certificate logs, finished scans and DNS. It never contacts the hosts. A DNS failure is reported as a failed check, not as hosts that are gone.
-- **The bell in the sidebar shows events from the server.** A scan that ended while the page was closed is there, and so is one whose worker died. Before, it only showed scans that finished while their page was open.
-- **Why the old ones did not work:** webhooks, notification rules and monitoring lived in the memory of one API process, so each of the four had its own list and a restart emptied them. No scan ever triggered a rule, and nothing ran the domain checks. They now live in the database (new tables, made at start-up) and survive restarts. One API process sends the messages, and the general worker (`sf-celery-worker`) checks the domains.
-- Webhook addresses, passwords and secrets are stored encrypted and never returned. Private addresses need a tick on the destination, and the stack's own networks, loopback and link-local are refused.
-- API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
-
 ## Unreleased: Richer phone number lookups
 
 - **Phone lookups keep what their services already return.** Before, numverify dropped the line type, NeutrinoAPI kept only the location (and nothing at all when it had none), Twilio asked only for the caller name, and IPQualityScore kept its full record only for numbers it judged malicious. Now:
@@ -99,6 +90,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **New: Package Typosquats** (passive, no key). For each of the target's domains, looks on npm and PyPI for packages named after the brand (the domain's keyword, plus any names in its Brands setting): the brand itself, the brand with common suffixes and prefixes such as -sdk, -internal and py-, one-letter misspellings, and npm search results that copy it. Each one found is reported with its maintainers and first publication date; packages that link to the target's own domains, or whose maintainers are listed as the target's own accounts, are left out. At most 50 a brand are reported, the most telling first (known-malicious, misspellings, the bare brand, then the brand with a suffix or prefix). Every lookalike name is checked against OSV, which carries OpenSSF's malicious-packages list (MAL- records): a match, or an npm "0.0.1-security" holding package, is reported as a known-malicious package, also when the registry has already taken it down. In Passive Only, Quick Reconnaissance, Full Footprint and Investigation Mode.
 - Not yet run against the live services from a scan: OSV (api.osv.dev) cannot be reached from the cloud test environment, so the OSV answers are mocked in the tests. npm and PyPI were checked by hand.
+
+## Unreleased: Notifications and monitoring
+
+- **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.
+- **New Monitoring page.** Watches a domain for hosts that appear, disappear, return or move to another network, using public certificate logs, finished scans and DNS. It never contacts the hosts. A DNS failure is reported as a failed check, not as hosts that are gone.
+- **The bell in the sidebar shows events from the server.** A scan that ended while the page was closed is there, and so is one whose worker died. Before, it only showed scans that finished while their page was open.
+- **Why the old ones did not work:** webhooks, notification rules and monitoring lived in the memory of one API process, so each of the four had its own list and a restart emptied them. No scan ever triggered a rule, and nothing ran the domain checks. They now live in the database (new tables, made at start-up) and survive restarts. One API process sends the messages, and the general worker (`sf-celery-worker`) checks the domains.
+- Webhook addresses, passwords and secrets are stored encrypted and never returned. Private addresses need a tick on the destination, and the stack's own networks, loopback and link-local are refused.
+- API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
 
 ## Unreleased: Ivanti, Palo Alto, Citrix and SonicWall gateways
 
