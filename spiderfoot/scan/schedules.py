@@ -136,10 +136,10 @@ def _still_running(scan_id: str | None) -> bool:
         return False
     dbh = _database()
     try:
-        rows = dbh.scanInstanceGet(scan_id)
+        scan = dbh.scanInstanceGet(scan_id)
     finally:
         dbh.close()
-    return bool(rows) and str(rows[0][6]).upper() in _UNFINISHED
+    return bool(scan) and str(scan[6]).upper() in _UNFINISHED
 
 
 def run_due(now: float | None = None) -> list[str]:

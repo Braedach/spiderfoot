@@ -49,6 +49,17 @@ def test_a_run_is_skipped_while_the_previous_scan_is_going(redis, monkeypatch):
     assert after["next_run_at"] > 2000.0 and after["runs_completed"] == 0
 
 
+@pytest.mark.parametrize("status,going", [("RUNNING", True), ("FINISHED", False), (None, False)])
+def test_still_running_reads_the_status_of_the_scan(monkeypatch, status, going):
+    from spiderfoot.db import SpiderFootDb
+    dbh = object.__new__(SpiderFootDb)
+    dbh.close = lambda: None
+    row = ("SCAN1", "daily (scheduled)", "example.com", 1, 2, 3, status, 0)
+    dbh._scan = type("ScanManager", (), {"scanInstanceGet": lambda self, i: [row] if status else []})()
+    monkeypatch.setattr(schedules, "_database", lambda: dbh)
+    assert schedules._still_running("SCAN1") is going
+
+
 def test_a_failure_is_shown_on_the_schedule_and_does_not_stop_the_others(redis, monkeypatch):
     _schedule()
     _schedule(id="s2", created_at=2.0)
