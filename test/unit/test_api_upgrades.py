@@ -37,7 +37,7 @@ TWILIO = {"api_key_account_sid": "AC1", "api_key_auth_token": "tok"}
 def test_twilio_uses_lookup_v2_and_reads_the_caller_name():
     m = _module("sfp_twilio", [("200", {"valid": True, "caller_name": {"caller_name": "Acme Pty"}})], **TWILIO)
     out = _send(m, "PHONE_NUMBER", "+14155552671")
-    assert m.calls == ["https://lookups.twilio.com/v2/PhoneNumbers/%2B14155552671?Fields=caller_name"]
+    assert m.calls == ["https://lookups.twilio.com/v2/PhoneNumbers/%2B14155552671?Fields=line_type_intelligence,caller_name"]
     assert out["COMPANY_NAME"] == "Acme Pty"
 
 

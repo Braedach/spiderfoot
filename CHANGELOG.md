@@ -30,6 +30,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **IPQualityScore** also reports the carrier, the owner's name and linked email addresses where its plan includes them (the emails option turns these off), the number as compromised when it is in leaked data, and a one-line summary of its active status and prepaid, VoIP, risky, abuse, spammer, leaked and do-not-call flags. A number reported as a spammer is malicious whatever its score. A lookup with no fraud score no longer fails.
 - Line types from every service are written the same way as the offline Phone Number Extractor writes them ("Mobile", "Fixed line", "VoIP (non-fixed)", "Toll free"), so the same answer from several services is one result. Placeholder answers ("N/A", "Unknown") are left out. Numbers are sent without spaces, brackets or hyphens.
 - Not yet run against the live services: tested with recorded answers in the shape each service documents. No new routes.
+- The older Twilio unit test now expects both packages in the request, as the module has asked for them since this change. Test only.
 
 ## Unreleased: More edge gateway vendors
 
