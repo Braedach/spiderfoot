@@ -66,6 +66,11 @@ class SpiderFootDbLogHandler(logging.Handler):
             self.shutdown_hook = True
         scanId = getattr(record, "scanId", None)
         component = getattr(record, "module", None)
+        # A module logs through its base class, so record.module names that file ("plugin") for every module. The logger's
+        # own name says which module it is.
+        logger_name = str(getattr(record, "name", "") or "").rsplit(".", 1)[-1]
+        if logger_name.startswith("sfp_"):
+            component = logger_name
         if scanId:
             level = ("STATUS" if record.levelname ==
                      "INFO" else record.levelname)

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from threading import RLock
 import logging
+import re
 import time
 import threading
 import psycopg2
@@ -244,6 +245,48 @@ class EventManager:
                 return rows
             except psycopg2.Error as e:
                 raise OSError("SQL error encountered when fetching result events") from e
+
+    def scanResultEventPage(
+        self, instanceId: str, eventType: str = "", query: str = "", filterFp: bool = False,
+        correlationId: str = "", limit: int = 200, offset: int = 0,
+    ) -> tuple[list, int]:
+        """One page of a scan's results, and how many match in all.
+
+        Row order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive,
+        the data of the result it came from.
+        """
+        where = f"c.scan_instance_id = {self._ph}"
+        qvars: list = [instanceId]
+        if eventType and eventType != "ALL":
+            where += f" AND c.type = {self._ph}"
+            qvars.append(eventType)
+        if filterFp:
+            where += " AND c.false_positive <> 1"
+        if correlationId:
+            where += (" AND c.hash IN (SELECT e.event_hash FROM tbl_scan_correlation_results_events e "
+                      f"WHERE e.correlation_id = {self._ph})")
+            qvars.append(correlationId)
+        if query:
+            where += f" AND (c.data ILIKE {self._ph} OR c.module ILIKE {self._ph} OR p.data ILIKE {self._ph})"
+            pattern = "%" + re.sub(r"([\\%_])", r"\\\1", query) + "%"
+            qvars.extend([pattern] * 3)
+        tables = ("tbl_scan_results c LEFT JOIN tbl_scan_results p "
+                  "ON p.scan_instance_id = c.scan_instance_id AND p.hash = c.source_event_hash")
+        with self.dbhLock:
+            try:
+                self.dbh.execute(f"SELECT COUNT(*) FROM {tables} WHERE {where}", qvars)
+                total = int(self.dbh.fetchone()[0])
+                self.dbh.execute(
+                    "SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, "
+                    "c.confidence, c.visibility, c.risk, c.false_positive, p.data AS source_data "
+                    f"FROM {tables} WHERE {where} ORDER BY c.data, c.hash LIMIT {self._ph} OFFSET {self._ph}",
+                    [*qvars, int(limit), int(offset)])
+                rows = self.dbh.fetchall()
+                self.conn.commit()
+                return rows, total
+            except psycopg2.Error as e:
+                self.conn.rollback()
+                raise OSError("SQL error encountered when fetching a page of results") from e
 
     def scanResultEventGraph(self, instanceId: str, eventType: str = 'ALL') -> list:
         """Result events in the 15-column layout the graph builders expect.

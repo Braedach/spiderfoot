@@ -159,7 +159,7 @@ def _get_current_subdomains(target: str) -> list[str]:
     try:
         from spiderfoot.db import SpiderFootDb
 
-        dbh = SpiderFootDb({})
+        dbh = SpiderFootDb({"__database": os.environ.get("SF_POSTGRES_DSN", ""), "__dbtype": "postgresql"})
         # Query for INTERNET_NAME type events for this target
         results = dbh.search(
             criteria={"type": "INTERNET_NAME"},

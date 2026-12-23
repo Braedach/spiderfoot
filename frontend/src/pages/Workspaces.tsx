@@ -6,7 +6,7 @@ import WorkspaceReportCard from '../components/workspace/WorkspaceReportCard';
 import WorkspaceIaCTab from '../components/workspace/WorkspaceIaCTab';
 import WorkspaceLaunchDialog from '../components/workspace/WorkspaceLaunchDialog';
 import { workspaceScans } from '../lib/workspaceScans';
-import { Loader2, RefreshCw, Briefcase, Plus, Trash2, Target, Copy, CheckCircle2, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
+import { Loader2, RefreshCw, Briefcase, Plus, Trash2, Target, Copy, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
 import { useState } from 'react';
 import { StatusBadge, Toast, Tabs, ConfirmDialog, ModalShell, InfoNote, type ToastType } from '../components/ui';
 import { Link } from 'react-router-dom';
@@ -115,7 +115,7 @@ export default function WorkspacesPage() {
   const showToast = (t: { type: ToastType; message: string }) => setToast(t);
 
   const {
-    createMutation, deleteMutation, cloneMutation, setActiveMutation,
+    createMutation, deleteMutation, cloneMutation,
     updateMutation, addTargetMutation, deleteTargetMutation,
     refreshContents, linkScanMutation, unlinkScanMutation, runCorrelationsMutation,
   } = useWorkspaceMutations(selectedWorkspace, showToast, {
@@ -203,13 +203,6 @@ export default function WorkspacesPage() {
                     }}
                   >
                     <Edit2 className="h-4 w-4" />
-                  </button>
-                  <button
-                    className="text-green-400 hover:text-green-300 p-1"
-                    title="Set as active"
-                    onClick={(e) => { e.stopPropagation(); setActiveMutation.mutate(w.workspace_id); }}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
                   </button>
                   <button
                     className="text-blue-400 hover:text-blue-300 p-1"

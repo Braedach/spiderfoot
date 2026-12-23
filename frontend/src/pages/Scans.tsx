@@ -36,7 +36,7 @@ export default function ScansPage() {
   const { data: searchData, isLoading: searchLoading } = useQuery({
     queryKey: ['scans-search', search, statusFilter, page],
     queryFn: ({ signal }) => scanApi.search({
-      target: search || undefined,
+      q: search || undefined,
       status: statusFilter || undefined,
       sort_by: 'created',
       sort_order: 'desc',

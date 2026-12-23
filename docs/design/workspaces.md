@@ -51,7 +51,7 @@ call them, with examples: [The REST API](../guide/api.md).
 | `GET`, `POST /api/v1/workspaces/{id}/targets`, `DELETE .../targets/{target_id}` | targets |
 | `POST`, `DELETE /api/v1/workspaces/{id}/scans/{scan_id}` | add or remove a scan |
 | `POST /api/v1/workspaces/{id}/correlations/run` | recalculate the cross-scan correlations now |
-| `POST /api/v1/workspaces/{id}/set-active`, `/clone`, `/clear`, `/archive`, `/unarchive` | as named |
+| `POST /api/v1/workspaces/{id}/clone`, `/clear`, `/archive`, `/unarchive` | as named |
 | `GET /api/v1/workspaces/{id}/export`, `POST /api/v1/workspaces/import` | export and import |
 | `POST /api/v1/agents/report/start` with `workspace_id` and the workspace's `scan_ids` | the workspace AI report (a background job; `GET /api/v1/reports?workspace_id=` lists the reports) |
 | `GET /api/v1/workspaces/{id}/launch-plan?scope=external` | for each target, the search a launch would run and whether it tests the target actively |

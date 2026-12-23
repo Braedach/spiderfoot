@@ -234,6 +234,8 @@ export const scanApi = {
     api.get<PaginatedResponse<Scan>>('/api/v1/scans', { params, signal }).then((r) => r.data),
 
   search: (params: {
+    /** Text in the name, the target or the scan ID. */
+    q?: string;
     target?: string; status?: string; tag?: string;
     started_after?: string; started_before?: string;
     module?: string; sort_by?: string; sort_order?: string;
@@ -268,7 +270,11 @@ export const scanApi = {
       total_types: number;
     }>(`/api/v1/scans/${id}/summary`, { params: { by }, signal }).then((r) => r.data),
 
-  events: (id: string, params?: { event_type?: string; filter_fp?: boolean }, signal?: AbortSignal) =>
+  events: (id: string, params?: {
+    event_type?: string; filter_fp?: boolean;
+    /** Any of these asks for one page of results; `total` then counts every match. */
+    limit?: number; offset?: number; q?: string; correlation_id?: string;
+  }, signal?: AbortSignal) =>
     api.get<{ events: ScanEvent[]; total: number }>(`/api/v1/scans/${id}/events`, { params, signal }).then((r) => r.data),
 
   eventsUnique: (id: string, eventType?: string, signal?: AbortSignal) =>
@@ -689,9 +695,6 @@ export const workspaceApi = {
 
   deleteTarget: (id: string, targetId: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/workspaces/${id}/targets/${targetId}`, { signal }).then((r) => r.data),
-
-  setActive: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/workspaces/${id}/set-active`, null, { signal }).then((r) => r.data),
 
   clone: (id: string, signal?: AbortSignal) =>
     api.post(`/api/v1/workspaces/${id}/clone`, null, { signal }).then((r) => r.data),

@@ -142,6 +142,12 @@ def get_schema_queries(db_type: str) -> list[str]:
             "CREATE INDEX IF NOT EXISTS idx_scan_results_id ON tbl_scan_results (scan_instance_id)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_type ON tbl_scan_results (scan_instance_id, type)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_hash ON tbl_scan_results (scan_instance_id, hash)",
+            # Tags, notes, annotations and the archived mark of a scan; goes with the scan when it is deleted
+            "CREATE TABLE IF NOT EXISTS tbl_scan_metadata ( \
+                scan_instance_id    VARCHAR NOT NULL PRIMARY KEY REFERENCES tbl_scan_instance(guid) ON DELETE CASCADE, \
+                metadata            TEXT, \
+                notes               TEXT \
+            )",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_module ON tbl_scan_results(scan_instance_id, module)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_srchash ON tbl_scan_results (scan_instance_id, source_event_hash)",
             "CREATE INDEX IF NOT EXISTS idx_scan_logs ON tbl_scan_log (scan_instance_id)",
@@ -753,6 +759,10 @@ class SpiderFootDb:
             instanceId, eventType, srcModule, data,
             sourceId, correlationId, filterFp,
         )
+    def scanResultEventPage(self, *args: Any, **kwargs: Any) -> tuple[list, int]:
+        """One page of a scan's results, and how many match in all."""
+        return self._event.scanResultEventPage(*args, **kwargs)
+
     def scanResultEventGraph(self, instanceId: str, eventType: str = 'ALL') -> list:
         """Retrieve result events in the 15-column layout the graph builders expect."""
         return self._event.scanResultEventGraph(instanceId, eventType)
@@ -922,8 +932,33 @@ class SpiderFootDb:
             self.conn.commit()
 
     def scanResultDelete(self, *args: Any, **kwargs: Any) -> bool:
-        """Stub for API/test compatibility. Does nothing."""
-        return True
+        """Delete a scan's results and correlations; the scan, its settings and its log stay."""
+        return self._scan.scanResultDelete(*args, **kwargs)
+
+    # --- TAGS, NOTES, ARCHIVED MARK ---
+    def scanMetadataGet(self, instanceId: str) -> dict:
+        """The metadata stored for a scan ({} when there is none)."""
+        return self._scan.scanMetadataGet(instanceId)
+
+    def scanMetadataSet(self, instanceId: str, metadata: dict) -> None:
+        """Replace the metadata stored for a scan."""
+        self._scan.scanMetadataSet(instanceId, metadata)
+
+    def scanMetadataAll(self) -> dict[str, dict]:
+        """The metadata of every scan that has some, by scan ID."""
+        return self._scan.scanMetadataAll()
+
+    def scanNotesGet(self, instanceId: str) -> str:
+        """The notes stored for a scan."""
+        return self._scan.scanNotesGet(instanceId)
+
+    def scanNotesSet(self, instanceId: str, notes: str) -> None:
+        """Replace the notes stored for a scan."""
+        self._scan.scanNotesSet(instanceId, notes)
+
+    def scanModulesAll(self) -> dict[str, list[str]]:
+        """The modules every scan was started with, by scan ID."""
+        return self._scan.scanModulesAll()
 
     # --- EVENT ENRICHMENT METHODS ---
     def get_sources(self, scan_id: str, event_hash: str) -> list:

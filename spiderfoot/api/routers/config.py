@@ -836,9 +836,9 @@ async def get_config_sources(
     precedence in microservice deployments.
     """
     try:
-        from spiderfoot.services.config_service import ConfigService
+        from spiderfoot.services.config_service import get_config_service
 
-        cs = ConfigService.get_instance()
+        cs = get_config_service()
         all_sources = cs.get_sources()
         raw_config = cs.as_dict()
 
@@ -883,18 +883,16 @@ async def get_config_environment(api_key: str = optional_auth_dep) -> dict[str, 
     deployment mode / service role / service name.
     """
     try:
-        from spiderfoot.services.config_service import ConfigService
+        from spiderfoot.services.config_service import ENV_MAP, get_config_service
 
-        from spiderfoot.services.config_service import ENV_MAP
-
-        cs = ConfigService.get_instance()
+        cs = get_config_service()
         overrides = {
             var: (SECRET_MASK if (is_secret_option(var) or is_secret_option(str(ENV_MAP.get(var, "")))) and value else value)
             for var, value in cs.get_env_overrides().items()
         }
         return ConfigEnvironmentResponse(
             active_overrides=overrides,
-            unknown_sf_vars=cs.discover_env_vars(),
+            unknown_sf_vars=sorted(v for v, info in cs.discover_env_vars().items() if not info["known"]),
             deployment_mode="microservice" if cs.is_microservice else "standalone",
             service_role=cs.service_role,
             service_name=cs.service_name,
@@ -919,7 +917,6 @@ async def validate_current_config(api_key: str = optional_auth_dep) -> dict[str,
     - AppConfig typed section validation (11 sections)
     - Module option consistency (unknown keys, type mismatches)
     - Required API key presence for enabled modules
-    - Environment variable consistency
     - Database connection string validity
 
     Returns a structured report with severity levels (error/warning/info).
@@ -969,22 +966,7 @@ async def validate_current_config(api_key: str = optional_auth_dep) -> dict[str,
                 "message": f"{desc} path does not exist: {val}",
             })
 
-    # 3. Check for unknown SF_* environment variables
-    try:
-        from spiderfoot.services.config_service import ConfigService
-        cs = ConfigService.get_instance()
-        unknown = cs.discover_env_vars()
-        for var in unknown:
-            results.append({
-                "severity": "warning",
-                "category": "environment",
-                "field": var,
-                "message": f"Unknown SF_* variable (possible typo): {var}",
-            })
-    except Exception as e:
-        log.debug("Failed to discover unknown SF_* env vars: %s", e)
-
-    # 4. Check module API key requirements
+    # 3. Check module API key requirements
     try:
         cfg = get_app_config()
         all_opts = cfg.get_config()
@@ -1008,7 +990,7 @@ async def validate_current_config(api_key: str = optional_auth_dep) -> dict[str,
     except Exception as e:
         log.debug("Failed to check module API key requirements: %s", e)
 
-    # 5. Service auth configuration check
+    # 4. Service auth configuration check
     try:
         svc_secret = os.environ.get("SF_SERVICE_SECRET")
         svc_token = os.environ.get("SF_SERVICE_TOKEN")

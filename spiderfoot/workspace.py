@@ -6,6 +6,7 @@ targets, and cross-correlations within a unified context.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import time
@@ -20,6 +21,7 @@ from spiderfoot.db.db_utils import get_placeholder
 class SpiderFootWorkspace:
     """Manages SpiderFoot workspaces for multi-target, multi-scan operations."""
 
+    _editing = False            # inside editing()
     auto_correlate = True       # re-run the cross-scan correlations when the set of scans changes
 
     def __init__(self, config: dict, workspace_id: str = None, name: str = None, scan_db=None) -> None:
@@ -194,8 +196,40 @@ class SpiderFootWorkspace:
             self.log.error("Failed to load workspace: %s", e)
             raise
 
+    @contextlib.contextmanager
+    def editing(self):
+        """Read the workspace again, let the caller change it, and save it, while no one else can change it.
+
+        The whole workspace is one row, so two changes at the same moment would otherwise undo each other: the second
+        one saves what it read before the first. An error in the block leaves the saved workspace as it was.
+        """
+        if self._editing:                                       # already inside an outer change, which saves
+            yield self
+            return
+
+        with self.db.dbhLock:
+            self.db.dbh.execute("SELECT pg_advisory_lock(hashtext(%s))", [self.workspace_id])
+            self.db.conn.commit()
+        self._editing = True
+        try:
+            self.load_workspace()
+            yield self
+            self._editing = False
+            self.save_workspace()
+        finally:
+            self._editing = False
+            with self.db.dbhLock:
+                try:
+                    self.db.conn.rollback()                     # a failed query must not keep the unlock from running
+                    self.db.dbh.execute("SELECT pg_advisory_unlock(hashtext(%s))", [self.workspace_id])
+                    self.db.conn.commit()
+                except Exception as e:                          # a lost connection has already given up its lock
+                    self.log.warning("Could not unlock workspace %s: %s", self.workspace_id, e)
+
     def save_workspace(self) -> None:
-        """Save workspace changes to database."""
+        """Save workspace changes to database (inside ``editing()`` the save comes at the end)."""
+        if self._editing:
+            return
         try:
             self.modified_time = time.time()
             ph = get_placeholder(getattr(self.db, 'db_type', 'postgresql'))
@@ -257,10 +291,6 @@ class SpiderFootWorkspace:
         Returns:
             Target ID
         """
-        existing = self.find_target(target)
-        if existing:
-            return existing['target_id']
-
         if not target_type:
             target_type = SpiderFootHelpers.targetTypeFromString(target)
 
@@ -276,8 +306,11 @@ class SpiderFootWorkspace:
             'metadata': metadata or {}
         }
 
-        self.targets.append(target_data)
-        self.save_workspace()
+        with self.editing():
+            existing = self.find_target(target)
+            if existing:
+                return existing['target_id']
+            self.targets.append(target_data)
 
         self.log.info("Added target %s (%s) to workspace %s", target, target_type, self.workspace_id)
         return target_id
@@ -310,8 +343,10 @@ class SpiderFootWorkspace:
             'metadata': metadata or {}
         }
 
-        self.scans.append(scan_data)
-        self.save_workspace()
+        with self.editing():
+            if any(s.get('scan_id') == scan_id for s in self.scans):
+                return
+            self.scans.append(scan_data)
 
         self.log.info("Added scan %s to workspace %s", scan_id, self.workspace_id)
         self._auto_refresh_correlations()
@@ -432,13 +467,14 @@ class SpiderFootWorkspace:
         Returns:
             True if target was removed
         """
-        original_count = len(self.targets)
-        self.targets = [t for t in self.targets if t['target_id'] != target_id]
+        with self.editing():
+            original_count = len(self.targets)
+            self.targets = [t for t in self.targets if t['target_id'] != target_id]
+            removed = len(self.targets) < original_count
+            if removed:                                         # also remove associated scans
+                self.scans = [s for s in self.scans if s.get('target_id') != target_id]
 
-        if len(self.targets) < original_count:
-            # Also remove associated scans
-            self.scans = [s for s in self.scans if s.get('target_id') != target_id]
-            self.save_workspace()
+        if removed:
             self.log.info("Removed target %s from workspace %s", target_id, self.workspace_id)
             self._auto_refresh_correlations()
             return True
@@ -454,11 +490,12 @@ class SpiderFootWorkspace:
         Returns:
             True if scan was removed
         """
-        original_count = len(self.scans)
-        self.scans = [s for s in self.scans if s['scan_id'] != scan_id]
+        with self.editing():
+            original_count = len(self.scans)
+            self.scans = [s for s in self.scans if s['scan_id'] != scan_id]
+            removed = len(self.scans) < original_count
 
-        if len(self.scans) < original_count:
-            self.save_workspace()
+        if removed:
             self.log.info("Removed scan %s from workspace %s", scan_id, self.workspace_id)
             self._auto_refresh_correlations()
             return True
@@ -473,8 +510,9 @@ class SpiderFootWorkspace:
         """
         from spiderfoot.correlation.workspace_correlations import load_rules, run_workspace_correlations
         scan_ids = [sid for sid in self.get_scan_ids() if self._get_scan_row(sid)]
-        self.correlations = run_workspace_correlations(self.db, load_rules(), scan_ids)
-        self.save_workspace()
+        found = run_workspace_correlations(self.db, load_rules(), scan_ids)     # slow, so before taking the lock
+        with self.editing():
+            self.correlations = found
         self.log.info("Workspace %s: %d cross-scan correlation(s) across %d scan(s)",
                       self.workspace_id, len(self.correlations), len(scan_ids))
         return self.correlations
@@ -792,8 +830,6 @@ class SpiderFootWorkspace:
 
         # Create new workspace
         cloned_workspace = SpiderFootWorkspace(self.config, name=clone_name)
-        cloned_workspace.description = f"Clone of {self.name}"
-
         # Copy targets
         for target in self.targets:
             cloned_workspace.add_target(
@@ -812,8 +848,9 @@ class SpiderFootWorkspace:
             if key.startswith('cti_report_'):
                 cloned_metadata.pop(key)
 
-        cloned_workspace.metadata = cloned_metadata
-        cloned_workspace.save_workspace()
+        with cloned_workspace.editing():
+            cloned_workspace.description = f"Clone of {self.name}"
+            cloned_workspace.metadata = cloned_metadata
 
         self.log.info("Cloned workspace %s to %s", self.workspace_id, cloned_workspace.workspace_id)
         return cloned_workspace
@@ -841,13 +878,13 @@ class SpiderFootWorkspace:
                     self.add_scan(scan_id, scan.get('target_id'), scan.get('metadata', {}))
 
             # Merge metadata
-            for key, value in other_workspace.metadata.items():
-                if key not in self.metadata:
-                    self.metadata[key] = value
-                elif isinstance(value, list) and isinstance(self.metadata[key], list):
-                    self.metadata[key].extend(value)
+            with self.editing():
+                for key, value in other_workspace.metadata.items():
+                    if key not in self.metadata:
+                        self.metadata[key] = value
+                    elif isinstance(value, list) and isinstance(self.metadata[key], list):
+                        self.metadata[key].extend(value)
 
-            self.save_workspace()
             self.log.info("Successfully merged workspace %s into %s", other_workspace.workspace_id, self.workspace_id)
             return True
 
@@ -873,11 +910,8 @@ class SpiderFootWorkspace:
             # Load the workspace object
             ws = SpiderFootWorkspace(self.config, workspace_id=workspace_id)
 
-            # Update metadata
-            ws.metadata.update(metadata_updates)
-
-            # Save changes
-            ws.save_workspace()
+            with ws.editing():
+                ws.metadata.update(metadata_updates)
 
             return True
 

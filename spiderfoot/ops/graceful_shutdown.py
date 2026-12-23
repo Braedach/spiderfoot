@@ -311,7 +311,7 @@ class ShutdownCoordinator:
     def status(self) -> dict[str, Any]:
         """Return shutdown manager status dict (compat with ShutdownManager API)."""
         return {
-            "shutting_down": self._shutting_down,
+            "shutting_down": self._shutting_down.is_set(),
             "in_flight_requests": self._in_flight,
             "handlers": self.handler_summary(),
         }

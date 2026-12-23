@@ -148,14 +148,15 @@ interface's live view uses the WebSocket at `/ws/scans/{id}`.
 | Route | Gives |
 |---|---|
 | `GET /api/v1/scans/{id}/summary` | how many results of each type |
-| `GET /api/v1/scans/{id}/events?event_type=IP_ADDRESS` | the results of one type as JSON, or of all types without `event_type`. Add `filter_fp=true` to leave out false positives. |
+| `GET /api/v1/scans/{id}/events?event_type=IP_ADDRESS` | the results of one type as JSON, or of all types without `event_type`. Add `filter_fp=true` to leave out false positives, `limit` and `offset` for one page at a time, `q` to search in the data, the module and the source, or `correlation_id` for the results behind one correlation. |
 | `GET /api/v1/scans/{id}/events/unique` | each distinct value once, with a count |
 | `GET /api/v1/scans/{id}/correlations` | the correlation findings, with their risk |
 | `GET /api/v1/scans/{id}/logs` | the scan's log |
 
 Each result has its `type`, `data`, the `module` that found it, its `risk`, and `hash` and `source_event_hash`, which
-link it to the result it came from. `/events` returns every matching result in one answer, with no paging, so ask for one
-type at a time on a big scan.
+link it to the result it came from. Without `limit`, `q` or `correlation_id`, `/events` returns every matching result in
+one answer, so on a big scan ask for pages (`limit=200&offset=0`; `total` in the answer counts every match). Paged results
+also have `source_data`, the data of the result each one came from, and `false_positive`.
 
 ### Export
 
@@ -172,8 +173,9 @@ means everything).
 
 ### Clean up
 
-`DELETE /api/v1/scans/{id}` deletes a scan and its results. There is no undo. `POST /api/v1/scans/{id}/archive` hides a
-scan instead.
+`DELETE /api/v1/scans/{id}` deletes a scan and its results. There is no undo. `POST /api/v1/scans/{id}/clear`
+deletes the results and keeps the scan. `POST /api/v1/scans/{id}/archive` only marks a scan as archived in its metadata: it
+stays in the list.
 
 ### Workspaces
 
@@ -242,7 +244,7 @@ Some limits are deliberate and some are gaps:
 
 - **Only Access Tokens sign in.** The `/api/v1/keys` and `/api/v1/config/api-keys` routes in the reference come from upstream.
   Keys made there do not sign in to anything, and the interface does not use them.
-- **No paging on results.** `/events` returns the whole set.
+- **No scans through GraphQL.** Its `startScan` and `rerunScan` answer that the REST API is the way to start a scan.
 - **No bulk import of targets.** Start one scan per target, or use a network range (for example `10.20.30.0/24`) as the
   target.
 - **Parts of the reference this project does not use or test:** GraphQL (`/api/v1/graphql`), STIX/TAXII feeds, ASM,

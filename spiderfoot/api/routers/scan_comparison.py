@@ -94,8 +94,7 @@ async def compare_scans(body: CompareRequest):
 async def quick_compare(body: QuickCompareRequest):
     """Compare two scans by ID (server loads events from database).
 
-    Requires scans to exist in the SpiderFoot database.
-    Falls back to empty diff if scans are not found.
+    Answers 404 when either scan does not exist.
     """
     # Attempt to load events from database
     scan_a_events: list[dict] = []
@@ -107,33 +106,40 @@ async def quick_compare(body: QuickCompareRequest):
 
     try:
         from spiderfoot import SpiderFootDb
-        dbh = SpiderFootDb({})
+        from ..dependencies import get_app_config
+        dbh = SpiderFootDb(get_app_config().get_config())
 
         # Load scan A meta
         row_a = dbh.scanInstanceGet(body.scan_a_id)
+        if not row_a:
+            raise HTTPException(404, f"Scan '{body.scan_a_id}' not found")
         if row_a:
-            scan_a_target = str(row_a[1]) if len(row_a) > 1 else ""
-            scan_a_started = str(row_a[3]) if len(row_a) > 3 else ""
+            scan_a_target = str(row_a[2]) if len(row_a) > 2 else ""
+            scan_a_started = str(row_a[4]) if len(row_a) > 4 else ""
             raw_a = dbh.scanResultEvent(body.scan_a_id, "ALL") or []
             for r in raw_a:
                 scan_a_events.append({
                     "type": str(r[4]) if len(r) > 4 else "",
                     "data": str(r[1]) if len(r) > 1 else "",
-                    "module": str(r[3]) if len(r) > 3 else "",
+                    "module": str(r[2]) if len(r) > 2 else "",
                 })
 
         # Load scan B meta
         row_b = dbh.scanInstanceGet(body.scan_b_id)
+        if not row_b:
+            raise HTTPException(404, f"Scan '{body.scan_b_id}' not found")
         if row_b:
-            scan_b_target = str(row_b[1]) if len(row_b) > 1 else ""
-            scan_b_started = str(row_b[3]) if len(row_b) > 3 else ""
+            scan_b_target = str(row_b[2]) if len(row_b) > 2 else ""
+            scan_b_started = str(row_b[4]) if len(row_b) > 4 else ""
             raw_b = dbh.scanResultEvent(body.scan_b_id, "ALL") or []
             for r in raw_b:
                 scan_b_events.append({
                     "type": str(r[4]) if len(r) > 4 else "",
                     "data": str(r[1]) if len(r) > 1 else "",
-                    "module": str(r[3]) if len(r) > 3 else "",
+                    "module": str(r[2]) if len(r) > 2 else "",
                 })
+    except HTTPException:
+        raise
     except Exception as e:
         log.error("Failed to load scan data: %s", e, exc_info=True)
         raise HTTPException(
