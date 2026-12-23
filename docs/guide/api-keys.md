@@ -20,6 +20,8 @@ administrators can save or test keys, or turn modules on and off.
 keyed modules pick it up without any change. A key that stops working (refused, quota used up, plan expired) is reported
 in the scan's **Log** tab; the module does not quietly return nothing.
 
+Logs show `***` in place of a key or password, also when a service takes its key in the web address.
+
 Some services need a while before a new key works (Spamhaus DQS can take up to a day). If **Test key** refuses a key
 you have just created, try again later before assuming it is wrong.
 

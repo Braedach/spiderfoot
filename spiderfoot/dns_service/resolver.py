@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import re
 import socket
 import ssl
 import threading
@@ -29,6 +30,16 @@ _PRIVATE_NETS = tuple(ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
     "fc00::/7", "fe80::/10", "::1/128"))
 ADDRESS_TYPES = (dns.rdatatype.A, dns.rdatatype.AAAA)
+
+
+# Spamhaus DQS and Project Honey Pot put the customer's key in the name. spiderfoot.log_redaction hides it everywhere else,
+# but this container does not load the spiderfoot package.
+_KEY_IN_NAME = re.compile(r"[a-z0-9]{16,}(?=\.[a-z-]+\.dq\.spamhaus\.net)|\b[a-z]{12}(?=(?:\.\d{1,3}){4}\.dnsbl\.httpbl\.org)", re.I)
+
+
+def _loggable(value: object) -> str:
+    """A name or an error for the log, without an API key."""
+    return _KEY_IN_NAME.sub("***", str(value))
 
 
 def reverse_is_private(qname: dns.name.Name) -> bool:
@@ -392,7 +403,7 @@ class Resolver:
             return self._reply(request, public)
         except Exception as e:
             # no silent fallback to this network's DNS: its answer for a public name may be a rewritten one
-            log.warning("sf-dns: %s %s failed: %s", qname, dns.rdatatype.to_text(qtype), e)
+            log.warning("sf-dns: %s %s failed: %s", _loggable(qname), dns.rdatatype.to_text(qtype), _loggable(e))
             self.stats["servfail"] += 1
             return self._reply(request, None, dns.rcode.SERVFAIL)
 
