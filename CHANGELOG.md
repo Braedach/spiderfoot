@@ -16,6 +16,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **RocketReach works again, and is covered by the guard.** It called an address the API does not have (`/v2/person/search` with GET), so every lookup failed, and it bypassed the shared request code. It now uses RocketReach's v2 API: for a domain, a people search (POST `/api/v2/person/search`, current employer; no credits) that reports each person's name and LinkedIn and social links; for an email address, a person lookup (`/api/v2/person/lookup`) that reports their other addresses and phone numbers. Lookups use a credit when RocketReach has the person, so there are two new settings: `lookup_emails` (on) and `max_lookups` (25 a scan, 0 for no limit). A refused key stops the module. Not yet run against the live API: the answers are mocked, and whether the employer search accepts a domain still needs a live check.
 - No new routes. Not yet run against a live used-up quota: the provider answers are mocked in the tests.
 
+## Unreleased: Google searches move to SearXNG
+
+- **Three modules stop using Google's search API, which closes on 1 January 2027** ([Google's notice](https://developers.google.com/custom-search/v1/overview)): Google (`sfp_googlesearch`, now shown as Site Search), PasteBin (`sfp_pastebin`) and Social Media Profile Finder (`sfp_socialprofiles`). They now search through your own SearXNG server, as Web Search already does. Turn it on and enter its address under Settings > Web Search; without it they are skipped with one line in the log.
+- They need no API key any more. A saved Google key stays in the database unused. Each module follows the search limits set on that page, counted per module and scan.
+- PasteBin and Social Media Profile Finder now run in the Email Address profile, and Social Media Profile Finder in the Person Name profile, without a key.
+- Social Media Profile Finder no longer looks for Google+, which closed in 2019.
+
 ## Unreleased: How to enter a target
 
 - **New Scan shows how to enter each kind of target.** Under the target box, "How to enter a target" lists one or more examples for each kind the scanner accepts (domain or host name, IP address, network range, email address, phone number, person name, username, ASN and Bitcoin address), with a short tip on the format, such as "start with + and the country code" for phone numbers. The kind the typed target matches is highlighted. Every example is checked by a test against the server's own reading of targets, so an example always starts the scan it promises.

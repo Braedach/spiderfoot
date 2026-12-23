@@ -633,15 +633,16 @@ class ProfileManager:
                 "sfp_tool_maigret",       # the usernames found, looked up on up to 5,900 sites
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the address (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the address, through YOUR SearXNG (off until set up in Settings > Web Search)
+                "sfp_pastebin", "sfp_socialprofiles",  # PasteBin pages and social profiles, through the same SearXNG
                 # not listed (checked 2026-11-14): sfp_trumail (its API now says Trumail joined Emailable),
                 # sfp_searchcode (API answers 404), sfp_twitter (profile pages need a login)
             ],
             optional_modules=[
                 "sfp_emailrep", "sfp_citadel", "sfp_ipqualityscore", "sfp_nameapi", "sfp_botscout",   # reputation
                 "sfp_intelx", "sfp_haveibeenpwned", "sfp_leakcheck", "sfp_dehashed", "sfp_apileak",   # leaks
-                "sfp_pastebin", "sfp_binaryedge", "sfp_seon",
+                "sfp_binaryedge", "sfp_seon",
                 "sfp_fullcontact", "sfp_rocketreach", "sfp_sociallinks", "sfp_c99",                   # who owns it
-                "sfp_socialprofiles", "sfp_tiktok_osint", "sfp_youtube",
+                "sfp_tiktok_osint", "sfp_youtube",
                 "sfp_whoisfreaks", "sfp_viewdns", "sfp_zetalytics", "sfp_securitytrails",             # domains it registered
                 "sfp_whoisology", "sfp_whoxy",
             ],
@@ -658,7 +659,7 @@ class ProfileManager:
                 "Account, registry and leak-mention lookups for a person-name target. Only a handful of modules in the "
                 "whole catalog read a name directly and need no key, so the name's real yield comes from what they "
                 "find: the usernames checked across 500+ sites are looked up on GitHub, Keybase, Venmo and "
-                "Wikipedia, and the profiles found are followed. People-search modules (socialprofiles, "
+                "Wikipedia, and the profiles found are followed. People-search modules ("
                 "whoisfreaks, sociallinks and others) join automatically once their API key is saved on the Modules page."
             ),
             category=ProfileCategory.RECONNAISSANCE,
@@ -672,9 +673,10 @@ class ProfileManager:
                 "sfp_tool_maigret",  # the usernames found, looked up on up to 5,900 sites (person scans only)
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the name (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the name, through YOUR SearXNG (off until set up in Settings > Web Search)
+                "sfp_socialprofiles",      # the name on Facebook and LinkedIn, through the same SearXNG
             ],
             optional_modules=[
-                "sfp_socialprofiles", "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99", "sfp_youtube",
+                "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99", "sfp_youtube",
             ],
             exclude_traits=["unreliable"],
             max_threads=3,

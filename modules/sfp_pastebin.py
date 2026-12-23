@@ -19,67 +19,45 @@ import re
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
+from spiderfoot.web_search import WebSearch
 from spiderfoot.module_type import (
-    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
 )
 
 
 class sfp_pastebin(SpiderFootAsyncPlugin):
 
-    """PasteBin search (via Google Search API) to identify related content."""
+    """Search PasteBin, through your own SearXNG server (Settings > Web Search), for pastes that contain the target."""
 
     module_type = ModuleType(
         category=Category.LEAKS_DUMPS_AND_BREACHES,
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        key=Key(),
         speed=Speed.NORMAL,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('PasteBin', 'https://pastebin.com/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+        service=Service('PasteBin', 'https://pastebin.com/', ReachOut.ONE, Cost.FREE),
     )
 
     meta = {
         'name': "PasteBin",
-        'summary': "PasteBin search (via Google Search API) to identify related content.",
+        'summary': "Search PasteBin, through your own SearXNG server (Settings > Web Search), for pastes that contain the target.",
         'dataSource': {
-            'website': "https://pastebin.com/",
-            'model': "FREE_AUTH_LIMITED",
-            'references': [
-                "https://pastebin.com/doc_api",
-                "https://pastebin.com/faq"
-            ],
-            'apiKeyInstructions': [
-                "Visit https://developers.google.com/custom-search/v1/introduction",
-                "Register a free Google account",
-                "Click on 'Get A Key'",
-                "Connect a Project",
-                "The API Key will be listed under 'YOUR API KEY'"
-            ],
-            'favIcon': "https://pastebin.com/favicon.ico",
-            'logo': "https://pastebin.com/favicon.ico",
-            'description': "Pastebin is a website where you can store any text online for easy sharing. "
-            "The website is mainly used by programmers to store pieces of source code or "
-            "configuration information, but anyone is more than welcome to paste any type of text. "
-            "The idea behind the site is to make it more convenient for people to share large amounts of text online.",
-        }
+            'website': "https://docs.searxng.org/",
+            'model': "FREE_NOAUTH_UNLIMITED",
+            'references': ["https://docs.searxng.org/dev/search_api.html"],
+            'description': "A metasearch engine you run yourself. SpiderFoot sends each search to your server, which "
+                           "queries the search engines behind it.",
+        },
     }
 
-    # Default options
-    opts = {
-        "api_key": "",
-        "cse_id": "013611106330597893267:tfgl3wxdtbp"
-    }
-
-    # Option descriptions
-    optdescs = {
-        "api_key": "Google API Key for PasteBin search.",
-        "cse_id": "Google Custom Search Engine ID.",
-    }
+    # No module options: the server address, switch and limits are global settings (Settings > Web Search).
+    opts = {}
+    optdescs = {}
 
     domains = {
         'pastebin': "pastebin.com"
@@ -93,17 +71,7 @@ class sfp_pastebin(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
-    # What events is this module interested in for input
-    def testApiKey(self) -> KeyCheck:
-        """The "Test key" button: one Google Custom Search query (uses one query of the daily allowance)."""
-        from urllib.parse import quote, urlencode
-
-        cse = opt(self, "cse_id")
-        if not cse:
-            return no_key("Google Custom Search needs the search engine ID (cx) as well as the key.")
-        return http_check(self, "https://www.googleapis.com/customsearch/v1?" + urlencode({"key": opt(self, "api_key"),
-                          "cx": cse, "q": "example", "num": 1}), service="Google Custom Search", spends_quota=True,
-                          refused_codes=("400", "401", "403"))
+        self._web = WebSearch(self)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -123,12 +91,6 @@ class sfp_pastebin(SpiderFootAsyncPlugin):
         if self.errorState:
             return
 
-        if self.opts['api_key'] == "":
-            self.error(
-                f"You enabled {self.__class__.__name__} but did not set a Google API key!")
-            self.errorState = True
-            return
-
         if eventData in self.results:
             return
 
@@ -136,21 +98,11 @@ class sfp_pastebin(SpiderFootAsyncPlugin):
 
         for dom in list(self.domains.keys()):
             target = self.domains[dom]
-            res = self.sf.googleIterate(
-                searchString=f'+site:{target} "{eventData}"',
-                opts={
-                    "timeout": self.opts["_fetchtimeout"],
-                    "useragent": self.opts["_useragent"],
-                    "api_key": self.opts["api_key"],
-                    "cse_id": self.opts["cse_id"],
-                },
-            )
-
-            if res is None:
-                # Failed to talk to the Google API or no results returned
+            results = self._web.search(f'site:{target} "{eventData}"')
+            if not results:
                 return
 
-            urls = res["urls"]
+            urls = [str(item["url"]) for item in results]
             new_links = list(set(urls) - set(self.results.keys()))
 
             # Add new links to results
@@ -163,7 +115,7 @@ class sfp_pastebin(SpiderFootAsyncPlugin):
             # it elsewhere), and target is a bare domain with no port to match against.
             relevant_links = [
                 link for link in new_links
-                if (self.sf.urlFQDN(link) or "").endswith(target)
+                if (self.sf.urlFQDN(link) or "") in (target, f"www.{target}")
             ]
 
             for link in relevant_links:
