@@ -322,8 +322,12 @@ class sfp_hudsonrock(SpiderFootAsyncPlugin):
                 self.info(f"No infostealer data for username {eventData}")
                 return
 
-            # Emit stealer records as RAW_RIR_DATA
-            self._process_stealers(stealers, eventData, event)
+            # The usernames of a scan are often built from a name or an address, and a common one belongs to many people:
+            # a match is about the target only when the username itself was searched for.
+            label = eventData
+            if self.getTarget().targetType != "USERNAME":
+                label = f"username {eventData}, not confirmed to be the target: anyone can use this username"
+            self._process_stealers(stealers, label, event)
 
         # ----- PHONE NUMBER ----- #
         elif eventName == "PHONE_NUMBER":

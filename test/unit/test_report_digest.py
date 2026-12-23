@@ -516,3 +516,43 @@ def test_the_default_digest_budget_is_900000_characters_and_the_loader_uses_it(m
     monkeypatch.setenv("SF_REPORT_DIGEST_MAX_CHARS", "450000")                 # still settable
     rg._load_digest(["S1"], "example.org")
     assert seen["max"] == 450000
+
+
+# ------------------------------------------------------------------------------------------------ username matches
+
+
+def username_scan(root_type="INTERNET_NAME", root="example.com"):
+    name = row("USERNAME", "sarahtran", "sfp_accounts")
+    mail = row("EMAILADDR", "sarah@example.com", "sfp_email")
+    return [row("ROOT", root), name, mail,
+            child(name, "RAW_RIR_DATA", "Hudson Rock [sarahtran]: Date: 2025-01-01", "sfp_hudsonrock"),
+            child(mail, "RAW_RIR_DATA", "Hudson Rock [sarah@example.com]: Date: 2025-02-02", "sfp_hudsonrock"),
+            child(name, "PASSWORD_COMPROMISED", "sarahtran:hunter2", "sfp_dehashed"),
+            child(mail, "EMAILADDR_COMPROMISED", "sarah@example.com [Hudson Rock]", "sfp_hudsonrock")], root, root_type
+
+
+def lines_with(text, part):
+    return [line for line in text.splitlines() if part in line]
+
+
+def test_a_leak_record_found_by_username_is_marked_unverified():
+    rows, target, kind = username_scan()
+    d = digest(rows, target, kind, modules=["sfp_hudsonrock", "sfp_dehashed"])
+    text = render_digest(d)
+    for part in ("Date: 2025-01-01", "sarahtran:hunter2"):
+        assert all("UNVERIFIED: username match only" in line for line in lines_with(text, part)) and lines_with(text, part)
+    for part in ("Date: 2025-02-02", "sarah@example.com [Hudson Rock]"):
+        assert not any("UNVERIFIED" in line for line in lines_with(text, part)) and lines_with(text, part)
+    assert any("no evidence that the target was compromised" in line for line in d["not_tested"])
+
+
+def test_a_username_that_is_the_target_is_not_doubted():
+    rows, target, kind = username_scan("USERNAME", "sarahtran")
+    assert "username match only" not in render_digest(digest(rows, target, kind, modules=["sfp_hudsonrock"]))
+
+
+def test_a_second_source_that_does_not_rest_on_the_username_confirms_it():
+    rows, target, kind = username_scan()
+    rows.append(child(rows[2], "PASSWORD_COMPROMISED", "sarahtran:hunter2", "sfp_leakcheck"))
+    text = render_digest(digest(rows, target, kind, modules=["sfp_dehashed"]))
+    assert not any("UNVERIFIED" in line for line in lines_with(text, "sarahtran:hunter2"))

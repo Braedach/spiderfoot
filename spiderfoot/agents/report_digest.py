@@ -99,6 +99,8 @@ PERSON_TARGETS = frozenset({"HUMAN_NAME", "PHONE_NUMBER", "USERNAME", "EMAILADDR
 # second source
 HEURISTIC_MODULES = frozenset({"sfp_tool_nikto", "sfp_junkfiles", "sfp_intfiles", "sfp_tool_snallygaster"})
 
+USERNAME_MATCH_FLAG = "  [UNVERIFIED: username match only, can be another person]"
+
 MAX_EXAMPLES_PER_TYPE = 200      # in-scope items listed per type (the appendix lists them all)
 MAX_CONTEXT_EXAMPLES = 100      # related hosts listed per type, as context the report may mention but must not assess
 MAX_THIRD_PARTY = 150           # third-party personal details listed per type, labelled, for the model to judge
@@ -274,6 +276,9 @@ def not_tested(modules_run: set[str], target_type: str) -> list[str]:
         out.append("Accounts found by matching a username or a name on a site are unconfirmed unless something ties them "
                    "to the target (the same email address or phone number, a matching profile detail). A username on a "
                    "site can belong to anyone; do not present such matches as the target's accounts.")
+    if target_type != "USERNAME" and modules_run & BREACH_MODULES:
+        out.append("Leak and infostealer records found through a username are marked unverified: the same username can "
+                   "belong to somebody else. They are no evidence that the target was compromised.")
     out.append("Findings that a single heuristic scanner reported and nothing else confirmed are marked unverified.")
     return out
 
@@ -342,6 +347,12 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
             cur, steps = by_hash.get(cur[_SRC]), steps + 1
         return True
 
+    def username_match(r, module: str) -> bool:
+        """A leak or infostealer record found by searching a username the scan came across: it can be about anyone."""
+        parent = by_hash.get(r[_SRC])
+        return (module in BREACH_MODULES and target_type != "USERNAME"
+                and parent is not None and parent[_TYPE] == "USERNAME")
+
     records_from = record_modules()
     for r in rows:
         etype, data, module = str(r[_TYPE]), str(r[_DATA]), str(r[_MODULE])
@@ -350,7 +361,8 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
                 context[etype] += 1
                 disposition["related context"] += 1
             elif module in records_from and len(records) < MAX_RECORDS:
-                records.append({"module": module, "data": " ".join(data.split())[:MAX_RECORD_CHARS]})
+                records.append({"module": module, "data": " ".join(data.split())[:MAX_RECORD_CHARS],
+                                "username_match": username_match(r, module)})
                 disposition["record shown"] += 1
             else:
                 disposition["record beyond the cap (counted; all are in the scan results)"] += 1
@@ -404,8 +416,9 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         disposition["in-scope finding"] += 1
         per = findings.setdefault(etype, OrderedDict())
         key = _clip(data)
-        item = per.setdefault(key, {"data": key, "modules": set(), "count": 0})
+        item = per.setdefault(key, {"data": key, "modules": set(), "count": 0, "username_match": True})
         item["modules"].add(module)
+        item["username_match"] = item["username_match"] and username_match(r, module)     # one other source is enough
         item["count"] += 1
 
     inventory = {etype: [{"data": it["data"], "modules": sorted(it["modules"]), "count": it["count"]}
@@ -415,7 +428,8 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         items = list(per.values())
         shown = []
         for it in _spread(items, MAX_EXAMPLES_PER_TYPE):
-            shown.append({"data": it["data"], "modules": sorted(it["modules"]), "verified": not _unverified(it)})
+            shown.append({"data": it["data"], "modules": sorted(it["modules"]), "verified": not _unverified(it),
+                          "username_match": it["username_match"]})
         hosts = Counter(h for h in (_host_of(it["data"]) for it in items) if h)
         finding_list.append({"type": etype, "total": len(items), "shown": shown,
                              "by_host": hosts.most_common(MAX_HOSTS_ROLLUP) if len(hosts) > 1 else []})
@@ -451,7 +465,9 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
 
 
 def _unverified(item: dict) -> bool:
-    """True when one heuristic scanner alone reported the item and nothing else confirmed it."""
+    """True when one heuristic scanner alone reported the item, or only a username ties it to the target."""
+    if item.get("username_match"):
+        return True
     mods = sorted(item["modules"])
     return len(mods) == 1 and mods[0] in HEURISTIC_MODULES
 
@@ -541,6 +557,8 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
         findings.append(f"\n[{group['type']}] {group['total']} distinct")
         for it in group["shown"]:
             flag = "" if it["verified"] else "  [UNVERIFIED: one heuristic scanner only]"
+            if it.get("username_match"):
+                flag = USERNAME_MATCH_FLAG
             findings.append(f"  - {it['data']}  (source: {', '.join(it['modules'])}){flag}")
         if group["total"] > len(group["shown"]):
             if group.get("by_host"):
@@ -556,7 +574,7 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
     records: list[str] = []
     if d.get("records"):
         records = ["", "── STRUCTURED RECORDS ABOUT THE TARGET (as returned by the modules) ──"]
-        records += [f"  - ({r['module']}) {r['data']}" for r in d["records"]]
+        records += [f"  - ({r['module']}) {r['data']}{USERNAME_MATCH_FLAG if r.get('username_match') else ''}" for r in d["records"]]
 
     ctx: list[str] = ["", "── RELATED CONTEXT: other hosts that merely share the target's network or hosting ──"]
     if d["context_counts"]:

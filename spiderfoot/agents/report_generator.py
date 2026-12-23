@@ -304,8 +304,9 @@ C. Only the digest's IN-SCOPE FINDINGS and the target's own data are findings. R
    DATA are provided so you can judge relevance: you may mention them as context, but never rate them as findings, never
    present them as the target's exposure, and never recommend patching, testing or contacting the parties they concern.
 
-D. Rate severity only from verified evidence. An item marked UNVERIFIED (one heuristic scanner, nothing else) must be
-   called unverified and must not be rated High or Critical. A link or a path in a scan is not an exposed file unless the
+D. Rate severity only from verified evidence. An item marked UNVERIFIED (one heuristic scanner, or a username match and
+   nothing else) must be called unverified and must not be rated High or Critical. A leak or infostealer record that only
+   a username ties to the target is not a compromise of the target: do not call it one, and do not base advice on it. A link or a path in a scan is not an exposed file unless the
    evidence shows the server actually served it.
 
 E. Include a "Coverage and Limitations" section from the digest's COVERAGE AND LIMITATIONS and a "What This Scan Did Not

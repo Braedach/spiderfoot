@@ -6,6 +6,7 @@ import pytest
 import unittest
 
 from modules.sfp_hudsonrock import sfp_hudsonrock
+from spiderfoot import SpiderFootEvent, SpiderFootTarget
 from spiderfoot.sflib import SpiderFoot
 from test.unit.utils.test_module_base import TestModuleBase
 from test.unit.utils.test_helpers import safe_recursion
@@ -56,6 +57,25 @@ class TestModuleHudsonrock(TestModuleBase):
             module.meta['dataSource']['model'],
             "FREE_NOAUTH_UNLIMITED",
         )
+
+    def _username_record(self, target, target_type):
+        module = sfp_hudsonrock()
+        module.__name__ = "sfp_hudsonrock"
+        module.setup(SpiderFoot(self.default_options), {})
+        module.setTarget(SpiderFootTarget(target, target_type))
+        module._query_username = lambda name: {"stealers": [{"date_compromised": "2025-01-01"}]}
+        events = []
+        module.notifyListeners = events.append
+        module.handleEvent(SpiderFootEvent("USERNAME", "sarahtran", "sfp_accounts", None))
+        return [e.data for e in events]
+
+    def test_a_username_match_says_that_it_can_be_somebody_else(self):
+        [record] = self._username_record("example.com", "INTERNET_NAME")
+        self.assertIn("username sarahtran, not confirmed to be the target", record)
+        self.assertIn("2025-01-01", record)
+
+    def test_a_username_that_was_searched_for_gets_no_caveat(self):
+        self.assertEqual(self._username_record("sarahtran", "USERNAME"), ["Hudson Rock [sarahtran]: Date: 2025-01-01"])
 
     def test_meta_category_should_be_leaks(self):
         module = sfp_hudsonrock()
