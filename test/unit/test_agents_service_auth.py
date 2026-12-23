@@ -30,7 +30,7 @@ def _as(monkeypatch, role):
     return {"Authorization": "Bearer good"}
 
 
-GENERATE = [("post", "/report/start", {"events": []}), ("post", "/analyze", {"events": []}),
+GENERATE = [("post", "/report/start", {"events": []}),
             ("post", "/process", {"events": []}), ("post", "/index/abc", None), ("post", "/iac/review", {})]
 READ = [("get", "/status"), ("get", "/metrics"), ("get", "/index"), ("get", "/index/abc"),
         ("get", "/report/status/x"), ("get", "/report/result/x")]
@@ -61,7 +61,7 @@ def test_a_viewer_may_read(client, monkeypatch, method, path):
 
 
 def test_an_analyst_passes_the_check_on_generating_routes(client, monkeypatch):
-    r = client.post("/analyze", json={"events": []}, headers=_as(monkeypatch, Role.ANALYST))
+    r = client.post("/process", json={"events": []}, headers=_as(monkeypatch, Role.ANALYST))
     assert r.status_code not in (401, 403)
 
 

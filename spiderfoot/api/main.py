@@ -270,17 +270,3 @@ try:
     _log.info("Agents service mounted at /agents")
 except Exception as e:
     _log.warning("Agents service not mounted: %s", e)
-
-try:
-    from spiderfoot.enrichment.service import app as enrichment_app
-    app.mount("/enrichment", enrichment_app)
-    _log.info("Enrichment service mounted at /enrichment")
-except Exception as e:
-    _log.warning("Enrichment service not mounted: %s", e)
-
-try:
-    from spiderfoot.user_input.service import app as user_input_app
-    app.mount("/user-input", user_input_app)
-    _log.info("User input service mounted at /user-input")
-except Exception as e:
-    _log.warning("User input service not mounted: %s", e)

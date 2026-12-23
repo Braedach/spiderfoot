@@ -23,22 +23,22 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 
 ## 2. The modules in 6.2.0
 
-277 modules: 274 scan modules and 3 storage modules (`sfp__stor_*`).
+276 modules: 273 scan modules and 3 storage modules (`sfp__stor_*`).
 
 | Field | Count |
 |---|---|
-| Kind | Passive 234, Active 25, Invasive 15, Storage 3 |
-| Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 25 |
-| Reach | public 207, any 68, internal 2 |
-| Key | none 166, required 104, optional 7 |
+| Kind | Passive 233, Active 25, Invasive 15, Storage 3 |
+| Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 24 |
+| Reach | public 207, any 67, internal 2 |
+| Key | none 165, required 104, optional 7 |
 | Runs an external tool | 33 |
-| Speed | normal 224, slow 38, fast 15 |
-| Network | direct 274, Tor 3 |
-| Reliability | normal 271, unreliable 6 |
-| Results | general 263, identifier check 8, person record 6 |
+| Speed | normal 224, slow 37, fast 15 |
+| Network | direct 273, Tor 3 |
+| Reliability | normal 270, unreliable 6 |
+| Results | general 262, identifier check 8, person record 6 |
 | Service cost (third-party modules) | free 100, free with a key 92, paid 16; 6 ask many sites |
 
-Categories: Reputation Systems 70, Search Engines 54, Crawling and Scanning 35, Content Analysis 29, Social Media 21,
+Categories: Reputation Systems 70, Search Engines 54, Crawling and Scanning 35, Content Analysis 28, Social Media 21,
 Leaks, Dumps and Breaches 13, Passive DNS 13, DNS 12, Real World 11, Public Registries 10, Secondary Networks 6,
 Storage 3.
 

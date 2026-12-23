@@ -831,16 +831,6 @@ export const agentApi = {
     stats?: Record<string, unknown>;
   }, signal?: AbortSignal) =>
     api.post('/api/v1/agents/report', data, { signal }).then((r) => r.data),
-
-  /** Analyze a document or text content. */
-  analyzeDocument: (data: {
-    content: string;
-    filename?: string;
-    content_type?: string;
-    target?: string;
-    scan_id?: string;
-  }, signal?: AbortSignal) =>
-    api.post('/api/v1/agents/analyze', data, { signal }).then((r) => r.data),
 };
 
 // ── Agents Report API (used by ReportTab & WorkspaceReportCard) ──
