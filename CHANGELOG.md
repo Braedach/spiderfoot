@@ -7,6 +7,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
 
+## Unreleased: Correlation rules run as written
+
+- **The correlation engine now does what the rule files say.** It handled only part of the rule language, so most of the 67 single-scan rules gave no result or the wrong one:
+  - a rule with several `collect` blocks ran with only the last one (10 rules, such as *Stale host found* and *Host found only through bruteforcing*);
+  - `not X` was looked for as text instead of excluding it (12 rules), and an exact match against a list never matched;
+  - `source.`, `child.` and `entity.` fields were not looked up, so *considered malicious by multiple sources*, *email in multiple breaches*, *cloud bucket open* and *found in Whois* never fired, and results that should be grouped by host were not;
+  - the `outlier`, `first_collection_only` and `match_all_to_first_collection` analysis methods and the `count_unique_only` and `maximum` thresholds were ignored;
+  - titles showed `{entity.data}` instead of the host's name.
+- **Expect different correlations on the next scan**: more results from the rules above, and fewer from rules that reported too much because their conditions were ignored. Earlier scans keep their results until correlations are run again.
+- **Rule fixes.** *Malicious by multiple sources* (and its affiliate and co-host versions) counts the modules that reported it, because one module often reports both "malicious" and "blacklisted", and it now reads the `BLACKLISTED_` types it misspelled. *Test or development system* also finds hosts named "stage", and its text says that it goes by the name alone. *Internal host* also covers 172.16.0.0/12. *External JavaScript* reads the event type the page reader really produces. *High-risk cryptocurrency activity* needs cryptocurrency findings; any two kinds of malicious result used to be enough for the rule text. The `template.yaml` example no longer runs as a rule.
+- **Faster at the end of a scan**: a scan's results are read once for all rules instead of once per rule (about 70 times), and the extra per-result lookups whose answers were thrown away are gone.
+- Writing rules: `collections` may be a list of `- collect:` blocks ([correlations/README.md](correlations/README.md)). No new routes.
+
 ## Unreleased: stop API calls when a quota runs out
 
 - **A module whose API key's quota is used up stops asking for the rest of the scan.** At the first "429 Quota Exceeded" (or the provider's own code for used-up credits), the module logs one error naming the provider and when the quota resets, goes into error state, and every later request to that provider is refused without being sent. Before, a module could keep sending: a VirusTotal sweep of a netblock asked about every address after the daily allowance was gone. Applies to every module with an API key, through the module base class ([Quota guard](docs/design/quota-guard.md)).

@@ -42,33 +42,19 @@ def workspace_rule_ids(rules: list[dict] | None = None) -> set[str]:
     return {str(r.get("id")) for r in (rules if rules is not None else load_rules()) if is_workspace_rule(r)}
 
 
-def _title(rule: dict, group_key: Any, count: int, etype: str) -> str:
-    headline = rule.get("headline", "Correlation found")
-    try:
-        return headline.format(data=group_key, count=count, type=etype)
-    except (KeyError, IndexError):
-        return f"{headline} — {group_key}"
-
-
 def _run_rule(strategy: DefaultRuleExecutionStrategy, dbh: Any, rule: dict, scan_ids: list[str]) -> list[dict]:
     events = strategy._collect_events(dbh, rule, scan_ids)
     if not events:
         return []
     groups = strategy._aggregate_events(events, rule.get("aggregation", {}))
-    analysis = rule.get("analysis") or []
-    outlier = next((a for a in analysis if a.get("method") == "outlier"), None)
-    others = [a for a in analysis if a.get("method") != "outlier"]
-    total = sum(len(v) for v in groups.values()) or 1
-    groups = strategy._analyze_groups(groups, others, rule)
+    has_outlier = any(a.get("method") == "outlier" for a in rule.get("analysis") or [])
+    groups = strategy._analyze_groups(groups, rule.get("analysis") or [], rule)
 
     meta = rule.get("meta") or {}
     found: list[dict] = []
     for key, evs in groups.items():
         involved = sorted({e.get("scan_id") for e in evs if e.get("scan_id")})
-        if outlier is not None:
-            if len(evs) / total * 100 > float(outlier.get("maximum_percent", 10)):
-                continue
-        elif len(involved) < 2:
+        if not has_outlier and len(involved) < 2:
             continue                                        # "found in multiple scans" needs more than one scan
         found.append({
             "id": f"{rule.get('id', 'rule')}:{key}",
@@ -76,7 +62,7 @@ def _run_rule(strategy: DefaultRuleExecutionStrategy, dbh: Any, rule: dict, scan
             "rule_name": meta.get("name", "Unknown rule"),
             "rule_descr": meta.get("description", ""),
             "rule_risk": str(meta.get("risk", "INFO")).upper(),
-            "title": _title(rule, key, len(evs), evs[0].get("type", "") if evs else ""),
+            "title": strategy._headline(rule, key, evs),
             "data": str(key),
             "event_count": len(evs),
             "scan_ids": involved,

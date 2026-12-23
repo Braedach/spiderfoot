@@ -735,21 +735,13 @@ class SpiderFootScanner():
             return
 
         from spiderfoot.correlation.rule_executor import RuleExecutor
-        from spiderfoot.correlation.event_enricher import EventEnricher
-        from spiderfoot.correlation.result_aggregator import ResultAggregator
 
         self.__sf.status(
             f"Running {len(rules)} correlation rules on scan {self.__scanId}.")
         executor = RuleExecutor(self.__dbh, rules, scan_ids=[self.__scanId])
         results = executor.run()
-        enricher = EventEnricher(self.__dbh)
-        for rule_id, result in results.items():
-            if 'events' in result:
-                result['events'] = enricher.enrich_sources(self.__scanId, result['events'])
-                result['events'] = enricher.enrich_entities(self.__scanId, result['events'])
-        aggregator = ResultAggregator()
-        agg_count = aggregator.aggregate(list(results.values()), method='count')
-        self.__sf.status(f"Correlated {agg_count} results for scan {self.__scanId}")
+        created = sum(r.get('correlations_created', 0) for r in results.values() if isinstance(r, dict))
+        self.__sf.status(f"Correlation rules made {created} result(s) for scan {self.__scanId}")
 
     def waitForThreads(self) -> None:
         """Dispatch events to modules and block until all processing is complete."""
