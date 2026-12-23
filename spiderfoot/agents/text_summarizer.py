@@ -45,7 +45,6 @@ class TextSummarizerAgent(BaseAgent):
             "SEARCH_ENGINE_WEB_CONTENT",
             "PASTE_CONTENT",
             "SOCIAL_MEDIA_*",
-            "DOCUMENT_TEXT",
         ]
 
     @property

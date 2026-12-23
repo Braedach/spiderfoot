@@ -400,26 +400,25 @@ class SpiderFootMCPClient:
             workspace: SpiderFoot workspace
             report: Generated CTI report
         """
-        if 'cti_reports' not in workspace.metadata:
-            workspace.metadata['cti_reports'] = []
+        with workspace.editing():
+            if 'cti_reports' not in workspace.metadata:
+                workspace.metadata['cti_reports'] = []
 
-        # Add report to workspace metadata
-        workspace.metadata['cti_reports'].append({
-            'report_id': report['report_id'],
-            'report_type': report['report_type'],
-            'generated_time': report['generated_time'],
-            'risk_rating': report['risk_rating'],
-            'summary': (
-                report['executive_summary'][:500] + '...'
-                if len(report['executive_summary']) > 500
-                else report['executive_summary']
-            )
-        })
+            # Add report to workspace metadata
+            workspace.metadata['cti_reports'].append({
+                'report_id': report['report_id'],
+                'report_type': report['report_type'],
+                'generated_time': report['generated_time'],
+                'risk_rating': report['risk_rating'],
+                'summary': (
+                    report['executive_summary'][:500] + '...'
+                    if len(report['executive_summary']) > 500
+                    else report['executive_summary']
+                )
+            })
 
-        # Save full report separately (could be stored in files or separate table)
-        workspace.metadata[f'cti_report_{report["report_id"]}'] = report
-
-        workspace.save_workspace()
+            # Save full report separately (could be stored in files or separate table)
+            workspace.metadata[f'cti_report_{report["report_id"]}'] = report
 
         self.log.info("CTI report %s saved to workspace %s", report['report_id'], workspace.workspace_id)
 

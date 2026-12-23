@@ -15,11 +15,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
+import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key, refused
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -69,20 +70,19 @@ class sfp_snov(SpiderFootAsyncPlugin):
 
     opts = {
         'api_key_client_id': '',
-        'api_key_client_secret': ''
+        'api_key_client_secret': '',
+        'max_pages': 10
     }
 
     # Option descriptions. Delete any options not applicable to this module.
     optdescs = {
         'api_key_client_id': "Snov.io API Client ID",
-        'api_key_client_secret': "Snov.io API Client Secret"
+        'api_key_client_secret': "Snov.io API Client Secret",
+        'max_pages': "Most pages of 50 addresses to fetch for a domain. Each page costs one Snov.io credit."
     }
 
     results = None
     errorState = False
-
-    # More than 100 per response is not supported by Snov API
-    limit = 100
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -131,11 +131,12 @@ class sfp_snov(SpiderFootAsyncPlugin):
 
         headers = {
             'Accept': "application/json",
+            'Content-Type': "application/x-www-form-urlencoded",
         }
 
         res = self.fetch_url(
-            'https://api.snov.io/v1/oauth/access_token?' +
-            urllib.parse.urlencode(params),
+            'https://api.snov.io/v1/oauth/access_token',
+            postData=urllib.parse.urlencode(params),
             headers=headers,
             timeout=30,
             useragent=self.opts['_useragent']
@@ -149,7 +150,7 @@ class sfp_snov(SpiderFootAsyncPlugin):
         try:
             # Extract access token from response
             content = res.get('content')
-            accessToken = json.loads(content).get('access_token')
+            accessToken = json_object(content).get('access_token')
 
             if accessToken is None:
                 self.error(
@@ -163,33 +164,51 @@ class sfp_snov(SpiderFootAsyncPlugin):
             self.errorState = True
             return None
 
-    # Fetch email addresses related to target domain
-    def queryDomainName(self, qry: str, accessToken: str, currentLastId: int):
-        """Query DomainName."""
-        params = {
-            'domain': qry.encode('raw_unicode_escape').decode("ascii", errors='replace'),
-            'access_token': accessToken,
-            'type': "all",
-            'limit': str(self.limit),
-            'lastId': str(currentLastId)
-        }
+    # Snov.io prepares each search in the background: how often to ask whether it is ready, and the wait between
+    POLLS = 15
+    POLL_WAIT = 2
 
+    def _call(self, url: str, accessToken: str, postData: str | None = None) -> dict | None:
+        """One API call. None when it failed (the reason is logged)."""
         headers = {
             'Accept': "application/json",
+            'Authorization': f"Bearer {accessToken}",
         }
-
-        res = self.fetch_url(
-            'https://api.snov.io/v2/domain-emails-with-info?' +
-            urllib.parse.urlencode(params),
-            headers=headers,
-            timeout=30,
-            useragent=self.opts['_useragent']
-        )
-        if res['code'] != '200':
-            self.debug("Could not fetch email addresses")
+        if postData is not None:
+            headers['Content-Type'] = "application/x-www-form-urlencoded"
+        res = self.fetch_url(url, postData=postData, headers=headers, timeout=30, useragent=self.opts['_useragent'])
+        # 202 is "accepted, still working"
+        if not res or str(res.get('code')) not in ('200', '201', '202'):
+            self.error(f"Snov.io answered HTTP {(res or {}).get('code') or 'none'}; addresses for this domain are "
+                       "incomplete")
+            return None
+        try:
+            return json_object(res['content'])
+        except ValueError as e:
+            self.error(f"Snov.io sent a reply that can't be read: {e}")
             return None
 
-        return res.get('content')
+    def queryDomainName(self, qry: str, accessToken: str, after: str = "") -> dict | None:
+        """One page (up to 50) of the email addresses Snov.io knows for a domain. `after` is the previous page's "next"."""
+        params = {'domain': qry.encode('raw_unicode_escape').decode("ascii", errors='replace')}
+        if after:
+            params['next'] = after
+        started = self._call('https://api.snov.io/v2/domain-search/domain-emails/start', accessToken,
+                             urllib.parse.urlencode(params))
+        task = ((started or {}).get('meta') or {}).get('task_hash')
+        if not task:
+            return None
+
+        url = 'https://api.snov.io/v2/domain-search/domain-emails/result/' + urllib.parse.quote(str(task), safe='')
+        for _ in range(self.POLLS):
+            if self.checkForStop():
+                return None
+            page = self._call(url, accessToken)
+            if page is None or page.get('status') == 'completed':
+                return page
+            time.sleep(self.POLL_WAIT)
+        self.error(f"Snov.io did not finish the search for {qry} in time")
+        return None
 
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
@@ -225,54 +244,31 @@ class sfp_snov(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        currentLastId = 0
-        nextPageHasData = True
-
-        while nextPageHasData:
+        after = ""
+        for _ in range(int(self.opts['max_pages'])):
             if self.checkForStop():
                 return
 
-            data = self.queryDomainName(eventData, accessToken, currentLastId)
-            if data is None:
-                self.debug("No email address found for target domain")
+            page = self.queryDomainName(eventData, accessToken, after)
+            if not page or not page.get('data'):
                 break
 
-            try:
-                data = json.loads(data)
-            except Exception as e:
-                self.debug("No email address found for target domain")
+            self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", str(page), self.__name__, event))
+
+            for record in page['data']:
+                email = str((record or {}).get('email') or '')
+                if not email or email in self.results or not SpiderFootHelpers.validEmail(email):
+                    continue
+                self.results[email] = True
+
+                if email.split("@")[0] in self.opts['_genericusers'].split(","):
+                    evttype = "EMAILADDR_GENERIC"
+                else:
+                    evttype = "EMAILADDR"
+                self.notifyListeners(SpiderFootEvent(evttype, email, self.__name__, event))
+
+            after = str((page.get('meta') or {}).get('next') or '')
+            if not after:
                 break
-
-            evt = SpiderFootEvent(
-                "RAW_RIR_DATA", str(data), self.__name__, event)
-            self.notifyListeners(evt)
-
-            records = data.get('emails')
-            lastId = data.get('lastId')
-
-            if records:
-                for record in records:
-                    if record:
-                        email = str(record.get('email'))
-                        if email:
-                            if email in self.results:
-                                continue
-                            if not SpiderFootHelpers.validEmail(email):
-                                continue
-                            self.results[email] = True
-
-                            if email.split("@")[0] in self.opts['_genericusers'].split(","):
-                                evttype = "EMAILADDR_GENERIC"
-                            else:
-                                evttype = "EMAILADDR"
-
-                            evt = SpiderFootEvent(
-                                evttype, email, self.__name__, event)
-                            self.notifyListeners(evt)
-
-            # Determine whether another page of data exists
-            if len(records) < self.limit:
-                nextPageHasData = False
-            currentLastId = lastId
 
 # End of sfp_snov class

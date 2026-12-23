@@ -106,7 +106,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if sum(1 for v in self.results.values() if v) > self.opts["max_targets"]:
+        if self.pastTargetLimit("sslscan", self.opts["max_targets"], data):
             return
 
         binary = self._find_binary()
@@ -121,7 +121,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"],
             )
 
@@ -180,7 +180,8 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
                     issuer = line.split("Issuer:", 1)[1].strip()
 
                 # Check for known issues
-                if "Heartbleed" in line and "vulnerable" in line.lower():
+                # "TLSv1.2 vulnerable to heartbleed" or "TLSv1.2 not vulnerable to heartbleed", one line for each version
+                if re.search(r"(?<!not )vulnerable to heartbleed", line, re.IGNORECASE) and "Heartbleed" not in vulns:
                     vulns.append("Heartbleed")
                 if "compression" in line.lower() and "enabled" in line.lower():
                     vulns.append("TLS Compression enabled (CRIME)")

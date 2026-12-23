@@ -15,12 +15,12 @@ from __future__ import annotations
 
 """SpiderFoot plug-in module: crt."""
 
-import json
 import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_records
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -164,7 +164,7 @@ class sfp_crt(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_records(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
 
@@ -225,6 +225,7 @@ class sfp_crt(SpiderFootAsyncPlugin):
 
         # Fetch and store each certificate
         # Report SAN domains for each certificate
+        unread = []
         for cert_id in set(certs):
             if self.checkForStop():
                 return
@@ -240,9 +241,13 @@ class sfp_crt(SpiderFootAsyncPlugin):
 
             time.sleep(0.5)
 
-            if not res or not res['content']:
-                self.error(
-                    f"Error retrieving certificate with ID {cert_id}. No response from crt.sh")
+            code = str((res or {}).get('code') or '')
+            if code != '200' or not res['content']:
+                unread.append(f"{cert_id} (HTTP {code or 'none'})")
+                continue
+            # A busy crt.sh also sends its error page with status 200
+            if "-----BEGIN CERTIFICATE-----" not in str(res['content']):
+                unread.append(f"{cert_id} (not a certificate)")
                 continue
 
             try:
@@ -267,6 +272,10 @@ class sfp_crt(SpiderFootAsyncPlugin):
                 if san.lower() == event.data.lower():
                     continue
                 domains.append(san.lower().replace("*.", ""))
+
+        if unread:
+            self.error(f"crt.sh did not give {len(unread)} of {len(set(certs))} certificates for {event.data}: "
+                       + ", ".join(unread[:10]) + (" ..." if len(unread) > 10 else ""))
 
         if self.opts['verify'] and len(domains) > 0:
             self.info(f"Resolving {len(set(domains))} domains ...")

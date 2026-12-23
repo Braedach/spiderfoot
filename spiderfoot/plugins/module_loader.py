@@ -373,6 +373,12 @@ class ModuleLoader:
         if instance is None:
             raise RuntimeError(f"Failed to load module {mod_name}")
 
+        closed = getattr(instance, "service_closed", "")
+        if closed and isinstance(closed, str):
+            text = f"Module {mod_name} was not started: {closed}"
+            sf.status(text) if sf is not None else log.warning(text)
+            return None
+
         # Wire the module (same as scanner's original code)
         self._wire_module(
             instance, mod_name, config, modules_config,

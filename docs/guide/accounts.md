@@ -49,9 +49,22 @@ Good to know:
 - The secret is stored encrypted with `SF_JWT_SECRET_KEY`. If that secret changes, everyone with two-factor turned on
   needs an administrator to reset it.
 
+## Sessions
+
+Each sign-in opens a session. It lasts 30 days (`SF_JWT_REFRESH_EXPIRY_DAYS`), and the page renews its access token by
+itself in that time. A session ends, and its tokens stop working at once, when:
+
+- you sign out (`POST /api/v1/auth/logout`; add `?everywhere=true` to end your other sessions too);
+- your password changes: every session ends except the one you changed it in;
+- an administrator disables or deletes the account, or sets a new password for it.
+
+A change of role applies to open sessions at once. Five wrong passwords lock an account for 30 minutes
+(`SF_MAX_FAILED_LOGINS`, `SF_LOCKOUT_DURATION_MINUTES`); sessions that are already open carry on, and the lock runs out by
+itself. Setting the account's status to active unlocks it sooner.
+
 ## Single sign-on
 
-The **SSO Settings** page connects an OpenID Connect, SAML 2.0 or LDAP provider. Users who sign in that way are created on
+The **SSO Settings** page connects an OpenID Connect or LDAP provider. Users who sign in that way are created on
 first sign-in. Their role comes from the provider (an attribute or group mapped on that page); without one they are viewers.
 Single sign-on has not been tested against a live provider in this project yet.
 

@@ -97,6 +97,12 @@ async def _lifespan(application: FastAPI):
     except Exception as e:
         _log.warning("Scan reaper not started (non-fatal): %s", e)
 
+    try:
+        from spiderfoot.scan.schedules import start_schedule_thread
+        start_schedule_thread()
+    except Exception as e:
+        _log.warning("Scheduled scans not started (non-fatal): %s", e)
+
     # Initialize core SpiderFoot DB schema (creates tbl_scan_instance etc.)
     # Also warm up the global RepositoryFactory singleton so every request
     # reuses the same ThreadedConnectionPool instead of creating a new one.
@@ -114,6 +120,9 @@ async def _lifespan(application: FastAPI):
             _log.info("RepositoryFactory singleton initialized")
     except Exception as e:
         _log.warning("SpiderFootDb init failed (non-fatal): %s", e)
+
+    from spiderfoot.api.routers.health import mark_startup_complete
+    mark_startup_complete()
 
     yield
     # On shutdown, run all registered cleanup callbacks
@@ -275,17 +284,3 @@ try:
     _log.info("Agents service mounted at /agents")
 except Exception as e:
     _log.warning("Agents service not mounted: %s", e)
-
-try:
-    from spiderfoot.enrichment.service import app as enrichment_app
-    app.mount("/enrichment", enrichment_app)
-    _log.info("Enrichment service mounted at /enrichment")
-except Exception as e:
-    _log.warning("Enrichment service not mounted: %s", e)
-
-try:
-    from spiderfoot.user_input.service import app as user_input_app
-    app.mount("/user-input", user_input_app)
-    _log.info("User input service mounted at /user-input")
-except Exception as e:
-    _log.warning("User input service not mounted: %s", e)

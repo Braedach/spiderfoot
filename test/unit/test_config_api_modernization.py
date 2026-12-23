@@ -117,17 +117,22 @@ class TestConfigWrapsAppConfig:
         assert cfg.app_config.core.max_threads == 10
         assert isinstance(result, dict)
 
-    def test_replace_config(self):
-        cfg = _make_config()
-        new_data = {
+    def test_import_takes_known_settings_only(self):
+        cfg = _make_config(modules={'sfp_dns': {'descr': 'DNS', 'opts': {'api_key': 'mine', 'delay': 1}}})
+        cfg._synced = cfg._serialise()
+        cfg.save_config = MagicMock(return_value=True)
+        cfg.import_config({
             '_debug': True,
+            '_no_such_setting': 'x',
             '__version__': '99.0.0',
-            '__modules__': {'sfp_new': {}},
-        }
-        cfg.replace_config(new_data)
+            '__modules__': {'sfp_new': {'opts': {'a': 1}},
+                            'sfp_dns': {'descr': 'Other', 'opts': {'delay': 5, 'unknown': 1}}},
+        })
         assert cfg.app_config.core.debug is True
-        assert cfg.app_config.version == '99.0.0'
-        assert cfg.app_config.modules == {'sfp_new': {}}
+        assert cfg.app_config.version != '99.0.0'
+        assert cfg.app_config.modules == {'sfp_dns': {'descr': 'DNS', 'opts': {'api_key': 'mine', 'delay': 5}}}
+        assert '_no_such_setting' not in cfg.get_config()
+        cfg.save_config.assert_called_once_with()
 
     def test_config_setter(self):
         cfg = _make_config()
@@ -303,16 +308,6 @@ class TestModuleConfig:
         cfg = _make_config()
         assert cfg.get_module_config('sfp_nonexistent') is None
 
-    def test_update_module_config(self):
-        mods = {'sfp_dns': {'descr': 'DNS lookups'}}
-        cfg = _make_config(modules=mods)
-        cfg.update_module_config('sfp_dns', {'descr': 'Updated'})
-        assert cfg.get_module_config('sfp_dns')['descr'] == 'Updated'
-
-    def test_update_module_config_not_found(self):
-        cfg = _make_config()
-        with pytest.raises(KeyError, match="404"):
-            cfg.update_module_config('sfp_missing', {})
 
 
 # =====================================================================
@@ -452,6 +447,7 @@ class TestConfigEndpoints:
                 assert key in ('__version__', '__database')
 
     def test_patch_config_valid(self):
+        self.cfg.save_config = MagicMock(return_value=True)
         resp = self.client.patch(
             "/api/v1/config",
             json={"options": {"_debug": True}},
@@ -460,15 +456,18 @@ class TestConfigEndpoints:
         data = resp.json()
         assert data['success'] is True
 
+    def test_patch_config_not_saved(self):
+        """A change that did not reach the database is not reported as saved."""
+        self.cfg.save_config = MagicMock(return_value=False)
+        assert self.client.patch("/api/v1/config", json={"options": {"_debug": True}}).status_code == 503
+
     def test_patch_config_invalid(self):
         resp = self.client.patch(
             "/api/v1/config",
             json={"options": {"_maxthreads": -5}},
         )
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data['success'] is False
-        assert len(data['errors']) > 0
+        assert resp.status_code == 422
+        assert '_maxthreads' in resp.text or 'max' in resp.text.lower()
 
     def test_validate_config_valid(self):
         resp = self.client.post(

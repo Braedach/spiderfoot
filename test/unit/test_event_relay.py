@@ -403,6 +403,9 @@ class TestWebSocketEndpoint(unittest.TestCase):
             raise unittest.SkipTest("FastAPI not installed")
 
         reset_event_relay()
+        signed_out = patch.dict("os.environ", {"SF_AUTH_REQUIRED": "false"})   # signing in is test_websocket_and_dsn.py
+        signed_out.start()
+        cls.addClassCleanup(signed_out.stop)
 
         from spiderfoot.api.routers import websocket as ws_mod
         from fastapi import FastAPI

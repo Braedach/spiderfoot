@@ -222,9 +222,20 @@ export default function NewScanPage() {
   /* A confirmation is about one target: typing another one clears it. */
   useEffect(() => { setAuthorisedToTest(false); }, [target]);
 
+  /* The server reads a scan without any choice as "all modules", so a tab with nothing chosen can't start one. */
+  const nothingChosen = (tab === 'module' && selectedModules.size === 0)
+    || (tab === 'data' && selectedTypes.size === 0)
+    || (tab === 'profile' && !selectedProfile);
+  const nothingChosenMessage = tab === 'module' ? 'Tick at least one module'
+    : tab === 'data' ? 'Tick at least one data type' : 'Choose a profile';
+
   const handleSubmit = () => {
     if (!target.trim()) {
       setToast({ type: 'error', message: 'Please enter a target' });
+      return;
+    }
+    if (nothingChosen) {
+      setToast({ type: 'error', message: nothingChosenMessage });
       return;
     }
     if (profileNeedsAuthorisation && !authorisedToTest) {
@@ -257,7 +268,7 @@ export default function NewScanPage() {
       if (subjectLabel.trim()) payload.subject_label = subjectLabel.trim();
     }
     if (profileNeedsAuthorisation) payload.authorised_to_test = true;
-    // When useCase === 'all' or no selection, send no modules/type_filter → server uses all modules
+    // When useCase === 'all', send no modules/type_filter → server uses all modules
     if (stealthLevel !== 'none') {
       payload.stealth_level = stealthLevel;
     }
@@ -442,7 +453,8 @@ export default function NewScanPage() {
         </div>
         <button
           className="btn-primary text-base px-8 py-3"
-          disabled={!target.trim() || createMut.isPending || (profileNeedsAuthorisation && !authorisedToTest)}
+          title={nothingChosen ? nothingChosenMessage : undefined}
+          disabled={!target.trim() || nothingChosen || createMut.isPending || (profileNeedsAuthorisation && !authorisedToTest)}
           onClick={handleSubmit}
         >
           {createMut.isPending ? (

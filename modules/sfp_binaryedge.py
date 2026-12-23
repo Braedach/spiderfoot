@@ -14,13 +14,13 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import time
 
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -30,6 +30,9 @@ from spiderfoot.module_type import (
 
 class sfp_binaryedge(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to query BinaryEdge API."""
+
+    # The scanner leaves the module out and puts this line in the scan log
+    service_closed = "BinaryEdge closed on 31 March 2025."
 
     module_type = ModuleType(
         category=Category.SEARCH_ENGINES,
@@ -46,7 +49,7 @@ class sfp_binaryedge(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "BinaryEdge",
-        'summary': "Obtain information from BinaryEdge.io Internet scanning systems, including breaches, vulnerabilities, torrents and passive DNS.",
+        'summary': "No longer available. Obtain information from BinaryEdge.io Internet scanning systems, including breaches, vulnerabilities, torrents and passive DNS.",
         'dataSource': {
             'website': "https://www.binaryedge.io/",
             'model': "FREE_AUTH_LIMITED",
@@ -192,7 +195,7 @@ class sfp_binaryedge(SpiderFootAsyncPlugin):
             return None
 
         try:
-            info = json.loads(res['content'])
+            info = json_object(res['content'])
         except Exception as e:
             self.error(
                 f"Error processing JSON response from BinaryEdge.io: {e}")
@@ -430,6 +433,7 @@ class sfp_binaryedge(SpiderFootAsyncPlugin):
 
                     cves = rec.get('cves')
                     if cves:
+                        self.sf.loadCves([c['cve'] for c in cves])
                         for c in cves:
                             etype, cvetext = self.sf.cveInfo(c['cve'])
                             e = SpiderFootEvent(

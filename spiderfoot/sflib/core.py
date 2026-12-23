@@ -24,6 +24,7 @@ import functools
 import logging
 import ssl
 import dns.resolver
+from . import cve_info
 from .network import (
     resolveHost, resolveIP, resolveHost6, validateIP,
     safeSocket, safeSSLSocket, parseCert, getSession,
@@ -55,6 +56,7 @@ class SpiderFoot:
         if not isinstance(options, dict):
             raise TypeError(f"options is {type(options)}; expected dict()")
         self.opts = deepcopy(options)
+        self._cves: dict[str, cve_info.CveInfo] = {}     # answers of this scan, for cveInfo
         self.log = logging.getLogger(f"spiderfoot.{__name__}")
 
         # SSL context for SCAN connections to external targets only.
@@ -475,74 +477,6 @@ class SpiderFoot:
             fqdn = fqdn.split(':')[0]
         return fqdn
 
-    def googleIterate(self, searchString: str, opts: dict | None = None) -> dict:
-        """Request search results from the Google API.
-
-        Will return a dict:
-        {
-          "urls": a list of urls that match the query string,
-          "webSearchUrl": url for Google results page,
-        }
-
-        Options accepted:
-            useragent: User-Agent string to use
-            timeout: API call timeout
-
-        Args:
-            searchString (str): Google search query
-            opts (dict): TBD
-
-        Returns:
-            dict: Search results as {"webSearchUrl": "URL", "urls": [results]}
-        """
-        if not searchString:
-            return None
-
-        if opts is None:
-            opts = {}
-
-        search_string = searchString.replace(" ", "%20")
-        import urllib.parse
-        params = urllib.parse.urlencode({
-            "cx": opts.get("cse_id", ""),
-            "key": opts.get("api_key", ""),
-        })
-
-        response = self.fetchUrl(
-            f"https://www.googleapis.com/customsearch/v1?q={search_string}&{params}",
-            timeout=opts.get("timeout", 30),
-        )
-
-        if response['code'] != '200':
-            self.error("Failed to get a valid response from the Google API")
-            return None
-
-        try:
-            response_json = response['content']
-            if isinstance(response_json, str):
-                import json
-                response_json = json.loads(response_json)
-        except (json.JSONDecodeError, TypeError):
-            self.error(
-                "The key 'content' in the Google API response doesn't contain valid JSON.")
-            return None
-
-        if "items" not in response_json:
-            return None
-
-        params = urllib.parse.urlencode({
-            "ie": "utf-8",
-            "oe": "utf-8",
-            "aq": "t",
-            "rls": "org.mozilla:en-US:official",
-            "client": "firefox-a",
-        })
-
-        return {
-            "urls": [str(k['link']) for k in response_json['items']],
-            "webSearchUrl": f"https://www.google.com/search?q={search_string}&{params}"
-        }
-
     def loadModules(self) -> None:
         """Load SpiderFoot modules from the modules directory.
 
@@ -652,92 +586,43 @@ class SpiderFoot:
         self.info(f"Module loading complete: {loaded} loaded, {failed} failed")
 
     def cveInfo(self, cveId: str, sources: str = "circl,nist") -> tuple[str, str]:
-        """Look up a CVE ID for more information in the first available source.
+        """Look up the severity and the description of a CVE.
 
         Args:
             cveId (str): CVE ID, e.g. CVE-2018-15473
-            sources (str): Comma-separated list of sources to query. Options available are circl and nist
+            sources (str): Comma-separated list of sources to ask, in order, until one has a score: circl and nist
 
         Returns:
             tuple[str, str]: Appropriate event type and descriptive text
         """
-        sources = sources.split(",")
-        eventType = "VULNERABILITY_GENERAL"
-        def cveRating(score: int) -> str:
-            """Return the severity rating string for a CVE score."""
-            if score == "Unknown":
-                return None
-            if score >= 0 and score <= 3.9:
-                return "LOW"
-            if score >= 4.0 and score <= 6.9:
-                return "MEDIUM"
-            if score >= 7.0 and score <= 8.9:
-                return "HIGH"
-            if score >= 9.0:
-                return "CRITICAL"
-            return None
-        for source in [s.strip() for s in sources]:
-            if source == "circl":
-                try:
-                    res = self.fetchUrl(
-                        f"https://cve.circl.lu/api/cve/{cveId}",
-                        timeout=self.opts.get('_fetchtimeout', 15),
-                        useragent=self.opts.get('_useragent', 'SpiderFoot')
-                    )
-                    if res and res.get('code') == '200' and res.get('content'):
-                        import json
-                        data = json.loads(res['content']) if isinstance(res['content'], str) else res['content']
-                        cvss = data.get('cvss')
-                        if cvss is None:
-                            cvss = data.get('cvss3', 'Unknown')
-                        try:
-                            score = float(cvss)
-                        except (ValueError, TypeError):
-                            score = None
-                        rating = cveRating(score) if score is not None else None
-                        if rating:
-                            eventType = f"VULNERABILITY_CVE_{rating}"
-                        summary = data.get('summary', 'No description available')
-                        return (eventType, f"{cveId}\nScore: {cvss}\nDescription: {summary}")
-                except Exception as e:
-                    self.debug(f"CIRCL CVE lookup failed for {cveId}: {e}")
+        if cveId not in self._cves:
+            self._loadCves([cveId], sources)
+        info = self._cves[cveId]
+        rating = cve_info.rating(info.score)
+        score = "Unknown" if info.score is None else info.score
+        if info.rejected:
+            score = "None (this CVE was rejected)"
+        return (f"VULNERABILITY_CVE_{rating}" if rating else "VULNERABILITY_GENERAL",
+                f"{cveId}\nScore: {score}\nDescription: {info.summary or 'Unknown'}")
 
-            elif source == "nist":
-                try:
-                    res = self.fetchUrl(
-                        f"https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={cveId}",
-                        timeout=self.opts.get('_fetchtimeout', 15),
-                        useragent=self.opts.get('_useragent', 'SpiderFoot')
-                    )
-                    if res and res.get('code') == '200' and res.get('content'):
-                        import json
-                        data = json.loads(res['content']) if isinstance(res['content'], str) else res['content']
-                        vulns = data.get('vulnerabilities', [])
-                        if vulns:
-                            cve_data = vulns[0].get('cve', {})
-                            metrics = cve_data.get('metrics', {})
-                            score = None
-                            for key in ('cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2'):
-                                metric_list = metrics.get(key, [])
-                                if metric_list:
-                                    score = metric_list[0].get('cvssData', {}).get('baseScore')
-                                    if score is not None:
-                                        break
-                            if score is not None:
-                                rating = cveRating(float(score))
-                                if rating:
-                                    eventType = f"VULNERABILITY_CVE_{rating}"
-                            descriptions = cve_data.get('descriptions', [])
-                            summary = next((d['value'] for d in descriptions if d.get('lang') == 'en'), 'No description')
-                            return (eventType, f"{cveId}\nScore: {score or 'Unknown'}\nDescription: {summary}")
-                except Exception as e:
-                    self.debug(f"NIST CVE lookup failed for {cveId}: {e}")
+    def loadCves(self, cveIds: list) -> None:
+        """Fetch the details of many CVEs before ``cveInfo`` is called for each of them.
 
-            else:
-                self.debug(f"Unknown CVE source: {source}")
+        NVD answers 50 of them in one request, so a host with a hundred CVEs costs a few requests instead of a hundred.
+        """
+        self._loadCves([c for c in dict.fromkeys(cveIds) if c not in self._cves], "nist,circl")
 
-        # All sources failed — return generic
-        return (eventType, f"{cveId}\nScore: Unknown\nDescription: Unknown")
+    def _loadCves(self, cveIds: list, sources: str) -> None:
+        if not cveIds:
+            return
+        modules = self.opts.get('__modules__') or {}
+        nvd_key = ((modules.get('sfp_cve_by_version') or {}).get('opts') or {}).get('nvd_api_key') or ''
+
+        def fetch(url: str, **kwargs) -> dict | None:
+            return self.fetchUrl(url, timeout=max(30, int(self.opts.get('_fetchtimeout', 15))),
+                                 useragent=self.opts.get('_useragent', 'SpiderFoot'), **kwargs)
+
+        self._cves.update(cve_info.look_up(cveIds, [s.strip() for s in sources.split(",")], fetch, nvd_key))
 
     def configSerialize(self, opts: dict, filterSystem: bool = True) -> dict:
         """Delegate to config.configSerialize."""

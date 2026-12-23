@@ -170,10 +170,11 @@ class sfp_cisco_umbrella(SpiderFootAsyncPlugin):
 
         if eventName == "DOMAIN_NAME":
             data = self.query(eventData)
-            # Always emit RAW_RIR_DATA, even if data is None, to match test expectations
+            if not data:
+                return
             evt = SpiderFootEvent('RAW_RIR_DATA', json.dumps(data), self.__name__, event)
             self.notifyListeners(evt)
-            if not data or not data.get('data'):
+            if not data.get('data'):
                 return
             for item in data['data']:
                 if 'cohosted_sites' in item:
@@ -202,6 +203,3 @@ class sfp_cisco_umbrella(SpiderFootAsyncPlugin):
 
 
 # End of sfp_cisco_umbrella class
-
-# For tests compatibility - add module.sfp_modulename attribute
-sfp_cisco_umbrella = sfp_cisco_umbrella

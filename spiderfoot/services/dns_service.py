@@ -47,7 +47,7 @@ class DnsServiceConfig:
     """Configuration for the DNS service.
 
     Attributes:
-        nameservers: Custom nameservers (empty = system default)
+        nameservers: Custom nameservers, asked over plain DNS (empty = the resolver of the running scan)
         timeout: Per-query timeout in seconds
         lifetime: Total resolution lifetime in seconds
         cache_enabled: Enable local DNS cache
@@ -66,14 +66,13 @@ class DnsServiceConfig:
 
     @classmethod
     def from_sf_config(cls, opts: dict[str, Any]) -> "DnsServiceConfig":
-        """Create config from SpiderFoot options dict."""
-        nameservers = []
-        ns_str = opts.get("_dnsserver", "")
-        if ns_str:
-            nameservers = [s.strip() for s in ns_str.split(",") if s.strip()]
+        """Create config from SpiderFoot options dict.
 
+        ``_dnsserver`` is not taken over: the scan itself decides how names are resolved (the stack's sf-dns, the
+        encrypted server, or this network's own DNS for an internal target). Asking that server directly sent plain DNS,
+        around all three, and an address like ``tls://1.1.1.1`` could not be used at all.
+        """
         return cls(
-            nameservers=nameservers,
             timeout=float(opts.get("_dnstimeout") or 5.0),
         )
 
@@ -105,14 +104,29 @@ class DnsService:
         else:
             self._cache = {}
 
-        # Configure resolver
-        self._resolver = None
-        if HAS_DNSPYTHON:
-            self._resolver = dns.resolver.Resolver()
-            if self.config.nameservers:
-                self._resolver.nameservers = self.config.nameservers
-            self._resolver.timeout = self.config.timeout
-            self._resolver.lifetime = self.config.lifetime
+        self._own_resolver = None
+
+    @property
+    def _resolver(self):
+        """The resolver to ask now. Without nameservers of its own, that is the one the running scan uses."""
+        if not HAS_DNSPYTHON:
+            return None
+        if self._own_resolver is not None:
+            return self._own_resolver
+        if self.config.nameservers:
+            self._own_resolver = dns.resolver.Resolver(configure=False)
+            self._own_resolver.nameservers = self.config.nameservers
+            resolver = self._own_resolver
+        else:
+            from spiderfoot.sflib.dns_override import scan_resolver
+            resolver = scan_resolver()
+        resolver.timeout = self.config.timeout
+        resolver.lifetime = self.config.lifetime
+        return resolver
+
+    @_resolver.setter
+    def _resolver(self, resolver) -> None:
+        self._own_resolver = resolver
 
     def _cache_get(self, key: str) -> Any | None:
         """Get value from DNS cache.

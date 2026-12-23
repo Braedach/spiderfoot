@@ -110,7 +110,7 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if sum(1 for v in self.results.values() if v) > self.opts["max_targets"]:
+        if self.pastTargetLimit("masscan", self.opts["max_targets"], data):
             return
 
         binary = self._find_binary()
@@ -138,11 +138,14 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"],
             )
+            if self.toolFailed("masscan", proc, data, output_path):
+                return
 
-            port_count = 0
+            open_ports: dict = {}   # "address:port" -> its event
+            banners: set = set()
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:
                     content = f.read().strip()
@@ -175,32 +178,28 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
                         ports = result.get("ports", [])
 
                         for port_info in ports:
-                            port = port_info.get("port", "")
-                            proto = port_info.get("proto", "tcp")
-                            status = port_info.get("status", "")
-                            service = port_info.get("service", {})
-                            banner = service.get("banner", "")
+                            port_str = f"{ip}:{port_info.get('port', '')}"
 
-                            if status != "open":
-                                continue
+                            # masscan reports a port each time it answers
+                            if port_info.get("status") == "open" and port_str not in open_ports:
+                                open_ports[port_str] = SpiderFootEvent(
+                                    "TCP_PORT_OPEN", port_str, self.__name__, event
+                                )
+                                self.notifyListeners(open_ports[port_str])
 
-                            port_str = f"{ip}:{port}"
-                            evt = SpiderFootEvent(
-                                "TCP_PORT_OPEN", port_str, self.__name__, event
-                            )
-                            self.notifyListeners(evt)
-                            port_count += 1
-
-                            if banner:
+                            # A banner comes in a record of its own, which has a service and no status
+                            banner = (port_info.get("service") or {}).get("banner", "")
+                            if banner and (port_str, banner) not in banners:
+                                banners.add((port_str, banner))
                                 evt = SpiderFootEvent(
                                     "WEBSERVER_BANNER",
                                     f"{port_str}: {banner}",
                                     self.__name__,
-                                    event,
+                                    open_ports.get(port_str, event),
                                 )
                                 self.notifyListeners(evt)
 
-            self.info(f"masscan found {port_count} open ports on {data}")
+            self.info(f"masscan found {len(open_ports)} open ports on {data}")
 
         except subprocess.TimeoutExpired:
             self.error(f"masscan timed out for {data}")

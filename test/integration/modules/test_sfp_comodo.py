@@ -40,7 +40,7 @@ class TestModuleIntegrationcomodo(TestModuleBase):
         events = []
         # Patch resolveHost to simulate a safe IP, and query to return True (not blocked)
         with mock_mod.patch.object(sf, 'resolveHost', return_value=['8.8.8.8']), \
-             mock_mod.patch.object(module, 'query', return_value=True), \
+             mock_mod.patch.object(module, 'query', return_value='allowed'), \
              mock_mod.patch.object(module, 'notifyListeners', side_effect=events.append):
             event_type = 'ROOT'
             event_data = 'example data'
@@ -68,9 +68,9 @@ class TestModuleIntegrationcomodo(TestModuleBase):
         module.setTarget(target)
         import unittest.mock as mock_mod
         events = []
-        # Patch resolveHost to simulate a safe IP, and query to return False (blocked)
+        # Patch resolveHost to simulate a safe IP, and query to report a block
         with mock_mod.patch.object(sf, 'resolveHost', return_value=['8.8.8.8']), \
-             mock_mod.patch.object(module, 'query', return_value=False), \
+             mock_mod.patch.object(module, 'query', return_value='blocked'), \
              mock_mod.patch.object(module, 'notifyListeners', side_effect=events.append):
             event_type = 'ROOT'
             event_data = 'example data'

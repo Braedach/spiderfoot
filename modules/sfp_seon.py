@@ -19,6 +19,7 @@ import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, classify
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -91,7 +92,7 @@ class sfp_seon(SpiderFootAsyncPlugin):
             if isinstance(body, dict) and body.get("success") is False:
                 return classify("SEON", str((body.get("error") or {}).get("message") if isinstance(body.get("error"), dict) else body.get("error") or "request failed"))
             return None
-        return http_check(self, "https://api.seon.io/SeonRestService/ip-api/v1.0/8.8.8.8", headers={"X-API-KEY": opt(self, "api_key")},
+        return http_check(self, "https://api.seon.io/SeonRestService/ip-api/v1/8.8.8.8", headers={"X-API-KEY": opt(self, "api_key")},
                           service="SEON", spends_quota=True, judge=judge)
 
     def watchedEvents(self) -> list:
@@ -115,9 +116,6 @@ class sfp_seon(SpiderFootAsyncPlugin):
             "MALICIOUS_EMAILADDR",
             "EMAILADDR_DELIVERABLE",
             "EMAILADDR_UNDELIVERABLE",
-            "SOCIAL_MEDIA",
-            "HUMAN_NAME",
-            "COMPANY_NAME",
             "EMAILADDR_COMPROMISED",
             "MALICIOUS_PHONE_NUMBER",
             "PROVIDER_TELCO",
@@ -134,19 +132,25 @@ class sfp_seon(SpiderFootAsyncPlugin):
     def query(self, qry: str, eventName: str) -> dict | None:
         """Query the data source."""
         if eventName in ['IP_ADDRESS', 'IPV6_ADDRESS']:
-            queryString = f"https://api.seon.io/SeonRestService/ip-api/v1.0/{qry}"
+            queryString = f"https://api.seon.io/SeonRestService/ip-api/v1/{qry}"
+            body = None
         elif eventName == "EMAILADDR":
-            queryString = f"https://api.seon.io/SeonRestService/email-api/v2.0/{qry}"
-        elif eventName == "PHONE_NUMBER":
-            queryString = f"https://api.seon.io/SeonRestService/phone-api/v1.0/{qry}"
+            queryString = "https://api.seon.io/SeonRestService/email-api/v3"
+            body = {"email": qry}
+        else:
+            queryString = "https://api.seon.io/SeonRestService/phone-api/v2"
+            body = {"phone": qry}
 
         headers = {
             'Accept': "application/json",
             'X-API-KEY': self.opts['api_key']
         }
+        if body:
+            headers['Content-Type'] = "application/json"
 
         res = self.fetch_url(
             queryString,
+            postData=json.dumps(body) if body else None,
             headers=headers,
             timeout=15,
             useragent=self.opts['_useragent']
@@ -165,10 +169,28 @@ class sfp_seon(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            reply = json_object(res['content'])
         except json.JSONDecodeError as e:
             self.error(f"Error parsing JSON response from seon.io: {e}")
             return None
+        if reply.get('success') is False:
+            problem = reply.get('error') or {}
+            self.error("SEON refused the lookup: "
+                       + str(problem.get('message') or problem.get('code') if isinstance(problem, dict) else problem))
+            return None
+        return reply
+
+    @staticmethod
+    def _registrations(result: dict) -> str:
+        """The kinds of site an address or number is registered on, such as "dating (1), social media (4)".
+
+        SEON gives counts for each kind of site, and no longer names the sites."""
+        found = []
+        for group in ("personal", "business"):
+            for kind, counts in ((result.get("account_aggregates") or {}).get(group) or {}).items():
+                if isinstance(counts, dict) and counts.get("registered"):
+                    found.append(f"{kind.replace('_', ' ')} ({counts['registered']})")
+        return ", ".join(sorted(found))
 
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
@@ -193,6 +215,9 @@ class sfp_seon(SpiderFootAsyncPlugin):
 
         self.results[eventData] = True
 
+        def emit(event_type: str, data: str) -> None:
+            self.notifyListeners(SpiderFootEvent(event_type, data, self.__name__, event))
+
         dataFound = False
         if eventName in ['IP_ADDRESS', 'IPV6_ADDRESS']:
             data = self.query(eventData, eventName)
@@ -201,7 +226,7 @@ class sfp_seon(SpiderFootAsyncPlugin):
 
             resultSet = data.get('data')
             if resultSet:
-                if resultSet.get('score', 0) >= self.opts['fraud_threshold']:
+                if (resultSet.get('score') or 0) >= self.opts['fraud_threshold']:
                     maliciousDesc = f"SEON [{eventData}]\n - FRAUD SCORE: {resultSet.get('score')}"
                     evt = SpiderFootEvent(
                         "MALICIOUS_IPADDR", maliciousDesc, self.__name__, event)
@@ -275,71 +300,26 @@ class sfp_seon(SpiderFootAsyncPlugin):
 
             resultSet = data.get('data')
             if resultSet:
-                if resultSet.get('score') >= self.opts['fraud_threshold']:
-                    maliciousDesc = f"SEON [{eventData}]\n - FRAUD SCORE: {resultSet.get('score')}"
-                    evt = SpiderFootEvent(
-                        "MALICIOUS_EMAILADDR", maliciousDesc, self.__name__, event)
-                    self.notifyListeners(evt)
-                    dataFound = True
+                score = (resultSet.get('risk_scores') or {}).get('global_network_score') or 0
+                if score >= self.opts['fraud_threshold']:
+                    emit("MALICIOUS_EMAILADDR", f"SEON [{eventData}]\n - FRAUD SCORE: {score}")
 
-                if resultSet.get('deliverable'):
-                    evt = SpiderFootEvent(
-                        "EMAILADDR_DELIVERABLE", eventData, self.__name__, event)
-                    self.notifyListeners(evt)
-                    dataFound = True
-                else:
-                    evt = SpiderFootEvent(
-                        "EMAILADDR_UNDELIVERABLE", eventData, self.__name__, event)
-                    self.notifyListeners(evt)
-                    dataFound = True
+                # deliverable is null when SEON could not find out
+                deliverable = (resultSet.get('email_details') or {}).get('deliverable')
+                if deliverable is not None:
+                    emit("EMAILADDR_DELIVERABLE" if deliverable else "EMAILADDR_UNDELIVERABLE", eventData)
 
-                if resultSet.get('domain_details'):
-                    if resultSet.get('domain_details').get('disposable'):
-                        evt = SpiderFootEvent(
-                            "EMAILADDR_DISPOSABLE", eventData, self.__name__, event)
-                        self.notifyListeners(evt)
-                        dataFound = True
+                if (resultSet.get('email_domain_details') or {}).get('disposable'):
+                    emit("EMAILADDR_DISPOSABLE", eventData)
 
-                if resultSet.get('account_details'):
-                    socialMediaList = resultSet.get('account_details').keys()
-                    for site in socialMediaList:
-                        if resultSet.get('account_details').get(site):
-                            if resultSet.get('account_details').get(site).get('url'):
-                                evt = SpiderFootEvent(
-                                    "SOCIAL_MEDIA", f"{site}: <SFURL>{resultSet.get('account_details').get(site).get('url')}</SFURL>", self.__name__, event)
-                                self.notifyListeners(evt)
-                            elif resultSet.get('account_details').get(site).get('registered'):
-                                evt = SpiderFootEvent(
-                                    "SOCIAL_MEDIA", f"Registered on {site}", self.__name__, event)
-                                self.notifyListeners(evt)
-                            dataFound = True
+                registered = self._registrations(resultSet)
+                if registered:
+                    emit("RAW_RIR_DATA", f"SEON: {eventData} is registered on sites of these kinds: {registered}")
 
-                            if site == 'linkedin':
-                                if resultSet.get('account_details').get(site).get('company'):
-                                    evt = SpiderFootEvent("COMPANY_NAME", resultSet.get(
-                                        'account_details').get(site).get('company'), self.__name__, event)
-                                    self.notifyListeners(evt)
-                                    dataFound = True
+                for breach in (resultSet.get('breach_details') or {}).get('breaches') or []:
+                    emit("EMAILADDR_COMPROMISED", f"{eventData} [{breach.get('name') or 'Unknown'}]")
 
-                                if resultSet.get('account_details').get(site).get('name'):
-                                    evt = SpiderFootEvent("HUMAN_NAME", resultSet.get(
-                                        'account_details').get(site).get('name'), self.__name__, event)
-                                    self.notifyListeners(evt)
-                                    dataFound = True
-
-                if resultSet.get('breach_details').get('breaches'):
-                    breachList = resultSet.get(
-                        'breach_details').get('breaches')
-                    for breachSet in breachList:
-                        evt = SpiderFootEvent(
-                            "EMAILADDR_COMPROMISED", f"{eventData} [{breachSet.get('name', 'Unknown')}]", self.__name__, event)
-                        self.notifyListeners(evt)
-                        dataFound = True
-
-                if dataFound:
-                    evt = SpiderFootEvent('RAW_RIR_DATA', str(
-                        resultSet), self.__name__, event)
-                    self.notifyListeners(evt)
+                emit("RAW_RIR_DATA", str(resultSet))
 
         elif eventName == "PHONE_NUMBER":
             data = self.query(eventData, eventName)
@@ -348,37 +328,20 @@ class sfp_seon(SpiderFootAsyncPlugin):
 
             resultSet = data.get('data')
             if resultSet:
-                if resultSet.get('score') >= self.opts['fraud_threshold']:
-                    maliciousDesc = f"SEON [{eventData}]\n - FRAUD SCORE: {resultSet.get('score')}"
-                    evt = SpiderFootEvent(
-                        "MALICIOUS_PHONE_NUMBER", maliciousDesc, self.__name__, event)
-                    self.notifyListeners(evt)
-                    dataFound = True
+                score = (resultSet.get('risk_scores') or {}).get('global_network_score') or 0
+                if score >= self.opts['fraud_threshold']:
+                    emit("MALICIOUS_PHONE_NUMBER", f"SEON [{eventData}]\n - FRAUD SCORE: {score}")
 
-                if resultSet.get('account_details'):
-                    socialMediaList = resultSet.get('account_details').keys()
-                    for site in socialMediaList:
-                        if resultSet.get('account_details').get(site).get('registered'):
-                            evt = SpiderFootEvent(
-                                "SOCIAL_MEDIA", f"Registered on {site}", self.__name__, event)
-                            self.notifyListeners(evt)
-                            dataFound = True
+                registered = self._registrations(resultSet)
+                if registered:
+                    emit("RAW_RIR_DATA", f"SEON: {eventData} is registered on sites of these kinds: {registered}")
 
-                if resultSet.get('type'):
-                    evt = SpiderFootEvent("PHONE_NUMBER_TYPE", resultSet.get(
-                        'type'), self.__name__, event)
-                    self.notifyListeners(evt)
-                    dataFound = True
+                carrier = resultSet.get('provider_carrier_details') or {}
+                if carrier.get('type'):
+                    emit("PHONE_NUMBER_TYPE", str(carrier['type']))
+                if carrier.get('carrier'):
+                    emit("PROVIDER_TELCO", str(carrier['carrier']))
 
-                if resultSet.get('carrier'):
-                    evt = SpiderFootEvent("PROVIDER_TELCO", resultSet.get(
-                        'carrier'), self.__name__, event)
-                    self.notifyListeners(evt)
-                    dataFound = True
-
-                if dataFound:
-                    evt = SpiderFootEvent('RAW_RIR_DATA', str(
-                        resultSet), self.__name__, event)
-                    self.notifyListeners(evt)
+                emit("RAW_RIR_DATA", str(resultSet))
 
 # End of sfp_seon class

@@ -157,7 +157,5 @@ def test_intelx_joins_the_dark_web_profile_only_with_its_key(catalog):
 
 
 def test_the_web_search_module_does_nothing_until_configured():
-    from modules.sfp_searxng import sfp_searxng
-    m = sfp_searxng()
-    m.opts = {}
-    assert m._configured_base() is None
+    from spiderfoot.web_search import configured_base
+    assert configured_base({}) is None

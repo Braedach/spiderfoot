@@ -230,13 +230,14 @@ The `template.yaml` file is also a good next point of reference to better unders
   * **risk**: The risk level represented by this rule's findings. Can be `INFO`, `LOW`, `MEDIUM`, `HIGH`.
 
 **collection**: A correlation rule contains one or more `collect` blocks. Each `collect` block contains one or more `method` blocks telling SpiderFoot what criteria to use for extracting data from the database and how to filter it down. 
+  * For more than one `collect` block, write `collections` as a list: `- collect:` for each block (see `stale_host.yaml`). A rule that repeats the `collect:` key instead is read the same way.
   * **collect**: Technically, the first `method` block in each `collect` block is what actually pulls data from the database, and each subsequent `method` refines that dataset down to what you’re seeking. You may have multiple `collect` blocks overall but the rule remains that within each `collect`, the first `method` pulls data from the database and subsequent `method` blocks within the `collect` refine that data.
 
     *  **method**: Each `method` block tells SpiderFoot how to collect and refine data. Each `collect` must contain at least one `method` block. Valid methods are `exact` for performing an exact match of the chosen `field` to the supplied `value`, or `regex` to perform regular expression matching.
 
     *  **field**: Each `method` block has a `field` upon which the matching should be performed. Valid fields are `type` (e.g. `INTERNET_NAME`), `module` (e.g. `sfp_whois`) and `data`, which would be the value of the data element (e.g. in case of an `INTERNET_NAME`, the `data` would be the hostname). After the first `method` block, you can also prefix the field with `source.`, `child.` or `entity.` to refer to the fields of the source, children or relevant entities of the collected data, respectively (see `multiple_malicious.yaml` and `data_from_docmeta.yaml` as examples of this approach).
 
-    *  **value**: Here you supply the value or values you wish to match against the field you supplied in `field`. If your `method` was `regex`, this would be a regular expression.
+    *  **value**: Here you supply the value or values you wish to match against the field you supplied in `field`. If your `method` was `regex`, this would be a regular expression (matched anywhere in the field, so use `^` and `$` where needed). A value that starts with `not ` excludes: `not HASH`. With a list of values, a data element is kept when none of the `not` values match and, if the list has other values, at least one of those does. Filtering on a `child.` field also drops the children that do not match, so the headline only shows those that do.
 
 **aggregation**: With all the data elements in their collections, you can now aggregate them into buckets for further analysis or immediately generate results from the rule. While the collection phase is about obtaining the data from the database and filtering down to data of interest, the aggregation phase is about grouping that data in different ways in order to support analysis and/or grouping reported results.
 
@@ -250,6 +251,7 @@ The analysis section applies (you guessed it) some analysis to the aggregated re
       * **threshold**: Drop any collection/aggregation of data elements that do not meet the defined thresholds. You would use this analysis rule when wanting to generate a result only when a data element has appeared more or less than a limit specified, for instance reporting when an email address is reported just once, or more than 100 times.
         * **field**: The field you want to apply the threshold too. As per above, you can use `child.`, `source.` and `entity.` field prefixes here too.
         * **count_unique_only**: By default the threshold is applied to the `field` specified on all data elements, but by setting `count_unique_only` to `true`, you can limit the threshold to only unique values in the `field` specified, so as not to also count duplicates.
+          Without it, every data element in the group is counted.
         * **minimum**: The minimum number of data elements that must appear within the collection or aggregation.
         * **maximum**: The maximum number of data elements that must appear within the collection or aggregation.
       * **outlier**: Only keep outliers within any collection/aggregation of data elements.
@@ -261,10 +263,7 @@ The analysis section applies (you guessed it) some analysis to the aggregated re
         * **match_method**: How to match between all collections and the first collection. Options are `contains` (simple wildcard match), `exact` and `subnet` which reports a match if the expected field may contain an IP address that is within the first collection field containing a subnet.
 
 **headline**
-After all data elements have been collected, filtered down, aggregated and analyzed, if data elements are remaining, these are what we call "correlation results" -> the results of your correlation rule. These need a "headline" to summarize the findings, which you can define here. To place any value from your data into the headline, you must enclose the field in `{}`, e.g. `{entity.data}`. There are two ways to write a `headline` rule. The typical way is to simply have `headline: titletexthere`, or have it as a block, in which case you can be more granular about how the correlation results are published:
-
-* **text**: The headline text, as described above.
-* **publish_collections**: The collection you wish to have associated with the correlation result. This is not often needed, but more in combination with the `match_all_to_first_collection` analysis rule in case your first collection is only used as a reference point and not actually contain any data elements you wish to publish with this correlation result. Take a look at the `egress_ip_from_wikipedia.yaml` rule for an example of this used in practice.
+After all data elements have been collected, filtered down, aggregated and analyzed, if data elements are remaining, these are what we call "correlation results" -> the results of your correlation rule. These need a "headline" to summarize the findings, which you can define here. To place any value from your data into the headline, you must enclose the field in `{}`, e.g. `{entity.data}`. `{count}` is the number of data elements in the result.
 
 ### A note about `child.`, `source.` and `entity.` field prefixes
 
@@ -288,250 +287,7 @@ If we were to look at `This is some web content: foo` in our rule, here are the 
 
 Notice how the `entity.type` and `entity.data` fields for "This is some web content: foo" is **not** the `LINKED_URL_INTERNAL` data element, but actually the `bar` `INTERNET_NAME` data element. This is because an `INTERNET_NAME` is an entity, but a `LINKED_URL_INTERNAL` is not.
 
-You can look in `spiderfoot/db.py` to see which data types are entities and which are not.
-
-### New Correlation Rules
-
-#### `cert_expired.yaml`
-```yaml
-id: cert_expired
-version: 1
-meta:
-  name: Expired SSL certificate found
-  description: >
-    A host was found with an expired SSL certificate. This may
-    pose a risk to the security of the service exposed and/or
-    cause connecting services to fail due to being unable to
-    verify the certificate.
-  risk: MEDIUM
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: SSL_CERTIFICATE_EXPIRED
-aggregation:
-  field: source.data
-headline: "Expired SSL certificate found: {source.data}"
-```
-
-#### `cloud_bucket_open_related.yaml`
-```yaml
-id: cloud_bucket_open_related
-version: 1
-meta:
-  name: Possibly related cloud storage bucket open to the Internet
-  description: >
-    A cloud storage bucket (e.g. S3) potentially related to
-    the target has been found to be open to the Internet.
-
-    As the buckets in this case are based on name-matching, verification
-    for actual association with the target is necessary.
-  risk: LOW
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: CLOUD_STORAGE_BUCKET
-      - method: exact
-        field: source.type
-        value: not LINKED_URL_EXTERNAL
-      - method: exact
-        field: child.type
-        value: CLOUD_STORAGE_BUCKET_OPEN
-aggregation:
-  field: data
-headline: "Potentially relevant cloud storage bucket found open: {data}"
-```
-
-#### `cloud_bucket_open.yaml`
-```yaml
-id: cloud_bucket_open
-version: 1
-meta:
-  name: Cloud storage bucket open to the Internet
-  description: >
-    A cloud storage bucket (e.g. S3) referenced from the target
-    website has been found to be open to the Internet. Such
-    buckets should be restricted so that contents cannot be
-    listed, even if needing to be publicly accessible.
-  risk: HIGH
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: CLOUD_STORAGE_BUCKET
-      - method: exact
-        field: source.type
-        value: LINKED_URL_EXTERNAL
-      - method: exact
-        field: child.type
-        value: CLOUD_STORAGE_BUCKET_OPEN
-aggregation:
-  field: data
-headline: "Cloud storage bucket found open: {data}"
-```
-
-#### `data_from_base64.yaml`
-```yaml
-id: data_from_base64
-version: 1
-meta:
-  name: Data was found within base64-encoded data
-  description: >
-    Possibly interesting data was found within base64-encoded data,
-    such as software versions, names, email addresses and hostnames.
-  risk: INFO
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: BASE64_DATA
-      - method: regex
-        field: child.data
-        value: .*
-      - method: exact
-        field: child.type
-        value: not HASH
-aggregation:
-  field: child.data
-headline: "Interesting data was found within base64-encoded data: '{child.data}'"
-```
-
-#### `data_from_docmeta.yaml`
-```yaml
-id: data_from_docmeta
-version: 1
-meta:
-  name: Data was found within document/image meta data
-  description: >
-    Possibly interesting data was found within document/image meta data,
-    such as software versions, names, email addresses and hostnames.
-  risk: INFO
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: RAW_FILE_META_DATA
-      - method: regex
-        field: child.data
-        value: .*
-      - method: exact
-        field: child.type
-        value: not HASH
-aggregation:
-  field: child.data
-headline: "Interesting data was found within document meta data: '{child.data}'"
-```
-
-#### `internal_service_exposed.yaml`
-```yaml
-id: internal_service_exposed
-version: 1
-meta:
-  name: Internal service exposed to the Internet
-  description: >
-    An internal service (e.g., web server, database) was found to be accessible over
-    the Internet. This may pose a risk to the security of the service exposed and/or
-    cause connecting services to fail due to being unable to verify the certificate.
-  risk: HIGH
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: TCP_PORT_OPEN
-      - method: regex
-        field: data
-        value:
-          - .*:8080$
-          - .*:8443$
-aggregation:
-  field: data
-headline: "Internal service exposed to the Internet: {data}"
-```
-
-#### `darknet_mention.yaml`
-```yaml
-id: darknet_mention
-version: 1
-meta:
-  name: Target mentioned on the dark web
-  description: >
-    Content or URLs referencing the target were found on dark web
-    (Tor hidden services, .onion sites). This indicates the target
-    has a presence or is being discussed in underground forums or
-    marketplaces.
-  risk: HIGH
-collections:
-  collect:
-      - method: regex
-        field: type
-        value: DARKNET_MENTION_CONTENT|DARKNET_MENTION_URL
-aggregation:
-  field: entity.data
-headline: "Target mentioned on the dark web: {entity.data}"
-```
-
-#### `password_compromised.yaml`
-```yaml
-id: password_compromised
-version: 1
-meta:
-  name: Compromised password discovered
-  description: >
-    One or more compromised passwords associated with the target
-    were found in data breach databases or paste sites.
-  risk: HIGH
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: PASSWORD_COMPROMISED
-aggregation:
-  field: source.data
-headline: "Compromised password found for: {source.data}"
-```
-
-#### `subdomain_takeover.yaml`
-```yaml
-id: subdomain_takeover
-version: 1
-meta:
-  name: Potential subdomain takeover candidate
-  description: >
-    A subdomain was found that resolves but returns error responses,
-    indicating it may be a candidate for subdomain takeover.
-  risk: HIGH
-collections:
-  collect:
-      - method: exact
-        field: type
-        value: INTERNET_NAME
-      - method: regex
-        field: child.type
-        value: HTTP_CODE
-  collect:
-      - method: exact
-        field: type
-        value: HTTP_CODE
-      - method: regex
-        field: data
-        value: not ^[2-3].*$
-      - method: regex
-        field: data
-        value: not 40[13]
-  collect:
-      - method: exact
-        field: type
-        value: ERROR_MESSAGE
-aggregation:
-  field: entity.data
-analysis:
-  - method: threshold
-    minimum: 2
-    field: type
-    count_unique_only: true
-headline: "Potential subdomain takeover candidate: {entity.data}"
-```
+You can look at `eventDetails` in `spiderfoot/db/db_core.py` to see which data types are entities and which are not.
 
 ## Maintainers
 

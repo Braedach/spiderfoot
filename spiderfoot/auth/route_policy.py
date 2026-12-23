@@ -52,9 +52,6 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (_READ, r"rbac/v2/.*", "user:read"),
     (None, r"rbac(/.*)?", "system:admin"),
     # --- scans ---
-    (_READ, r"scans/schedules(/.*)?$", "schedule:read"),
-    (frozenset({"DELETE"}), r"scans/schedules/[^/]+$", "schedule:delete"),
-    (None, r"scans/schedules(/.*)?$", "schedule:update"),
     (frozenset({"POST"}), r"scans/(bulk/stop|[^/]+/stop)$", "scan:abort"),
     (frozenset({"POST"}), r"scans(/(rerun-multi|bulk/archive))?$", "scan:create"),
     (frozenset({"POST"}), r"scans/[^/]+/(clone|rerun|retry|start|iac|correlations/run)$", "scan:create"),

@@ -34,11 +34,11 @@ _WRAPPED = ("getaddrinfo", "gethostbyname", "gethostbyname_ex")
 # The resolver install_external_resolver() put in place, or None (the system resolver)
 _ACTIVE: dns.resolver.Resolver | None = None
 
-# Settings that hold the address of one of the user's own services (their SearXNG, Ollama, Tika, phoneinfoga ...).
+# Settings that hold the address of one of the user's own services (their SearXNG, Ollama, phoneinfoga ...).
 # Those hosts are infrastructure, not scan targets: they are resolved by this network's own DNS, which is often the only
 # one that knows them. rc.63 sent them to the public DNS server too, and Web Search could not reach a SearXNG at a
 # local-only name. Public services (keyservers, blocklists, IntelX) are not listed and stay on the scan's resolver.
-SERVICE_URL_KEYS = frozenset({"_searxng_url", "api_base", "agents_url", "tika_url", "api_endpoint", "wappalyzer_api_url"})
+SERVICE_URL_KEYS = frozenset({"_searxng_url", "api_base", "api_endpoint", "wappalyzer_api_url"})
 _SERVICE_HOSTS: set[str] = set()
 
 

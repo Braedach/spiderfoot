@@ -15,13 +15,13 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 from datetime import datetime
 
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -133,7 +133,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
         try:
             # Maltiverse returns \\n instead of \n in the response
             data = str(res['content']).replace("\\n", " ")
-            return json.loads(data)
+            return json_object(data)
         except Exception as e:
             self.error("Incorrectly formatted data received as JSON response")
             return None

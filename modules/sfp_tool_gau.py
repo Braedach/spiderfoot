@@ -133,7 +133,7 @@ class sfp_tool_gau(SpiderFootAsyncPlugin):
             binary,
             "--threads", str(self.opts["threads"]),
             "--providers", self.opts["providers"],
-            "-o", output_path,
+            "--o", output_path,
         ]
 
         if self.opts["blacklist_extensions"]:
@@ -145,9 +145,11 @@ class sfp_tool_gau(SpiderFootAsyncPlugin):
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"],
             )
+            if self.toolFailed("gau", proc, data, output_path):
+                return
 
             count = 0
             if os.path.exists(output_path):

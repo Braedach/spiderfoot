@@ -59,9 +59,9 @@ class TestModuleIntegrationcleanbrowsing(TestModuleBase):
         import unittest.mock as mock_mod
         # Patch resolveHost to simulate CleanBrowsing Adult IP, and DNS queries to simulate Security block
         with mock_mod.patch.object(sf, 'resolveHost', return_value=['1.2.3.4']), \
-             mock_mod.patch.object(module, 'queryFamilyDNS', return_value=True), \
-             mock_mod.patch.object(module, 'queryAdultDNS', return_value=True), \
-             mock_mod.patch.object(module, 'querySecurityDNS', return_value=False):
+             mock_mod.patch.object(module, 'queryFamilyDNS', return_value='allowed'), \
+             mock_mod.patch.object(module, 'queryAdultDNS', return_value='allowed'), \
+             mock_mod.patch.object(module, 'querySecurityDNS', return_value='blocked'):
             with mock_mod.patch.object(module, 'notifyListeners', side_effect=events.append):
                 module.handleEvent(evt)
 
@@ -99,11 +99,11 @@ class TestModuleIntegrationcleanbrowsing(TestModuleBase):
                               event_module, source_event)
         events = []
         import unittest.mock as mock_mod
-        # Patch resolveHost to simulate a safe IP, and all DNS queries to return True (not blocked)
+        # Patch resolveHost to simulate a safe IP, and all DNS queries to allow the name
         with mock_mod.patch.object(sf, 'resolveHost', return_value=['1.2.3.4']), \
-             mock_mod.patch.object(module, 'queryFamilyDNS', return_value=True), \
-             mock_mod.patch.object(module, 'queryAdultDNS', return_value=True), \
-             mock_mod.patch.object(module, 'querySecurityDNS', return_value=True):
+             mock_mod.patch.object(module, 'queryFamilyDNS', return_value='allowed'), \
+             mock_mod.patch.object(module, 'queryAdultDNS', return_value='allowed'), \
+             mock_mod.patch.object(module, 'querySecurityDNS', return_value='allowed'):
             with mock_mod.patch.object(module, 'notifyListeners', side_effect=events.append):
                 module.handleEvent(evt)
         # Assert that no BLACKLISTED_INTERNET_NAME event was produced

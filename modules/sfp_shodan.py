@@ -14,7 +14,6 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import time
 import urllib.parse
 
@@ -23,6 +22,7 @@ from netaddr import IPNetwork
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
@@ -160,7 +160,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
             return None
 
         try:
-            r = json.loads(res['content'])
+            r = json_object(res['content'])
             if "error" in r:
                 self._report_shodan_error(r["error"], qry)
                 return None
@@ -196,7 +196,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
             return None
 
         try:
-            r = json.loads(res['content'])
+            r = json_object(res['content'])
             if "error" in r:
                 self._report_shodan_error(r["error"], qry)
                 return None
@@ -232,7 +232,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
             return None
 
         try:
-            r = json.loads(res['content'])
+            r = json_object(res['content'])
             if "error" in r:
                 self._report_shodan_error(r["error"], qry)
                 return None
@@ -402,6 +402,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
                         self.notifyListeners(evt)
 
                 if vulns is not None:
+                    self.sf.loadCves(list(vulns))
                     for vuln in vulns.keys():
                         if vuln not in vulnlist:
                             vulnlist.append(vuln)

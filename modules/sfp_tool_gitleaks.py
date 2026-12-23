@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 
@@ -101,7 +102,12 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
         return None
 
     def _extract_repo_url(self, data):
-        """Extract the git clone URL from PUBLIC_CODE_REPO data."""
+        """Extract the git clone URL from PUBLIC_CODE_REPO data: a bare URL, or sfp_github's
+        "Name: ...\nURL: ...\nDescription: ..." block."""
+        named = re.search(r"^URL:\s*(\S+)", data, re.MULTILINE)
+        data = named.group(1) if named else data.strip()
+        if not data or re.search(r"\s", data):
+            return None
         if data.startswith("http") and ".git" in data:
             return data
         if "github.com" in data or "gitlab.com" in data or "bitbucket.org" in data:
@@ -121,9 +127,6 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if sum(1 for v in self.results.values() if v) > self.opts["max_targets"]:
-            return
-
         binary = self._find_binary()
         if not binary:
             self.error("gitleaks not found. Install: go install github.com/gitleaks/gitleaks/v8@latest")
@@ -135,18 +138,22 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
             self.debug(f"Could not extract git URL from: {data}")
             return
 
+        if self.pastTargetLimit("gitleaks", self.opts["max_targets"], repo_url):
+            return
+
         # Clone to temp directory
         clone_dir = tempfile.mkdtemp(prefix="gitleaks_")
         report_path = os.path.join(clone_dir, "report.json")
 
         try:
             # Clone the repo
-            clone_cmd = ["git", "clone", "--depth", "50", repo_url, os.path.join(clone_dir, "repo")]
+            clone_cmd = ["git", "clone", "--depth", "50", "--", repo_url, os.path.join(clone_dir, "repo")]
             clone_proc = subprocess.run(
-                clone_cmd, capture_output=True, text=True, timeout=120,
+                clone_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+                # A repository that is gone or private makes git ask for a login: fail instead of waiting for one.
+                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
             )
-            if clone_proc.returncode != 0:
-                self.debug(f"git clone failed for {repo_url}: {clone_proc.stderr}")
+            if self.toolFailed("git clone", clone_proc, repo_url):
                 return
 
             repo_path = os.path.join(clone_dir, "repo")
@@ -168,9 +175,11 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
                 cmd.append("--no-git")
 
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"],
             )
+            if self.toolFailed("gitleaks", proc, repo_url, report_path):
+                return
 
             leak_count = 0
             if os.path.exists(report_path):

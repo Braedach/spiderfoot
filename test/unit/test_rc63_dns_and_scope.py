@@ -193,10 +193,8 @@ class TestInternalRange:
 
 
 def test_the_guard_enforces_by_default():
-    from spiderfoot.core.config import ConfigManager
     assert sp.ScopePolicy(SpiderFootTarget("example.com", "INTERNET_NAME")).mode == "enforce"
     assert sp.ScopePolicy(SpiderFootTarget("example.com", "INTERNET_NAME"), "nonsense").mode == "enforce"
-    assert ConfigManager.DEFAULT_CONFIG["_scope_guard_mode"] == "enforce"
 
 
 # ------------------------------------------------------------------------------------------------ the modules

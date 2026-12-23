@@ -133,7 +133,7 @@ def test_fallback_is_detached_process_never_in_worker(monkeypatch, available):
     spawned = []
     monkeypatch.setattr(router, "_spawn_isolated_scan", lambda *a: spawned.append(a))
     monkeypatch.setattr(router, "startSpiderFootScanner",
-                        lambda *a, **k: pytest.fail("scan ran inside the API worker"))
+                        lambda *a, **k: pytest.fail("scan ran inside the API worker"), raising=False)
     assert router.dispatch_scan(*_args(), stealth_level="low") == "process"
     assert spawned and spawned[0][5]["_stealth_level"] == "low"
 

@@ -5,14 +5,13 @@ FastAPI service that hosts all SpiderFoot AI agents.
 
 Exposes (mounted at /agents):
   - POST /process              — Submit events for agent processing
-  - POST /analyze              — Analyze uploaded documents
   - POST /report               — Generate scan report
   - GET  /status               — Agent status and metrics
   - GET  /metrics              — Prometheus metrics endpoint
   - GET  /health               — Health check
 
-Agents consume events from the event bus (Redis pub/sub) and can also
-be invoked directly via the REST API.
+Agents run when they are asked to, through the REST API. The service also listens on the Redis channel ``sf:events``,
+but nothing in SpiderFoot publishes there: sending every result of a scan to the AI model would cost thousands of calls.
 """
 
 import asyncio
@@ -94,7 +93,6 @@ def _positive_int_env(name: str, default: int) -> int:
 def _init_agents() -> None:
     """Initialize all agent instances."""
     from spiderfoot.agents.credential_analyzer import CredentialAnalyzerAgent
-    from spiderfoot.agents.document_analyzer import DocumentAnalyzerAgent
     from spiderfoot.agents.finding_validator import FindingValidatorAgent
     from spiderfoot.agents.iac_advisor import IaCAdvisorAgent
     from spiderfoot.agents.report_generator import ReportGeneratorAgent
@@ -106,7 +104,6 @@ def _init_agents() -> None:
         CredentialAnalyzerAgent,
         TextSummarizerAgent,
         ReportGeneratorAgent,
-        DocumentAnalyzerAgent,
         ThreatIntelAnalyzerAgent,
         IaCAdvisorAgent,
     ]
@@ -365,14 +362,6 @@ class ProcessRequest(BaseModel):
     agent_name: Optional[str] = None  # specific agent, or all matching
 
 
-class DocumentRequest(BaseModel):
-    filename: str
-    content: str
-    content_type: str = "text/plain"
-    target: str = ""
-    scan_id: str = ""
-
-
 class ReportRequest(BaseModel):
     scan_id: str = ""
     scan_ids: List[str] = Field(default_factory=list)
@@ -418,30 +407,6 @@ async def process_events(request: ProcessRequest):
                     results.append(result.to_dict())
 
     return {"results": results, "total": len(results)}
-
-
-@app.post("/analyze", dependencies=[Depends(require_permission("report:create"))])
-async def analyze_document(request: DocumentRequest):
-    """Analyze an uploaded document."""
-    if "document_analyzer" not in _agents:
-        raise HTTPException(status_code=503, detail="Document analyzer agent not available")
-
-    agent = _agents["document_analyzer"]
-    event = {
-        "event_type": "DOCUMENT_UPLOAD",
-        "data": request.content,
-        "filename": request.filename,
-        "content_type": request.content_type,
-        "target": request.target,
-        "scan_id": request.scan_id,
-        "id": f"doc-{int(time.time())}",
-    }
-
-    result = await agent.handle_event(event)
-    if result is None:
-        raise HTTPException(status_code=500, detail="Agent returned no result")
-
-    return result.to_dict()
 
 
 @app.post("/index/{scan_id}", dependencies=[Depends(require_permission("report:create"))])

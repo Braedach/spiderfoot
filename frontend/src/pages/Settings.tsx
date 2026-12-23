@@ -19,6 +19,7 @@ import {
   type ToastType,
 } from '../components/ui';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { getErrorMessage } from '../lib/errors';
 import { LOG_FONT_SIZES, setLogFontSize, useLogFontSize, type LogFontSize } from '../lib/logFontSize';
 
 export default function SettingsPage() {
@@ -99,7 +100,7 @@ export default function SettingsPage() {
       setEditedValues({});
       setToast({ type: 'success', message: 'Settings saved' });
     },
-    onError: () => setToast({ type: 'error', message: 'Failed to save settings' }),
+    onError: (e) => setToast({ type: 'error', message: getErrorMessage(e, 'Failed to save settings') }),
   });
 
   /* Import/Export */
@@ -131,11 +132,15 @@ export default function SettingsPage() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      await configApi.importConfig(parsed);
+      const { changed } = await configApi.importConfig(parsed);
       queryClient.invalidateQueries({ queryKey: ['config'] });
-      setToast({ type: 'success', message: 'Configuration imported' });
-    } catch {
-      setToast({ type: 'error', message: 'Import failed — invalid JSON' });
+      queryClient.invalidateQueries({ queryKey: ['modules'] });
+      setToast({ type: 'success', message: `Configuration imported: ${changed} setting(s) changed` });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        message: err instanceof SyntaxError ? 'Import failed: the file is not valid JSON' : getErrorMessage(err, 'Import failed'),
+      });
     }
     // Reset the input so the same file can be re-imported
     if (importInputRef.current) importInputRef.current.value = '';
@@ -144,14 +149,14 @@ export default function SettingsPage() {
   /* Reset */
   const handleReset = async () => {
     try {
-      await configApi.reload();
+      await configApi.reset();
       queryClient.invalidateQueries({ queryKey: ['config'] });
       queryClient.invalidateQueries({ queryKey: ['modules'] });
       setConfirmReset(false);
       setEditedValues({});
       setToast({ type: 'success', message: 'Reset to factory defaults' });
-    } catch {
-      setToast({ type: 'error', message: 'Reset failed' });
+    } catch (err) {
+      setToast({ type: 'error', message: getErrorMessage(err, 'Reset failed') });
     }
   };
 

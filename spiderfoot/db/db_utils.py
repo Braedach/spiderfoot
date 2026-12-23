@@ -31,6 +31,12 @@ def normalize_db_type(db_type: str) -> str:
     raise ValueError(f"Unsupported db_type: {db_type}")
 
 
+def epoch_seconds(generated: float) -> float:
+    """A stored time in seconds. Results hold milliseconds; those of builds before 6.2.1 may hold seconds."""
+    value = float(generated)
+    return value / 1000 if value > 1e11 else value
+
+
 def get_placeholder(db_type: str) -> str:
     """Return the correct SQL placeholder for the given DB type."""
     normalized = normalize_db_type(db_type)

@@ -150,7 +150,7 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
 
         res = self.query(eventData)
 
-        if not res:
+        if not res or not res['content']:
             self.debug(f"No information found for {eventData}")
             return
 

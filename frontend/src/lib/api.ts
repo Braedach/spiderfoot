@@ -103,7 +103,10 @@ api.interceptors.response.use(
           const newToken = await refreshPromise;
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
           return api(originalRequest);
-        } catch {
+        } catch (refreshError) {
+          // Only a refused refresh ends the session; a restart of the server does not
+          const status = (refreshError as { response?: { status?: number } })?.response?.status;
+          if (!status || status >= 500) return Promise.reject(error);
           try {
             localStorage.removeItem('sf_access_token');
             localStorage.removeItem('sf_refresh_token');
@@ -234,6 +237,8 @@ export const scanApi = {
     api.get<PaginatedResponse<Scan>>('/api/v1/scans', { params, signal }).then((r) => r.data),
 
   search: (params: {
+    /** Text in the name, the target or the scan ID. */
+    q?: string;
     target?: string; status?: string; tag?: string;
     started_after?: string; started_before?: string;
     module?: string; sort_by?: string; sort_order?: string;
@@ -268,7 +273,11 @@ export const scanApi = {
       total_types: number;
     }>(`/api/v1/scans/${id}/summary`, { params: { by }, signal }).then((r) => r.data),
 
-  events: (id: string, params?: { event_type?: string; filter_fp?: boolean }, signal?: AbortSignal) =>
+  events: (id: string, params?: {
+    event_type?: string; filter_fp?: boolean;
+    /** Any of these asks for one page of results; `total` then counts every match. */
+    limit?: number; offset?: number; q?: string; correlation_id?: string;
+  }, signal?: AbortSignal) =>
     api.get<{ events: ScanEvent[]; total: number }>(`/api/v1/scans/${id}/events`, { params, signal }).then((r) => r.data),
 
   eventsUnique: (id: string, eventType?: string, signal?: AbortSignal) =>
@@ -575,6 +584,9 @@ export const configApi = {
 
   reload: (signal?: AbortSignal) => api.post('/api/v1/config/reload', null, { signal }).then((r) => r.data),
 
+  /** Every setting back to its factory value; deletes the saved API keys. */
+  reset: (signal?: AbortSignal) => api.post('/api/v1/config/reset', null, { signal }).then((r) => r.data),
+
   validate: (options: Record<string, unknown>, signal?: AbortSignal) =>
     api.post('/api/v1/config/validate', { options }, { signal }).then((r) => r.data),
 
@@ -594,7 +606,7 @@ export const configApi = {
     api.get('/api/v1/config/export', { signal }).then((r) => r.data),
 
   importConfig: (config: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post('/api/v1/config/import', config, { signal }).then((r) => r.data),
+    api.post<{ message: string; changed: number }>('/api/v1/config/import', { config }, { signal }).then((r) => r.data),
 
   history: (params?: { limit?: number; section?: string }, signal?: AbortSignal) =>
     api.get('/api/v1/config/history', { params, signal }).then((r) => r.data),
@@ -689,9 +701,6 @@ export const workspaceApi = {
 
   deleteTarget: (id: string, targetId: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/workspaces/${id}/targets/${targetId}`, { signal }).then((r) => r.data),
-
-  setActive: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/workspaces/${id}/set-active`, null, { signal }).then((r) => r.data),
 
   clone: (id: string, signal?: AbortSignal) =>
     api.post(`/api/v1/workspaces/${id}/clone`, null, { signal }).then((r) => r.data),
@@ -831,16 +840,6 @@ export const agentApi = {
     stats?: Record<string, unknown>;
   }, signal?: AbortSignal) =>
     api.post('/api/v1/agents/report', data, { signal }).then((r) => r.data),
-
-  /** Analyze a document or text content. */
-  analyzeDocument: (data: {
-    content: string;
-    filename?: string;
-    content_type?: string;
-    target?: string;
-    scan_id?: string;
-  }, signal?: AbortSignal) =>
-    api.post('/api/v1/agents/analyze', data, { signal }).then((r) => r.data),
 };
 
 // ── Agents Report API (used by ReportTab & WorkspaceReportCard) ──
@@ -1053,6 +1052,8 @@ export interface Schedule {
   id: string;
   name: string;
   target: string;
+  profile: string | null;
+  scope: 'external' | 'internal';
   engine: string | null;
   modules: string[] | null;
   interval_hours: number;
@@ -1064,12 +1065,17 @@ export interface Schedule {
   runs_completed: number;
   last_run_at: number | null;
   next_run_at: number | null;
+  last_scan_id: string | null;
+  /** Why the last run did not start (empty when it did). */
+  last_error: string;
   created_at: number;
 }
 
 export interface ScheduleCreate {
   name: string;
   target: string;
+  profile?: string | null;
+  scope?: 'external' | 'internal';
   engine?: string;
   modules?: string[];
   interval_hours?: number;

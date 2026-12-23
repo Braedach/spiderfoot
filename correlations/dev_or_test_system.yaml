@@ -6,7 +6,8 @@ meta:
     A host that has dev, test, staging, internal or uat in its
     name was found. This may indicate a system that is exposed
     over the Internet unintentionally, and/or may be less secure
-    than other systems.
+    than other systems. It goes by the name alone, so check what
+    the host is before acting on it.
   risk: MEDIUM
 collections:
   collect:
@@ -16,11 +17,14 @@ collections:
       - method: regex
         field: data
         value:
-          - .*dev.*
-          - .*test.*
-          - .*uat.*
-          - .*internal.*
-          - .*staging.*
+          # Anywhere in the name, so "devserver" and "testapp" count. This also
+          # finds names like "latest" and "devices": a clue to check, not proof.
+          - dev
+          - test
+          - uat
+          - internal
+          - staging
+          - '(^|[.\-_])stage[0-9]*([.\-_]|$)'
 aggregation:
   field: data
 headline: "Development or internal system found: {data}"

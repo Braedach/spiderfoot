@@ -96,6 +96,9 @@ _DEFAULT_TAXONOMY: dict[str, dict[str, Any]] = {
     "AFFILIATE_DOMAIN_NAME": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "Affiliated domain"},
     "CO_HOSTED_SITE": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "Co-hosted site"},
     "SIMILARDOMAIN": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.LOW, "desc": "Similar domain"},
+    "SIMILARDOMAIN_UNCONFIRMED": {
+        "cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "Similar domains that could not be confirmed",
+    },
     "DNS_TEXT": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "DNS TXT record"},
     "DNS_SPF": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "DNS SPF record"},
     "DNS_SRV": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "DNS SRV record"},

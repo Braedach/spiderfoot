@@ -86,7 +86,8 @@ celery_app.conf.result_serializer = "json"
 celery_app.conf.result_expires = int(
     os.environ.get("SF_CELERY_RESULT_EXPIRES", 86400 * 7)  # 7 days
 )
-celery_app.conf.result_extended = True  # Store task name, args, kwargs
+# A task's arguments hold the scan's whole configuration, API keys included: they are not kept with its result.
+celery_app.conf.result_extended = False
 
 # ---------------------------------------------------------------------------
 # Worker settings

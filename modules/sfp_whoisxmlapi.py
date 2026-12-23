@@ -21,6 +21,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -164,7 +165,7 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except (ValueError, TypeError) as e:
             self.error(f"Error parsing WhoisXML API response: {e}")
             return None
@@ -319,8 +320,8 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
             self.notifyListeners(evt)
 
         # Extract name servers as potential hostnames
-        name_servers = whois_record.get('nameServers', {})
-        hostnames = name_servers.get('hostNames', [])
+        name_servers = whois_record.get('nameServers') or {}
+        hostnames = name_servers.get('hostNames') or []
         for ns in hostnames:
             if not ns:
                 continue
@@ -343,8 +344,8 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
         if not data:
             return
 
-        result = data.get('result', {})
-        records = result.get('records', [])
+        result = data.get('result') or {}
+        records = result.get('records') or []
 
         if not records:
             self.debug(f"No subdomains found for {domain}")
@@ -357,7 +358,7 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
             if self.checkForStop():
                 return
 
-            subdomain = record.get('domain', '').lower().strip().rstrip('.')
+            subdomain = (record.get('domain') or '').lower().strip().rstrip('.')
             if not subdomain:
                 continue
 
@@ -386,7 +387,7 @@ class sfp_whoisxmlapi(SpiderFootAsyncPlugin):
         if not data:
             return
 
-        location = data.get('location', {})
+        location = data.get('location') or {}
         if not location:
             self.debug(f"No geolocation data for {ip}")
             return

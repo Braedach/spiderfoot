@@ -232,8 +232,12 @@ async def list_sources(api_key: str = optional_auth_dep) -> dict:
     """
     try:
         config = get_app_config()
-        sf = SpiderFoot(config.get_config())
-        sources = sf.getDataSources()
+        modules = SpiderFoot(config.get_config()).getModules() or {}
+        sources = []
+        for name, mod in modules.items():
+            src = (mod.get("meta") or {}).get("dataSource") if isinstance(mod, dict) else None
+            if src:
+                sources.append({**src, "module": name, "name": mod["meta"].get("name", name)})
         return {"sources": sources}
     except Exception as e:
         raise HTTPException(status_code=500, detail="Failed to list data sources") from e

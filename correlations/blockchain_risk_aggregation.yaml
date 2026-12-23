@@ -16,13 +16,13 @@ meta:
   risk: HIGH
 collections:
   collect:
-      - method: regex
+      - method: exact
         field: type
-        value: BITCOIN_ADDRESS|ETHEREUM_ADDRESS|BITCOIN_BALANCE
-  collect:
-      - method: regex
-        field: type
-        value: MALICIOUS_.*|BLACKLIST_.*
+        value:
+          - MALICIOUS_BITCOIN_ADDRESS
+          - CRYPTOCURRENCY_EXCHANGE_ATTRIBUTION
+          - SANCTIONS_LIST_MATCH
+          - MONEY_LAUNDERING_INDICATOR
 aggregation:
   field: entity.data
 analysis:

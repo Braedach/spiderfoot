@@ -315,16 +315,17 @@ class SpiderFootHelpers():
         if ignore_files is None:
             ignore_files = []
 
+        import yaml
+        from spiderfoot.correlation.rule_loader import is_rule_file, parse_rule
+
         rules = []
 
         for yaml_file in sorted(rules_dir.glob('*.yaml')):
-            if yaml_file.name in ignore_files:
+            if yaml_file.name in ignore_files or not is_rule_file(yaml_file.name):
                 continue
 
             try:
-                import yaml
-                rule_data = yaml.safe_load(
-                    yaml_file.read_text(encoding='utf-8'))
+                rule_data = parse_rule(yaml_file.read_text(encoding='utf-8'))
                 if rule_data:
                     rules.append(rule_data)
             except (yaml.YAMLError, OSError):

@@ -190,13 +190,13 @@ class TestIndexSchema(unittest.TestCase):
         self.assertIn("idx_scan_results_type_time", joined)
         self.assertIn("generated DESC", joined)
 
-    def test_trigram_index_in_core(self):
-        """Cycle 73: GIN trigram index DDL exists in DbCore."""
-        from spiderfoot.db.db_core import DbCore
-        trgm = " ".join(DbCore.trigram_schema_queries)
-        self.assertIn("pg_trgm", trgm)
-        self.assertIn("gin_trgm_ops", trgm)
-        self.assertIn("idx_scan_results_data_trgm", trgm)
+    def test_duplicate_and_unused_indexes_are_dropped(self):
+        """Indexes that repeat another one, or that no query uses, only slow down storing a result."""
+        from spiderfoot.db import get_schema_queries
+        queries = get_schema_queries("postgresql")
+        for name in ("idx_scan_results_hash", "idx_scan_results_id", "idx_scan_results_type", "idx_scan_results_data_trgm"):
+            self.assertIn(f"DROP INDEX IF EXISTS {name}", queries)
+            self.assertFalse([q for q in queries if q.startswith("CREATE") and f" {name} " in q])
 
     def test_dedup_constraint_in_init(self):
         """Cycle 78: unique constraint for dedup exists in schema."""

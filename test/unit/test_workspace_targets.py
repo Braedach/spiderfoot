@@ -5,6 +5,8 @@ Found with a test workspace on 6 Dec 2026: a name scan stores its target with th
 """
 from __future__ import annotations
 
+import contextlib
+
 import pytest
 
 from spiderfoot.workspace import SpiderFootWorkspace
@@ -15,7 +17,7 @@ def ws():
     w = SpiderFootWorkspace.__new__(SpiderFootWorkspace)
     w.workspace_id, w.targets, w.scans, w.metadata = "ws_test", [], [], {}
     w.log = __import__("logging").getLogger("test")
-    w.save_workspace = lambda: None
+    w.editing = contextlib.nullcontext              # the lock and the reload need a database
     rows = {"s-name": ("name scan", '"Pat Example"', 1, 2, 3, "FINISHED"),
             "s-mail": ("mail scan", "Pat@Example.com", 1, 2, 3, "FINISHED")}
     w._get_scan_row = rows.get

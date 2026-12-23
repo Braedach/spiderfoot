@@ -20,7 +20,6 @@ from spiderfoot.agents.credential_analyzer import CredentialAnalyzerAgent
 from spiderfoot.agents.finding_validator import FindingValidatorAgent
 from spiderfoot.agents.text_summarizer import TextSummarizerAgent
 from spiderfoot.agents.iac_advisor import IaCAdvisorAgent
-from spiderfoot.agents.document_analyzer import DocumentAnalyzerAgent
 
 
 _GOOD_JSON = json.dumps({
@@ -40,7 +39,6 @@ class TestEventTypes:
         (FindingValidatorAgent, "finding_validator"),
         (TextSummarizerAgent, "text_summarizer"),
         (IaCAdvisorAgent, "iac_advisor"),
-        (DocumentAnalyzerAgent, "document_analyzer"),
     ])
     def test_event_types_non_empty_list(self, cls, name):
         agent = _agent(cls, name)
@@ -88,15 +86,6 @@ class TestProcessEventHappyPath:
             "provider": "aws", "id": "e1", "scan_id": "s1",
         })
         assert result.result_type == "iac_review"
-
-    async def test_document_analyzer(self):
-        agent = _agent(DocumentAnalyzerAgent, "document_analyzer")
-        agent.call_llm = AsyncMock(return_value=_GOOD_JSON)
-        result = await agent.process_event({
-            "event_type": "RAW_FILE_META_DATA", "data": "document body",
-            "filename": "doc.txt", "id": "e1", "scan_id": "s1",
-        })
-        assert result.result_type == "document_analysis"
 
 
 class TestProcessEventParseFailureFallback:

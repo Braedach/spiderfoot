@@ -3,7 +3,7 @@ Typed Application Configuration for SpiderFoot.
 
 Single source of truth for all SpiderFoot global configuration fields.
 Replaces the duplicated default-config dicts scattered across sf.py,
-core/config.py, api/dependencies.py, and webui/routes.py.
+api/dependencies.py, and webui/routes.py.
 
 Features:
   - Typed dataclass sections with defaults matching legacy behaviour
@@ -98,13 +98,15 @@ class LogLevel(str, Enum):
 class CoreConfig:
     """Core / general settings."""
     debug: bool = False
-    # Was 3, then 12 - see the matching comment on DEFAULT_CONFIG in
-    # spiderfoot/core/config.py for why (validated live 2026-11-13).
+    # Was 3, then 12. The pool is shared by every module and the work is
+    # nearly all DNS/HTTP waiting, so a small pool stalled large scans while
+    # the host was idle. 12 gave about 10x the throughput of 3 with no rate
+    # limiting; 24 cleared a 28-minute stall behind sfp_dnsresolve
+    # (both validated live 2026-11-13).
     max_threads: int = 24
     logging_enabled: bool = True
     output_filter: str | None = None
-    # Was Firefox/62.0 (2018) - see core/config.py's comment, updated to
-    # current stable (2026-11-13).
+    # Was Firefox/62.0 (2018); updated to current stable 2026-11-13.
     user_agent: str = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) "
         "Gecko/20100101 Firefox/160.0"
@@ -116,8 +118,9 @@ class CoreConfig:
 @dataclass
 class NetworkConfig:
     """HTTP / DNS / proxy settings."""
-    # Was "" (system resolver) - see spiderfoot/core/config.py's
-    # DEFAULT_CONFIG comment for why (changed 2026-11-13).
+    # Was "" (system resolver) until 2026-11-13. An internal resolver can give
+    # split-horizon answers an outside attacker would not see, and a large
+    # scan can flood it with lookups.
     dns_server: str = "1.1.1.1"
     dns_timeout: int = 10
     fetch_timeout: int = 5
@@ -525,10 +528,9 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
     "_maxthreads": "Max number of modules to run concurrently",
     "_useragent": (
         "User-Agent string to use for HTTP requests. Prefix with an '@' "
-        "to randomly select the User Agent from a file containing user "
-        "agent strings for each request, e.g. @C:\\useragents.txt or "
-        "@/home/bob/useragents.txt. Or supply a URL to load the list "
-        "from there."
+        "to pick one at random for each scan from a file with one user "
+        "agent per line, e.g. @/home/bob/useragents.txt. Or supply a URL "
+        "to load the list from there."
     ),
     "_dnsserver": (
         "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted "
@@ -1035,10 +1037,12 @@ class AppConfig:
 
     def summary(self) -> dict[str, Any]:
         """Return a concise overview suitable for logging."""
+        from spiderfoot.db.secret_options import hide_password
+
         return {
             "debug": self.core.debug,
             "max_threads": self.core.max_threads,
-            "db_path": self.database.db_path,
+            "db_path": hide_password(self.database.db_path),
             "web": f"{self.web.host}:{self.web.port}",
             "api": f"{self.api.host}:{self.api.port}",
             "proxy": self.network.proxy_type or "none",

@@ -15,12 +15,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -124,7 +124,7 @@ class sfp_internetdb(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
             if "detail" in data:
                 self.debug(f"InternetDB returned error for {ip}: {data['detail']}")
                 return None
@@ -196,7 +196,8 @@ class sfp_internetdb(SpiderFootAsyncPlugin):
                 self.notifyListeners(evt)
 
             # Vulnerabilities
-            for vuln in rec.get('vulns', []):
+            self.sf.loadCves(rec.get('vulns') or [])
+            for vuln in rec.get('vulns') or []:
                 etype, cvetext = self.sf.cveInfo(vuln)
                 evt = SpiderFootEvent(etype, cvetext, self.__name__, pevent)
                 self.notifyListeners(evt)

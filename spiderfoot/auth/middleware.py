@@ -15,6 +15,7 @@ import time
 from typing import Any
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from spiderfoot.auth.models import AuthConfig
@@ -32,6 +33,7 @@ PUBLIC_PATHS = frozenset({
     "/api/openapi.json",
     "/api/v1/auth/login",
     "/api/v1/auth/login/mfa",
+    "/api/v1/auth/ldap/login",
     "/api/v1/auth/refresh",
     "/api/v1/auth/status",
     "/api/v1/auth/sso/providers",
@@ -60,6 +62,25 @@ def _is_public_path(path: str) -> bool:
     return False
 
 
+def auth_is_required() -> bool:
+    """Read on every request, so that a test can set SF_AUTH_REQUIRED after the app was created."""
+    return os.environ.get("SF_AUTH_REQUIRED", "true").lower() not in ("false", "0", "no")
+
+
+def _database_down(error: Exception) -> bool:
+    """The token could not be checked, which is not the same as a token that was refused (that signs the user out)."""
+    import psycopg2
+    return isinstance(error, psycopg2.Error)
+
+
+def _unavailable() -> Response:
+    return JSONResponse(
+        status_code=503,
+        content={"error": {"code": "SERVICE_UNAVAILABLE", "message": "Sign-in is not available right now, try again shortly"}},
+        headers={"Retry-After": "5"},
+    )
+
+
 class AuthMiddleware(BaseHTTPMiddleware):
     """FastAPI middleware that validates JWT tokens and sets request.state.user."""
 
@@ -73,11 +94,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         is_public = _is_public_path(path)
 
-        # Allow runtime env-var override so tests that set SF_AUTH_REQUIRED=false
-        # before the first request correctly disable auth even when the app
-        # singleton was created with auth_required=True.
-        _env_auth = os.environ.get("SF_AUTH_REQUIRED", "true").lower()
-        auth_required = self.config.auth_required and _env_auth not in ("false", "0", "no")
+        auth_required = self.config.auth_required and auth_is_required()
 
         # Extract token from Authorization header
         auth_header = request.headers.get("authorization", "")
@@ -119,7 +136,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 log.debug("API key validation failed: %s", e)
                 request.state.user = None
                 if auth_required and not is_public:
-                    from fastapi.responses import JSONResponse
+                    if _database_down(e):
+                        return _unavailable()
                     return JSONResponse(
                         status_code=401,
                         content={
@@ -140,7 +158,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 request.state.user = None
 
                 if auth_required and not is_public:
-                    from fastapi.responses import JSONResponse
+                    if _database_down(e):
+                        return _unavailable()
                     return JSONResponse(
                         status_code=401,
                         content={
@@ -154,7 +173,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
             request.state.user = None
 
             if auth_required and not is_public:
-                from fastapi.responses import JSONResponse
                 return JSONResponse(
                     status_code=401,
                     content={

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -59,6 +60,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
         "delay": 2,
         "max_targets": 100,
         "run_timeout": 60,
+        "screenshot_dir": "",
     }
 
     optdescs = {
@@ -69,6 +71,8 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
         "delay": "Delay in seconds after page load before screenshot.",
         "max_targets": "Maximum pages to screenshot.",
         "run_timeout": "Timeout per screenshot in seconds.",
+        "screenshot_dir": "Folder to keep the pictures in, as the scan worker sees it (mount one into the worker "
+        "container). Blank keeps no pictures: only the page's address, title, status and technologies are recorded.",
     }
 
     results = None
@@ -103,6 +107,30 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
                     return candidate
         return None
 
+    @staticmethod
+    def _read_report(path):
+        """The one page record gowitness wrote, or None."""
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.loads(f.readline())
+        except (OSError, ValueError):
+            return None
+
+    def _keep(self, output_dir, file_name):
+        """Copy the picture to the folder the user chose. Returns its path, or None when it is not kept."""
+        folder = str(self.opts.get("screenshot_dir") or "").strip()
+        picture = os.path.join(output_dir, os.path.basename(file_name or ""))
+        if not folder or not os.path.isfile(picture):
+            return None
+        try:
+            scan_id = getattr(self, "__scanId__", "") or "scan"
+            folder = os.path.join(folder, str(scan_id))
+            os.makedirs(folder, exist_ok=True)
+            return shutil.copy(picture, os.path.join(folder, os.path.basename(picture)))
+        except OSError as e:
+            self.error(f"gowitness: could not keep the screenshot in {folder}: {e}")
+            return None
+
     def handleEvent(self, event):
         data = event.data
         if self.errorState:
@@ -111,7 +139,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if sum(1 for v in self.results.values() if v) > self.opts["max_targets"]:
+        if self.pastTargetLimit("gowitness", self.opts["max_targets"], data):
             return
 
         binary = self._find_binary()
@@ -122,6 +150,8 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
 
         target = data if data.startswith("http") else f"https://{data}"
         output_dir = tempfile.mkdtemp(prefix="gowitness_")
+
+        report_path = os.path.join(output_dir, "report.jsonl")
 
         res = self.opts["resolution"].split(",")
         width = res[0] if len(res) > 0 else "1440"
@@ -138,7 +168,8 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             "--delay", str(self.opts["delay"]),
             "--chrome-window-x", width,
             "--chrome-window-y", height,
-            "--write-none",
+            "--write-jsonl",
+            "--write-jsonl-file", report_path,
             "--quiet",
         ]
 
@@ -155,45 +186,43 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             env["CHROMIUM_FLAGS"] = "--no-sandbox --disable-gpu --disable-dev-shm-usage"
 
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["run_timeout"],
                 env=env,
             )
 
-            # Report screenshot capture result
-            screenshot_files = []
-            if os.path.isdir(output_dir):
-                for fname in os.listdir(output_dir):
-                    if fname.endswith(".png"):
-                        screenshot_files.append(os.path.join(output_dir, fname))
+            if self.toolFailed("gowitness", proc, target, report_path):
+                return
+
+            page = self._read_report(report_path)
+            if not page or page.get("failed"):
+                reason = (page or {}).get("failed_reason") or (proc.stderr or "").strip()[-200:]
+                reason = reason or "nothing recorded (the page does not answer, or Chrome did not start)"
+                self.info(f"gowitness could not open {target}: {reason}")
+                return
 
             summary = {
                 "tool": "gowitness",
                 "url": target,
-                "screenshots": len(screenshot_files),
-                "output_dir": output_dir,
+                "final_url": page.get("final_url", ""),
+                "status_code": page.get("response_code"),
+                "title": page.get("title", ""),
+                "technologies": sorted({t.get("value", "") for t in page.get("technologies") or []} - {""}),
+                "perception_hash": page.get("perception_hash", ""),   # equal for pages that look the same
+                "screenshot": self._keep(output_dir, page.get("file_name", "")),
             }
-
-            if proc.returncode == 0:
-                summary["status"] = "success"
-            else:
-                summary["status"] = "partial"
-                summary["stderr"] = proc.stderr[:300] if proc.stderr else ""
-
-            raw = json.dumps(summary, indent=2)
             evt = SpiderFootEvent(
-                "RAW_RIR_DATA", raw, self.__name__, event
+                "RAW_RIR_DATA", json.dumps(summary, indent=2), self.__name__, event
             )
             self.notifyListeners(evt)
-
-            self.info(f"gowitness captured {len(screenshot_files)} screenshot(s) for {target}")
+            self.info(f"gowitness opened {target}: " + (f"screenshot kept as {summary['screenshot']}"
+                      if summary["screenshot"] else "details recorded, picture not kept (screenshot_dir is not set)"))
 
         except subprocess.TimeoutExpired:
             self.error(f"gowitness timed out for {target}")
         except Exception as e:
             self.error(f"gowitness error: {e}")
         finally:
-            import shutil
             try:
                 shutil.rmtree(output_dir, ignore_errors=True)
             except OSError:
