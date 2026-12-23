@@ -209,10 +209,6 @@ class ScanService:
             return dbh.scanResultEvent(scan_id, filterFp=True) or []
         return dbh.scanResultEvent(scan_id, event_type or "ALL") or []
 
-    def get_events_page(self, scan_id: str, **filters: Any) -> tuple[list, int]:
-        """One page of a scan's results and the number that match (see ``scanResultEventPage``)."""
-        return self._ensure_dbh().scanResultEventPage(scan_id, **filters)
-
     def search_events(self, scan_id: str, *,
                       event_type: str = "", value: str = "") -> list:
         """Search scan results."""
@@ -230,6 +226,10 @@ class ScanService:
             "value": value or "",
             "regex": "",
         }) or []
+
+    def get_events_page(self, scan_id: str, **filters: Any) -> tuple[list, int]:
+        """One page of a scan's results and the number that match (see ``scanResultEventPage``)."""
+        return self._ensure_dbh().scanResultEventPage(scan_id, **filters)
 
     def get_correlations(self, scan_id: str) -> list:
         """Return scan correlation rows."""

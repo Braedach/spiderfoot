@@ -115,6 +115,12 @@ def get_schema_queries(db_type: str) -> list[str]:
                 correlation_id      VARCHAR NOT NULL REFERENCES tbl_scan_correlation_results(id), \
                 event_hash          VARCHAR NOT NULL \
             )",
+            # Tags, notes, annotations and the archived mark of a scan; goes with the scan when it is deleted
+            "CREATE TABLE IF NOT EXISTS tbl_scan_metadata ( \
+                scan_instance_id    VARCHAR NOT NULL PRIMARY KEY REFERENCES tbl_scan_instance(guid) ON DELETE CASCADE, \
+                metadata            TEXT, \
+                notes               TEXT \
+            )",
             # Workspaces: created with the schema (it used to be created on first use by spiderfoot/workspace.py).
             # The ALTERs bring tables made by older builds up to date.
             "CREATE TABLE IF NOT EXISTS tbl_workspaces ( \
@@ -142,12 +148,6 @@ def get_schema_queries(db_type: str) -> list[str]:
             "CREATE INDEX IF NOT EXISTS idx_scan_results_id ON tbl_scan_results (scan_instance_id)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_type ON tbl_scan_results (scan_instance_id, type)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_hash ON tbl_scan_results (scan_instance_id, hash)",
-            # Tags, notes, annotations and the archived mark of a scan; goes with the scan when it is deleted
-            "CREATE TABLE IF NOT EXISTS tbl_scan_metadata ( \
-                scan_instance_id    VARCHAR NOT NULL PRIMARY KEY REFERENCES tbl_scan_instance(guid) ON DELETE CASCADE, \
-                metadata            TEXT, \
-                notes               TEXT \
-            )",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_module ON tbl_scan_results(scan_instance_id, module)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_srchash ON tbl_scan_results (scan_instance_id, source_event_hash)",
             "CREATE INDEX IF NOT EXISTS idx_scan_logs ON tbl_scan_log (scan_instance_id)",
