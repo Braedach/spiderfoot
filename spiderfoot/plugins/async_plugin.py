@@ -180,6 +180,9 @@ class SpiderFootAsyncPlugin(SpiderFootModernPlugin):
         from ..sflib.async_network import async_fetch_url as _native_fetch
 
         t0 = time.monotonic()
+        if self._quota_blocked(url):
+            from .quota_guard import blocked_result
+            return AsyncResult(data=blocked_result(url), error="quota exceeded", duration=0.0)
         async with self._async_sem:
             try:
                 result = await _native_fetch(
@@ -196,6 +199,7 @@ class SpiderFootAsyncPlugin(SpiderFootModernPlugin):
                     module_name=self._module_name,
                 )
                 duration = time.monotonic() - t0
+                self._quota_check(url, result)
                 if result is None or result.get("code") is None:
                     return AsyncResult(
                         data=result, error="fetch returned no status",

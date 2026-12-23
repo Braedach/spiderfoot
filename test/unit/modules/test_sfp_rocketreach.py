@@ -3,6 +3,7 @@ from __future__ import annotations
 """Tests for sfp_rocketreach module."""
 
 # filepath: spiderfoot/test/unit/modules/test_sfp_rocketreach.py
+import json
 from unittest.mock import patch, MagicMock
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent
@@ -75,39 +76,99 @@ class TestModuleRocketreach(TestModuleBase):
         module = self.module_class()
         self.assertIsInstance(module.producedEvents(), list)
 
-    @patch('modules.sfp_rocketreach.sfp_rocketreach.query')
-    def test_handleEvent_emits_events(self, mock_query):
+    def _module(self, **opts):
         module = sfp_rocketreach()
-        module.setup(self.sf, {'api_key': 'DUMMY', '_fetchtimeout': 1})
+        module.setup(self.sf, dict({'api_key': 'DUMMY', '_fetchtimeout': 1, 'delay': 0}, **opts))
         module.setTarget(self.sf.getTarget('example.com', 'DOMAIN_NAME'))
-        event = SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None)
-        mock_query.return_value = {
-            'results': [{
-                'email': 'a@example.com',
-                'emails': [{'email': 'b@example.com'}],
-                'name': 'John Doe',
-                'phone': '123',
-                'phones': [{'number': '456'}],
-                'linkedin_url': 'https://linkedin.com/in/test',
-                'twitter_url': 'https://twitter.com/test',
-                'facebook_url': 'https://facebook.com/test',
-                'github_url': 'https://github.com/test',
-            }]
-        }
+        return module
+
+    @staticmethod
+    def _serve(module, answers):
+        """Each request gets the next answer; returns the (url, postData) of each request sent."""
+        sent, queue = [], list(answers)
+
+        def fake(url, *a, **kw):
+            sent.append((url, kw.get('postData'), kw.get('headers') or {}))
+            return queue.pop(0) if queue else {'code': '404', 'content': None, 'headers': {}}
+        module.sf.fetchUrl = fake
+        return sent
+
+    @staticmethod
+    def _ok(data, code='200', headers=None):
+        return {'code': code, 'content': json.dumps(data), 'headers': headers or {}}
+
+    def test_domain_search_posts_to_the_v2_search_and_emits_people(self):
+        module = self._module()
+        sent = self._serve(module, [self._ok({
+            'profiles': [{'id': 1, 'name': 'John Doe', 'linkedin_url': 'https://linkedin.com/in/jd',
+                          'links': {'twitter': 'https://twitter.com/jd'}, 'current_employer': 'Example'}],
+            'pagination': {'start': 1, 'next': 11, 'total': 1}}, code='201')])
         events = []
-        module.notifyListeners = lambda evt: events.append(evt)
-        module.handleEvent(event)
-        types = [e.eventType for e in events]
-        self.assertIn('EMAILADDR', types)
-        self.assertIn('PERSON_NAME', types)
-        self.assertIn('PHONE_NUMBER', types)
-        self.assertIn('SOCIAL_MEDIA', types)
-        self.assertIn('RAW_RIR_DATA', types)
-        # Deduplication: running again should not emit more events
-        events2 = []
-        module.notifyListeners = lambda evt: events2.append(evt)
-        module.handleEvent(event)
-        self.assertEqual(len(events2), 0)
+        module.notifyListeners = events.append
+        module.handleEvent(SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None))
+        url, body, headers = sent[0]
+        self.assertEqual(url, 'https://api.rocketreach.co/api/v2/person/search')
+        self.assertEqual(json.loads(body)['query'], {'current_employer': ['example.com']})
+        self.assertEqual(headers.get('Api-Key'), 'DUMMY')
+        got = {(e.eventType, e.data) for e in events}
+        self.assertIn(('PERSON_NAME', 'John Doe'), got)
+        self.assertIn(('SOCIAL_MEDIA', 'linkedin: https://linkedin.com/in/jd'), got)
+        self.assertIn(('SOCIAL_MEDIA', 'twitter: https://twitter.com/jd'), got)
+        self.assertIn('RAW_RIR_DATA', {e.eventType for e in events})
+
+    def test_email_lookup_emits_contacts_and_deduplicates(self):
+        module = self._module()
+        person = {'id': 2, 'status': 'complete', 'name': 'Jane Roe', 'current_work_email': 'Jane@example.com',
+                  'emails': [{'email': 'jane@example.com'}, {'email': 'jr@gmail.com'}],
+                  'phones': [{'number': '+61 8 5550 0000'}]}
+        sent = self._serve(module, [self._ok(person)])
+        events = []
+        module.notifyListeners = events.append
+        module.handleEvent(SpiderFootEvent('EMAILADDR', 'jane@example.com', 'test', None))
+        self.assertIn('person/lookup?email=jane%40example.com', sent[0][0])
+        got = [(e.eventType, e.data) for e in events]
+        self.assertEqual(got.count(('EMAILADDR', 'jane@example.com')), 1)
+        self.assertIn(('EMAILADDR', 'jr@gmail.com'), got)
+        self.assertIn(('PHONE_NUMBER', '+61 8 5550 0000'), got)
+        events.clear()
+        module.handleEvent(SpiderFootEvent('EMAILADDR', 'jane@example.com', 'test', None))
+        self.assertEqual(events, [])
+
+    def test_lookup_limit(self):
+        module = self._module(max_lookups=1)
+        sent = self._serve(module, [self._ok({'id': 1, 'status': 'complete'})])
+        module.notifyListeners = lambda e: None
+        module.handleEvent(SpiderFootEvent('EMAILADDR', 'a@example.com', 'test', None))
+        module.handleEvent(SpiderFootEvent('EMAILADDR', 'b@example.com', 'test', None))
+        self.assertEqual(len(sent), 1)
+
+    def test_refused_key_stops_the_module(self):
+        module = self._module()
+        self._serve(module, [{'code': '401', 'content': '{}', 'headers': {}}])
+        module.handleEvent(SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None))
+        self.assertTrue(module.errorState)
+
+    @patch('time.sleep')
+    def test_used_up_quota_stops_all_further_requests(self, _sleep):
+        module = self._module()
+        sent = self._serve(module, [{'code': '429', 'content': '{}', 'headers': {}}] * 2)
+        module.notifyListeners = lambda e: self.fail('Should not emit event')
+        module.handleEvent(SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None))
+        module.handleEvent(SpiderFootEvent('EMAILADDR', 'a@example.com', 'test', None))
+        self.assertTrue(module.errorState)
+        self.assertEqual(len(sent), 2)          # the first 429 and its one retry; nothing after
+
+    @patch('time.sleep')
+    def test_short_rate_limit_is_waited_out(self, _sleep):
+        module = self._module()
+        sent = self._serve(module, [{'code': '429', 'content': '{}', 'headers': {'Retry-After': '3'}},
+                                    self._ok({'profiles': [{'name': 'John Doe'}], 'pagination': {}}, code='201')])
+        events = []
+        module.notifyListeners = events.append
+        module.handleEvent(SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None))
+        self.assertFalse(module.errorState)
+        self.assertEqual(len(sent), 2)
+        self.assertIn('PERSON_NAME', {e.eventType for e in events})
 
     def test_handleEvent_no_api_key_sets_errorState(self):
         module = sfp_rocketreach()
@@ -117,19 +178,12 @@ class TestModuleRocketreach(TestModuleBase):
         module.handleEvent(event)
         self.assertTrue(module.errorState)
 
-    @patch('modules.sfp_rocketreach.sfp_rocketreach.query')
-    def test_handleEvent_invalid_response(self, mock_query):
-        module = sfp_rocketreach()
-        module.setup(self.sf, {'api_key': 'DUMMY', '_fetchtimeout': 1})
-        module.setTarget(self.sf.getTarget('example.com', 'DOMAIN_NAME'))
-        event = SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None)
-        mock_query.return_value = None
+    def test_nothing_found_emits_nothing(self):
+        module = self._module()
+        self._serve(module, [self._ok({'profiles': []}, code='201')])
         module.notifyListeners = lambda evt: self.fail('Should not emit event')
-        module.handleEvent(event)
-        mock_query.return_value = {}
-        module.handleEvent(event)
-        mock_query.return_value = {'notresults': []}
-        module.handleEvent(event)
+        module.handleEvent(SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None))
+        self.assertFalse(module.errorState)
 
     def tearDown(self):
         """Clean up after each test."""

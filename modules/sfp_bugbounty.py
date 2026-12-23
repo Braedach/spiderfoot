@@ -67,6 +67,9 @@ class sfp_bugbounty(SpiderFootAsyncPlugin):
         },
     }
 
+    # quota guard: several platforms with their own tokens; a used-up quota cuts off only that platform's host
+    quota_stop_module = False
+
     opts = {
         'platform': 'hackerone',          # hackerone, bugcrowd, intigriti
         'program_handle': '',

@@ -65,6 +65,11 @@ class sfp_abstractapi(SpiderFootAsyncPlugin):
         },
     }
 
+    # quota guard: each AbstractAPI product has its own key, host and quota, and the free tier allows one
+    # request a second, so only a run of 429s from one product's host cuts that product off
+    quota_stop_module = False
+    quota_429_strikes = 3
+
     opts = {
         "companyenrichment_api_key": "",
         "phonevalidation_api_key": "",

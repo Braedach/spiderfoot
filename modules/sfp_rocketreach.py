@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.parse
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import quota_guard
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-import requests
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -65,16 +66,27 @@ class sfp_rocketreach(SpiderFootAsyncPlugin):
         },
     }
 
+    # quota guard (docs/design/quota-guard.md): a 429 with a short Retry-After is waited out once; a used-up
+    # allowance stops the module for the rest of the scan
+    quota_429_strikes = 2
+
+    API = "https://api.rocketreach.co/api/v2"
+
     opts = {
         "api_key": "",
         "delay": 1,
-        "max_results": 100,  # Adapting to official API limit/pagination.
+        "max_results": 100,
+        "lookup_emails": True,
+        "max_lookups": 25,
     }
 
     optdescs = {
         "api_key": "RocketReach API key.",
         "delay": "Delay between API requests (in seconds).",
-        "max_results": "Maximum number of results to retrieve (respecting RocketReach API limits).",
+        "max_results": "Most people to list for each domain from RocketReach's people search (searches use no credits).",
+        "lookup_emails": "Look up each email address found (a person lookup, which uses one lookup credit when "
+                         "RocketReach has the person).",
+        "max_lookups": "Most email lookups in one scan (each can use a lookup credit). 0 means no limit.",
     }
 
     results = None
@@ -85,9 +97,11 @@ class sfp_rocketreach(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+        self._lookups = 0
+
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: the account endpoint (no lookup credits used)."""
-        return http_check(self, "https://api.rocketreach.co/api/v2/account/", headers={"Api-Key": opt(self, "api_key")},
+        return http_check(self, f"{self.API}/account/", headers={"Api-Key": opt(self, "api_key")},
                           service="RocketReach")
 
     def watchedEvents(self) -> list:
@@ -104,147 +118,160 @@ class sfp_rocketreach(SpiderFootAsyncPlugin):
             "RAW_RIR_DATA",
         ]
 
-    def query(self, query_value: str, query_type: str) -> dict | None:
-        """Query the data source."""
+    def _request(self, path: str, method: str = "GET", body: dict | None = None) -> dict | None:
+        """One API call through fetch_url (so the quota guard sees it). Returns the parsed answer or None."""
         if self.errorState:
             return None
+        headers = {"Api-Key": str(self.opts.get("api_key") or "").strip(), "Accept": "application/json"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        res = None
+        for attempt in range(2):
+            res = self.fetch_url(f"{self.API}/{path}", method=method, headers=headers,
+                                 data=json.dumps(body) if body is not None else None,
+                                 timeout=self.opts.get("_fetchtimeout", 30),
+                                 useragent=self.opts.get("_useragent", "SpiderFoot"))
+            code = str((res or {}).get("code") or "")
+            if code == "429" and not self.errorState and attempt == 0:
+                wait = quota_guard.retry_after_seconds(res)
+                time.sleep(min(max(wait if wait is not None else 2, 1), quota_guard.SHORT_WAIT_SECONDS))
+                continue
+            break
+        time.sleep(float(self.opts.get("delay", 1) or 0))
 
-        headers = {"X-Api-Key": self.opts["api_key"]}
-
-        params = {
-            "query": query_value,
-            "type": query_type,
-            "limit": self.opts["max_results"],
-        }
-
-        url = "https://api.rocketreach.co/v2/person/search"
-
-        try:
-            self.debug(
-                f"Querying RocketReach API for {query_type}: {query_value}")
-            res = requests.get(
-                url, headers=headers, params=params, timeout=self.opts["_fetchtimeout"]
-            )
-
-            if res.status_code == 401:
-                self.error("Invalid RocketReach API key")
-                self.errorState = True
+        if res is None or self.errorState:
+            return None
+        code = str(res.get("code") or "")
+        if code in ("200", "201"):
+            try:
+                data = json.loads(res.get("content") or "")
+            except ValueError as e:
+                self.error(f"Error processing JSON response from RocketReach: {e}")
                 return None
-
-            if res.status_code == 429:
-                self.error("RocketReach API rate limit exceeded")
-                time.sleep(10)  # Additional delay for rate limiting
-                return None
-
-            res.raise_for_status()  # Raise HTTPError for other bad responses
-
-            time.sleep(self.opts["delay"])
-            return res.json()
-        except requests.exceptions.RequestException as e:
-            self.error(f"RocketReach API request failed: {e}")
+            return data if isinstance(data, dict) else None
+        if code == "404":
+            return None
+        if code in ("401", "403"):
+            self.error(f"RocketReach refused the API key (HTTP {code}). No more RocketReach requests in this scan.")
             self.errorState = True
             return None
-        except json.JSONDecodeError as e:
-            self.error(f"Error processing JSON response from RocketReach: {e}")
+        if code == "429":
+            self.error("RocketReach is still rate-limiting after a pause; skipping this lookup.")
             return None
+        self.error(f"RocketReach answered HTTP {code or 'nothing'} for {path.split('?')[0]}.")
+        return None
+
+    def searchDomain(self, domain: str) -> list:
+        """People whose current employer is the domain (search results carry no contact details, no credits)."""
+        wanted = max(1, int(self.opts.get("max_results", 100) or 100))
+        people, start = [], 1
+        while len(people) < wanted and not self.checkForStop():
+            data = self._request("person/search", method="POST", body={
+                "query": {"current_employer": [domain]},
+                "start": start,
+                "page_size": min(100, wanted - len(people)),
+            })
+            if not data:
+                break
+            page = [p for p in (data.get("profiles") or []) if isinstance(p, dict)]
+            people.extend(page)
+            nxt = (data.get("pagination") or {}).get("next")
+            if not page or not isinstance(nxt, int) or nxt <= start:
+                break
+            start = nxt
+        return people[:wanted]
+
+    def lookupEmail(self, email: str) -> dict | None:
+        """The full profile of the person with this address (uses a lookup credit when RocketReach has them)."""
+        limit = int(self.opts.get("max_lookups", 25) or 0)
+        if limit and self._lookups >= limit:
+            if self._lookups == limit:
+                self.info(f"RocketReach: the limit of {limit} email lookups for this scan is reached "
+                          "(option max_lookups); further addresses are not looked up.")
+                self._lookups += 1
+            return None
+        self._lookups += 1
+        person = self._request("person/lookup?" + urllib.parse.urlencode({"email": email}))
+        # a lookup can still be running; RocketReach says to poll checkStatus until it is complete
+        for _ in range(5):
+            if not person or person.get("status") not in ("searching", "progress", "waiting") or not person.get("id"):
+                break
+            time.sleep(2)
+            status = self._request("person/checkStatus?" + urllib.parse.urlencode({"ids": person["id"]}))
+            if isinstance(status, list):
+                status = status[0] if status else None
+            elif isinstance(status, dict) and isinstance(status.get("profiles"), list):
+                status = (status["profiles"] or [None])[0]
+            person = status if isinstance(status, dict) else person
+        if not person or person.get("status") == "failed":
+            return None
+        return person
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
-        """
-        Handle incoming events, query RocketReach, and emit relevant events.
-        Deduplicate emitted events to avoid duplicates.
-        """
+        """Handle incoming events, query RocketReach, and emit relevant events."""
         eventName = event.eventType
-        srcModuleName = event.module
         eventData = event.data
 
         if self.errorState:
             return
 
-        self.debug(f"Received event, {eventName}, from {srcModuleName}")
+        self.debug(f"Received event, {eventName}, from {event.module}")
 
         if self.opts["api_key"] == "":
-            self.error(
-                f"You enabled {self.__class__.__name__} but did not set an API key!"
-            )
+            self.error(f"You enabled {self.__class__.__name__} but did not set an API key!")
             self.errorState = True
             return
 
         if eventData in self.results:
             self.debug(f"Skipping {eventData}, already checked.")
             return
-
         self.results[eventData] = True
-        emitted = set()
 
-        def emit(evt_type: str, data: str) -> None:
-            """Emit."""
-            key = (evt_type, data)
-            if key in emitted:
-                return
-            emitted.add(key)
-            e = SpiderFootEvent(evt_type, data, self.__class__.__name__, event)
-            self.notifyListeners(e)
-
-        query_type = (
-            "email"
-            if eventName == "EMAILADDR"
-            else "domain" if eventName == "DOMAIN_NAME" else None
-        )
-
-        if not query_type:
-            self.debug(f"Unsupported event type: {eventName}")
+        if eventName == "DOMAIN_NAME":
+            people = self.searchDomain(eventData)
+        elif eventName == "EMAILADDR" and self.opts.get("lookup_emails", True):
+            person = self.lookupEmail(eventData)
+            people = [person] if person else []
+        else:
             return
 
-        ret = self.query(eventData, query_type)
-        if not ret:
-            self.info(f"No RocketReach info found for {eventData}")
+        if not people:
+            self.debug(f"No RocketReach info found for {eventData}")
             return
 
-        if "results" not in ret:
-            self.debug(f"Unexpected API response format for {eventData}")
-            return
-
-        for match in ret["results"]:
+        for person in people:
             if self.checkForStop():
                 return
-            # Extract email addresses
-            email = match.get("email")
-            if email:
-                emit("EMAILADDR", email)
+            self._emitPerson(person, event)
 
-            # Extract all email addresses from the list if available
-            emails = match.get("emails", [])
-            for email_obj in emails:
-                if isinstance(email_obj, dict) and "email" in email_obj:
-                    emit("EMAILADDR", email_obj["email"])
+    def _emit(self, evt_type: str, data: str, source: SpiderFootEvent) -> None:
+        key = f"{evt_type}|{data}"
+        if key in self.results:
+            return
+        self.results[key] = True
+        self.notifyListeners(SpiderFootEvent(evt_type, data, self.__class__.__name__, source))
 
-            # Extract name
-            name = match.get("name")
-            if name:
-                emit("PERSON_NAME", name)
+    def _emitPerson(self, person: dict, source: SpiderFootEvent) -> None:
+        if person.get("name"):
+            self._emit("PERSON_NAME", str(person["name"]), source)
 
-            # Extract phone numbers
-            phone = match.get("phone")
-            if phone:
-                emit("PHONE_NUMBER", phone)
+        emails = [person.get("current_work_email"), person.get("current_personal_email")]
+        emails += [e.get("email") for e in person.get("emails") or [] if isinstance(e, dict)]
+        for email in emails:
+            if email and "@" in str(email):
+                self._emit("EMAILADDR", str(email).strip().lower(), source)
 
-            # Extract all phone numbers from the list if available
-            phones = match.get("phones", [])
-            for phone_obj in phones:
-                if isinstance(phone_obj, dict) and "number" in phone_obj:
-                    emit("PHONE_NUMBER", phone_obj["number"])
+        for phone in person.get("phones") or []:
+            if isinstance(phone, dict) and phone.get("number"):
+                self._emit("PHONE_NUMBER", str(phone["number"]), source)
 
-            # Extract social media profiles
-            social_networks = {
-                "linkedin": match.get("linkedin_url"),
-                "twitter": match.get("twitter_url"),
-                "facebook": match.get("facebook_url"),
-                "github": match.get("github_url"),
-            }
+        links = dict(person.get("links") or {}) if isinstance(person.get("links"), dict) else {}
+        if person.get("linkedin_url"):
+            links.setdefault("linkedin", person["linkedin_url"])
+        for network, url in sorted(links.items()):
+            if url:
+                self._emit("SOCIAL_MEDIA", f"{network}: {url}", source)
 
-            for network, url in social_networks.items():
-                if url:
-                    emit("SOCIAL_MEDIA", f"{network}: {url}")
+        self._emit("RAW_RIR_DATA", json.dumps(person, sort_keys=True), source)
 
-            # Send raw data
-            emit("RAW_RIR_DATA", json.dumps(match))
+# End of sfp_rocketreach class
