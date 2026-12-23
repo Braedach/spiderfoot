@@ -93,6 +93,15 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
         return ["SIMILARDOMAIN"]
 
     # Handle events sent to this module
+    @staticmethod
+    def _is_registered(result: dict) -> bool:
+        """True when a DNS lookup of the name gave a real answer.
+
+        dnstwist writes "!ServFail" in the record lists when a lookup fails, and then counts the name as registered.
+        """
+        return any(isinstance(values, list) and any(v and not str(v).startswith("!") for v in values)
+                   for key, values in result.items() if key.replace("-", "_").startswith("dns_"))
+
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         eventName = event.eventType
@@ -171,6 +180,8 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
                     domain = r.get('domain-name')
                     if not domain:
                         domain = r.get('domain')
+                    if not self._is_registered(r):
+                        continue
                     if self.getTarget().matches(domain, includeParents=True):
                         continue
 

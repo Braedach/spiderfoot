@@ -180,7 +180,8 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
                     issuer = line.split("Issuer:", 1)[1].strip()
 
                 # Check for known issues
-                if "Heartbleed" in line and "vulnerable" in line.lower():
+                # "TLSv1.2 vulnerable to heartbleed" or "TLSv1.2 not vulnerable to heartbleed", one line for each version
+                if re.search(r"(?<!not )vulnerable to heartbleed", line, re.IGNORECASE) and "Heartbleed" not in vulns:
                     vulns.append("Heartbleed")
                 if "compression" in line.lower() and "enabled" in line.lower():
                     vulns.append("TLS Compression enabled (CRIME)")

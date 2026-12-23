@@ -1,0 +1,171 @@
+"""A lookup that failed, or found nothing, must not become a finding."""
+from __future__ import annotations
+
+import importlib
+import json
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import dns.resolver
+import pytest
+
+from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib import provider_dns
+
+
+def make(name, **opts):
+    cls = getattr(importlib.import_module(f"modules.{name}"), name)
+    m = cls()
+    m.sf = MagicMock()
+    m.opts = dict(cls.opts, **opts)
+    m.results = {}
+    m.errorState = False
+    m.notifyListeners = MagicMock()
+    m.checkForStop = MagicMock(return_value=False)
+    m.error = MagicMock()
+    m.__name__ = name
+    return m
+
+
+def ev(etype, data):
+    return SpiderFootEvent(etype, data, "sfp_test", SpiderFootEvent("ROOT", "example.com", "", None))
+
+
+def found(module):
+    return [(c.args[0].eventType, c.args[0].data) for c in module.notifyListeners.call_args_list]
+
+
+# ---------------------------------------------------------------- DNS filters
+
+NX, SILENT, NO_A = dns.resolver.NXDOMAIN, dns.resolver.LifetimeTimeout, dns.resolver.NoAnswer
+
+
+@pytest.mark.parametrize("provider,public,verdict", [
+    (None, None, "allowed"),
+    (NO_A, None, "allowed"),
+    (NX, None, "blocked"),
+    (NX, NO_A, "blocked"),
+    (NX, NX, "allowed"),            # a name only the local network knows
+    (NX, SILENT, "unknown"),
+    (SILENT, None, "unknown"),
+    (dns.resolver.NoNameservers, None, "unknown"),
+])
+def test_provider_verdict(provider, public, verdict):
+    asked, unfiltered = MagicMock(), MagicMock()
+    asked.resolve.side_effect, unfiltered.resolve.side_effect = provider, public
+    with patch.object(provider_dns, "provider_resolver", return_value=unfiltered):
+        assert provider_dns.provider_verdict(asked, "www.example.com") == verdict
+
+
+@pytest.mark.parametrize("name", ["sfp_quad9", "sfp_cleanbrowsing", "sfp_comodo"])
+@pytest.mark.parametrize("verdict,reported", [("blocked", True), ("allowed", False), ("unknown", False)])
+def test_only_a_blocked_name_is_reported(name, verdict, reported):
+    m = make(name)
+    m.resolve_host = MagicMock(return_value=["192.0.2.1"])
+    patches = [patch(f"modules.{name}.provider_verdict", return_value=verdict)]
+    if name == "sfp_comodo":
+        patches.append(patch(f"modules.{name}.plain_dns_intercepted", return_value=False))
+    for p in patches:
+        p.start()
+    try:
+        m.handleEvent(ev("INTERNET_NAME", "www.example.com"))
+    finally:
+        patch.stopall()
+    assert bool(found(m)) is reported
+
+
+def test_uceprotect_needs_a_listed_answer():
+    m = make("sfp_uceprotect")
+    m.sf.validIP.return_value = True
+    m.resolve_host = MagicMock(return_value=["203.0.113.80"])
+    m.handleEvent(ev("IP_ADDRESS", "192.0.2.5"))
+    assert found(m) == []
+    m.results = {}
+    m.resolve_host.return_value = ["127.0.0.2"]
+    m.handleEvent(ev("IP_ADDRESS", "192.0.2.5"))
+    assert ("BLACKLISTED_IPADDR" in {t for t, _ in found(m)})
+
+
+# ---------------------------------------------------------------- web services
+
+@pytest.mark.parametrize("name", ["sfp_recordedfuture", "sfp_luminar", "sfp_cisco_umbrella"])
+@pytest.mark.parametrize("reply", [None, {}, {"data": []}])
+def test_no_answer_is_no_finding(name, reply):
+    m = make(name, api_key="placeholder")
+    m.query = MagicMock(return_value=reply)
+    m.handleEvent(ev("DOMAIN_NAME", "example.com"))
+    assert [t for t, _ in found(m) if t in ("VULNERABILITY_DISCLOSURE", "THREAT_INTELLIGENCE")] == []
+    if not reply:
+        assert found(m) == []
+
+
+def test_tiktok_page_without_a_profile():
+    m = make("sfp_tiktok_osint", rate_limit_delay=0, _fetchtimeout=5, _useragent="test")
+    m.fetch_url = MagicMock(return_value={"code": "200", "content": "<html><title>TikTok</title></html>"})
+    m.handleEvent(ev("USERNAME", "nobody_has_this"))
+    assert found(m) == []
+    m.results = {}
+    m.fetch_url.return_value["content"] = '{"nickname":"Pat Example","followerCount":3}'
+    m.handleEvent(ev("USERNAME", "somebody"))
+    assert found(m)
+
+
+# ---------------------------------------------------------------- tools
+
+@pytest.mark.parametrize("row,registered", [
+    ({"dns_a": ["!ServFail"], "dns_ns": ["!ServFail"], "dns_mx": ["!ServFail"]}, False),
+    ({"dns_a": ["192.0.2.1"], "dns_mx": ["!ServFail"]}, True),
+    ({"dns-a": ["192.0.2.1"]}, True),
+    ({"dns_a": [""]}, False),
+])
+def test_dnstwist_rows(row, registered):
+    from modules.sfp_tool_dnstwist import sfp_tool_dnstwist
+    assert sfp_tool_dnstwist._is_registered({"fuzzer": "bitsquatting", "domain": "examp1e.com", **row}) is registered
+
+
+def run_sslyze(scan_result):
+    m = make("sfp_tool_sslyze")
+    m._find_binary = MagicMock(return_value="/usr/bin/sslyze")
+    commands = []
+
+    def fake(cmd, **kwargs):
+        commands.append(cmd)
+        with open(cmd[cmd.index("--json_out") + 1], "w") as f:
+            json.dump({"server_scan_results": [{"scan_result": scan_result}]}, f)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    with patch("modules.sfp_tool_sslyze.subprocess.run", side_effect=fake):
+        m.handleEvent(ev("INTERNET_NAME", "www.example.com"))
+    assert not m.error.called
+    return commands[0], found(m)
+
+
+@pytest.mark.parametrize("result,reported", [
+    ("NOT_VULNERABLE_NO_ORACLE", False), ("NOT_VULNERABLE_RSA_NOT_SUPPORTED", False),
+    ("VULNERABLE_WEAK_ORACLE", True), ("VULNERABLE_STRONG_ORACLE", True)])
+def test_sslyze_robot(result, reported):
+    _, events = run_sslyze({"robot": {"status": "COMPLETED", "result": {"robot_result": result}}})
+    assert any("ROBOT" in d for _, d in events) is reported
+
+
+def test_sslyze_protocol_versions_and_failed_checks():
+    suites = {"status": "COMPLETED", "result": {"accepted_cipher_suites": [{}, {}]}}
+    failed = {"status": "ERROR", "result": None}
+    cmd, events = run_sslyze({"tls_1_0_cipher_suites": suites, "tls_1_2_cipher_suites": suites, "heartbleed": failed,
+                              "robot": failed, "certificate_info": failed})
+    assert {"--sslv2", "--sslv3", "--tlsv1", "--tlsv1_1", "--tlsv1_2", "--tlsv1_3"} <= set(cmd)
+    assert [d for t, d in events if t == "VULNERABILITY_GENERAL"] == [
+        "www.example.com: Accepts weak protocol TLS 1.0 (2 cipher suites)"]
+    assert any("TLS 1.2: 2 ciphers" in d for t, d in events if t == "RAW_RIR_DATA")
+
+
+@pytest.mark.parametrize("line,reported", [("TLSv1.2 vulnerable to heartbleed", True),
+                                           ("TLSv1.2 not vulnerable to heartbleed", False)])
+def test_sslscan_heartbleed(line, reported):
+    m = make("sfp_tool_sslscan")
+    m._find_binary = MagicMock(return_value="/usr/bin/sslscan")
+    output = SimpleNamespace(returncode=0, stdout=f"  Heartbleed:\nTLSv1.3 not vulnerable to heartbleed\n{line}\n", stderr="")
+    with patch("modules.sfp_tool_sslscan.subprocess.run", return_value=output):
+        m.handleEvent(ev("INTERNET_NAME", "www.example.com"))
+    assert ("VULNERABILITY_GENERAL", "www.example.com: Heartbleed") in found(m) or not reported
+    assert any("Heartbleed" in d for t, d in found(m) if t == "VULNERABILITY_GENERAL") is reported
