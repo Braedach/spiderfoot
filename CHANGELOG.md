@@ -21,6 +21,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Fixed: names with apostrophes, hyphens, initials or accents were refused.** `John O'Brien`, `Mary-Jane Smith`, `J. R. Example`, `José García` and names in other alphabets were an "Invalid target". A name is now two or more words of letters in any alphabet, and a word may contain an apostrophe or hyphen or end with a full stop. Digits still make it a username (`"Pat Example 2"`), and a lone space is no longer read as a name.
 - **Fixed: phone numbers written with spaces, dashes or brackets could be refused.** The phone check counted those characters towards its 15-character limit, so `+1 (415) 555-2671` was an "Invalid target". It now counts digits: 7 to 15, as E.164 allows. No new routes.
 
+## Unreleased: Security upgrades
+
+- **Four dependencies move to versions with published security fixes**: Vite 6.4.6 (CVE-2026-140097, critical: code execution through a development server exposed to the network), pypdf 7.3.1 (CVE-2026-150312, high: a crafted PDF could use a very large amount of memory), es-toolkit 1.53.2 (CVE-2026-144776, high: code injection through its `template` function; comes in with Mermaid) and axios 1.22.0 (CVE-2026-139876, high: a crash in request clean-up when another flaw has already polluted object prototypes). No way to exploit any of them was found in the standard deployment.
+- `requirements.txt` now asks for pypdf 7.2.0 or later (below 8). All four releases were more than 14 days old when adopted. No settings or routes change.
+
 ## Unreleased: Richer phone number lookups
 
 - **Phone lookups keep what their services already return.** Before, numverify dropped the line type, NeutrinoAPI kept only the location (and nothing at all when it had none), Twilio asked only for the caller name, and IPQualityScore kept its full record only for numbers it judged malicious. Now:
