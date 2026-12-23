@@ -217,12 +217,14 @@ class sfp_httpx(SpiderFootAsyncPlugin):
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
         return cmd
 
-    def _parse_result(self, line: str, parent_event: Any) -> None:
-        """Parse a single httpx JSON result line."""
+    def _parse_result(self, line: str, sources: dict[str, Any]) -> None:
+        """Parse a single httpx JSON result line. `sources` maps each target to the event it came from."""
         try:
             result = json.loads(line)
         except json.JSONDecodeError:
             return
+        # "input" is the target line httpx was given
+        parent_event = sources.get(result.get("input", "")) or next(iter(sources.values()))
 
         url = result.get("url", "")
         host = result.get("host", "")
@@ -267,30 +269,33 @@ class sfp_httpx(SpiderFootAsyncPlugin):
         # Full record of this probe
         self._emit("RAW_RIR_DATA", json.dumps(result, indent=2), parent_event)
 
-    def handleEvent(self, event):
+    # Targets probed by one httpx process, when that many are waiting
+    BATCH = 50
+
+    def _target_for(self, event: Any) -> str | None:
+        """What to probe for an event, or None when there is nothing new to probe.
+
+        httpx answers "is there a web server here, and what is it": a question about a site, not
+        about each page. A discovered link is therefore reduced to its origin (scheme, host, port)
+        and each origin is probed once. Probing every link separately re-ran httpx hundreds of
+        times per site and reported the same banner, technology and open port each time
+        (2,449 of 5,560 events in one scan of a small site). Pages are the spider's job.
+        """
         data = event.data
-
-        if self.errorState:
-            return
-
-        # httpx answers "is there a web server here, and what is it": a question about a site, not
-        # about each page. A discovered link is therefore reduced to its origin (scheme, host, port)
-        # and each origin is probed once. Probing every link separately re-ran httpx hundreds of
-        # times per site and reported the same banner, technology and open port each time
-        # (2,449 of 5,560 events in one scan of a small site). Pages are the spider's job.
         if event.eventType == "LINKED_URL_INTERNAL":
             data = self._origin(data)
             if not data:
-                return
-
+                return None
         if data in self.results:
             self.debug(f"Skipping already-scanned target: {data}")
-            return
+            return None
         self.results[data] = True
+        if self.pastTargetLimit("httpx", self.opts["max_hosts"], data, "max_hosts"):
+            return None
+        return data
 
-        # Rate limit total targets
-        if len(self.results) > self.opts["max_hosts"]:
-            self.info("Max hosts reached, skipping")
+    def handleEvent(self, event):
+        if self.errorState:
             return
 
         httpx_path = self._find_httpx()
@@ -299,35 +304,45 @@ class sfp_httpx(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        target = data  # a host name, an IP address, host:port, or an origin URL
-        is_url = target.startswith(("http://", "https://"))
+        # Two kinds of target, which need a different command line: a host (the port list applies), and a target
+        # that names its own port (an open port, or an origin URL), which is probed on that port only.
+        batches: dict[bool, dict[str, Any]] = {False: {}, True: {}}
+        for waiting in [event, *self.waitingEvents(self.BATCH - 1)]:
+            target = self._target_for(waiting)
+            if target:
+                explicit = waiting.eventType == "TCP_PORT_OPEN" or target.startswith(("http://", "https://"))
+                batches[explicit][target] = waiting
+        for explicit, sources in batches.items():
+            if sources and not self.checkForStop():
+                self._probe(httpx_path, sources, explicit)
 
+    def _probe(self, httpx_path: str, sources: dict[str, Any], explicit_port: bool) -> None:
+        """Run httpx once on a set of targets. `sources` maps each target to the event it came from."""
+        label = next(iter(sources)) if len(sources) == 1 else f"{len(sources)} targets"
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".txt", delete=False
         ) as infile:
-            infile.write(target + "\n")
+            infile.write("\n".join(sources) + "\n")
             input_path = infile.name
 
         output_path = input_path + ".json"
 
         try:
-            cmd = self._build_cmd(
-                httpx_path, input_path, output_path,
-                # An origin URL names its own port too: probe it, not the fixed port list.
-                explicit_port=(event.eventType == "TCP_PORT_OPEN" or is_url),
-            )
+            cmd = self._build_cmd(httpx_path, input_path, output_path, explicit_port=explicit_port)
             # Header values (an authenticated test) are a credential: never put the command line in the log.
-            self.debug(f"Running httpx ({len(cmd)} arguments)")
+            self.debug(f"Running httpx ({len(cmd)} arguments) on {label}")
 
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-
-            if proc.returncode != 0 and proc.stderr:
-                self.debug(f"httpx stderr: {proc.stderr[:500]}")
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    stdin=subprocess.DEVNULL, capture_output=True,
+                    text=True,
+                    timeout=120 + 10 * (len(sources) - 1),
+                )
+                if self.toolFailed("httpx", proc, label, output_path):
+                    return
+            except subprocess.TimeoutExpired:
+                self.error(f"httpx timed out on {label}; keeping what it found before that")
 
             # Parse output
             if os.path.exists(output_path):
@@ -335,10 +350,8 @@ class sfp_httpx(SpiderFootAsyncPlugin):
                     for line in f:
                         line = line.strip()
                         if line:
-                            self._parse_result(line, event)
+                            self._parse_result(line, sources)
 
-        except subprocess.TimeoutExpired:
-            self.error("httpx timed out")
         except Exception as e:
             self.error(f"httpx error: {e}")
         finally:

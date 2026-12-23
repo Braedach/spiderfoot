@@ -83,6 +83,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Not yet run against the live services: tested with recorded answers in the shape each service documents. No new routes.
 - The older Twilio unit test now expects both packages in the request, as the module has asked for them since this change. Test only.
 
+## Unreleased: Tools that never ran
+
+- **gau, dnsx and gitleaks now work.** gau and dnsx were started with arguments they reject, and gitleaks never found the repository address in the event it was given. All three ended at once and the log said "found 0".
+- **testssl.sh results are kept.** Its exit code counts doubtful results, and any code but 0 threw the results away.
+- **A tool that fails says so.** A tool that ends with an error and no output is now an error in the scan log, with its exit code and message, instead of "0 found". Reaching a module's target limit is reported once and names the setting.
+- **Fewer processes.** dnsx, httpx and nuclei take all targets that are waiting in one run. Results are still linked to the target they came from.
+- **gowitness** records the page's title, status, technologies and a look-alike hash. It used to record the path of a picture it had deleted. Set `screenshot_dir` to a folder mounted into the scan worker to keep the pictures.
+- masscan banners are reported, wafw00f no longer reports a "None None" firewall, and tools no longer inherit the worker's standard input, which could leave them waiting for ever.
+
 ## Unreleased: More edge gateway vendors
 
 - **Edge Gateway Exposure and Edge Gateway Probe cover eight more vendors**: Barracuda (Email Security Gateway, CloudGen Firewall, Web Application Firewall, SSL VPN), Check Point Quantum Security Gateways (Gaia, Mobile Access, SSL Network Extender), Juniper SRX / Junos OS (J-Web, Dynamic VPN) and ScreenOS, Sophos Firewall (XG / SFOS), SG UTM and Cyberoam, WatchGuard Firebox (Fireware), F5 BIG-IP (management interface and APM), Zyxel firewalls (ZyWALL / USG FLEX / ATP / VPN, ZLD) and Array Networks AG / vxAG. They are recognised by product names and banners, login paths (`/cgi-mod/`, `/sslvpn/Login/`, `/clients/MyCRL`, `/jsdm/`, `/dynamic-vpn/`, `/webconsole/webpages/`, `/userportal/webpages/`, `/sslvpn_logon.shtml`, `/tmui/`, `/mgmt/tm/`, `/my.policy`, `/ztp/cgi-bin/`, `/prx/000/`), cookies (Barracuda WAF's `barra_counter_session`, BIG-IP's `BIGipServer*` and APM's `MRHSession`), default certificates (Sophos, WatchGuard, Zyxel, BIG-IP's `O=MyCompany, L=Seattle`) and management ports that only they use (Check Point TCP 264 and 18264, WatchGuard TCP 4117, Barracuda CloudGen TCP 807).

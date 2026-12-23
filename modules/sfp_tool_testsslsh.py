@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import json
 import tempfile
+from contextlib import suppress
 from netaddr import IPNetwork
 from subprocess import PIPE, Popen, TimeoutExpired
 
@@ -94,6 +95,50 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
             'VULNERABILITY_GENERAL',
             'IP_ADDRESS'
         ]
+
+    # testssl.sh's exit code is the number of ambiguous results it met (1, 2, 3...), so most scans of a real server do
+    # not end in 0. Only the codes from here up mean that it could not do its work (doc/testssl.1.md, EXIT STATUS).
+    FIRST_ERROR_CODE = 242
+    ERR_CONNECT = 246
+
+    def _run(self, args: list, fname: str, target: str) -> list | None:
+        """Run testssl.sh and return its findings, or None when there are none to read (the reason is logged)."""
+        try:
+            p = Popen(args, stdout=PIPE, stderr=PIPE)
+        except Exception as e:
+            self.error(f"Unable to run testssl.sh: {e}")
+            return None
+        try:
+            out, err = p.communicate(input=None, timeout=300)
+        except TimeoutExpired:
+            p.kill()
+            p.communicate()
+            self.error(f"testssl.sh did not finish on {target} within 300 seconds")
+            return None
+        stdout = out.decode('utf-8', errors='replace')
+
+        if p.returncode < 0 or p.returncode >= self.FIRST_ERROR_CODE:
+            if p.returncode == self.ERR_CONNECT or "Unable to open a socket" in stdout:
+                self.debug(f"testssl.sh could not connect to {target}")
+            else:
+                said = (err.decode('utf-8', errors='replace').strip() or stdout.strip())[-300:]
+                self.error(f"testssl.sh failed on {target} (exit code {p.returncode}): {said}")
+            return None
+
+        try:
+            with open(fname, "r", encoding="utf-8") as f:
+                text = f.read()
+        except OSError as e:
+            self.error(f"Could not read the testssl.sh results for {target}: {e}")
+            return None
+        if not text.strip():
+            self.debug(f"testssl.sh returned no output for {target}")
+            return None
+        try:
+            return json.loads(text)
+        except ValueError as e:
+            self.error(f"Could not parse testssl.sh output for {target} as JSON: {e}")
+            return None
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -178,7 +223,8 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
             self.results[target] = True
 
             # Create a temporary output file
-            _, fname = tempfile.mkstemp("testssl.json")
+            handle, fname = tempfile.mkstemp("testssl.json")
+            os.close(handle)
 
             args = [
                 exe,
@@ -194,46 +240,12 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
                 target
             ]
             try:
-                p = Popen(args, stdout=PIPE, stderr=PIPE)
-                out, stderr = p.communicate(input=None, timeout=300)
-                stdout = out.decode('utf-8', errors='replace')
-            except TimeoutExpired:
-                p.kill()
-                stdout, stderr = p.communicate()
-                self.debug(
-                    f"Timed out waiting for testssl.sh to finish on {target}")
-                continue
-            except Exception as e:
-                self.error(f"Unable to run testssl.sh: {e}")
-                os.unlink(fname)
-                continue
-
-            if p.returncode != 0:
-                if "Unable to open a socket" in stdout:
-                    self.debug(
-                        f"Unable to read testssl.sh output for {target}: Unable to connect")
-                else:
-                    self.error(
-                        f"Unable to read testssl.sh output for {target}: Internal error")
-                os.unlink(fname)
-                continue
-
-            if not stdout:
-                self.debug(f"testssl.sh returned no output for {target}")
-                os.unlink(fname)
-                continue
-
-            try:
-                with open(fname, "r", encoding="utf-8") as f:
-                    result_json = json.loads(f.read())
-                os.unlink(fname)
-            except Exception as e:
-                self.error(
-                    f"Could not parse testssl.sh output as JSON: {e}\nstderr: {stderr}\nstdout: {stdout}")
-                continue
+                result_json = self._run(args, fname, target)
+            finally:
+                with suppress(OSError):
+                    os.unlink(fname)
 
             if not result_json:
-                self.debug(f"testssl.sh returned no output for {target}")
                 continue
 
             pevent = event

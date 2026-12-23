@@ -101,7 +101,7 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if len(self.results) > self.opts["max_hosts"]:
+        if self.pastTargetLimit("massdns", self.opts["max_hosts"], data, "max_hosts"):
             return
 
         binary = self._find_binary()
@@ -146,8 +146,10 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=120,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
             )
+            if self.toolFailed("massdns", proc, data, output_path):
+                return
 
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:

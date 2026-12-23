@@ -106,7 +106,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
             return
         self.results[data] = True
 
-        if sum(1 for v in self.results.values() if v) > self.opts["max_targets"]:
+        if self.pastTargetLimit("sslscan", self.opts["max_targets"], data):
             return
 
         binary = self._find_binary()
@@ -121,7 +121,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
 
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.opts["timeout"],
             )
 
