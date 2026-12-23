@@ -68,6 +68,9 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
     }
 
     # Default options
+    # quota guard: DeHashed's 429 is its 20-a-second ceiling, which the module waits out once
+    quota_429_strikes = 2
+
     opts = {
         'api_key': '',
         'per_page': 1000,

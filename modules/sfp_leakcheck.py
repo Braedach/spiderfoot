@@ -62,6 +62,9 @@ class sfp_leakcheck(SpiderFootAsyncPlugin):
     }
 
     # Default options
+    # quota guard: a 429 is usually a short burst limit; only a run of them means the quota is gone
+    quota_429_strikes = 3
+
     opts = {"api_key": "", "pause": 1}
 
     # Option descriptions

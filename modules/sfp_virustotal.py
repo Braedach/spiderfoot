@@ -23,6 +23,7 @@ import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check
+from spiderfoot.plugins import quota_guard
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -148,102 +149,119 @@ class sfp_virustotal(SpiderFootAsyncPlugin):
             'accept': 'application/json'
         }
 
-    def queryIp(self, qry: str) -> dict | None:
-        """Query IP address via VirusTotal API v3."""
-        res = self.fetch_url(
-            f"https://www.virustotal.com/api/v3/ip_addresses/{qry}",
-            timeout=self.opts['_fetchtimeout'],
-            useragent="SpiderFoot",
-            headers=self._vtHeaders()
-        )
+    # ------------------------------------------------------------------
+    # Quota handling (docs/design/quota-guard.md)
+    # ------------------------------------------------------------------
 
-        # Public API is limited to 4 queries per minute
-        if self.opts['publicapi']:
-            time.sleep(15)
+    # VirusTotal answers "429 QuotaExceededError" for the per-minute limit (4 a minute on a public key) and for the
+    # hourly, daily and monthly allowances alike. Daily and monthly allowances reset at 00:00 UTC.
+    quota_reset = "daily-utc"
+    PERIODS = ("monthly", "daily", "hourly")      # checked in this order: the longest used-up allowance wins
+    PER_MINUTE_WAIT = 60
 
-        if res is None or res['content'] is None:
-            self.info(f"No VirusTotal info found for {qry}")
+    def _usedUpAllowance(self) -> str | None:
+        """Which allowance is used up ("monthly", "daily" or "hourly"), "" when none is (so the 429 was the
+        per-minute limit), or None when VirusTotal could not say. The quota summary does not count against them."""
+        if getattr(self, '_vtCheckingQuota', False):
             return None
+        self._vtCheckingQuota = True
+        try:
+            url = ("https://www.virustotal.com/api/v3/users/"
+                   + urllib.parse.quote(str(self.opts['api_key']), safe="") + "/overall_quotas")
+            res = self.fetch_url(url, timeout=self.opts['_fetchtimeout'], useragent="SpiderFoot",
+                                 headers=self._vtHeaders(), use_cache=False)
+            if not res or str(res.get('code')) != "200":
+                return None
+            data = (json.loads(res.get('content') or "{}") or {}).get('data') or {}
+        except (TypeError, ValueError, AttributeError):
+            return None
+        finally:
+            self._vtCheckingQuota = False
+        for period in self.PERIODS:
+            entry = data.get(f"api_requests_{period}") or {}
+            for owner in ("user", "group"):
+                q = entry.get(owner) or {}
+                try:
+                    allowed, used = int(q.get('allowed', 0)), int(q.get('used', 0))
+                except (TypeError, ValueError):
+                    continue
+                if allowed > 0 and used >= allowed:
+                    return period
+        return ""
 
-        if str(res.get('code', '')) in ("204", "429"):
-            self.error("Your request to VirusTotal was throttled.")
+    def quotaExhausted(self, result: dict) -> bool | None:  # noqa: N802
+        """A 429 is a used-up quota unless VirusTotal's quota summary shows every allowance still has room."""
+        if str(result.get('code') or '') != "429":
+            return None
+        self._vtPeriod = self._usedUpAllowance()
+        return self._vtPeriod != ""
+
+    def quotaResetTime(self, result: dict):  # noqa: N802
+        """Midnight UTC for the daily allowance, the 1st for the monthly one, the next hour for the hourly one."""
+        period = getattr(self, '_vtPeriod', None) or "daily"
+        return quota_guard.calendar_reset(f"{period}-utc")
+
+    def _get(self, path: str) -> dict | None:
+        """GET an API v3 path. Returns the parsed answer, or None when there is nothing (404, an error, or the
+        quota is used up: the guard then logs it once and stops the module)."""
+        res = None
+        for attempt in range(2):
+            res = self.fetch_url(f"https://www.virustotal.com/api/v3/{path}", timeout=self.opts['_fetchtimeout'],
+                                 useragent="SpiderFoot", headers=self._vtHeaders())
+
+            # Public API is limited to 4 queries per minute
+            if self.opts['publicapi'] and not self.errorState:
+                time.sleep(15)
+
+            code = str((res or {}).get('code') or '')
+            if code == "429" and not self.errorState and attempt == 0:
+                # the per-minute limit, not a used-up allowance: wait it out once
+                self.info(f"VirusTotal asked for a pause (per-minute limit); waiting {self.PER_MINUTE_WAIT}s.")
+                time.sleep(self.PER_MINUTE_WAIT)
+                continue
+            break
+
+        if res is None or self.errorState:
+            return None
+        code = str(res.get('code') or '')
+        if code == "404" or res.get('content') is None:
+            self.debug(f"No VirusTotal info for {path}")
+            return None
+        if code in ("401", "403"):
+            self.error(f"VirusTotal refused the API key (HTTP {code}). No more VirusTotal requests in this scan.")
             self.errorState = True
             return None
-
-        if str(res.get('code', '')) == "404":
-            self.info(f"No VirusTotal info found for {qry}")
+        if code == "429":
+            self.error("VirusTotal is still rate-limiting after a pause; skipping this lookup.")
             return None
-
+        if code != "200":
+            self.error(f"Unexpected HTTP {code} from VirusTotal for {path}.")
+            return None
         try:
-            data = json.loads(res['content'])
-            return data.get('data', {})
-        except Exception as e:
+            return json.loads(res['content'])
+        except (TypeError, ValueError) as e:
             self.error(f"Error processing JSON response from VirusTotal: {e}")
             self.errorState = True
+            return None
 
-        return None
+    def queryIp(self, qry: str) -> dict | None:
+        """Query IP address via VirusTotal API v3."""
+        data = self._get(f"ip_addresses/{qry}")
+        return data.get('data', {}) if isinstance(data, dict) else None
 
     def queryDomain(self, qry: str) -> dict | None:
         """Query Domain via VirusTotal API v3."""
-        res = self.fetch_url(
-            f"https://www.virustotal.com/api/v3/domains/{qry}",
-            timeout=self.opts['_fetchtimeout'],
-            useragent="SpiderFoot",
-            headers=self._vtHeaders()
-        )
-
-        if res is None or str(res.get('code', '')) in ("204", "429"):
-            self.error("Your request to VirusTotal was throttled.")
-            self.errorState = True
-            return None
-
-        # Public API is limited to 4 queries per minute
-        if self.opts['publicapi']:
-            time.sleep(15)
-
-        if str(res.get('code', '')) == "404":
-            self.info(f"No VirusTotal info found for {qry}")
-            return None
-
-        if res['content'] is None:
-            self.info(f"No VirusTotal info found for {qry}")
-            return None
-
-        try:
-            data = json.loads(res['content'])
-            return data.get('data', {})
-        except Exception as e:
-            self.error(f"Error processing JSON response from VirusTotal: {e}")
-            self.errorState = True
-
-        return None
+        data = self._get(f"domains/{qry}")
+        return data.get('data', {}) if isinstance(data, dict) else None
 
     def queryRelationship(self, domain: str, relationship: str) -> list:
         """Query domain relationship (siblings/subdomains) via v3 API."""
-        domains = []
-        res = self.fetch_url(
-            f"https://www.virustotal.com/api/v3/domains/{domain}/{relationship}?limit=40",
-            timeout=self.opts['_fetchtimeout'],
-            useragent="SpiderFoot",
-            headers=self._vtHeaders()
-        )
-
-        if self.opts['publicapi']:
-            time.sleep(15)
-
-        if res is None or res['content'] is None:
-            return domains
-
-        try:
-            data = json.loads(res['content'])
-            for item in data.get('data', []):
-                domain_id = item.get('id')
-                if domain_id:
-                    domains.append(domain_id)
-        except Exception as e:
-            self.error(f"Error processing relationship response: {e}")
-
-        return domains
+        if self.errorState:
+            return []
+        data = self._get(f"domains/{domain}/{relationship}?limit=40")
+        if not isinstance(data, dict):
+            return []
+        return [item['id'] for item in data.get('data', []) if isinstance(item, dict) and item.get('id')]
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""

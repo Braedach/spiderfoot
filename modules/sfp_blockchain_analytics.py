@@ -345,6 +345,10 @@ class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
         }
     }
 
+    # quota guard: several providers with their own keys; a used-up quota cuts off only that provider's host
+    quota_stop_module = False
+    quota_codes = ("402", "429")        # 402: the paid credits or points are used up
+
     opts = {
         'blockcypher_api_key': '',
         'etherscan_api_key': '',

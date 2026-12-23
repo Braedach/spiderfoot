@@ -76,6 +76,9 @@ class sfp_xforce(SpiderFootAsyncPlugin):
         }
     }
 
+    # quota guard: this provider answers 402 when the paid credits or points are used up
+    quota_codes = ("402", "429")
+
     opts = {
         "xforce_api_key": "",
         "xforce_api_key_password": "",

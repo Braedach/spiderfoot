@@ -70,6 +70,10 @@ class sfp_subdomainradar(SpiderFootAsyncPlugin):
         }
     }
 
+    # quota guard: a 429 is usually the 5-a-second ceiling; only a run of them means the quota is gone
+    quota_429_strikes = 3
+    quota_codes = ("402", "429")        # 402: the paid credits or points are used up
+
     opts = {
         'api_key': "",
         'poll_interval': 5,

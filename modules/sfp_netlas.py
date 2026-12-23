@@ -62,6 +62,9 @@ class sfp_netlas(SpiderFootAsyncPlugin):
         },
     }
 
+    # quota guard: the module waits out one 429 (Retry-After) before giving up
+    quota_429_strikes = 2
+
     opts = {
         "api_key": "",
         "max_hosts": 50,

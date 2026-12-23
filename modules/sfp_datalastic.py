@@ -73,6 +73,9 @@ class sfp_datalastic(SpiderFootAsyncPlugin):
         }
     }
 
+    # quota guard: a 429 is usually the 600-a-minute ceiling; only a run of them means the quota is gone
+    quota_429_strikes = 3
+
     opts = {
         'api_key': "",
         'max_results': 25,
