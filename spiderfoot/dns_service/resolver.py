@@ -319,20 +319,21 @@ class Resolver:
     def _cache_get(self, key):
         with self._lock:
             item = self._cache.get(key)
-            if item and item[0] > time.monotonic():
-                self._cache.move_to_end(key)
-                return item[1]
-            if item:
+            if item and item[0] <= time.monotonic():
                 del self._cache[key]
-        return None
+                item = None
+            if item:
+                self._cache.move_to_end(key)
+        return dns.message.from_wire(item[1]) if item else None
 
     def _cache_put(self, key, resp: dns.message.Message) -> None:
         if resp.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
             return
         ttls = [rr.ttl for rr in resp.answer] if resp.answer else []
         ttl = min(min(ttls), self.MAX_TTL) if ttls else self.NEG_TTL
+        wire = resp.to_wire()  # packed: a parsed answer takes about four times the memory
         with self._lock:
-            self._cache[key] = (time.monotonic() + max(ttl, 1), resp)
+            self._cache[key] = (time.monotonic() + max(ttl, 1), wire)
             while len(self._cache) > self.CACHE_SIZE:
                 self._cache.popitem(last=False)
 

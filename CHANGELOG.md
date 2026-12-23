@@ -155,6 +155,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Needs a custom token with Account > Intel > Read and the account ID. "Test key" reads one ASN overview. A refused token stops the module. Checked against a live Cloudflare account (free plan) on 2026-12-18: domain, domain history, IP, passive DNS (at most 7 days back), WHOIS and ASN lookups answer; URL Intelligence returned nothing there and is not used.
 - Classified as a passive Reputation Systems module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan, Investigation Mode and Vulnerability Assessment once its token and account ID are saved. No new routes.
 
+## Unreleased: certificates, DNS and scan settings
+
+- **Expired and wrong certificates are found.** The certificate check refused exactly the certificates it was looking for: one that was expired, self-signed or for another name ended the connection before it was read, and the date comparison failed for all others, so "expired" and "expiring" were never reported. Wildcard names and certificates for an address no longer count as a mismatch, nor do certificates without a common name. The expiry date is shown instead of "Unknown", and the subject and issuer without `<Name(...)>` around them.
+- **All module lookups go through the scan's DNS.** Some modules asked the server from Settings directly, unencrypted, instead of through sf-dns, and a setting such as `tls://1.1.1.1` broke those lookups. The zone transfer check also works when the name server has only an IPv6 address, and reports the names in the zone correctly.
+- **A scan no longer fails because the list of internet domain endings can not be downloaded.** It uses the last copy, or the one that comes with SpiderFoot. An error page is no longer taken for the list.
+- **The stealth level covers every web request of SpiderFoot's own modules.** Modules that use the newer request code ignored it. The user agent, proxy and timeout settings now also apply from the next scan; a scan worker kept those of its first scan. A user agent list is used one line per scan; the whole file was sent as one header, which failed.
+- **API keys no longer stay in Redis after a scan.** Each scan's task record held the full configuration for 7 days, about half a megabyte a time. Records now hold the outcome only. Old ones expire by themselves within 7 days.
+- sf-dns keeps its answers packed, in about a quarter of the memory.
+- Marking a result as a false positive reaches everything found from it; from the third level down only one branch was marked.
+
 ## Unreleased: Have I Been Pwned stealer logs
 
 - **Have I Been Pwned lists stealer log captures for the target domain.** With a Pro subscription (Pro 1 or higher, from US$379 a month on annual billing), each address on a domain verified on your HIBP dashboard whose login was captured by infostealer malware is reported as compromised, with every website the login was captured for ("jane@example.com [Stealer log: netflix.com]"), plus one summary of them all. The module asks the subscription status once per scan and skips stealer logs, saying so in the scan log, when the plan does not include them. An unverified domain is noted in the log, not treated as an error.

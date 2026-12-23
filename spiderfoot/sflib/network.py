@@ -124,9 +124,19 @@ def safeSocket(host: str, port: int, timeout: int) -> 'ssl.SSLSocket':
     return sock
 
 def safeSSLSocket(host: str, port: int, timeout: int) -> 'ssl.SSLSocket':
-    """Create a TLS-wrapped socket connection with a timeout."""
+    """Create a TLS-wrapped socket connection with a timeout, to read the certificate a host presents.
+
+    The certificate is not verified: one that is expired, self-signed or for another name is what the caller looks for,
+    and a verifying connection ends before it can be read. Nothing is sent over this connection.
+    """
     context = ssl.create_default_context()
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        context.set_ciphers("DEFAULT:@SECLEVEL=0")  # old servers with a short key or a SHA-1 signature
+    except ssl.SSLError as e:
+        log.debug("Using the default cipher list: %s", e)
+    context.minimum_version = ssl.TLSVersion.TLSv1
     # create_connection resolves through socket.getaddrinfo, which a scan's DNS server (DNS over TLS) answers;
     # socket.connect((name, port)) resolves inside C with the system resolver and skipped it (rc.63: sfp_sslcert
     # found no certificate on a domain whose names the local gateway does not resolve)
@@ -135,6 +145,19 @@ def safeSSLSocket(host: str, port: int, timeout: int) -> 'ssl.SSLSocket':
     sock = context.wrap_socket(s, server_hostname=host)
     sock.do_handshake()
     return sock
+
+def _distinguished_name(name: 'cryptography.x509.Name') -> str:
+    """A subject or issuer as text, for example ``C=AU,O=Example,CN=example.com``."""
+    return ','.join(rdn.rfc4514_string() for rdn in name.rdns)
+
+
+def _name_matches(pattern: str, host: str) -> bool:
+    """True when a certificate name covers ``host``. A wildcard stands for exactly one label (RFC 6125)."""
+    pattern, host = pattern.lower().rstrip('.'), host.lower().rstrip('.')
+    if pattern.startswith('*.'):
+        return '.' in host and host.split('.', 1)[1] == pattern[2:]
+    return pattern == host
+
 
 def parseCert(rawcert: str, fqdn: str | None = None, expiringdays: int = 30) -> dict:
     """Parse a PEM certificate and return its metadata."""
@@ -149,17 +172,18 @@ def parseCert(rawcert: str, fqdn: str | None = None, expiringdays: int = 30) -> 
     sslcert = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_PEM, rawcert)
     sslcert_dump = OpenSSL.crypto.dump_certificate(OpenSSL.crypto.FILETYPE_TEXT, sslcert)
     ret['text'] = sslcert_dump.decode('utf-8', errors='replace')
-    ret['issuer'] = str(cert.issuer)
+    ret['issuer'] = _distinguished_name(cert.issuer)
     ret['altnames'] = list()
     ret['expired'] = False
     ret['expiring'] = False
     ret['mismatch'] = False
     ret['certerror'] = False
-    ret['issued'] = str(cert.subject)
+    ret['issued'] = _distinguished_name(cert.subject)
     # Expiry info
     try:
-        not_after = cert.not_valid_after
+        not_after = cert.not_valid_after_utc
         now = datetime.now(timezone.utc)
+        ret['expirystr'] = not_after.strftime('%Y-%m-%d %H:%M:%S UTC')
         if not_after < now:
             ret['expired'] = True
         elif (not_after - now).days < expiringdays:
@@ -167,23 +191,22 @@ def parseCert(rawcert: str, fqdn: str | None = None, expiringdays: int = 30) -> 
     except Exception as e:
         log.debug("Failed to check cert not_valid_after: %s", e)
     # SANs
+    addresses: list[str] = []
     try:
         ext = cert.extensions.get_extension_for_class(cryptography.x509.SubjectAlternativeName)
         ret['altnames'] = ext.value.get_values_for_type(cryptography.x509.DNSName)
+        addresses = [str(a) for a in ext.value.get_values_for_type(cryptography.x509.IPAddress)]
     except Exception as e:
         log.debug("Failed to extract SubjectAlternativeName from cert: %s", e)
-    certhosts = list()
-    try:
-        certhosts.append(cert.subject.get_attributes_for_oid(cryptography.x509.NameOID.COMMON_NAME)[0].value)
-        certhosts.extend(ret['altnames'])
-    except Exception as e:
-        log.debug("Failed to extract CommonName from cert: %s", e)
+    # Many certificates have no common name any more, only alternative names
+    certhosts = [a.value for a in cert.subject.get_attributes_for_oid(cryptography.x509.NameOID.COMMON_NAME)]
+    certhosts.extend(ret['altnames'])
     # The names the certificate is valid for. sfp_sslcert reports these with a mismatch, and read a key that was
     # never set, so it crashed on every certificate that did not match the host it was served for.
     ret['hosts'] = certhosts
     # Check for mismatch
-    if fqdn and ret['issued']:
-        if fqdn not in certhosts:
+    if fqdn and (certhosts or addresses):
+        if fqdn not in addresses and not any(_name_matches(str(name), fqdn) for name in certhosts):
             ret['mismatch'] = True
     return ret
 

@@ -623,25 +623,13 @@ class EventManager:
             raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
         if not isinstance(parentIds, list):
             raise TypeError(f"parentIds is {type(parentIds)}; expected list()")
-        datamap = list()
-        keepGoing = True
-        nextIds = list()
-        nextSet = self.scanElementChildrenDirect(instanceId, parentIds)
-        for row in nextSet:
-            datamap.append(row[8])
-        for row in nextSet:
-            if row[8] not in nextIds:
-                nextIds.append(row[8])
-        while keepGoing:
-            nextSet = self.scanElementChildrenDirect(instanceId, nextIds)
-            if nextSet is None or len(nextSet) == 0:
-                keepGoing = False
-                break
-            for row in nextSet:
-                datamap.append(row[8])
-                nextIds = list()
-                nextIds.append(row[8])
-        return datamap
+        found: dict[str, None] = {}  # the ids in the order they were found
+        nextIds = list(parentIds)
+        while nextIds:
+            rows = self.scanElementChildrenDirect(instanceId, nextIds) or []
+            nextIds = [h for h in dict.fromkeys(row[8] for row in rows) if h not in found and h not in parentIds]
+            found.update(dict.fromkeys(nextIds))
+        return list(found)
 
     def get_sources(self, scan_id: str, event_hash: str) -> list:
         """Retrieve the source events for a given event hash."""
