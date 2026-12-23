@@ -11,6 +11,7 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 | single sign-on | **SSO Settings** |
 | your own tokens for the REST API | **Access Tokens** |
 | scans that repeat on a schedule | **Schedules** |
+| messages about scans and watched domains | **Notifications** ([Notifications and monitoring](notifications.md)) |
 
 Settings has three tabs. Changes are saved with **Save Changes**; **Export** and **Import** copy the whole configuration
 as a JSON file, and **Reset** returns every option to its default. Reset also deletes the saved API keys and passwords,

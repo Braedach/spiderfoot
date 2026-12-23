@@ -22,6 +22,8 @@ import {
   Monitor,
   Cpu,
   Calendar,
+  Eye,
+  BellRing,
   ChevronRight,
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -63,6 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: 'New Scan', to: '/scans/new', icon: PlusCircle },
       { name: 'Scans', to: '/scans', icon: Radar },
       { name: 'Schedules', to: '/schedules', icon: Calendar },
+      { name: 'Monitoring', to: '/monitoring', icon: Eye },
       { name: 'Workspaces', to: '/workspaces', icon: Briefcase },
     ],
   },
@@ -79,6 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Configure',
     items: [
       { name: 'Settings', to: '/settings', icon: Settings },
+      { name: 'Notifications', to: '/notifications', icon: BellRing },
       { name: 'AI Connections', to: '/ai-connections', icon: Sparkles },
       // SpiderFoot's own REST tokens, not the third-party module keys above.
       { name: 'Access Tokens', to: '/api-keys', icon: Fingerprint, authOnly: true },
@@ -262,7 +266,7 @@ export default function Layout() {
         <div className="px-3 pb-1 relative">
           <div className="flex items-center gap-2 px-3">
             <NotificationBell />
-            <span className="text-xs text-dark-500">Notifications</span>
+            <span className="text-xs text-dark-500">Recent alerts</span>
           </div>
           <NotificationPanel />
         </div>

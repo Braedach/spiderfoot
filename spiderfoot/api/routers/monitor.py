@@ -1,230 +1,89 @@
-# -*- coding: utf-8 -*-
-"""
-Subdomain monitoring router — Manage and query monitored domains.
-
-Endpoints:
-  GET    /api/v1/monitor/domains           - List monitored domains
-  POST   /api/v1/monitor/domains           - Add a domain to monitor
-  GET    /api/v1/monitor/domains/{domain}  - Get domain details + snapshot
-  PUT    /api/v1/monitor/domains/{domain}  - Update domain settings
-  DELETE /api/v1/monitor/domains/{domain}  - Remove domain from monitoring
-  GET    /api/v1/monitor/domains/{domain}/changes - Get change history
-  POST   /api/v1/monitor/domains/{domain}/check   - Trigger immediate check
-"""
-
+"""Watched domains: add, look at, check now, remove. The checks themselves are in ``spiderfoot.scan.subdomain_monitor``."""
 from __future__ import annotations
 
-import logging
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from spiderfoot.scan import subdomain_monitor as monitor
 
 from ..dependencies import get_api_key
 
-log = logging.getLogger("spiderfoot.api.monitor")
+router = APIRouter(prefix="/monitor", tags=["monitoring"], dependencies=[Depends(get_api_key)])
 
-router = APIRouter(prefix="/monitor", tags=["monitoring"])
-
-api_key_dep = Depends(get_api_key)
+MAX_DOMAINS = 200
 
 
-# ---------------------------------------------------------------------------
-# Schemas
-# ---------------------------------------------------------------------------
+class DomainCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    domain: str = Field(..., min_length=1, max_length=253)
+    interval_hours: float = Field(24, ge=1, le=720)
 
 
-class MonitorDomainRequest(BaseModel):
-    domain: str = Field(..., min_length=1, max_length=500)
-    check_interval_hours: float = Field(24.0, ge=0.5, le=720)
-    notify_on_change: bool = True
-    tags: list[str] = []
+class DomainUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool | None = None
+    interval_hours: float | None = Field(None, ge=1, le=720)
 
 
-class MonitorDomainResponse(BaseModel):
-    domain: str
-    enabled: bool
-    check_interval_hours: float
-    last_check_at: float
-    next_check_at: float
-    subdomain_count: int
-    total_changes: int
-    created_at: float
-    notify_on_change: bool
-    tags: list[str] = []
+def _watched(domain: str) -> dict[str, Any]:
+    row = monitor.get_domain(domain.strip().rstrip(".").lower())
+    if row is None:
+        raise HTTPException(404, "This domain is not watched")
+    return row
 
 
-class SubdomainChangeResponse(BaseModel):
-    change_type: str
-    hostname: str
-    old_ips: list[str] = []
-    new_ips: list[str] = []
-    detected_at: float
+# Plain functions: they wait for the database, which FastAPI then does in a thread.
+
+@router.get("/domains")
+def list_domains() -> dict[str, Any]:
+    return {"domains": monitor.list_domains()}
 
 
-class DomainDetailResponse(BaseModel):
-    domain: MonitorDomainResponse
-    subdomains: list[dict] = []
-    recent_changes: list[SubdomainChangeResponse] = []
+@router.post("/domains", status_code=201)
+def add_domain(body: DomainCreate) -> dict[str, Any]:
+    """Watch a domain. Its first check starts at once and only notes what is there."""
+    domain = monitor.normalise(body.domain)
+    if domain is None:
+        raise HTTPException(422, "Enter a domain name, such as example.com")
+    if len(monitor.list_domains()) >= MAX_DOMAINS:
+        raise HTTPException(409, f"At most {MAX_DOMAINS} domains can be watched")
+    if not monitor.add_domain(domain, body.interval_hours):
+        raise HTTPException(409, f"{domain} is watched already")
+    monitor.start_check(domain)
+    return _watched(domain)
 
 
-class DomainListResponse(BaseModel):
-    domains: list[MonitorDomainResponse]
-    total: int
+@router.get("/changes")
+def list_all_changes(limit: int = Query(100, ge=1, le=1000)) -> dict[str, Any]:
+    """The latest changes of every watched domain, newest first."""
+    return {"changes": monitor.list_changes(limit=limit)}
 
 
-# ---------------------------------------------------------------------------
-# Endpoints
-# ---------------------------------------------------------------------------
+@router.get("/domains/{domain}")
+def get_domain(domain: str) -> dict[str, Any]:
+    """One domain with its hosts and its latest changes."""
+    row = _watched(domain)
+    return {**row, "host_list": monitor.list_hosts(row["domain"]), "changes": monitor.list_changes(row["domain"], 200)}
 
 
-@router.get("/domains", response_model=DomainListResponse)
-async def list_monitored_domains(
-    api_key: str = api_key_dep,
-) -> DomainListResponse:
-    """List all monitored domains."""
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-    domains = monitor.list_domains()
-    return DomainListResponse(
-        domains=[MonitorDomainResponse(**d.to_dict()) for d in domains],
-        total=len(domains),
-    )
-
-
-@router.post("/domains", status_code=201, response_model=MonitorDomainResponse)
-async def add_monitored_domain(
-    request: MonitorDomainRequest,
-    api_key: str = api_key_dep,
-) -> MonitorDomainResponse:
-    """Add a domain to the monitoring list."""
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-
-    existing = monitor.get_domain(request.domain)
-    if existing:
-        raise HTTPException(status_code=409, detail="Domain already monitored")
-
-    md = monitor.add_domain(
-        domain=request.domain,
-        check_interval_hours=request.check_interval_hours,
-        notify_on_change=request.notify_on_change,
-        tags=request.tags,
-    )
-    return MonitorDomainResponse(**md.to_dict())
-
-
-@router.get("/domains/{domain}", response_model=DomainDetailResponse)
-async def get_monitored_domain(
-    domain: str,
-    api_key: str = api_key_dep,
-) -> DomainDetailResponse:
-    """Get monitored domain details with snapshot and recent changes."""
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-
-    md = monitor.get_domain(domain)
-    if not md:
-        raise HTTPException(status_code=404, detail="Domain not monitored")
-
-    snapshot = monitor.get_snapshot(domain)
-    changes = monitor.get_change_history(domain, limit=50)
-
-    return DomainDetailResponse(
-        domain=MonitorDomainResponse(**md.to_dict()),
-        subdomains=[s.to_dict() for s in snapshot.values()],
-        recent_changes=[SubdomainChangeResponse(**c.to_dict()) for c in changes],
-    )
-
-
-@router.put("/domains/{domain}", response_model=MonitorDomainResponse)
-async def update_monitored_domain(
-    domain: str,
-    request: MonitorDomainRequest,
-    api_key: str = api_key_dep,
-) -> MonitorDomainResponse:
-    """Update a monitored domain's settings."""
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-
-    md = monitor.update_domain(
-        domain,
-        check_interval_hours=request.check_interval_hours,
-        notify_on_change=request.notify_on_change,
-        tags=request.tags,
-    )
-    if not md:
-        raise HTTPException(status_code=404, detail="Domain not monitored")
-
-    return MonitorDomainResponse(**md.to_dict())
+@router.patch("/domains/{domain}")
+def update_domain(domain: str, body: DomainUpdate) -> dict[str, Any]:
+    name = _watched(domain)["domain"]
+    monitor.update_domain(name, body.enabled, body.interval_hours)
+    return _watched(name)
 
 
 @router.delete("/domains/{domain}", status_code=204)
-async def remove_monitored_domain(
-    domain: str,
-    api_key: str = api_key_dep,
-) -> None:
-    """Remove a domain from monitoring."""
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-
-    md = monitor.get_domain(domain)
-    if not md:
-        raise HTTPException(status_code=404, detail="Domain not monitored")
-
-    monitor.remove_domain(domain)
+def remove_domain(domain: str) -> None:
+    """Stop watching a domain, and delete its hosts and changes."""
+    monitor.remove_domain(_watched(domain)["domain"])
 
 
-@router.get("/domains/{domain}/changes", response_model=list[SubdomainChangeResponse])
-async def get_domain_changes(
-    domain: str,
-    limit: int = Query(100, ge=1, le=1000),
-    api_key: str = api_key_dep,
-) -> list[SubdomainChangeResponse]:
-    """Get change history for a monitored domain."""
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-
-    md = monitor.get_domain(domain)
-    if not md:
-        raise HTTPException(status_code=404, detail="Domain not monitored")
-
-    changes = monitor.get_change_history(domain, limit=limit)
-    return [SubdomainChangeResponse(**c.to_dict()) for c in changes]
-
-
-@router.post("/domains/{domain}/check", response_model=dict)
-async def trigger_domain_check(
-    domain: str,
-    api_key: str = api_key_dep,
-) -> dict:
-    """Trigger an immediate subdomain check for a domain.
-
-    Dispatches a Celery task if available, otherwise returns instructions.
-    """
-    from spiderfoot.scan.subdomain_monitor import get_subdomain_monitor
-    monitor = get_subdomain_monitor()
-
-    md = monitor.get_domain(domain)
-    if not md:
-        raise HTTPException(status_code=404, detail="Domain not monitored")
-
-    try:
-        from spiderfoot.celery_app import is_celery_available
-        if is_celery_available():
-            from spiderfoot.tasks.monitor import check_subdomain_changes
-            task = check_subdomain_changes.apply_async(
-                kwargs={"target": domain},
-                queue="monitor",
-            )
-            return {
-                "domain": domain,
-                "task_id": task.id,
-                "message": "Subdomain check dispatched",
-            }
-    except Exception as e:
-        log.warning("Celery dispatch failed: %s", e)
-
-    return {
-        "domain": domain,
-        "message": "Manual check required (Celery not available)",
-    }
+@router.post("/domains/{domain}/check", status_code=202)
+def check_now(domain: str) -> dict[str, Any]:
+    name = _watched(domain)["domain"]
+    if not monitor.start_check(name):
+        raise HTTPException(409, "A check of this domain is under way")
+    return _watched(name)

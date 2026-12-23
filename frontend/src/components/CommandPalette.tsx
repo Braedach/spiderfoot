@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Search, LayoutDashboard, Radar, PlusCircle, Settings,
-  Briefcase, BookOpen, Cpu, Users, Fingerprint, Lock, Sparkles,
+  Briefcase, BookOpen, Cpu, Users, Fingerprint, Lock, Sparkles, Eye, BellRing,
   ArrowRight, Command,
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -32,8 +32,10 @@ const staticItems: PaletteItem[] = [
   { id: 'scans', label: 'Scans', icon: Radar, href: '/scans', section: 'Pages' },
   { id: 'modules', label: 'Modules', icon: Cpu, href: '/modules', section: 'Pages' },
   { id: 'workspaces', label: 'Workspaces', icon: Briefcase, href: '/workspaces', section: 'Pages' },
+  { id: 'monitoring', label: 'Monitoring', description: 'Watch domains for new and changed hosts', icon: Eye, href: '/monitoring', section: 'Pages' },
   { id: 'documentation', label: 'Documentation', icon: BookOpen, href: '/documentation', section: 'Pages' },
   { id: 'settings', label: 'Settings', icon: Settings, href: '/settings', section: 'Pages' },
+  { id: 'notifications', label: 'Notifications', description: 'Email, chat and webhook messages', icon: BellRing, href: '/notifications', section: 'Pages' },
   { id: 'ai-connections', label: 'AI Connections', icon: Sparkles, href: '/ai-connections', section: 'Pages' },
 ];
 

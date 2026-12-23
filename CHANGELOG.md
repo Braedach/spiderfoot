@@ -249,6 +249,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A record that marks every version of a product as affected, with no range, is no longer reported for a particular version.
 - The gateway modules have not yet been run against real devices of these vendors.
 
+## Unreleased: Notifications and monitoring
+
+- **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.
+- **New Monitoring page.** Watches a domain for hosts that appear, disappear, return or move to another network, using public certificate logs, finished scans and DNS. It never contacts the hosts. A DNS failure is reported as a failed check, not as hosts that are gone.
+- **The bell in the sidebar shows events from the server.** A scan that ended while the page was closed is there, and so is one whose worker died. Before, it only showed scans that finished while their page was open.
+- **Why the old ones did not work:** webhooks, notification rules and monitoring lived in the memory of one API process, so each of the four had its own list and a restart emptied them. No scan ever triggered a rule, and nothing ran the domain checks. They now live in the database (new tables, made at start-up) and survive restarts. One API process sends the messages, and the general worker (`sf-celery-worker`) checks the domains.
+- Webhook addresses, passwords and secrets are stored encrypted and never returned. Private addresses need a tick on the destination, and the stack's own networks, loopback and link-local are refused.
+- API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
+
 ## Unreleased: Cisco, Fortinet and MikroTik gateways
 
 - **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.

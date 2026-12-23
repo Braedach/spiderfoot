@@ -9,7 +9,7 @@ before it can, and more.
 |---|---|
 | **viewer** | read scans, results, reports, schedules and engine status; see system health and notifications |
 | **analyst** | also start, change and stop scans; make reports; export data; create, change and run schedules; read the configuration and rate limits |
-| **operator** | also delete scans and schedules; manage scan engines; change notification settings |
+| **operator** | also delete scans and schedules; manage scan engines; change [notifications](notifications.md) |
 | **admin** | also change the configuration and module keys, change rate limits, manage users, and the system pages |
 
 **Where roles are enforced:** on every REST route, by one rule on the server (default deny): a route nobody has assigned a

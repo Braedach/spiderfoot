@@ -238,7 +238,6 @@ async def list_resources():
             {"id": "exports", "description": "Generated export files (STIX, SARIF, CSV)"},
             {"id": "audit", "description": "API audit trail records"},
             {"id": "reports", "description": "Generated PDF/HTML reports"},
-            {"id": "webhooks", "description": "Webhook delivery logs"},
             {"id": "sessions", "description": "Expired user session data"},
             {"id": "temp", "description": "Temporary processing files"},
         ]
