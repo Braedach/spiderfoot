@@ -64,7 +64,7 @@ FROM ${BASE_IMAGE} AS spiderfoot-base
 # fastembed and what only it needs (onnxruntime, numpy, tokenizers, huggingface-hub and the rest, about 150 MB)
 # are used by sf-api and sf-agents only. This worker never embeds: it indexes nothing into Qdrant (it has no Qdrant
 # server, so complete_scan_services skips indexing) and no module imports them. If anything here ever asked for an
-# embedding, EmbeddingService falls back to its mock backend (fastembed is imported lazily, in a try/except).
+# embedding, EmbeddingService raises EmbeddingUnavailable (fastembed is imported lazily).
 # Pruned in a build stage, so the files never reach a layer of the final image.
 FROM spiderfoot-base AS app-venv
 USER root

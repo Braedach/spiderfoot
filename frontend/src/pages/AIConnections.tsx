@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { aiProvidersApi, type AIProviderStatus, type AIProvidersResponse } from '../lib/api';
 import { Sparkles, Loader2, Info, Check, Trash2, Save, RefreshCw } from 'lucide-react';
 import { PageHeader, Toast, type ToastType } from '../components/ui';
+import { SearchIndexStatus } from '../components/SearchIndexStatus';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 // DeepSeek is not its own backend provider type: its API is wire-compatible
@@ -253,6 +254,8 @@ export default function AIConnectionsPage() {
               <ProviderCard key={p.id} provider={p} active={p.id === data.active} onChanged={onChanged} notify={notify} />
             ))}
           </div>
+
+          <SearchIndexStatus />
         </>
       )}
 

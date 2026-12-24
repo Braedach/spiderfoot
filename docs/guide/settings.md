@@ -71,15 +71,56 @@ two-factor sign-in is on the **Account** page.
 The OpenID Connect, SAML and LDAP services people can sign in through. Only administrators see this tab
 ([Accounts](accounts.md#single-sign-on), [SAML](saml.md)). Import, Export and Reset do not cover it.
 
-## AI & Search
+## The search index
 
-These options tune the search index behind the AI report and the correlation of related findings. The defaults are
-sensible; most installs never change them.
+The index that finds findings with a similar meaning has no page in Settings (the **AI & Search** tab is removed: nothing read its
+options). It is set in the stack file, and the defaults suit most installs. **AI Connections** shows which embedding model is in use
+and whether Qdrant answers.
 
-| Group | What it does |
+| Part | What it does | Used by |
+|---|---|---|
+| **Embeddings** | turns each finding into numbers so findings with a similar meaning can be found | searching a scan, and the ranked matches in the AI report |
+| **Qdrant** (`sf-qdrant`) | stores those numbers and finds the closest | the same |
+| **Reranker** | sorts the closest matches again | only the API's `POST /api/v1/rag/correlate` |
+
+**It does not depend on the AI provider.** Whether AI Connections uses Anthropic, OpenAI, DeepSeek or Ollama, embeddings are made by
+`fastembed` on your own CPU. With Ollama active, reports and the reranker use your Ollama server too, so no finding text leaves your
+network for any of this. Choosing Ollama for embeddings as well is possible but gains little.
+
+**Embedding choices** (`SF_EMBEDDING_PROVIDER`):
+
+| Value | What it means |
 |---|---|
-| **Embeddings (RAG)** | turns each finding into numbers so related findings can be found by meaning. The default, `fastembed`, runs on your own CPU, so finding text never leaves the stack. The `openai` and `huggingface` providers send every finding's text to that company. Changing the model means older scans must be indexed again |
-| **Reranker (RAG)** | scores the closest matches again and keeps the best few for the AI. The default, `llm`, uses the AI Connections provider, so finding text goes to that provider (the same one that writes your reports) |
-| **Vector Search** | the Qdrant search index (`sf-qdrant`) and the vector correlation thresholds. |
+| `fastembed` (default) | runs on your own CPU, no key, no cost. Finding text stays in the stack; the model file is downloaded once |
+| `ollama` | a model on your own Ollama server. Indexing depends on that server being up. See the example below |
+| `openai` | needs a key and is paid by use. Every finding's text, and every search, is sent to OpenAI |
+| `litellm` | your own LiteLLM gateway. Text goes wherever the gateway sends it |
 
-The AI provider itself is chosen on **AI Connections**, not here. More: [Results and the AI report](results.md).
+`sentence_transformer` and `huggingface` are removed: the first was no longer installed, and Hugging Face closed the address the
+second used. A provider that cannot work is an error in the search and on AI Connections, never placeholder results.
+
+**Reranker choices** (`SF_RERANKER_PROVIDER`): `llm` (default) asks the active AI Connections provider, so the matches being ranked
+are sent to it. `cohere` and `jina` send them to that company and need a key. `ollama` and `litellm` ask your own server. The local
+`cross_encoder` is removed: it was no longer installed.
+
+### Changing the embedding model
+
+Vectors from different models cannot be compared, so the whole index has to be made again. Scan results are not touched.
+
+1. In the stack file, set the same `SF_EMBEDDING_PROVIDER`, `SF_EMBEDDING_MODEL` and `SF_EMBEDDING_DIMENSIONS` on every service that
+   has them (plus `SF_EMBEDDING_API_KEY` or `SF_EMBEDDING_API_BASE` if the provider needs one). The dimensions must be the model's own
+   (384 for the default, 1536 for OpenAI's `text-embedding-3-small`). Redeploy.
+2. Empty the index: `DELETE /api/v1/rag/collection?collection=osint_events`, then the same with `collection=index_state` (the
+   list of indexed scans).
+3. Restart `sf-agents`. It indexes the scans of the last 14 days again by itself; an older scan is indexed when it is first searched.
+
+For Ollama embeddings, pull the model on the Ollama server first (`ollama pull nomic-embed-text`), then use:
+
+```yaml
+- SF_EMBEDDING_PROVIDER=ollama
+- SF_EMBEDDING_MODEL=nomic-embed-text
+- SF_EMBEDDING_DIMENSIONS=768
+- SF_EMBEDDING_API_BASE=http://<ollama-host>:11434
+```
+
+The AI provider itself is chosen on **AI Connections**. More: [Results and the AI report](results.md).

@@ -265,3 +265,107 @@ class TestEmbeddingService:
         long_text = " ".join(f"word{i}" for i in range(1000))
         vec = self.svc.embed_text(long_text)
         assert len(vec) == 64  # should still work
+
+
+# ---------------------------------------------------------------------------
+# A provider that cannot work says so; it never answers with placeholder vectors
+# ---------------------------------------------------------------------------
+
+import sys
+import types
+
+import spiderfoot.services.embedding_service as emb_mod
+from spiderfoot.services.embedding_service import EmbeddingUnavailable, describe_embedding
+
+
+def _fake_fastembed(monkeypatch, error=None, size=384):
+    class TextEmbedding:
+        def __init__(self, **_kw):
+            if error:
+                raise error
+
+        def embed(self, texts):
+            return [types.SimpleNamespace(tolist=lambda: [1.0] * size) for _ in texts]
+    monkeypatch.setitem(sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=TextEmbedding))
+
+
+def _local():
+    return EmbeddingService(EmbeddingConfig(provider=EmbeddingProvider.FASTEMBED))
+
+
+def test_no_fastembed_is_an_error_not_mock_vectors(monkeypatch):
+    monkeypatch.setitem(sys.modules, "fastembed", None)
+    with pytest.raises(EmbeddingUnavailable, match="not installed"):
+        _local().embed_text("x")
+
+
+@pytest.mark.parametrize("error,says", [(ValueError("Model x is not supported in TextEmbedding."), "does not have the model"),
+                                        (ValueError("Could not load model x from any source."), "could not be loaded"), (OSError("no network"), "could not be loaded")])
+def test_a_model_that_cannot_load_is_an_error_and_is_tried_again(monkeypatch, error, says):
+    _fake_fastembed(monkeypatch, error)
+    svc = _local()
+    with pytest.raises(EmbeddingUnavailable, match=says):
+        svc.embed_text("x")
+    _fake_fastembed(monkeypatch)
+    assert len(svc.embed_text("x")) == 384
+
+
+def test_a_remote_provider_that_fails_is_an_error(monkeypatch):
+    def refuse(*_a, **_k):
+        raise OSError("refused")
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
+    for provider in (EmbeddingProvider.OPENAI, EmbeddingProvider.LITELLM, EmbeddingProvider.OLLAMA):
+        with pytest.raises(EmbeddingUnavailable):
+            EmbeddingService(EmbeddingConfig(provider=provider, api_key="k")).embed_text("x")
+
+
+def test_a_missing_vector_is_an_error_so_findings_cannot_get_each_others(monkeypatch):
+    svc = EmbeddingService(EmbeddingConfig())
+    monkeypatch.setattr(svc._backend, "embed", lambda texts: EmbeddingResult(vectors=[[1.0]] * (len(texts) - 1)))
+    with pytest.raises(EmbeddingUnavailable, match="1 embeddings for 2 texts"):
+        svc.embed_texts(["a", "b"])
+
+
+@pytest.mark.parametrize("gone", ["sentence_transformer", "huggingface", "typo"])
+def test_a_provider_this_version_does_not_have_is_named(monkeypatch, gone):
+    monkeypatch.setenv("SF_EMBEDDING_PROVIDER", gone)
+    with pytest.raises(EmbeddingUnavailable, match=f"'{gone}'.*fastembed"):
+        EmbeddingConfig.from_env()
+    seen = describe_embedding()
+    assert seen["ok"] is False and gone in seen["message"]
+
+
+@pytest.fixture
+def fresh(monkeypatch):
+    monkeypatch.setattr(emb_mod, "_instance", None)
+    for name in ("PROVIDER", "MODEL", "DIMENSIONS", "API_KEY", "API_BASE"):
+        monkeypatch.delenv(f"SF_EMBEDDING_{name}", raising=False)
+    return monkeypatch
+
+
+def test_describe_tries_the_local_model_only_when_asked(fresh):
+    _fake_fastembed(fresh, OSError("no network"))
+    fresh.setattr("importlib.util.find_spec", lambda name: object())
+    assert describe_embedding()["ok"] is True
+    tried = describe_embedding(try_it=True)
+    assert tried["ok"] is False and "could not be loaded" in tried["message"]
+
+
+def test_describe_finds_a_wrong_size(fresh):
+    _fake_fastembed(fresh, size=768)
+    assert "768" in describe_embedding(try_it=True)["message"]
+
+
+def test_describe_never_calls_a_remote_provider_and_says_where_text_goes(fresh):
+    fresh.setenv("SF_EMBEDDING_PROVIDER", "openai")
+    fresh.setattr("urllib.request.urlopen", lambda *_a, **_k: pytest.fail("called"))
+    assert "SF_EMBEDDING_API_KEY" in describe_embedding(try_it=True)["message"]
+    fresh.setenv("SF_EMBEDDING_API_KEY", "secret-key")
+    fresh.setattr(emb_mod, "_instance", None)
+    seen = describe_embedding(try_it=True)
+    assert seen["ok"] is True and seen["sends_to"] == "api.openai.com" and "secret-key" not in str(seen)
+
+
+def test_mock_is_reported_as_a_problem(fresh):
+    fresh.setenv("SF_EMBEDDING_PROVIDER", "mock")
+    assert describe_embedding()["ok"] is False

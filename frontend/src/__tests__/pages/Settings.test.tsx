@@ -58,6 +58,13 @@ describe('Settings', () => {
     expect(document.body.innerHTML.length).toBeGreaterThan(100);
   });
 
+  it('has no AI & Search tab, and its old address goes to AI Connections', async () => {
+    signIn('admin');
+    render(<Settings />, { wrapper: createWrapper('/settings?tab=ai') });
+    expect(await screen.findByText('/ai-connections')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /AI/ })).not.toBeInTheDocument();
+  });
+
   describe.each([
     ['users', 'Users', 'User Management'],
     ['sso', 'Single Sign-On', 'Add Provider'],

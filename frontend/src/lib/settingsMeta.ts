@@ -66,7 +66,7 @@ export interface GlobalKeyMeta {
   description: string;
 }
 
-export type SettingsTab = 'system' | 'data' | 'ai' | 'mail' | 'users' | 'sso';
+export type SettingsTab = 'system' | 'data' | 'mail' | 'users' | 'sso';
 
 interface GroupMeta {
   /** Which Settings tab the group appears under. */
@@ -79,17 +79,14 @@ interface GroupMeta {
 }
 
 export const GLOBAL_GROUPS: Record<string, GroupMeta> = {
-  ai: { tab: 'ai', label: 'AI Provider', description: 'The LLM used for report generation and RAG analysis (Anthropic, OpenAI, Ollama, or a local/mock provider).', order: 0, hideFromSettingsSidebar: true },
-  embedding: { tab: 'ai', label: 'Embeddings (RAG)', description: 'Turns each scan finding into a list of numbers that captures its meaning, so related findings can be found by similarity for correlation and AI reports. "fastembed" (the default) runs locally on the CPU, so finding text never leaves the stack (the model file is downloaded once). Disclaimer: the "openai" and "huggingface" providers send the text of every finding to that third party, and "mock" produces meaningless placeholder vectors that make similarity results and reports unreliable. Changing the model or provider means scans indexed earlier no longer match new searches and should be re-indexed.', order: 1 },
-  reranker: { tab: 'ai', label: 'Reranker (RAG)', description: 'A second pass over the closest matches the vector search returns: each is scored again and only the best few (Top K, above the score threshold) are kept, so the AI is shown the most relevant findings. "llm" (the default) asks the AI provider that is active on AI Connections to do the scoring, so it needs nothing extra; with no provider set it leaves the order unchanged. Disclaimer: with "llm", the text of the candidate findings is sent to that provider (the same one that writes your reports). Anthropic and OpenAI are third parties; Ollama keeps it on your own network. "mock" does no real reranking. The local cross-encoder is not installed in this build, and Cohere and Jina would send finding text to a third party.', order: 2 },
-  vector: { tab: 'ai', label: 'Vector Search', description: 'Qdrant vector database and the vector-based correlation engine.', order: 3 },
+  ai: { tab: 'system', label: 'AI Provider', description: 'The LLM used for report generation and RAG analysis (Anthropic, OpenAI, Ollama, or a local/mock provider).', order: 0, hideFromSettingsSidebar: true },
   network: { tab: 'system', label: 'Network & Proxy', description: 'DNS (used for scan targets and public names only; stack services use the container network DNS), SOCKS proxy, and outbound HTTP request behaviour.', order: 4 },
   tor: { tab: 'system', label: 'Tor', description: 'Used only to reach .onion addresses, which the dark-web modules fetch. Ordinary sites never go through Tor, whatever the proxy above is set to. The defaults point at the sf-tor service that ships with the deploy stack; the dashboard (System health) shows whether it is working.', order: 4.5 },
   websearch: { tab: 'system', label: 'Web Search', description: 'Lets the person, email and phone searches look for mentions on the web through YOUR OWN SearXNG server. Off, with no address, by default: nothing is sent until you enter one. How fast the search engines behind SearXNG may be queried is decided by the SearXNG server (its own rate limiter and engine settings); the two limits here only cap what SpiderFoot sends. The server must answer JSON (enable the json format in its settings.yml).', order: 4.6 },
   database: { tab: 'data', label: 'Database', description: 'PostgreSQL connection used for scan data storage.', order: 5 },
   cache_queue: { tab: 'data', label: 'Cache & Queue', description: 'Redis-backed caching, the event bus, and background worker concurrency.', order: 6 },
-  // Options for services this stack does not run (MinIO, Elasticsearch, Vector.dev). The MinIO and Vector.dev code is
-  // removed; these entries keep values saved by an older install out of Settings.
+  // Options for services this stack does not run (MinIO, Elasticsearch, Vector.dev), and for the search index, which the
+  // stack file sets (AI Connections shows what is in use). These keep values saved by an older install out of Settings.
   unused: { tab: 'system', label: 'Not used', description: 'Options for services this stack does not run.', order: 98, hideFromSettingsSidebar: true },
   web_api: { tab: 'system', label: 'Web & API', description: 'Listener host/port and logging for the web UI and REST API.', order: 9 },
   core: { tab: 'system', label: 'Core', description: 'General scan engine behaviour.', order: 10 },
@@ -111,40 +108,8 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   _llm_temperature: { group: 'ai', label: 'Temperature', description: 'Generation temperature (0.0 = deterministic).' },
   _llm_max_tokens: { group: 'ai', label: 'Max Tokens', description: 'Maximum tokens per LLM response.' },
 
-  // Embeddings
-  _embedding_provider: { group: 'embedding', label: 'Provider', description: "'mock', 'sentence_transformer' (local), 'openai', or 'huggingface'." },
-  _embedding_model: { group: 'embedding', label: 'Model', description: "Embedding model name, e.g. 'all-MiniLM-L6-v2'." },
-  _embedding_dimensions: { group: 'embedding', label: 'Dimensions', description: 'Embedding vector size — must match the model output.' },
-  _embedding_api_key: { group: 'embedding', label: 'API Key', description: 'API key for a remote embedding provider.' },
-  _embedding_api_base: { group: 'embedding', label: 'API Base URL', description: 'Base URL for an OpenAI-compatible embedding API.' },
-  _embedding_batch_size: { group: 'embedding', label: 'Batch Size', description: 'Number of texts embedded per batch.' },
-  _embedding_max_tokens: { group: 'embedding', label: 'Max Tokens', description: 'Maximum token length per text for embedding.' },
-
-  // Reranker
-  _reranker_provider: { group: 'reranker', label: 'Provider', description: "'llm' (uses the AI Connections provider), 'mock', 'cohere', or 'jina'." },
-  _reranker_model: { group: 'reranker', label: 'Model', description: 'Cross-encoder / reranker model name.' },
-  _reranker_api_key: { group: 'reranker', label: 'API Key', description: 'API key for a remote reranker provider.' },
-  _reranker_top_k: { group: 'reranker', label: 'Top K', description: 'Number of top results returned after reranking.' },
-  _reranker_score_threshold: { group: 'reranker', label: 'Score Threshold', description: 'Minimum score (0.0-1.0); results below this are filtered out.' },
-  _reranker_accuracy: { group: 'reranker', label: 'Accuracy', description: "'low' (fast), 'medium', or 'high' (slow, more candidates)." },
-
-  // Vector search / Qdrant / correlation
-  _qdrant_enabled: { group: 'vector', label: 'Qdrant Enabled', description: 'Enable the Qdrant vector database for RAG/rerank correlations.' },
-  _qdrant_backend: { group: 'vector', label: 'Qdrant Backend', description: "'memory' (dev), 'http' (production REST), or 'grpc'." },
-  _qdrant_host: { group: 'vector', label: 'Qdrant Host', description: 'Qdrant server hostname.' },
-  _qdrant_port: { group: 'vector', label: 'Qdrant Port', description: 'Qdrant REST API port (default 6333).' },
-  _qdrant_grpc_port: { group: 'vector', label: 'Qdrant gRPC Port', description: 'Qdrant gRPC port (default 6334).' },
-  _qdrant_api_key: { group: 'vector', label: 'Qdrant API Key', description: 'Qdrant API key, if authentication is enabled.' },
-  _qdrant_https: { group: 'vector', label: 'Qdrant HTTPS', description: 'Use HTTPS to connect to Qdrant.' },
-  _qdrant_prefix: { group: 'vector', label: 'Qdrant Collection Prefix', description: 'Collection name prefix for all SpiderFoot collections.' },
   _vector_enabled: { group: 'unused', label: 'Vector.dev Enabled', description: 'Enable the Vector.dev log/metrics pipeline.' },
   _vector_endpoint: { group: 'unused', label: 'Vector.dev Endpoint', description: 'Vector.dev pipeline endpoint.' },
-  _vcorr_enabled: { group: 'vector', label: 'Vector Correlation Enabled', description: 'Enable the vector-based correlation engine.' },
-  _vcorr_similarity_threshold: { group: 'vector', label: 'Same-Scan Similarity Threshold', description: 'Minimum cosine similarity (0.0-1.0) for same-scan correlations.' },
-  _vcorr_cross_scan_threshold: { group: 'vector', label: 'Cross-Scan Similarity Threshold', description: 'Minimum cosine similarity (0.0-1.0) for cross-scan correlations. Higher reduces false positives.' },
-  _vcorr_workspace_strategy: { group: 'vector', label: 'Workspace Strategy', description: "'federated' (query each scan independently) or 'materialized' (copy into one workspace collection)." },
-  _vcorr_rerank_accuracy: { group: 'vector', label: 'Rerank Accuracy', description: "'low', 'medium', or 'high' — controls candidate pool size." },
-  _vcorr_auto_index: { group: 'vector', label: 'Auto-Index on Completion', description: 'Automatically index scan events into Qdrant when a scan finishes.' },
 
   // Network / proxy
   _dnsserver: { group: 'network', label: 'DNS Server', description: "Used over encrypted DNS (DNS over TLS, port 853) for scans of public targets, so a gateway cannot rewrite the answers; it must support DNS over TLS (1.1.1.1, 9.9.9.9, 8.8.8.8). Scans of a private address or range use this network's own resolver. Empty: this network's own resolver for every scan." },
@@ -236,5 +201,6 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
 };
 
 export function metaForGlobalKey(key: string): GlobalKeyMeta {
+  if (/^_(embedding|reranker|qdrant|vcorr)_/.test(key)) return { group: 'unused', label: key, description: '' };
   return GLOBAL_KEY_META[key] ?? { group: 'other', label: key, description: '' };
 }

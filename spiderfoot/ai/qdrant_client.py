@@ -733,6 +733,17 @@ class QdrantClient:
             return name
         return f"{self._prefix}{name}"
 
+    @property
+    def url(self) -> str | None:
+        """The server's address, or None for the in-memory store."""
+        return getattr(self._backend, "_base", None)
+
+    def ping(self) -> bool:
+        """Whether the vector store answers."""
+        if not isinstance(self._backend, HttpVectorBackend):
+            return True
+        return "error" not in self._backend._request("GET", "/collections")
+
     # Collections
     def ensure_collection(self, name: str, vector_size: int,
                           distance: DistanceMetric = DistanceMetric.COSINE) -> bool:

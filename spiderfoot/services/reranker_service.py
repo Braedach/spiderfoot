@@ -1,12 +1,12 @@
-"""Cross-encoder reranker service for RAG pipeline.
+"""Reranker service for RAG pipeline.
 
-Provides reranking of retrieved chunks using cross-encoder models
-that jointly encode query-document pairs for precise relevance scoring.
+Provides reranking of retrieved chunks by scoring
+each query-document pair for relevance.
 
 Backends:
 
 * **Mock** — word-overlap scoring for testing
-* **SentenceTransformer CrossEncoder** — local ``ms-marco-MiniLM-L-6-v2``
+* **LLM** — the default: the provider chosen on AI Connections
 * **Cohere** — Cohere Rerank API
 * **Jina** — Jina Reranker API
 * **LiteLLM** — gateway-routed LLM-based relevance scoring
@@ -45,7 +45,6 @@ log = logging.getLogger("spiderfoot.reranker")
 class RerankerProvider(Enum):
     """Enumeration of supported reranker backends."""
     MOCK = "mock"
-    CROSS_ENCODER = "cross_encoder"
     COHERE = "cohere"
     JINA = "jina"
     LITELLM = "litellm"
@@ -65,7 +64,7 @@ class RerankerConfig:
     """Reranker configuration."""
 
     provider: RerankerProvider = RerankerProvider.MOCK
-    model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    model_name: str = ""           # empty: the provider's own default
     api_key: str = ""
     api_base: str = ""
     top_k: int = 5
@@ -82,7 +81,7 @@ class RerankerConfig:
         e = env or os.environ
         return cls(
             provider=RerankerProvider(e.get("SF_RERANKER_PROVIDER", "llm")),
-            model_name=e.get("SF_RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"),
+            model_name=e.get("SF_RERANKER_MODEL", ""),
             api_key=e.get("SF_RERANKER_API_KEY", ""),
             api_base=e.get("SF_RERANKER_API_BASE", ""),
             top_k=int(e.get("SF_RERANKER_TOP_K", "5")),
@@ -253,45 +252,6 @@ class MockRerankerBackend(RerankerBackend):
     def model_name(self) -> str:
         """Return the model name."""
         return "mock-reranker"
-
-
-# ---------------------------------------------------------------------------
-# CrossEncoder backend (local)
-# ---------------------------------------------------------------------------
-
-class CrossEncoderBackend(RerankerBackend):
-    """Local cross-encoder via sentence-transformers."""
-
-    def __init__(self, model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2") -> None:
-        """Initialize the CrossEncoderBackend."""
-        self._model_name = model_name
-        self._model = None
-        self._lock = threading.Lock()
-
-    def _get_model(self) -> Any:
-        if self._model is None:
-            with self._lock:
-                if self._model is None:
-                    try:
-                        from sentence_transformers import CrossEncoder
-                        self._model = CrossEncoder(self._model_name)
-                    except ImportError:
-                        log.error("sentence-transformers not installed")
-                        self._model = "UNAVAILABLE"
-        return self._model
-
-    def score(self, query: str, documents: list[str]) -> list[float]:
-        """Score documents using the local cross-encoder model."""
-        model = self._get_model()
-        if model == "UNAVAILABLE":
-            return MockRerankerBackend().score(query, documents)
-        pairs = [(query, doc) for doc in documents]
-        scores = model.predict(pairs)
-        return [float(s) for s in scores]
-
-    def model_name(self) -> str:
-        """Return the model name."""
-        return self._model_name
 
 
 # ---------------------------------------------------------------------------
@@ -623,17 +583,15 @@ class RerankerService:
         cfg = self._config
         if cfg.provider == RerankerProvider.MOCK:
             return MockRerankerBackend()
-        elif cfg.provider == RerankerProvider.CROSS_ENCODER:
-            return CrossEncoderBackend(cfg.model_name)
         elif cfg.provider == RerankerProvider.COHERE:
-            return CohereRerankerBackend(cfg.api_key, cfg.model_name, cfg.timeout)
+            return CohereRerankerBackend(cfg.api_key, cfg.model_name or "rerank-v3.5", cfg.timeout)
         elif cfg.provider == RerankerProvider.JINA:
-            return JinaRerankerBackend(cfg.api_key, cfg.model_name, cfg.timeout)
+            return JinaRerankerBackend(cfg.api_key, cfg.model_name or "jina-reranker-v2-base-multilingual", cfg.timeout)
         elif cfg.provider == RerankerProvider.LITELLM:
             return LiteLLMRerankerBackend(cfg.api_key, cfg.api_base,
-                                          cfg.model_name, cfg.timeout)
+                                          cfg.model_name or DEFAULT_OPENAI_MODEL, cfg.timeout)
         elif cfg.provider == RerankerProvider.OLLAMA:
-            return OllamaRerankerBackend(cfg.model_name, cfg.api_base,
+            return OllamaRerankerBackend(cfg.model_name or "llama3", cfg.api_base,
                                          cfg.timeout)
         elif cfg.provider == RerankerProvider.LLM:
             return LLMRerankerBackend(cfg.model_name, max(cfg.timeout, 60.0))
@@ -645,7 +603,7 @@ class RerankerService:
                top_k: int | None = None,
                score_threshold: float | None = None,
                ) -> RerankResponse:
-        """Rerank items by cross-encoder relevance to query."""
+        """Rerank items by relevance to query."""
         start = time.time()
         top_k = top_k or self._config.top_k
         threshold = score_threshold if score_threshold is not None else self._config.score_threshold

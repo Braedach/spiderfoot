@@ -5,8 +5,9 @@
  * Displays available SSO providers fetched from the auth status endpoint.
  */
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore, SSOProvider } from '../lib/auth';
+import { clearReturnPath, readReturnPath, safePath, saveReturnPath } from '../lib/returnPath';
 import {
   LogIn,
   Eye,
@@ -20,6 +21,9 @@ import { clsx } from 'clsx';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  /* Signing in opens the page that was asked for, so a link still works for someone who is signed out. */
+  const [returnPath] = useState(() => (state?.from ? safePath(state.from.pathname + state.from.search) : readReturnPath()));
   const {
     login,
     loginMfa,
@@ -55,9 +59,10 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/', { replace: true });
+      clearReturnPath();
+      navigate(returnPath, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, returnPath]);
 
   const ldapProviders = ssoProviders.filter(
     (p: SSOProvider) => p.protocol === 'ldap' && p.enabled
@@ -71,7 +76,7 @@ export default function LoginPage() {
     setSubmitting(true);
     clearError();
     try {
-      if ((await login(username, password)) === 'ok') navigate('/', { replace: true });
+      if ((await login(username, password)) === 'ok') navigate(returnPath, { replace: true });
     } catch {
       // Error is set in store
     } finally {
@@ -85,7 +90,7 @@ export default function LoginPage() {
     clearError();
     try {
       await loginMfa(mfaCode.trim());
-      navigate('/', { replace: true });
+      navigate(returnPath, { replace: true });
     } catch {
       setMfaCode('');
     } finally {
@@ -100,7 +105,7 @@ export default function LoginPage() {
     clearError();
     try {
       await ldapLogin(selectedLdapProvider, username, password);
-      navigate('/', { replace: true });
+      navigate(returnPath, { replace: true });
     } catch {
       // Error is set in store
     } finally {
@@ -109,6 +114,7 @@ export default function LoginPage() {
   };
 
   const handleRedirectLogin = (provider: SSOProvider) => {
+    saveReturnPath(returnPath);
     window.location.href = provider.protocol === 'saml'
       ? `/api/v1/auth/sso/saml/login/${provider.id}`
       : `/api/v1/auth/sso/oauth2/login/${provider.id}`;

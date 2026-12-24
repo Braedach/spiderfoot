@@ -40,6 +40,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The scan's Summary tab shows "Sources not fully checked"**, grouped by reason, also while the scan runs. The Excel export has a Modules sheet and the JSON export a `modules` list.
 - New route: `GET /api/v1/scans/{id}/modules` (anyone who can read scans). The table `tbl_scan_metadata` gets one more column at start-up. Scans made before this show nothing here. How it works: [module outcomes](docs/design/module-outcomes.md).
 
+## Unreleased: every page, tab and section has an address
+
+- **What is open is now in the address bar**, so it can be bookmarked or linked to, survives a reload, and the browser's Back button steps through it: the tabs of a scan, a workspace, New Scan, Notifications, Documentation and Settings; the type of finding open in Browse; the open workspace (`/workspaces/<id>`); a Settings section; a module and a guide; and the status filter and page of the scan list. [The list of addresses](docs/guide/addresses.md).
+- **Signing in opens the page you asked for**, not always the Dashboard: after opening a link while signed out, after a session ends, and through single sign-on.
+- Search texts and scan targets are never put in an address. The one address with a domain in it, a watched domain in Monitoring (`/monitoring?domain=...`), is as before, because the links in notifications use it.
+- A workspace that no longer exists says so. No new API routes, and earlier addresses still work.
+
+## Unreleased: the AI & Search tab is removed
+
+- **Settings > AI & Search is removed.** Its 27 fields (embeddings, reranker, vector search) were saved but never read: the services take these values from the stack file. The features stay. **AI Connections** now shows which embedding model is in use, whether it works, the Qdrant address and whether Qdrant answers. The old address `/settings?tab=ai` opens AI Connections. Values saved there earlier, or in an imported settings file, are ignored. New route: `GET /api/v1/rag/status` (analyst and above); the agents service gains `GET /embedding`.
+- **A search index that cannot work says so.** If the local embedding model was missing or did not support the model named, SpiderFoot used placeholder vectors with only a log line, so searches returned unrelated findings. Now the search answers 503 with the reason, and the scan is not marked as indexed. The same goes for a remote provider that fails or returns too few vectors.
+- **GraphQL `semanticSearch` returned unrelated findings.** It always searched with placeholder vectors, whatever the stack was set to. It now uses the model the findings were indexed with.
+- **Removed choices that no longer work:** `sentence_transformer` and `cross_encoder` (not installed since the switch to fastembed) and `huggingface` (Hugging Face closed the address it used). A stack file that still names one gets an error. `cohere` and `jina` now use their own default model when none is set.
+- The Settings guide explains the choices, what applies when Ollama is the AI provider, and [how to change the embedding model](docs/guide/settings.md#changing-the-embedding-model). The stack files change in comments only.
+
 ## Unreleased: long results kept whole, and look-alike searches that lose no names
 
 - **Results are no longer cut off at 1,024 characters.** The limit was meant for web pages but applied to everything: certificates, WHOIS records, HTTP headers, replies from services such as Shodan, and the list of look-alike names that could not be checked (about 30 of 4,517 names were kept). Now only downloaded web pages are shortened, still to 1,024 characters by default, and every other result is stored whole, up to 1,000,000 characters. A result over that is cut and the scan log says so. Modules always read the full result; only the saved copy was short. Results of earlier scans stay as they are.
