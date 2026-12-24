@@ -550,6 +550,9 @@ async def change_own_password(body: ChangePasswordRequest, request: Request):
     if not db_user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    if db_user.auth_method == "saml":   # the provider decides who may sign in; a password here would go round it
+        raise HTTPException(status_code=400, detail="You sign in through single sign-on, so there is no password to change here")
+
     # Verify current password (required for local users)
     if db_user.password_hash:
         if not body.current_password:

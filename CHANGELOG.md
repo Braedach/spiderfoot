@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: SAML sign-in, rebuilt (under development)
+
+- **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **SSO Settings**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
+- It is rebuilt on the maintained `python3-saml` library. New people become viewers; only a group named in the settings can make someone an administrator, and an existing account is never joined to a SAML sign-in because of its email address.
+- Tested in a browser against Keycloak 26.4 and Authentik 2026.11. Not yet tried against a real Entra or Google Workspace.
+- **A SAML provider saved by an earlier version stays off** until an administrator checks its settings and turns it on. Its settings must be complete before it can be turned on.
+- Not included: starting from the service's own app page, signing out of the service, encrypted assertions and signed requests.
+- An SSO provider's protocol can no longer be changed after it is made: add a new provider instead.
+- New routes, public like the other sign-in routes: `GET /api/v1/auth/sso/saml/login/{provider}`, `POST .../saml/acs/{provider}`, `GET .../saml/finish` and `GET .../saml/metadata/{provider}`. They have their own rate limit tier, `saml` (60 a minute).
+- **Removed:** the unused `/api/v1/sso/...` routes, which kept providers in memory and could not sign anyone in. The routes in use are under `/api/v1/auth/sso/`.
+- New Python packages: `python3-saml`, `isodate` and `xmlsec` (compiled, about 4 MB to download). The database gets one column at start-up; no migration step.
+
 ## Unreleased: Outdated tests corrected
 
 - **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
@@ -128,7 +140,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Locked accounts unlock by themselves** after 30 minutes. An administrator can still unlock one sooner.
 - **The sign-in service recovers by itself** when the database restarts. While the database cannot be reached the API answers 503, and the page keeps you signed in.
 - **LDAP sign-in works.**
-- **SAML sign-in is switched off** until it is rebuilt on a maintained SAML library, and the settings page no longer offers it. OpenID Connect and LDAP are not affected.
+- **SAML sign-in was switched off** here, and has since been rebuilt: see "SAML sign-in, rebuilt". OpenID Connect and LDAP are not affected.
 - Single sign-on needs a user id or email address from the provider.
 - Editing a user with an empty email, an unknown status or an unknown role is refused with a clear message.
 - No new routes. No database migration.

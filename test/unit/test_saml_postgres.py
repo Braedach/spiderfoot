@@ -210,6 +210,12 @@ def test_who_may_not_sign_in(browser, admin, svc):
     assert error(sign_in(browser, closed, subject=person())) == "saml_account"
 
 
+def test_a_person_from_the_provider_cannot_give_themselves_a_password(browser, admin, svc):
+    r = sign_in(browser, add(browser, admin, svc), subject=person())
+    headers = {"Authorization": "Bearer " + parse_qs(urlsplit(r.headers["location"]).fragment)["access_token"][0]}
+    assert browser.post("/api/v1/auth/password", headers=headers, json={"new_password": PASSWORD}).status_code == 400
+
+
 # ---------- Misuse of the flow ----------
 
 def test_an_answer_works_once(browser, admin, svc, store):
@@ -332,6 +338,7 @@ def test_only_administrators_see_or_change_the_settings(browser, admin, svc):
     viewer = {"Authorization": "Bearer " + parse_qs(urlsplit(r.headers["location"]).fragment)["access_token"][0]}
     assert browser.get("/api/v1/auth/sso/providers/all", headers=viewer).status_code == 403
     assert browser.post("/api/v1/auth/sso/providers", headers=viewer, json=settings()).status_code == 403
+    assert browser.post("/api/v1/auth/sso/providers", json=settings()).status_code in (401, 403), "not signed in"
     assert browser.patch(f"/api/v1/auth/sso/providers/{provider.id}", headers=viewer, json={"enabled": False}).status_code == 403
 
 

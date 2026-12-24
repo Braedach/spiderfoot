@@ -60,7 +60,7 @@ MATRIX = [
     ("POST", "/api/v1/notifications/destinations", Role.OPERATOR),
     ("GET", "/api/v1/notifications/destinations", Role.VIEWER),
     ("POST", "/api/v1/tenants", Role.ADMIN),
-    ("POST", "/api/v1/sso/providers", Role.ADMIN),
+    ("GET", "/api/v1/auth/sso/providers/all", Role.ADMIN),
     ("POST", "/api/v1/workspaces", Role.ANALYST),
     ("GET", "/api/v1/workspaces", Role.VIEWER),
     ("DELETE", "/api/v1/workspaces/w1", Role.OPERATOR),

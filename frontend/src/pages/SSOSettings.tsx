@@ -239,7 +239,8 @@ export default function SSOSettingsPage() {
               key={p.id}
               className={clsx(
                 'bg-dark-800 border rounded-xl p-5 transition-colors',
-                p.enabled ? 'border-dark-700' : 'border-dark-700/50 opacity-60',
+                p.enabled ? 'border-dark-700' : 'border-dark-700/50',
+                !p.enabled && p.protocol !== 'saml' && 'opacity-60',   // a new SAML provider's addresses are read while it is off
               )}
             >
               <div className="flex items-start justify-between">

@@ -8,7 +8,7 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 | the AI provider, model and key for reports | **AI Connections** |
 | users, passwords and roles | **Users** ([Accounts and sign-in](accounts.md)) |
 | your own two-factor sign-in | **Account** ([Accounts and sign-in](accounts.md#two-factor-sign-in)) |
-| single sign-on | **SSO Settings** |
+| single sign-on | **SSO Settings** ([Accounts](accounts.md#single-sign-on), [SAML](saml.md)) |
 | your own tokens for the REST API | **Access Tokens** |
 | scans that repeat on a schedule | **Schedules** |
 | messages about scans and watched domains | **Notifications** ([Notifications and monitoring](notifications.md)) |
