@@ -114,7 +114,7 @@ def test_the_stored_report_has_its_tokens_and_the_marked_cves(monkeypatch):
     assert result["data"]["tokens"] == {"sent": 2000, "written": 30}
     assert result["data"]["cves_not_in_scan"] == ["CVE-2020-9999"]
     saved = []
-    monkeypatch.setattr(service, "_get_report_store", lambda: SimpleNamespace(save=saved.append))
+    monkeypatch.setattr(service, "_get_report_store", lambda: SimpleNamespace(save_for_scans=lambda report, *a, **k: saved.append(report) or True))
     service._persist_report(service.ReportRequest(scan_id="S1", target="example.com"), result, 5.0)
     assert saved[0]["total_tokens_used"] == 2030 and saved[0]["metadata"]["cves_not_in_scan"] == ["CVE-2020-9999"]
 
