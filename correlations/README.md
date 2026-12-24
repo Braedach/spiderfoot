@@ -92,9 +92,9 @@ In short, SpiderFoot translates the YAML rules into a combination queries agains
 
 ### The rules
 
-Each rule exists as a YAML file within the `/correlations` folder in the SpiderFoot installation path (plus a `template.yaml` scaffold that is not a rule). There are **94 correlation rules** covering network, infrastructure, identity, vulnerability, data leak, geographic, cryptocurrency, web, social media, and cross-scan workspace analysis:
+Each rule exists as a YAML file within the `/correlations` folder in the SpiderFoot installation path (plus a `template.yaml` scaffold that is not a rule). There are **102 correlation rules** covering network, infrastructure, identity, vulnerability, data leak, geographic, cryptocurrency, web, social media, and cross-scan workspace analysis:
 
-#### Scan-Scope Rules (67 rules)
+#### Scan-Scope Rules (75 rules)
 
 | Risk | Rule | Description |
 |------|------|-------------|
@@ -116,6 +116,11 @@ Each rule exists as a YAML file within the `/correlations` folder in the SpiderF
 | **HIGH** | `udp_service_exposed` | UDP service exposed to the Internet |
 | **HIGH** | `vulnerability_critical` | Critical-rated vulnerability |
 | **HIGH** | `vulnerability_high` | High-rated vulnerability |
+| **MEDIUM** | `email_in_breach` | Email in one breach |
+| **MEDIUM** | `account_compromised` | Account on another site listed in a breach |
+| **MEDIUM** | `phone_number_compromised` | Phone number listed in breach data |
+| **MEDIUM** | `credential_leak_in_code` | Text that looks like a credential in public code |
+| **MEDIUM** | `site_defaced` | Host or address listed as defaced |
 | **MEDIUM** | `cert_expired` | Expired SSL certificate found |
 | **MEDIUM** | `crypto_address_found` | Cryptocurrency address associated with target |
 | **MEDIUM** | `dev_or_test_system` | Test/dev system found |
@@ -134,6 +139,9 @@ Each rule exists as a YAML file within the `/correlations` folder in the SpiderF
 | **MEDIUM** | `tiktok_user_correlation` | TikTok user cross-platform correlation |
 | **MEDIUM** | `upload_endpoint_exposed` | Upload endpoint found on website |
 | **MEDIUM** | `vulnerability_mediumlow` | Multiple medium/low vulnerabilities |
+| **LOW** | `leak_index_mention` | Leak index records mention the target |
+| **LOW** | `code_file_mention` | Public code files mention the target |
+| **LOW** | `site_defaced_related` | Affiliated or co-hosted site listed as defaced |
 | **LOW** | `cloud_bucket_open_related` | Possibly related cloud bucket open |
 | **LOW** | `host_only_from_bruteforce` | Host only from bruteforcing |
 | **LOW** | `host_only_from_certificatetransparency` | Host only from CT |

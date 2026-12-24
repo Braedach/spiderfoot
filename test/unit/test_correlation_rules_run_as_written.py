@@ -227,3 +227,36 @@ def test_accounts_are_one_finding_for_each_user_name_and_none_is_left_out(monkey
     assert sorted(dbh.titles) == ["External accounts found for alice: 40", "External accounts found for bob: 2",
                                   "External accounts found for example.com: 1"]
     assert sorted(stored) == sorted(hashes)
+
+
+def test_leak_index_records_are_one_finding_for_each_search(monkeypatch):
+    """25 Intelligence X records of a Dark Web scan led to no finding at all."""
+    scan = Scan()
+    for n in range(25):
+        scan.add("LEAKSITE_URL", f"https://intelx.io/?did={n}", scan.domain, "sfp_intelx")
+    dbh = run(monkeypatch, scan, "leak_index_mention")
+    assert dbh.titles == ["Leak index records that mention example.com: 25"] and len(dbh.hashes) == 25
+    assert RULES["leak_index_mention"]["meta"]["risk"] == "LOW"
+
+
+def test_an_email_address_is_in_one_breach_finding_or_the_other(monkeypatch):
+    scan = Scan()
+    mail = scan.add("EMAILADDR", "a@example.com", scan.domain)
+    scan.add("EMAILADDR_COMPROMISED", "a@example.com [One]", mail)
+    assert run(monkeypatch, scan, "email_in_breach").titles == ["Email address reported in one breach: a@example.com [One]"]
+    assert run(monkeypatch, scan, "email_in_multiple_breaches").titles == []
+    scan.add("EMAILADDR_COMPROMISED", "a@example.com [Two]", mail)
+    assert run(monkeypatch, scan, "email_in_breach").titles == []
+    assert len(run(monkeypatch, scan, "email_in_multiple_breaches").titles) == 1
+
+
+LEAK_TYPES = sorted(t for t in EVENT_TYPES if re.search("LEAK|COMPROMISED|DARKNET|DEFACED", t))
+
+
+@pytest.mark.parametrize("event_type", LEAK_TYPES)
+def test_every_leak_or_breach_record_reaches_a_finding(monkeypatch, event_type):
+    scan = Scan()
+    scan.add(event_type, "a record", scan.domain)
+    rules = [r for r in RULES.values() if (r["meta"].get("scope") or "scan") != "workspace"]
+    dbh = run(monkeypatch, scan, rules)
+    assert dbh.titles, f"no rule reads {event_type}"

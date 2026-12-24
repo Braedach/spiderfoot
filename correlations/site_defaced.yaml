@@ -1,0 +1,18 @@
+id: site_defaced
+version: "1"
+meta:
+  name: Target listed as defaced
+  description: >
+    The Zone-H archive lists a host name or address of the target
+    among defaced web sites. Somebody was able to change the site at
+    that time. The record does not say whether the hole they used is
+    closed.
+  risk: MEDIUM
+collections:
+  collect:
+      - method: regex
+        field: type
+        value: ^DEFACED_(INTERNET_NAME|IPADDR)$
+aggregation:
+  field: source.data
+headline: "Listed as defaced: {source.data}"

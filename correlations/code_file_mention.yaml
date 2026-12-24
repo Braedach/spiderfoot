@@ -1,0 +1,18 @@
+id: code_file_mention
+version: "1"
+meta:
+  name: Public code files that mention the target
+  description: >
+    Public code files on GitHub mention the target. They are worth a
+    look for keys and passwords, but a mention alone does not show
+    that anything leaked. Files with text that looks like a credential
+    have a finding of their own.
+  risk: LOW
+collections:
+  collect:
+      - method: exact
+        field: type
+        value: API_KEY_LEAK
+aggregation:
+  field: source.data
+headline: "Public code files that mention {source.data}, to check for leaked keys: {count}"
