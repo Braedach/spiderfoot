@@ -215,6 +215,7 @@ _VERSIONED_ROUTERS = [
     (report_templates.router, "/api", ["report-templates"]),
     (tag_group.router,        "/api", ["tags-groups"]),
     (notifications.router,    "/api", ["notifications"]),
+    (notifications.mail_router, "/api", ["configuration"]),
     (frontend_data.router,   "/api", ["frontend-data"]),
     (sso.router,             "/api", ["sso"]),
     (websocket.router,        "/ws",  ["websockets"]),

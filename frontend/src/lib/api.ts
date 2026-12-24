@@ -1533,10 +1533,10 @@ export const notificationApi = {
     api.get<{ events: NotifyFeedEvent[] }>('/api/v1/notifications/feed', { params: { limit }, signal }).then((r) => r.data.events),
 
   settings: (signal?: AbortSignal) =>
-    api.get<{ public_url: string }>('/api/v1/notifications/settings', { signal }).then((r) => r.data),
+    api.get<{ public_url: string; mail_server_set: boolean }>('/api/v1/notifications/settings', { signal }).then((r) => r.data),
 
   saveSettings: (data: { public_url: string; only_if_unset?: boolean }) =>
-    api.put<{ public_url: string }>('/api/v1/notifications/settings', data).then((r) => r.data),
+    api.put<{ public_url: string; mail_server_set: boolean }>('/api/v1/notifications/settings', data).then((r) => r.data),
 
   destinations: (signal?: AbortSignal) =>
     api.get<{ destinations: NotifyDestination[] }>('/api/v1/notifications/destinations', { signal }).then((r) => r.data.destinations),
@@ -1570,6 +1570,24 @@ export const notificationApi = {
 
   retryDelivery: (id: string) =>
     api.post(`/api/v1/notifications/deliveries/${id}/retry`).then(() => undefined),
+};
+
+/* ── Mail server (Settings) ────────────────────────────────── */
+
+export interface MailServer {
+  set: boolean;
+  values: DestinationValues;
+  secrets_set: string[];
+  unreadable: boolean;
+  fields: DestinationField[];
+}
+
+export const mailServerApi = {
+  get: (signal?: AbortSignal) => api.get<MailServer>('/api/v1/config/mail-server', { signal }).then((r) => r.data),
+  /** A password that is left out keeps its saved value. */
+  save: (values: DestinationValues) => api.put<MailServer>('/api/v1/config/mail-server', { values }).then((r) => r.data),
+  remove: () => api.delete('/api/v1/config/mail-server').then(() => undefined),
+  test: (to: string) => api.post<{ ok: boolean; error: string }>('/api/v1/config/mail-server/test', { to }).then((r) => r.data),
 };
 
 /* ── Data Retention API ────────────────────────────────────── */

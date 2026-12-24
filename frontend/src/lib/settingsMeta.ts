@@ -66,7 +66,7 @@ export interface GlobalKeyMeta {
   description: string;
 }
 
-export type SettingsTab = 'system' | 'data' | 'ai';
+export type SettingsTab = 'system' | 'data' | 'ai' | 'mail';
 
 interface GroupMeta {
   /** Which Settings tab the group appears under. */

@@ -2,20 +2,25 @@
 
 Reading needs ``notification:read`` and everything else ``notification:write`` (``auth/route_policy.py``). Secrets are
 never returned: a destination lists the names of the secrets it has.
+
+What decides where SpiderFoot connects inside the network is the administrator's: the mail server (``/config/mail-server``)
+and sending to private addresses.
 """
 from __future__ import annotations
 
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from spiderfoot.auth.rbac import has_permission
 from spiderfoot.notifications import destinations, engine, store
 
 from ..dependencies import SafeId, get_api_key
 
 router = APIRouter(prefix="/notifications", tags=["notifications"], dependencies=[Depends(get_api_key)])
+mail_router = APIRouter(prefix="/config/mail-server", tags=["configuration"], dependencies=[Depends(get_api_key)])
 
 MAX_ITEMS = 100             # destinations, and rules
 
@@ -95,6 +100,14 @@ def _checked(kind: str, values: dict[str, Any], saved: dict[str, str] | None = N
         raise HTTPException(422, str(e)) from None
 
 
+def _check_private(request: Request, settings: dict, secrets: dict, saved: tuple[dict, dict | None] | None = None) -> None:
+    """Only an administrator lets messages go to a private address, or changes where such a destination sends."""
+    user = getattr(request.state, "user", None)         # nobody when sign-in is switched off
+    if settings.get("private_network") and (settings, secrets) != saved and user is not None and \
+            not has_permission(user.role, "config:write"):
+        raise HTTPException(403, "Only an administrator can set up messages to an address on your own network")
+
+
 # The handlers are plain functions: they wait for the database or a remote server, which FastAPI then does in a thread.
 
 @router.get("/kinds")
@@ -111,12 +124,13 @@ def feed(limit: int = Query(50, ge=1, le=200)) -> dict[str, Any]:
 
 
 @router.get("/settings")
-def get_settings() -> dict[str, str]:
-    return {"public_url": store.get_setting("public_url")}
+def get_settings() -> dict[str, Any]:
+    """The address that links in messages open, and whether there is a mail server for email destinations."""
+    return {"public_url": store.get_setting("public_url"), "mail_server_set": store.get_mail_server() is not None}
 
 
 @router.put("/settings")
-def put_settings(body: SettingsBody) -> dict[str, str]:
+def put_settings(body: SettingsBody) -> dict[str, Any]:
     if not (body.only_if_unset and store.get_setting("public_url")):
         store.set_setting("public_url", body.public_url)
     return get_settings()
@@ -130,8 +144,9 @@ def list_destinations() -> dict[str, Any]:
 
 
 @router.post("/destinations", status_code=201)
-def create_destination(body: DestinationCreate) -> dict[str, Any]:
+def create_destination(request: Request, body: DestinationCreate) -> dict[str, Any]:
     settings, secrets = _checked(body.kind, body.values)
+    _check_private(request, settings, secrets)
     if len(store.list_destinations()) >= MAX_ITEMS:
         raise HTTPException(409, f"There can be at most {MAX_ITEMS} destinations")
     destination_id = store.add_destination(body.name, body.kind, body.enabled, settings, secrets)
@@ -139,7 +154,7 @@ def create_destination(body: DestinationCreate) -> dict[str, Any]:
 
 
 @router.patch("/destinations/{destination_id}")
-def update_destination(destination_id: SafeId, body: DestinationUpdate) -> dict[str, Any]:
+def update_destination(request: Request, destination_id: SafeId, body: DestinationUpdate) -> dict[str, Any]:
     d = _found(store.get_destination(destination_id), "Destination")
     enabled = d["enabled"] if body.enabled is None else body.enabled
     if body.values is None and body.name is None:
@@ -149,6 +164,7 @@ def update_destination(destination_id: SafeId, body: DestinationUpdate) -> dict[
         if saved is None and body.values is None:
             raise HTTPException(409, "The saved address or password can no longer be read: enter it again")
         settings, secrets = (d["settings"], saved) if body.values is None else _checked(d["kind"], body.values, saved)
+        _check_private(request, settings, secrets or {}, (d["settings"], saved))
         store.update_destination(destination_id, body.name or d["name"], enabled, settings, secrets or {})
     return _shown(_found(store.get_destination(destination_id), "Destination"))
 
@@ -217,3 +233,49 @@ def retry_delivery(delivery_id: SafeId) -> dict[str, bool]:
     if not store.retry_delivery(delivery_id):
         raise HTTPException(409, "Only a message that failed can be sent again")
     return {"queued": True}
+
+
+# ---- the mail server, a global setting
+
+class MailServerBody(_Body):
+    values: dict[str, Any] = Field(..., description="The fields that GET lists. A password that is left out keeps its saved value")
+
+
+class MailTestBody(_Body):
+    to: str = Field(..., max_length=2000)
+
+
+@mail_router.get("")
+def get_mail_server() -> dict[str, Any]:
+    """The mail server for email notifications, with its form fields. The password is never returned."""
+    server = store.get_mail_server()
+    secrets = server["secrets"] if server else {}
+    return {"set": server is not None, "values": server["settings"] if server else {}, "secrets_set": sorted(secrets or {}),
+            "unreadable": secrets is None, "fields": destinations.MAIL_FIELDS}
+
+
+@mail_router.put("")
+def put_mail_server(body: MailServerBody) -> dict[str, Any]:
+    server = store.get_mail_server()
+    try:
+        settings, secrets = destinations.clean_mail_server(body.values, server["secrets"] if server else None)
+    except destinations.Invalid as e:
+        raise HTTPException(422, str(e)) from None
+    store.set_mail_server(settings, secrets)
+    return get_mail_server()
+
+
+@mail_router.delete("", status_code=204)
+def delete_mail_server() -> None:
+    store.delete_mail_server()
+
+
+@mail_router.post("/test")
+def test_mail_server(body: MailTestBody) -> dict[str, Any]:
+    """Send a test message through the saved mail server and say how it went."""
+    try:
+        destinations.check_recipients(body.to)
+    except destinations.Invalid as e:
+        raise HTTPException(422, str(e)) from None
+    error = engine.send_test({"kind": "email", "name": body.to, "settings": {"to": body.to}})
+    return {"ok": not error, "error": error}

@@ -13,13 +13,14 @@ import {
 } from 'lucide-react';
 import {
   notificationApi, formatEpoch,
-  type DestinationField, type DestinationKind, type DestinationValues, type NotifyDestination, type NotifyEventType,
+  type DestinationKind, type DestinationValues, type NotifyDestination, type NotifyEventType,
   type NotifyRule, type NotifyRuleBody, type RiskLevel,
 } from '../lib/api';
 import { useAuthStore } from '../lib/auth';
 import { getErrorMessage } from '../lib/errors';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { timeAgo } from '../components/NotificationCenter';
+import { CheckRow, FormField } from '../components/FormField';
 import {
   PageHeader, EmptyState, TableSkeleton, ConfirmDialog, Toast, ModalShell, Tooltip, Tabs, type ToastType,
 } from '../components/ui';
@@ -60,6 +61,13 @@ function Switch({ on, label, disabled, onChange }: { on: boolean; label: string;
       <span className={clsx('absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform', on && 'translate-x-4')} />
     </button>
   );
+}
+
+/** A mail server taking a message does not mean that it reached the inbox. */
+function testArrived(d: NotifyDestination): string {
+  return d.kind === 'email'
+    ? 'The mail server took a test message. If you cannot find it, look in the spam folder'
+    : `A test message arrived at ${d.name}`;
 }
 
 export default function NotificationsPage() {
@@ -127,7 +135,7 @@ export default function NotificationsPage() {
               onSaved={(saved, test) => {
                 setDestination(null);
                 refresh();
-                if (test.ok) notify('success', `${saved.name} is saved, and a test message arrived there`);
+                if (test.ok) notify('success', `${saved.name} is saved. ${testArrived(saved)}`);
                 else notify('warning', `${saved.name} is saved, but the test message did not arrive: ${test.error}`);
               }}
             />
@@ -248,16 +256,6 @@ function Rules({ rules, destinations, events, canEdit, notify, onChanged, onEdit
   );
 }
 
-function CheckRow({ checked, onChange, title, help }: { checked: boolean; onChange: (on: boolean) => void; title: string; help?: string }) {
-  return (
-    <label className="flex items-start gap-2.5 cursor-pointer py-1">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 rounded border-dark-600 bg-dark-700 text-spider-500 focus:ring-spider-600" />
-      <span className="text-sm text-dark-100">{title}{help && <span className="block text-xs text-dark-500">{help}</span>}</span>
-    </label>
-  );
-}
-
 function RuleForm({ rule, destinations, events, onClose, onSaved }: {
   rule: NotifyRuleBody & { id?: string }; destinations: NotifyDestination[]; events: NotifyEventType[];
   onClose: () => void; onSaved: () => void;
@@ -346,7 +344,7 @@ function Destinations({ destinations, kinds, rules, canEdit, notify, onChanged, 
     mutationFn: (d: NotifyDestination) => notificationApi.testDestination(d.id),
     onSuccess: (r, d) => {
       onChanged();
-      if (r.ok) notify('success', `A test message arrived at ${d.name}`);
+      if (r.ok) notify('success', testArrived(d));
       else notify('error', `The test message did not arrive: ${r.error}`);
     },
     onError: (e) => notify('error', getErrorMessage(e, 'The test message could not be sent')),
@@ -449,6 +447,9 @@ function DestinationForm({ destination, kinds, onClose, onSaved }: {
   const [name, setName] = useState(destination?.name ?? '');
   const [values, setValues] = useState<DestinationValues>(destination?.values ?? {});
   const kind = kinds.find((k) => k.id === kindId);
+  const isAdmin = useAuthStore((s) => !s.authRequired || s.hasPermission('config:write'));
+  const { data: settings } = useQuery({ queryKey: ['notifications', 'settings'], queryFn: ({ signal }) => notificationApi.settings(signal) });
+  const noMailServer = kindId === 'email' && settings?.mail_server_set === false;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -491,16 +492,6 @@ function DestinationForm({ destination, kinds, onClose, onSaved }: {
     );
   }
 
-  const set = (f: DestinationField, value: string | boolean) => setValues((v) => {
-    const next = { ...v, [f.key]: value };
-    // the usual port goes with the kind of security, unless another one was typed
-    if (kind.id === 'email' && f.key === 'security') {
-      const usual: Record<string, string> = { starttls: '587', tls: '465', none: '25' };
-      if (Object.values(usual).includes(String(v.port ?? 587))) next.port = usual[String(value)];
-    }
-    return next;
-  });
-
   return (
     <ModalShell title={destination ? `Edit ${destination.name}` : `${kind.label} destination`} onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -509,8 +500,21 @@ function DestinationForm({ destination, kinds, onClose, onSaved }: {
           <input id="dest-name" className="input-field" value={name} maxLength={100} placeholder={kind.label} onChange={(e) => setName(e.target.value)} />
         </div>
         {kind.fields.map((f) => (
-          <Field key={f.key} field={f} value={values[f.key]} saved={!!destination?.secrets_set.includes(f.key)} onChange={(v) => set(f, v)} />
+          <FormField
+            key={f.key} idPrefix="dest" field={f.key === 'private_network' && !isAdmin ? { ...f, help: 'Only an administrator can change this.' } : f}
+            value={values[f.key]} saved={!!destination?.secrets_set.includes(f.key)} disabled={f.key === 'private_network' && !isAdmin}
+            onChange={(v) => setValues({ ...values, [f.key]: v })}
+          />
         ))}
+        {noMailServer && (
+          <p role="status" className="flex items-start gap-2 text-sm text-yellow-500">
+            <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+            <span>
+              No mail server is set, so emails cannot be sent yet.{' '}
+              {isAdmin ? <Link to="/settings?tab=mail" className="text-spider-400 hover:underline">Set it in Settings</Link> : 'Ask an administrator to set it in Settings.'}
+            </span>
+          </p>
+        )}
         {save.isError && <p role="alert" className="text-sm text-red-400">{getErrorMessage(save.error, 'The destination could not be saved')}</p>}
         <div className="flex items-center gap-3">
           {!destination && (
@@ -519,47 +523,12 @@ function DestinationForm({ destination, kinds, onClose, onSaved }: {
             </button>
           )}
           <button type="button" className="btn-secondary ml-auto" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={save.isPending}>
+          <button type="submit" className="btn-primary" disabled={save.isPending || noMailServer}>
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Save and test
           </button>
         </div>
       </form>
     </ModalShell>
-  );
-}
-
-function Field({ field: f, value, saved, onChange }: {
-  field: DestinationField; value: string | number | boolean | undefined; saved: boolean; onChange: (v: string | boolean) => void;
-}) {
-  const id = `dest-${f.key}`;
-  if (f.type === 'bool') return <CheckRow checked={!!value} onChange={onChange} title={f.label} help={f.help} />;
-  const text = String(value ?? (f.secret ? '' : f.default ?? ''));
-  // A saved secret is not shown. Left untouched it stays; an optional one can be removed.
-  const removed = saved && value === '';
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <label htmlFor={id} className="block text-sm font-medium text-dark-300">
-          {f.label}{!f.required && f.type !== 'select' && <span className="text-dark-500 font-normal"> (optional)</span>}
-        </label>
-        {saved && !f.required && !removed && (
-          <button type="button" className="text-xs text-dark-400 hover:text-red-400" onClick={() => onChange('')}>Remove</button>
-        )}
-      </div>
-      {f.type === 'select' ? (
-        <select id={id} className="input-field" value={text} onChange={(e) => onChange(e.target.value)}>
-          {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      ) : (
-        <input
-          id={id} className="input-field" type={f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'}
-          value={text} onChange={(e) => onChange(e.target.value)} required={f.required && !saved}
-          placeholder={removed ? 'Will be removed' : saved ? 'Saved. Type to replace it' : f.placeholder}
-          autoComplete={f.type === 'password' ? 'new-password' : 'off'} data-1p-ignore data-lpignore="true" data-bwignore spellCheck={false}
-        />
-      )}
-      {f.help && <p className="mt-1 text-xs text-dark-500">{f.help}</p>}
-    </div>
   );
 }
 
