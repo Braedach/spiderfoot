@@ -33,6 +33,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from spiderfoot.config.constants import DEFAULT_OPENAI_MODEL
+
 log = logging.getLogger("spiderfoot.reranker")
 
 
@@ -404,7 +406,7 @@ class LiteLLMRerankerBackend(RerankerBackend):
     """
 
     def __init__(self, api_key: str = "", api_base: str = "",
-                 model: str = "gpt-4o-mini",
+                 model: str = DEFAULT_OPENAI_MODEL,
                  timeout: float = 30.0) -> None:
         """Initialize the LiteLLM reranker backend."""
         self._api_key = api_key
@@ -562,7 +564,7 @@ class LLMRerankerBackend(RerankerBackend):
         cfg = LLMConfig(api_base=eff.api_base, api_key=eff.api_key, model=model,
                         provider=LLMProvider(eff.provider), temperature=0.0,
                         max_tokens=256, timeout=self._timeout)
-        resp = LLMClient(cfg).chat(user, system_message=system)
+        resp = LLMClient(cfg).chat(user, system_message=system, think=False)
         if not resp.success:
             raise RuntimeError(resp.error or "LLM request failed")
         return resp.content

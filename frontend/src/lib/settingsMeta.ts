@@ -105,7 +105,7 @@ export const GLOBAL_GROUPS: Record<string, GroupMeta> = {
 export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   // AI provider (RAG + sf-agents report generation)
   _llm_provider: { group: 'ai', label: 'Provider', description: "LLM provider: 'anthropic', 'openai', 'ollama', 'mock', or 'huggingface'." },
-  _llm_model: { group: 'ai', label: 'Model', description: "Model name, e.g. 'claude-sonnet-5-5', 'gpt-4o-mini', 'llama3'." },
+  _llm_model: { group: 'ai', label: 'Model', description: "Model name, e.g. 'claude-sonnet-5-5', 'gpt-6-luna', 'llama3'." },
   _llm_api_key: { group: 'ai', label: 'API Key', description: 'API key for the selected provider (not needed for Ollama or mock).' },
   _llm_api_base: { group: 'ai', label: 'API Base URL', description: 'Base URL for the provider API — set this for a self-hosted Ollama endpoint.' },
   _llm_temperature: { group: 'ai', label: 'Temperature', description: 'Generation temperature (0.0 = deterministic).' },

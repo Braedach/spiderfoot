@@ -93,7 +93,7 @@ def test_deepseek_is_openai_provider_with_its_own_base():
     eff = llm_settings.resolve()
     assert eff.provider == "openai"
     assert eff.api_base == "https://api.deepseek.com/v1"
-    assert eff.model == "deepseek-chat"
+    assert eff.model == "deepseek-flash"
 
 
 def test_unknown_provider_is_rejected():

@@ -29,7 +29,8 @@ import json
 import logging
 import time
 
-from spiderfoot.config.constants import DEFAULT_OLLAMA_BASE_URL, DEFAULT_OPENAI_BASE_URL
+from spiderfoot.ai import openai_chat
+from spiderfoot.config.constants import DEFAULT_OLLAMA_BASE_URL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
@@ -58,7 +59,7 @@ class RAGConfig:
 
     # LLM
     llm_provider: LLMProvider = LLMProvider.MOCK
-    llm_model: str = "gpt-4o-mini"
+    llm_model: str = DEFAULT_OPENAI_MODEL
     llm_api_key: str = ""
     llm_api_base: str = ""
     llm_temperature: float = 0.1
@@ -84,7 +85,7 @@ class RAGConfig:
         e = env or os.environ
         return cls(
             llm_provider=LLMProvider(e.get("SF_LLM_PROVIDER", "mock")),
-            llm_model=e.get("SF_LLM_MODEL", "gpt-4o-mini"),
+            llm_model=e.get("SF_LLM_MODEL", DEFAULT_OPENAI_MODEL),
             llm_api_key=e.get("SF_LLM_API_KEY", ""),
             llm_api_base=e.get("SF_LLM_API_BASE", ""),
             llm_temperature=float(e.get("SF_LLM_TEMPERATURE", "0.1")),
@@ -238,9 +239,9 @@ class MockLLMBackend(LLMBackend):
 
 
 class OpenAILLMBackend(LLMBackend):
-    """OpenAI API backend (GPT-4o, GPT-4o-mini, etc.)."""
+    """Backend for OpenAI and OpenAI-compatible APIs."""
 
-    def __init__(self, model: str = "gpt-4o-mini",
+    def __init__(self, model: str = DEFAULT_OPENAI_MODEL,
                  api_key: str = "", api_base: str = "",
                  timeout: float = 60.0) -> None:
         """Initialize the OpenAI LLM backend."""
@@ -256,7 +257,7 @@ class OpenAILLMBackend(LLMBackend):
         import urllib.error
         import urllib.request
         url = f"{self._api_base}/chat/completions"
-        body = json.dumps({
+        body = json.dumps(openai_chat.fit_request({
             "model": self._model,
             "messages": [
                 {"role": "system", "content": system},
@@ -264,7 +265,7 @@ class OpenAILLMBackend(LLMBackend):
             ],
             "temperature": temperature,
             "max_tokens": max_tokens,
-        }).encode()
+        }, self._api_base)).encode()
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self._api_key}",
@@ -273,12 +274,12 @@ class OpenAILLMBackend(LLMBackend):
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as resp:
                 data = json.loads(resp.read().decode())
-        except (urllib.error.URLError, json.JSONDecodeError, OSError) as e:
+            text = openai_chat.answer_text(data)
+        except (urllib.error.URLError, json.JSONDecodeError, OSError, openai_chat.EmptyAnswerError) as e:
             log.error("OpenAI LLM call failed: %s", e)
             return f"Error: {e}", {"error": str(e)}
 
         choice = data.get("choices", [{}])[0]
-        text = choice.get("message", {}).get("content", "")
         usage = data.get("usage", {})
         meta = {
             "model": self._model,

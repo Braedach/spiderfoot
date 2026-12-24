@@ -622,7 +622,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "LLM provider for RAG analysis: 'mock', 'openai', 'ollama', "
         "or 'huggingface'."
     ),
-    "_llm_model": "LLM model name (e.g. 'gpt-4o-mini', 'llama3').",
+    "_llm_model": "LLM model name (e.g. 'gpt-6-luna', 'llama3').",
     "_llm_api_key": "API key for remote LLM providers.",
     "_llm_api_base": "Base URL for LLM API (e.g. Ollama endpoint).",
     "_llm_temperature": "LLM generation temperature (0.0 = deterministic).",
