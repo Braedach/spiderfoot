@@ -165,7 +165,7 @@ class BlockchainAnalyzer:
                         })
                         
             except Exception as e:
-                pass  # Try next API
+                self.debug(f"BlockCypher lookup failed for {address}, trying Blockchain.info: {type(e).__name__}")
         
         # Try Blockchain.info API as fallback
         if not transactions:
@@ -183,8 +183,9 @@ class BlockchainAnalyzer:
                             'confirmations': 0  # Not provided by this API
                         })
                         
-            except (ConnectionError, ValueError, KeyError):
-                pass
+            # requests has its own ConnectionError, which the built-in name does not catch
+            except (requests.RequestException, AttributeError, TypeError, ValueError, KeyError) as e:
+                self.error(f"Transactions of {address} could not be read: {type(e).__name__}")
         
         return transactions
     
@@ -221,8 +222,9 @@ class BlockchainAnalyzer:
                             'gas_used': int(tx.get('gasUsed', '0'))
                         })
                         
-            except (ConnectionError, ValueError, KeyError):
-                pass
+            # requests has its own ConnectionError, which the built-in name does not catch
+            except (requests.RequestException, AttributeError, TypeError, ValueError, KeyError) as e:
+                self.error(f"Transactions of {address} could not be read: {type(e).__name__}")
         
         return transactions
     
@@ -344,6 +346,10 @@ class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
             'description': "Advanced blockchain analysis using multiple cryptocurrency APIs for comprehensive investigation."
         }
     }
+
+    # quota guard: several providers with their own keys; a used-up quota cuts off only that provider's host
+    quota_stop_module = False
+    quota_codes = ("402", "429")        # 402: the paid credits or points are used up
 
     opts = {
         'blockcypher_api_key': '',

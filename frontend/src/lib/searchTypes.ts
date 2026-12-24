@@ -3,8 +3,8 @@
  * recogniser for what the user typed, so the page can pick the matching search and warn about a mismatch.
  *
  * The server decides which profile each search runs (GET /api/v1/search-types); this only classifies the typed text.
- * It mirrors SpiderFootHelpers.targetTypeFromString, with one difference: a bare run of digits is a phone number when
- * it looks like one (starts with 0, or has 9 or more digits) and an ASN number otherwise.
+ * It mirrors SpiderFootHelpers.targetTypeFromString: a bare run of 7 or more digits is a phone number and a shorter one
+ * an ASN, so a 4-byte ASN is typed with AS in front (AS4200000000).
  */
 
 export type SearchKey = 'domain' | 'ip' | 'email' | 'phone' | 'name' | 'asn';
@@ -31,7 +31,7 @@ export function detectSearchType(raw: string): SearchKey | null {
 
   const digits = text.replace(/\D/g, '');
   if (PHONE_CHARS.test(text) && digits.length >= 7) {
-    if (text.startsWith('+') || /[\s().-]/.test(text) || text.startsWith('0') || digits.length >= 9) return 'phone';
+    return 'phone';   // as the server: 7 or more digits are a phone number; an ASN that long needs AS in front
   }
   if (/^\d{1,10}$/.test(text)) return 'asn';
 

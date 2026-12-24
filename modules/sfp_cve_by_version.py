@@ -325,6 +325,9 @@ class sfp_cve_by_version(SpiderFootPlugin):
         },
     }
 
+    # quota guard: NVD, GitHub and others answer here; a used-up quota cuts off only that source's host
+    quota_stop_module = False
+
     opts = {
         "declared_software": "",
         "nvd_api_key": "",

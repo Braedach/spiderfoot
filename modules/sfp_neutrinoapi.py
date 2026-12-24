@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import json
 
-from spiderfoot import SpiderFootEvent
+from spiderfoot import SpiderFootEvent, phone_facts
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -45,7 +46,7 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "NeutrinoAPI",
-        'summary': "Search NeutrinoAPI for phone location information, IP address information, and host reputation.",
+        'summary': "Search NeutrinoAPI for a phone number's location, original network and line type, IP address information, and host reputation.",
         'dataSource': {
             'website': "https://www.neutrinoapi.com/",
             'model': "FREE_AUTH_LIMITED",
@@ -69,6 +70,9 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
     }
 
     # Default options
+    # quota guard: this provider answers 402 when the paid credits or points are used up
+    quota_codes = ("402", "429")
+
     opts = {
         'user_id': '',
         'api_key': '',
@@ -119,6 +123,8 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
             'VPN_HOST',
             'TOR_EXIT_NODE',
             'GEOINFO',
+            'PROVIDER_TELCO',
+            'PHONE_NUMBER_TYPE',
         ]
 
     # Query the phone-validate REST API
@@ -193,7 +199,7 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
@@ -209,6 +215,36 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
             return None
 
         return data
+
+    def handlePhone(self, event: SpiderFootEvent) -> None:
+        """Report what phone-validate says about a number: location, carrier and line type."""
+        data = self.queryPhoneValidate(phone_facts.e164(event.data))
+        if not data:
+            self.debug("No phone info results found for " + event.data)
+            return
+
+        self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", json.dumps(data, indent=2), self.__name__, event))
+
+        if data.get('valid') is False:
+            self.debug(f"NeutrinoAPI says {event.data} is not a valid phone number.")
+            return
+
+        location = phone_facts.clean(data.get('location'))
+        country = phone_facts.clean(data.get('country'))
+        if location or country:
+            place = ", ".join(p for p in dict.fromkeys((location, country)) if p)
+            self.notifyListeners(SpiderFootEvent("GEOINFO", place, self.__name__, event))
+
+        # The network the number's prefix was allocated to (not the current one when the number has been ported)
+        network = phone_facts.clean(data.get('prefix-network'))
+        if network:
+            self.notifyListeners(SpiderFootEvent("PROVIDER_TELCO", network, self.__name__, event))
+
+        line_type = phone_facts.line_type(data.get('type'))
+        if not line_type and data.get('is-mobile') is True:
+            line_type = "Mobile"
+        if line_type:
+            self.notifyListeners(SpiderFootEvent("PHONE_NUMBER_TYPE", line_type, self.__name__, event))
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -237,39 +273,20 @@ class sfp_neutrinoapi(SpiderFootAsyncPlugin):
         self.results[eventData] = True
 
         if eventName == 'PHONE_NUMBER':
-            data = self.queryPhoneValidate(eventData)
-
-            if data is None:
-                self.debug("No phone info results found for " + eventData)
-            else:
-                if data.get('location') is not None and data.get('country') is not None:
-                    if data.get('location') == data.get('country'):
-                        location = data.get('location')
-                    else:
-                        location = data.get('location') + \
-                            ', ' + data.get('country')
-
-                    evt = SpiderFootEvent(
-                        "GEOINFO", location, self.__name__, event)
-                    self.notifyListeners(evt)
-                    evt = SpiderFootEvent(
-                        "RAW_RIR_DATA", str(data), self.__name__, event)
-                    self.notifyListeners(evt)
+            self.handlePhone(event)
+            return
 
         if eventName in ['IP_ADDRESS', 'IPV6_ADDRESS']:
             data = self.queryIpInfo(eventData)
-            # Always emit GEOINFO, even if data is None
-            if data and data.get('city') is not None and data.get('region') is not None and data.get('country-code') is not None:
-                location = data.get('city') + ', ' + data.get('region') + ', ' + data.get('country-code')
-            else:
-                location = ''
-            evt = SpiderFootEvent(
-                "GEOINFO", location, "sfp_neutrinoapi", event)
-            self.notifyListeners(evt)
-            # Always emit RAW_RIR_DATA, even if data is None
-            evt = SpiderFootEvent(
-                "RAW_RIR_DATA", str(data) if data else '{}', "sfp_neutrinoapi", event)
-            self.notifyListeners(evt)
+            if data:
+                location = ', '.join(str(data[k]) for k in ('city', 'region', 'country-code') if data.get(k))
+                if location:
+                    evt = SpiderFootEvent(
+                        "GEOINFO", location, "sfp_neutrinoapi", event)
+                    self.notifyListeners(evt)
+                evt = SpiderFootEvent(
+                    "RAW_RIR_DATA", str(data), "sfp_neutrinoapi", event)
+                self.notifyListeners(evt)
 
             data = self.queryIpBlocklist(eventData)
 

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+from spiderfoot.log_redaction import remember_secrets
+
 from .superseded_defaults import drop_superseded
 
 def configSerialize(opts: dict, filterSystem: bool = True) -> dict:
@@ -147,4 +149,5 @@ def configUnserialize(opts: dict, referencePoint: dict, filterSystem: bool = Tru
                     ]
                     else:
                         returnOpts['__modules__'][modName]['opts'][opt] = str(opts[f"{modName}:{opt}"]).split(",")
+    remember_secrets(returnOpts)
     return returnOpts

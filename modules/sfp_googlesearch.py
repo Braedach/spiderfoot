@@ -14,70 +14,48 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import json
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.key_check import KeyCheck, http_check, opt, no_key
+from spiderfoot.web_search import WebSearch
 from spiderfoot.module_type import (
-    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
 )
 
 
 class sfp_googlesearch(SpiderFootAsyncPlugin):
 
-    """Obtain information from the Google Custom Search API to identify sub-domains and links."""
+    """Search the web, through your own SearXNG server (Settings > Web Search), for pages of the target's sites."""
 
     module_type = ModuleType(
         category=Category.SEARCH_ENGINES,
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(KeyNeed.REQUIRED, ('api_key',)),
+        key=Key(),
         speed=Speed.NORMAL,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('Google', 'https://developers.google.com/custom-search', ReachOut.ONE, Cost.FREE_WITH_KEY),
+        service=Service('Site Search (SearXNG)', 'https://docs.searxng.org/', ReachOut.ONE, Cost.FREE),
     )
 
     meta = {
-        'name': "Google",
-        'summary': "Obtain information from the Google Custom Search API to identify sub-domains and links.",
+        'name': "Site Search (SearXNG)",
+        'summary': "Search the web, through your own SearXNG server (Settings > Web Search), for pages of the target's sites.",
         'dataSource': {
-            'website': "https://developers.google.com/custom-search",
-            'model': "FREE_AUTH_LIMITED",
-            'references': [
-                "https://developers.google.com/custom-search/v1",
-                "https://developers.google.com/custom-search/docs/overview",
-                "https://cse.google.com/cse"
-            ],
-            'apiKeyInstructions': [
-                "Visit https://developers.google.com/custom-search/v1/introduction",
-                "Register a free Google account",
-                "Click on 'Get A Key'",
-                "Connect a Project",
-                "The API Key will be listed under 'YOUR API KEY'"
-            ],
-            'favIcon': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/developers/images/favicon.png",
-            'logo': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/developers/images/favicon.png",
-            'description': "Google Custom Search enables you to create a search engine for your website, your blog, or a collection of websites. "
-            "You can configure your engine to search both web pages and images. "
-            "You can fine-tune the ranking, add your own promotions and customize the look and feel of the search results. "
-            "You can monetize the search by connecting your engine to your Google AdSense account.",
-        }
+            'website': "https://docs.searxng.org/",
+            'model': "FREE_NOAUTH_UNLIMITED",
+            'references': ["https://docs.searxng.org/dev/search_api.html"],
+            'description': "A metasearch engine you run yourself. SpiderFoot sends each search to your server, which "
+                           "queries the search engines behind it.",
+        },
     }
 
-    # Default options
-    opts = {
-        "api_key": "",
-        "cse_id": "013611106330597893267:tfgl3wxdtbp"
-    }
-
-    # Option descriptions
-    optdescs = {
-        "api_key": "Google API Key for Google search.",
-        "cse_id": "Google Custom Search Engine ID."
-    }
+    # No module options: the server address, switch and limits are global settings (Settings > Web Search).
+    opts = {}
+    optdescs = {}
 
     # Target
     results = None
@@ -88,17 +66,7 @@ class sfp_googlesearch(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
-    # What events is this module interested in for input
-    def testApiKey(self) -> KeyCheck:
-        """The "Test key" button: one search (uses one query of the daily allowance)."""
-        from urllib.parse import quote, urlencode
-
-        cse = opt(self, "cse_id")
-        if not cse:
-            return no_key("Google Custom Search needs the search engine ID (cx) as well as the key.")
-        return http_check(self, "https://www.googleapis.com/customsearch/v1?" + urlencode({"key": opt(self, "api_key"),
-                          "cx": cse, "q": "example", "num": 1}), service="Google Custom Search", spends_quota=True,
-                          refused_codes=("400", "401", "403"))
+        self._web = WebSearch(self)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -122,42 +90,26 @@ class sfp_googlesearch(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
-        if self.opts['api_key'] == "":
-            self.error(
-                "You enabled sfp_googlesearch but did not set a Google API key!")
-            self.errorState = True
-            return
-
         if eventData in self.results:
             self.debug("Already did a search for " + eventData + ", skipping.")
             return
 
         self.results[eventData] = True
 
-        # Sites hosted on the domain
-        res = self.sf.googleIterate(
-            searchString="site:" + eventData,
-            opts={
-                "timeout": self.opts["_fetchtimeout"],
-                "useragent": self.opts["_useragent"],
-                "api_key": self.opts["api_key"],
-                "cse_id": self.opts["cse_id"],
-            },
-        )
-        if res is None:
-            # Failed to talk to the Google API or no results returned
+        # Pages on the host or its sub-domains
+        results = self._web.search("site:" + eventData)
+        if not results:
             return
 
-        urls = res["urls"]
-        new_links = list(set(urls) - set(self.results.keys()))
-
-        # Add new links to results
-        for link in new_links:
+        internal_links = []
+        for item in results:
+            link = str(item["url"])
+            host = (self.sf.urlFQDN(link) or "").lower()
+            if link in self.results or not (host == eventData.lower() or host.endswith("." + eventData.lower())):
+                continue
             self.results[link] = True
+            internal_links.append(link)
 
-        internal_links = [
-            link for link in new_links if self.sf.urlFQDN(link).endswith(eventData)
-        ]
         for link in internal_links:
             self.debug("Found a link: " + link)
 
@@ -167,7 +119,7 @@ class sfp_googlesearch(SpiderFootAsyncPlugin):
 
         if internal_links:
             evt = SpiderFootEvent(
-                "RAW_RIR_DATA", str(res), self.__name__, event
+                "RAW_RIR_DATA", json.dumps(results), self.__name__, event
             )
             self.notifyListeners(evt)
 

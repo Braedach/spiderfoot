@@ -10,6 +10,7 @@
 | [Settings](guide/settings.md) | the Settings page, option by option |
 | [Accounts and sign-in](guide/accounts.md) | users and roles, two-factor sign-in, single sign-on, access tokens |
 | [Results and the AI report](guide/results.md) | the scan page, exports, the AI report and its providers, search |
+| [Notifications and monitoring](guide/notifications.md) | messages by email, chat, phone or webhook, and watching a domain for changes |
 | [The REST API](guide/api.md) | scripting SpiderFoot: tokens, starting scans, results, exports, limits |
 | [System health and troubleshooting](guide/troubleshooting.md) | is it healthy, common problems, which log to read |
 
@@ -26,6 +27,7 @@
 | [How a scan runs](design/scan-flow.md) | events, queues, the scope guard and the scan workers |
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
+| [Quota guard](design/quota-guard.md) | how a module stops when its API key's quota is used up |
 | [Internal and external testing](design/internal-network-plan.md) | scanning your own network from inside and outside |
 | [Workspaces](design/workspaces.md) | grouping scans into one piece of work, and its API (partly built) |
 

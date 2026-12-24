@@ -7,7 +7,7 @@ from __future__ import annotations
 # Name:        sfp_cleanbrowsing
 # Purpose:     SpiderFoot plug-in for looking up whether hosts are blocked by
 #              CleanBrowsing.org DNS content family filters
-#              (185.228.168.168 and 185.228.168.169).
+#              (185.228.168.168 and 185.228.169.168).
 #
 # Author:      Steve Micallef <steve@binarypool.com>
 #
@@ -19,7 +19,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.sflib.provider_dns import provider_resolver
+from spiderfoot.sflib.provider_dns import BLOCKED, provider_resolver, provider_verdict
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -98,50 +98,29 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
             "MALICIOUS_COHOST",
         ]
 
-    def queryFamilyDNS(self, qaddr: str) -> bool:
+    def queryFamilyDNS(self, qaddr: str) -> str:
         """Query FamilyDNS."""
         res = provider_resolver([("185.228.168.168", "family-filter-dns.cleanbrowsing.org"), ("185.228.168.169", "family-filter-dns.cleanbrowsing.org")])
 
-        try:
-            addrs = res.resolve(qaddr)
-            self.debug(f"Addresses returned: {addrs}")
-        except Exception as e:
-            self.debug(f"Unable to resolve {qaddr}")
-            return False
+        verdict = provider_verdict(res, qaddr)
+        self.debug(f"{qaddr}: {verdict}")
+        return verdict
 
-        if addrs:
-            return True
-        return False
-
-    def queryAdultDNS(self, qaddr: str) -> bool:
+    def queryAdultDNS(self, qaddr: str) -> str:
         """Query AdultDNS."""
         res = provider_resolver([("185.228.168.10", "adult-filter-dns.cleanbrowsing.org"), ("185.228.169.11", "adult-filter-dns.cleanbrowsing.org")])
 
-        try:
-            addrs = res.resolve(qaddr)
-            self.debug(f"Addresses returned: {addrs}")
-        except Exception as e:
-            self.debug(f"Unable to resolve {qaddr}")
-            return False
+        verdict = provider_verdict(res, qaddr)
+        self.debug(f"{qaddr}: {verdict}")
+        return verdict
 
-        if addrs:
-            return True
-        return False
-
-    def querySecurityDNS(self, qaddr: str) -> bool:
+    def querySecurityDNS(self, qaddr: str) -> str:
         """Query SecurityDNS."""
         res = provider_resolver([("185.228.168.9", "security-filter-dns.cleanbrowsing.org"), ("185.228.169.9", "security-filter-dns.cleanbrowsing.org")])
 
-        try:
-            addrs = res.resolve(qaddr)
-            self.debug(f"Addresses returned: {addrs}")
-        except Exception as e:
-            self.debug(f"Unable to resolve {qaddr}")
-            return False
-
-        if addrs:
-            return True
-        return False
+        verdict = provider_verdict(res, qaddr)
+        self.debug(f"{qaddr}: {verdict}")
+        return verdict
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -171,21 +150,20 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
             return
 
         # Check that it resolves first, as it becomes a valid
-        # malicious host only if NOT resolved by CleanBrowsing DNS.
+        # malicious host only if CleanBrowsing DNS blocks it.
         if not self.resolve_host(eventData) and not self.resolve_host6(eventData):
             return
 
-        family = self.queryFamilyDNS(eventData)
-        adult = self.queryAdultDNS(eventData)
-        security = self.querySecurityDNS(eventData)
+        family = self.queryFamilyDNS(eventData) == BLOCKED
+        adult = self.queryAdultDNS(eventData) == BLOCKED
+        security = self.querySecurityDNS(eventData) == BLOCKED
 
-        # Host was found, not blocked
-        if family and adult and security:
+        if not (family or adult or security):
             return
 
         self.debug(f"{eventData} was blocked by CleanBrowsing DNS")
 
-        if not security:
+        if security:
             evt = SpiderFootEvent(
                 blacklist_type,
                 f"CleanBrowsing DNS - Security [{eventData}]",
@@ -201,7 +179,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
                 event
             )
             self.notifyListeners(evt)
-        elif not adult:
+        elif adult:
             evt = SpiderFootEvent(
                 blacklist_type,
                 f"CleanBrowsing DNS - Adult [{eventData}]",
@@ -209,7 +187,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
                 event
             )
             self.notifyListeners(evt)
-        elif not family:
+        elif family:
             evt = SpiderFootEvent(
                 blacklist_type,
                 f"CleanBrowsing DNS - Family [{eventData}]",

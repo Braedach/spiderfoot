@@ -78,7 +78,7 @@ lowest role that has it), also as `x-required-permission` in `/api/openapi.json`
 | any signed-in user | your own profile, password, sessions and tokens; reading the audit log |
 | **viewer** | every `GET` on scans, workspaces, results, reports, engines, schedules; queries sent as `POST` (`/frontend/...`, exports to STIX/SARIF) |
 | **analyst** | start, change, stop scans; workspaces and tags; reports; read the configuration |
-| **operator** | delete scans, workspaces and schedules; engines; webhooks and notification rules |
+| **operator** | delete scans, workspaces and schedules; engines; notification destinations and rules |
 | **admin** | configuration, modules, keys, users, SSO, tenants, rate limits, roles, and any route not listed |
 
 A route with no assigned permission needs the admin role. If the rule locks the wrong people out, `SF_RBAC_ENFORCE=false`
@@ -139,7 +139,7 @@ curl -H "Authorization: Bearer $SF_TOKEN" https://spiderfoot.example.com/api/v1/
 The first call returns the scan with its `status` (`STARTING`, `RUNNING`, `FINISHED`, `ABORTED`, or `ERROR-FAILED` when
 it failed) and `result_count`. The second gives the percentage done, the modules still running and an estimate of the
 time left. Poll every few seconds. `/progress/stream` sends the same information as a server-sent event stream, and the
-interface's live view uses the WebSocket at `/ws/scans/{id}`.
+WebSocket at `/ws/scans/{id}?token=<access token or API key>` sends each result as it arrives.
 
 `POST /api/v1/scans/{id}/stop` stops a running scan. It answers `409` if the scan has already finished.
 
@@ -148,14 +148,15 @@ interface's live view uses the WebSocket at `/ws/scans/{id}`.
 | Route | Gives |
 |---|---|
 | `GET /api/v1/scans/{id}/summary` | how many results of each type |
-| `GET /api/v1/scans/{id}/events?event_type=IP_ADDRESS` | the results of one type as JSON, or of all types without `event_type`. Add `filter_fp=true` to leave out false positives. |
+| `GET /api/v1/scans/{id}/events?event_type=IP_ADDRESS` | the results of one type as JSON, or of all types without `event_type`. Add `filter_fp=true` to leave out false positives, `limit` and `offset` for one page at a time, `q` to search in the data, the module and the source, or `correlation_id` for the results behind one correlation. |
 | `GET /api/v1/scans/{id}/events/unique` | each distinct value once, with a count |
 | `GET /api/v1/scans/{id}/correlations` | the correlation findings, with their risk |
 | `GET /api/v1/scans/{id}/logs` | the scan's log |
 
 Each result has its `type`, `data`, the `module` that found it, its `risk`, and `hash` and `source_event_hash`, which
-link it to the result it came from. `/events` returns every matching result in one answer, with no paging, so ask for one
-type at a time on a big scan.
+link it to the result it came from. Without `limit`, `q` or `correlation_id`, `/events` returns every matching result in
+one answer, so on a big scan ask for pages (`limit=200&offset=0`; `total` in the answer counts every match). Paged results
+also have `source_data`, the data of the result each one came from, and `false_positive`.
 
 ### Export
 
@@ -172,8 +173,9 @@ means everything).
 
 ### Clean up
 
-`DELETE /api/v1/scans/{id}` deletes a scan and its results. There is no undo. `POST /api/v1/scans/{id}/archive` hides a
-scan instead.
+`DELETE /api/v1/scans/{id}` deletes a scan and its results. There is no undo. `POST /api/v1/scans/{id}/clear`
+deletes the results and keeps the scan. `POST /api/v1/scans/{id}/archive` only marks a scan as archived in its metadata: it
+stays in the list.
 
 ### Workspaces
 
@@ -230,7 +232,11 @@ The interface uses all of the following, so the API can do it too:
 - results: summaries, single types, unique values, correlations, the graph, the timeline, and search across scans
 - exports: JSON, CSV, Excel, STIX 2.1 and SARIF; logs
 - workspaces, with export and import
-- schedules (`/api/v1/schedules`) for scans that repeat
+- schedules (`/api/v1/schedules`) for scans that repeat: a target, a scan profile (or a module list), whether the target
+  is on the internet or on this network, and an interval. `last_scan_id` is the newest scan and `last_error` says why a
+  run did not start. A run is skipped while the previous one is still going. Scheduled scans never run invasive modules,
+  because each such scan has to be confirmed when it starts
+- `POST /api/v1/config/reset` puts every setting back to its factory value and deletes the saved API keys
 - the AI report and AI search ([Results and the AI report](results.md))
 - module settings and keys, global settings, users, roles, two-factor sign-in and single sign-on, all for
   administrators
@@ -242,12 +248,11 @@ Some limits are deliberate and some are gaps:
 
 - **Only Access Tokens sign in.** The `/api/v1/keys` and `/api/v1/config/api-keys` routes in the reference come from upstream.
   Keys made there do not sign in to anything, and the interface does not use them.
-- **No paging on results.** `/events` returns the whole set.
+- **No scans through GraphQL.** Its `startScan` and `rerunScan` answer that the REST API is the way to start a scan.
 - **No bulk import of targets.** Start one scan per target, or use a network range (for example `10.20.30.0/24`) as the
   target.
 - **Parts of the reference this project does not use or test:** GraphQL (`/api/v1/graphql`), STIX/TAXII feeds, ASM,
-  tenants, the second roles system (`rbac-v2`), webhooks, IaC generation and the `/scans/schedules` routes (the
-  interface uses `/api/v1/schedules`). They may work, but no guide covers them and no test checks them against this
-  stack.
+  tenants, the second roles system (`rbac-v2`) and IaC generation. They may work, but no guide covers them and no test
+  checks them against this stack.
 - **No Go client.** Upstream's `cli/` was removed in 6.2.1. Use `curl`, any HTTP library, or a client generated from
   `/api/openapi.json`.

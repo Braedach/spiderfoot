@@ -38,7 +38,7 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (None, r"auth/api-keys/mine$", AUTHENTICATED),
     (frozenset({"POST"}), r"auth/api-keys$", AUTHENTICATED),            # role capped at the creator's own role in the route
     (None, r"auth/api-keys/[^/]+(/revoke)?$", AUTHENTICATED),           # ownership checked in the route (PATCH has its own)
-    (None, r"auth/sso/(providers|oauth2/login/[^/]+|callback/[^/]+|saml/(login|acs)/[^/]+)$", AUTHENTICATED),
+    (None, r"auth/sso/(providers|oauth2/login/[^/]+|callback/[^/]+|saml/(finish|(login|acs|metadata)/[^/]+))$", AUTHENTICATED),
     (frozenset({"POST"}), r"auth/users/[^/]+/mfa/reset$", "user:update"),
     (_READ, r"auth/users(/[^/]+)?$", "user:read"),
     (None, r"auth/users(/.*)?$", "user:update"),
@@ -52,9 +52,6 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (_READ, r"rbac/v2/.*", "user:read"),
     (None, r"rbac(/.*)?", "system:admin"),
     # --- scans ---
-    (_READ, r"scans/schedules(/.*)?$", "schedule:read"),
-    (frozenset({"DELETE"}), r"scans/schedules/[^/]+$", "schedule:delete"),
-    (None, r"scans/schedules(/.*)?$", "schedule:update"),
     (frozenset({"POST"}), r"scans/(bulk/stop|[^/]+/stop)$", "scan:abort"),
     (frozenset({"POST"}), r"scans(/(rerun-multi|bulk/archive))?$", "scan:create"),
     (frozenset({"POST"}), r"scans/[^/]+/(clone|rerun|retry|start|iac|correlations/run)$", "scan:create"),
@@ -87,12 +84,12 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (None, r"rate-limits(/.*)?$", "ratelimit:write"),
     (_READ, r"retention(/.*)?$", "config:read"),
     (None, r"retention(/.*)?$", "config:write"),
-    (_READ, r"(notification-rules|webhooks|webhook-delivery)(/.*)?$", "notification:read"),
-    (None, r"(notification-rules|webhooks|webhook-delivery)(/.*)?$", "notification:write"),
+    (_READ, r"notifications(/.*)?$", "notification:read"),
+    (None, r"notifications(/.*)?$", "notification:write"),
     # --- users' groups, tenants, SSO: administration ---
     (_READ, r"(groups|tenants)(/.*)?$", "user:read"),
     (None, r"groups(/.*)?$", "user:update"),
-    (None, r"(tenants|sso|keys|settings|ai)(/.*)?$", "system:admin"),
+    (None, r"(tenants|keys|settings|ai)(/.*)?$", "system:admin"),
     # --- reports and exports ---
     (_READ, r"(reports|report-templates)(/.*)?$", "report:read"),
     (frozenset({"POST"}), r"(stix|sarif)/export$", "report:read"),

@@ -41,6 +41,8 @@ such as `sfp_mastodon.py`, as a start. A module must:
 - declare what it watches and produces, using event types that exist in the catalogue (`spiderfoot/db`);
 - say in the scan log when it could not check something (no key, a refused key, a used-up quota, a service that did not
   answer), instead of returning nothing quietly: "not checked" must never look like "nothing found";
+- make its requests with `fetch_url`, so the quota guard stops it once its key's quota is used up; set the guard's
+  class settings where the provider needs them ([Quota guard](docs/design/quota-guard.md));
 - if it needs an API key, have a key test (`testApiKey`, using the helpers in `spiderfoot/key_check.py`) that never puts
   the key in its message;
 - if it contacts the target, say so in its type (`contacts`), so the scope guard checks it; mark it `invasive` if it

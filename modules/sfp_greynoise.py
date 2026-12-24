@@ -23,6 +23,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -149,7 +150,7 @@ class sfp_greynoise(SpiderFootAsyncPlugin):
             )
             if ip_response and str(ip_response.get("code", "")) == "200":
                 try:
-                    res = json.loads(ip_response["content"])
+                    res = json_object(ip_response["content"])
                 except json.JSONDecodeError:
                     self.debug("Failed to parse GreyNoise IP response as JSON")
         else:
@@ -162,7 +163,7 @@ class sfp_greynoise(SpiderFootAsyncPlugin):
             )
             if query_response and str(query_response.get("code", "")) == "200":
                 try:
-                    res = json.loads(query_response["content"])
+                    res = json_object(query_response["content"])
                 except json.JSONDecodeError:
                     self.debug("Failed to parse GreyNoise GNQL response as JSON")
 
@@ -237,8 +238,8 @@ class sfp_greynoise(SpiderFootAsyncPlugin):
         # GNQL responses return a "data" array, each item with "internet_scanner_intelligence".
         records = []
         if "data" in ret:
-            for item in ret.get("data", []):
-                intel = item.get("internet_scanner_intelligence", {})
+            for item in ret.get("data") or []:
+                intel = item.get("internet_scanner_intelligence") or {}
                 if intel and intel.get("seen"):
                     # Ensure top-level ip is accessible
                     intel.setdefault("ip", item.get("ip", ""))

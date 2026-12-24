@@ -15,13 +15,19 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-from netaddr import IPAddress
+import bisect
+import csv
+import io
+import ipaddress
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
+
+# The original list (client9/ipcat) is no longer kept up to date; this copy is
+DATACENTERS_URL = "https://raw.githubusercontent.com/growlfm/ipcat/main/datacenters.csv"
 
 
 class sfp_hosting(SpiderFootAsyncPlugin):
@@ -38,7 +44,7 @@ class sfp_hosting(SpiderFootAsyncPlugin):
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('Hosting Provider Identifier', 'https://github.com/client9/ipcat', ReachOut.ONE, Cost.FREE),
+        service=Service('Hosting Provider Identifier', 'https://github.com/growlfm/ipcat', ReachOut.ONE, Cost.FREE),
     )
 
     meta = {
@@ -56,11 +62,15 @@ class sfp_hosting(SpiderFootAsyncPlugin):
 
     # Target
     results = None
+    _ranges = None
+    _starts = None
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
+        self._ranges = None
+        self._starts = None
         self.__dataSource__ = "DNS"
     # What events is this module interested in for input
     def watchedEvents(self) -> list:
@@ -74,36 +84,48 @@ class sfp_hosting(SpiderFootAsyncPlugin):
         """Return the list of events this module produces."""
         return ["PROVIDER_HOSTING"]
 
+    def _loadRanges(self) -> bool:
+        """Read the list of hosting ranges once per scan. False when it could not be fetched."""
+        if self._ranges is not None:
+            return True
+
+        content = self.cache_get("sfipcat", 48)
+        if content is None:
+            res = self.fetch_url(DATACENTERS_URL, useragent=self.opts['_useragent'])
+            content = res.get('content') if res else None
+            if not content or str(res.get('code')) != "200":
+                self.error("Unable to fetch " + DATACENTERS_URL)
+                self.errorState = True
+                return False
+            self.cache_put("sfipcat", content)
+
+        ranges = []
+        for row in csv.reader(io.StringIO(content)):
+            if len(row) < 4:
+                continue
+            try:
+                start, end = ipaddress.IPv4Address(row[0].strip()), ipaddress.IPv4Address(row[1].strip())
+            except ValueError:
+                continue
+            ranges.append((int(start), int(end), row[2], row[3]))
+        ranges.sort()
+        self._ranges = ranges
+        self._starts = [r[0] for r in ranges]
+        return True
+
     def queryAddr(self, qaddr: str) -> list | None:
-        """Query Addr."""
-        data = dict()
-        url = "https://raw.githubusercontent.com/client9/ipcat/master/datacenters.csv"
+        """Return [provider, web address] of the hosting range that holds this address, or None."""
+        try:
+            addr = int(ipaddress.IPv4Address(qaddr))
+        except ValueError:
+            return None
 
-        data['content'] = self.cache_get("sfipcat", 48)
-        if data['content'] is None:
-            data = self.fetch_url(url, useragent=self.opts['_useragent'])
+        if not self._loadRanges():
+            return None
 
-            if data['content'] is None:
-                self.error("Unable to fetch " + url)
-                return None
-
-            self.cache_put("sfipcat", data['content'])
-
-        for line in data['content'].split('\n'):
-            if "," not in line:
-                continue
-            try:
-                [start, end, title, url] = line.split(",")
-            except Exception as e:
-                continue
-
-            try:
-                if IPAddress(qaddr) > IPAddress(start) and IPAddress(qaddr) < IPAddress(end):
-                    return [title, url]
-            except Exception as e:
-                self.debug("Encountered an issue processing an IP: " + str(e))
-                continue
-
+        i = bisect.bisect_right(self._starts, addr) - 1
+        if i >= 0 and addr <= self._ranges[i][1]:
+            return [self._ranges[i][2], self._ranges[i][3]]
         return None
 
     # Handle events sent to this module

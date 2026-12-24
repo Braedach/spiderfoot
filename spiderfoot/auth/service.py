@@ -12,6 +12,7 @@ Handles:
 """
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import logging
@@ -19,7 +20,7 @@ import os
 import secrets
 import time
 import uuid
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import jwt
 
@@ -69,6 +70,9 @@ from spiderfoot.auth.models import (
 from spiderfoot.auth import totp
 from spiderfoot.auth.rbac import Role, UserContext, has_permission, parse_role
 
+if TYPE_CHECKING:
+    from spiderfoot.auth.saml import SamlIdentity
+
 log = logging.getLogger("spiderfoot.auth")
 
 # Module-level singleton
@@ -95,6 +99,7 @@ class AuthService:
     def __init__(self, config: AuthConfig | None = None) -> None:
         self.config = config or AuthConfig()
         self._db_conn = None
+        self._db_checked = 0.0
         self._db_type = "postgresql"
         self._initialized = False
 
@@ -102,21 +107,50 @@ class AuthService:
     # Database
     # ------------------------------------------------------------------
 
+    # A connection unused for this long is tested before it is used again (the database may have restarted)
+    CONNECTION_CHECK_SECONDS = 5
+
     def _get_conn(self):
-        """Get or create a database connection."""
-        if self._db_conn is not None:
-            return self._db_conn
+        """The database connection, opened again when it was lost and rolled back when its last statement failed."""
+        conn = self._db_conn
+        if conn is not None:
+            now = time.monotonic()
+            try:
+                if getattr(conn, "closed", 0):
+                    raise ConnectionError("closed")
+                self._roll_back_failed(conn)
+                if now - self._db_checked > self.CONNECTION_CHECK_SECONDS:
+                    conn.cursor().execute("SELECT 1")
+                    conn.commit()
+                self._db_checked = now
+                return conn
+            except Exception as e:
+                log.warning("The sign-in database connection was lost, connecting again: %s", type(e).__name__)
+                self._db_conn = None
+                try:
+                    conn.close()
+                except Exception as close_error:
+                    log.debug("Closing the lost connection: %s", close_error)
 
         pg_dsn = os.environ.get("SF_POSTGRES_DSN", "")
         if not pg_dsn:
             raise RuntimeError("SF_POSTGRES_DSN environment variable is required")
 
         import psycopg2
-        self._db_conn = psycopg2.connect(pg_dsn)
+        self._db_conn = psycopg2.connect(pg_dsn, connect_timeout=10)
         self._db_conn.autocommit = False
+        self._db_checked = time.monotonic()
         self._db_type = "postgresql"
 
         return self._db_conn
+
+    @staticmethod
+    def _roll_back_failed(conn) -> None:
+        """A failed statement blocks its connection until it is rolled back; the next caller must not inherit that."""
+        from psycopg2.extensions import TRANSACTION_STATUS_INERROR
+        info = getattr(conn, "info", None)
+        if getattr(info, "transaction_status", None) == TRANSACTION_STATUS_INERROR:
+            conn.rollback()
 
     def _ph(self, idx: int = 1) -> str:
         """Return the PostgreSQL parameter placeholder."""
@@ -138,10 +172,10 @@ class AuthService:
         for sql in self._get_schema():
             try:
                 cur.execute(sql)
+                conn.commit()
             except Exception as e:
+                conn.rollback()
                 log.debug("Schema statement skipped: %s", e)
-
-        conn.commit()
 
         # Seed default admin user if none exists
         self._seed_default_admin(cur, conn)
@@ -243,6 +277,8 @@ class AuthService:
                 "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_secret TEXT NOT NULL DEFAULT ''",
                 "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_last_step BIGINT NOT NULL DEFAULT 0",
                 "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_recovery TEXT NOT NULL DEFAULT '[]'",
+                # SAML providers saved before SAML was rebuilt stay off until an administrator saves or turns them on again.
+                "ALTER TABLE tbl_sso_providers ADD COLUMN IF NOT EXISTS saml_checked BOOLEAN NOT NULL DEFAULT FALSE",
                 """CREATE TABLE IF NOT EXISTS tbl_mfa_challenges (
                     token_hash VARCHAR(64) NOT NULL PRIMARY KEY,
                     user_id VARCHAR(64) NOT NULL REFERENCES tbl_users(id) ON DELETE CASCADE,
@@ -343,9 +379,9 @@ class AuthService:
     # ------------------------------------------------------------------
 
     def create_access_token(
-        self, user: User, extra_claims: dict | None = None
+        self, user: User, extra_claims: dict | None = None, session_id: str = "",
     ) -> str:
-        """Create a JWT access token for a user."""
+        """Create a JWT access token for a user, tied to the session it was issued in."""
         now = time.time()
         payload = {
             "sub": user.id,
@@ -355,6 +391,7 @@ class AuthService:
             "iat": int(now),
             "exp": int(now + self.config.jwt_expiry_hours * 3600),
             "type": "access",
+            "sid": session_id,
         }
         if extra_claims:
             payload.update(extra_claims)
@@ -365,7 +402,7 @@ class AuthService:
             algorithm=self.config.jwt_algorithm,
         )
 
-    def create_refresh_token(self, user: User) -> str:
+    def create_refresh_token(self, user: User, session_id: str = "") -> str:
         """Create a JWT refresh token for a user."""
         now = time.time()
         payload = {
@@ -374,6 +411,7 @@ class AuthService:
             "iat": int(now),
             "exp": int(now + self.config.jwt_refresh_expiry_days * 86400),
             "jti": secrets.token_hex(16),
+            "sid": session_id,
         }
         return jwt.encode(
             payload,
@@ -398,15 +436,45 @@ class AuthService:
         )
 
     def token_to_user_context(self, token: str) -> UserContext:
-        """Decode a JWT and return a UserContext."""
+        """The user behind an access token, as the account is now (role, status), not as it was when the token was made.
+
+        Raises:
+            jwt.InvalidTokenError: The token is not a valid access token.
+            ValueError: Its session has ended, or the account can no longer be used.
+        """
         payload = self.validate_token(token)
-        role = parse_role(payload.get("role", "viewer"))
+        if payload.get("type") != "access":
+            raise jwt.InvalidTokenError("Not an access token")
+        user = self._session_user(payload)
         return UserContext(
-            user_id=payload.get("sub", ""),
-            username=payload.get("username", ""),
-            email=payload.get("email", ""),
-            role=role,
+            user_id=user.id,
+            username=user.username,
+            email=user.email,
+            role=parse_role(user.role),
+            session_id=payload["sid"],
         )
+
+    def _session_user(self, payload: dict[str, Any]) -> User:
+        """The user of a token whose session is still open. An account locked by wrong passwords keeps its sessions."""
+        if not payload.get("sid"):
+            raise ValueError("The token belongs to no session")
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT {', '.join('u.' + c.strip() for c in self._USER_COLS.split(','))} "
+            f"FROM tbl_sessions s JOIN tbl_users u ON u.id = s.user_id "
+            f"WHERE s.id = {self._ph()} AND s.user_id = {self._ph()} "
+            f"AND s.is_active = {self._ph()} AND s.expires_at > {self._ph()}",
+            (payload["sid"], payload.get("sub", ""), True, time.time()),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        if not row:
+            raise ValueError("The session has ended")
+        user = self._row_to_user(row)
+        if user.status not in (AccountStatus.ACTIVE.value, AccountStatus.LOCKED.value):
+            raise ValueError("Account is not active")
+        return user
 
     # ------------------------------------------------------------------
     # User CRUD
@@ -486,6 +554,24 @@ class AuthService:
             f"SELECT {self._USER_COLS} FROM tbl_users "
             f"WHERE sso_provider_id = {self._ph()} AND sso_subject = {self._ph()}",
             (provider_id, subject),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        return self._row_to_user(row) if row else None
+
+    def _account_to_join(self, provider: SSOProvider, email: str) -> User | None:
+        """The account that a first OpenID Connect sign-in with this email address belongs to.
+
+        Either one made here that no other provider in use is bound to, or one this provider is bound to already. An account
+        that another provider made is never joined: that provider, not this one, vouched for its address.
+        """
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT {self._USER_COLS} FROM tbl_users WHERE email = {self._ph()} AND (sso_provider_id = {self._ph()} "
+            "OR (auth_method = 'local' AND sso_provider_id NOT IN (SELECT id FROM tbl_sso_providers))) "
+            "ORDER BY created_at LIMIT 1",
+            (email, provider.id),
         )
         row = cur.fetchone()
         conn.commit()
@@ -590,7 +676,7 @@ class AuthService:
             sso_provider_id=sso_provider_id,
             sso_subject=sso_subject,
         )
-        log.info("Created user: %s (role=%s, method=%s)", username, role, auth_method)
+        log.info("Created user: %r (role=%s, method=%s)", username, role, auth_method)
         return user
 
     def update_user(self, user_id: str, updates: dict[str, Any]) -> User | None:
@@ -603,8 +689,14 @@ class AuthService:
         if not valid:
             return self.get_user_by_id(user_id)
 
+        if any(v is None for v in valid.values()):
+            raise ValueError("A field cannot be empty: leave it out to keep its value")
         if "role" in valid:
             parse_role(valid["role"])
+        if "status" in valid:
+            valid["status"] = AccountStatus(valid["status"]).value
+            if valid["status"] == AccountStatus.ACTIVE.value:   # an administrator unlocks the account
+                valid.update(failed_logins=0, locked_until=0)
 
         valid["updated_at"] = time.time()
 
@@ -617,6 +709,8 @@ class AuthService:
             values,
         )
         conn.commit()
+        if valid.get("status", AccountStatus.ACTIVE.value) != AccountStatus.ACTIVE.value:
+            self.revoke_all_sessions(user_id)
         return self.get_user_by_id(user_id)
 
     def delete_user(self, user_id: str) -> bool:
@@ -632,8 +726,8 @@ class AuthService:
         conn.commit()
         return cur.rowcount > 0
 
-    def change_password(self, user_id: str, new_password: str) -> bool:
-        """Change a user's password."""
+    def change_password(self, user_id: str, new_password: str, keep_session: str = "") -> bool:
+        """Change a user's password and end their sessions, except ``keep_session`` (the one asking)."""
         if len(new_password) < self.config.min_password_length:
             raise ValueError(
                 f"Password must be at least {self.config.min_password_length} characters"
@@ -648,6 +742,7 @@ class AuthService:
             (pw_hash, time.time(), user_id),
         )
         conn.commit()
+        self.revoke_all_sessions(user_id, keep=keep_session)
         return True
 
     # ------------------------------------------------------------------
@@ -667,6 +762,9 @@ class AuthService:
         if user.is_locked():
             raise ValueError("Account is locked. Try again later.")
 
+        if user.status == AccountStatus.LOCKED.value:   # the lock has run out: a fresh set of attempts
+            self._unlock(user)
+
         if user.status != AccountStatus.ACTIVE.value:
             raise ValueError("Account is not active")
 
@@ -677,6 +775,26 @@ class AuthService:
         # Reset failed login counter on success
         self._record_successful_login(user)
         return user
+
+    def _unlock(self, user: User) -> None:
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"UPDATE tbl_users SET failed_logins = 0, locked_until = 0, status = {self._ph()} "
+            f"WHERE id = {self._ph()} AND status = {self._ph()}",
+            (AccountStatus.ACTIVE.value, user.id, AccountStatus.LOCKED.value),
+        )
+        conn.commit()
+        user.status, user.failed_logins, user.locked_until = AccountStatus.ACTIVE.value, 0, 0.0
+
+    def _require_usable(self, user: User) -> None:
+        """Refuse an outside sign-in to an account that is disabled, pending or locked here."""
+        if user.is_locked():
+            raise ValueError("Account is locked. Try again later.")
+        if user.status == AccountStatus.LOCKED.value:
+            self._unlock(user)
+        if not user.is_active():
+            raise ValueError("Account is not active")
 
     def _record_failed_login(self, user: User) -> None:
         """Increment failed login counter and lock if needed."""
@@ -731,14 +849,13 @@ class AuthService:
             return self._start_mfa_challenge(user, ip_address, user_agent)
         return self._issue_login(user, ip_address, user_agent)
 
-    def _issue_login(self, user: User, ip_address: str, user_agent: str) -> dict[str, Any]:
-        access_token = self.create_access_token(user)
-        refresh_token = self.create_refresh_token(user)
-
-        # Create session record
-        self._create_session(
-            user, access_token, ip_address, user_agent, "local"
-        )
+    def _issue_login(self, user: User, ip_address: str, user_agent: str, auth_method: str = "local") -> dict[str, Any]:
+        """Open a session and issue its tokens. Every way of signing in ends here."""
+        self._require_usable(user)
+        session_id = str(uuid.uuid4())
+        access_token = self.create_access_token(user, session_id=session_id)
+        refresh_token = self.create_refresh_token(user, session_id=session_id)
+        self._create_session(user, access_token, ip_address, user_agent, auth_method, session_id=session_id)
 
         return {
             "access_token": access_token,
@@ -946,11 +1063,8 @@ class AuthService:
         if payload.get("type") != "refresh":
             raise ValueError("Invalid refresh token")
 
-        user = self.get_user_by_id(payload["sub"])
-        if not user or not user.is_active():
-            raise ValueError("User not found or inactive")
-
-        access_token = self.create_access_token(user)
+        user = self._session_user(payload)
+        access_token = self.create_access_token(user, session_id=payload["sid"])
         return {
             "access_token": access_token,
             "token_type": "bearer",
@@ -968,12 +1082,14 @@ class AuthService:
         ip_address: str,
         user_agent: str,
         auth_method: str,
+        session_id: str = "",
     ) -> Session:
-        """Create a session record in the database."""
+        """Create a session record in the database. It lasts as long as its refresh token."""
         now = time.time()
-        session_id = str(uuid.uuid4())
+        session_id = session_id or str(uuid.uuid4())
         token_hash = hashlib.sha256(token.encode()).hexdigest()
-        expires_at = now + self.config.session_ttl_hours * 3600
+        expires_at = now + max(self.config.jwt_refresh_expiry_days * 24, self.config.session_ttl_hours) * 3600
+        self.cleanup_expired_sessions()
 
         conn = self._get_conn()
         cur = conn.cursor()
@@ -1015,8 +1131,8 @@ class AuthService:
             f"SELECT id, user_id, created_at, expires_at, ip_address, "
             f"user_agent, auth_method, is_active "
             f"FROM tbl_sessions WHERE user_id = {self._ph()} "
-            f"AND is_active = {self._ph()} ORDER BY created_at DESC",
-            (user_id, True),
+            f"AND is_active = {self._ph()} AND expires_at > {self._ph()} ORDER BY created_at DESC",
+            (user_id, True, time.time()),
         )
         rows = [
             {
@@ -1034,25 +1150,26 @@ class AuthService:
         conn.commit()
         return rows
 
-    def revoke_session(self, session_id: str) -> bool:
-        """Revoke a specific session."""
+    def revoke_session(self, session_id: str, user_id: str | None = None) -> bool:
+        """End a session. With ``user_id``, only if it is that user's."""
         conn = self._get_conn()
         cur = conn.cursor()
         cur.execute(
-            f"UPDATE tbl_sessions SET is_active = {self._ph()} WHERE id = {self._ph()}",
-            (False, session_id),
+            f"UPDATE tbl_sessions SET is_active = {self._ph()} WHERE id = {self._ph()} "
+            f"AND ({self._ph()} IS NULL OR user_id = {self._ph()})",
+            (False, session_id, user_id, user_id),
         )
         conn.commit()
         return cur.rowcount > 0
 
-    def revoke_all_sessions(self, user_id: str) -> int:
-        """Revoke all sessions for a user."""
+    def revoke_all_sessions(self, user_id: str, keep: str = "") -> int:
+        """End all sessions of a user, except ``keep``."""
         conn = self._get_conn()
         cur = conn.cursor()
         cur.execute(
             f"UPDATE tbl_sessions SET is_active = {self._ph()} "
-            f"WHERE user_id = {self._ph()} AND is_active = {self._ph()}",
-            (False, user_id, True),
+            f"WHERE user_id = {self._ph()} AND is_active = {self._ph()} AND id <> {self._ph()}",
+            (False, user_id, True, keep),
         )
         conn.commit()
         return cur.rowcount
@@ -1080,7 +1197,7 @@ class AuthService:
         "ldap_base_dn, ldap_user_filter, ldap_group_filter, ldap_tls, "
         "default_role, allowed_domains, auto_create_users, attribute_mapping, "
         "group_attribute, admin_group, "
-        "created_at, updated_at"
+        "created_at, updated_at, saml_checked"
     )
 
     def _row_to_sso_provider(self, row: tuple) -> SSOProvider:
@@ -1090,7 +1207,8 @@ class AuthService:
         cols = [c.strip() for c in self._SSO_COLS.replace("\n", " ").split(",")]
         m = dict(zip(cols, row))
         return SSOProvider(
-            id=m["id"], name=m["name"], protocol=m["protocol"], enabled=bool(m["enabled"]),
+            id=m["id"], name=m["name"], protocol=m["protocol"],
+            enabled=bool(m["enabled"]) and (m["protocol"] != "saml" or bool(m["saml_checked"])),
             client_id=m["client_id"], client_secret=m["client_secret"],
             authorization_url=m["authorization_url"], token_url=m["token_url"],
             userinfo_url=m["userinfo_url"], jwks_uri=m["jwks_uri"], scopes=m["scopes"],
@@ -1128,10 +1246,18 @@ class AuthService:
         return self._row_to_sso_provider(row) if row else None
 
     def create_sso_provider(self, data: dict[str, Any]) -> SSOProvider:
-        """Create an SSO provider."""
+        """Create an SSO provider.
+
+        Raises:
+            ValueError: If the settings of a SAML provider are not usable.
+        """
         now = time.time()
         provider_id = str(uuid.uuid4())
         data["id"] = provider_id
+        if data.get("enabled") is None:
+            data["enabled"] = data.get("protocol") != "saml"
+        if data.get("protocol") == "saml":
+            data.update(self._checked_saml_settings(SSOProvider(id=provider_id), data))
         data["created_at"] = now
         data["updated_at"] = now
 
@@ -1145,7 +1271,7 @@ class AuthService:
             "ldap_group_filter", "ldap_tls", "default_role", "allowed_domains",
             "auto_create_users", "attribute_mapping",
             "group_attribute", "admin_group",
-            "created_at", "updated_at",
+            "created_at", "updated_at", "saml_checked",
         ]
         defaults = {
             "enabled": True, "client_id": "", "client_secret": "",
@@ -1158,7 +1284,7 @@ class AuthService:
             "ldap_group_filter": "(member={dn})", "ldap_tls": True,
             "default_role": "viewer", "allowed_domains": "",
             "auto_create_users": True, "attribute_mapping": "{}",
-            "group_attribute": "groups", "admin_group": "",
+            "group_attribute": "groups", "admin_group": "", "saml_checked": False,
         }
 
         values = [data.get(c, defaults.get(c, "")) for c in cols]
@@ -1171,6 +1297,27 @@ class AuthService:
         )
         conn.commit()
         return self.get_sso_provider(provider_id)
+
+    @staticmethod
+    def _checked_saml_settings(provider: SSOProvider, changes: dict[str, Any]) -> dict[str, Any]:
+        """The columns a SAML provider gets besides ``changes``, once the settings as a whole are usable.
+
+        SpiderFoot's own SAML addresses are made from the address people open it at, never entered by hand.
+        """
+        from spiderfoot.auth import saml
+        merged = dataclasses.replace(provider, protocol="saml", **{
+            k: v for k, v in changes.items()
+            if k in SSOProvider.__dataclass_fields__ and k not in ("id", "protocol", "sp_entity_id", "sp_acs_url")
+        })
+        extra: dict[str, Any] = {"sp_entity_id": merged.sp_entity_id, "sp_acs_url": merged.sp_acs_url}
+        made_here = merged.sp_acs_url.endswith(f"{saml.ROUTES}/acs/{provider.id}") \
+            and merged.sp_entity_id.endswith(f"{saml.ROUTES}/metadata/{provider.id}")
+        if changes.get("public_url") or not made_here:   # an older version had them entered by hand
+            if not changes.get("public_url"):
+                raise saml.SamlError("Edit the provider and enter the address people open SpiderFoot at")
+            extra = saml.service_urls(changes["public_url"], provider.id)
+        saml.check_provider(dataclasses.replace(merged, **extra))
+        return {**extra, "saml_checked": True}
 
     def update_sso_provider(self, provider_id: str, updates: dict[str, Any]) -> SSOProvider | None:
         """Update an SSO provider.
@@ -1189,8 +1336,20 @@ class AuthService:
             "auto_create_users", "attribute_mapping", "group_attribute", "admin_group",
         }
         valid = {k: v for k, v in updates.items() if k in allowed}
-        if not valid:
+        if not valid and not updates.get("public_url"):
             return self.get_sso_provider(provider_id)
+
+        current = self.get_sso_provider(provider_id)
+        if not current:
+            return None
+        if valid.get("protocol", current.protocol) != current.protocol:
+            raise ValueError("The protocol of a provider cannot change: add a new provider")
+        # Turning a provider off always works, whatever state its settings are in
+        if current.protocol == "saml" and valid != {"enabled": False}:
+            if any(v is None for v in valid.values()):
+                raise ValueError("A field cannot be empty: leave it out to keep its value")
+            valid.update(self._checked_saml_settings(current, {**updates, **valid}))
+            valid.setdefault("enabled", current.enabled)   # an older provider does not come on by being edited
 
         valid["updated_at"] = time.time()
         conn = self._get_conn()
@@ -1282,7 +1441,9 @@ class AuthService:
 
         email = userinfo.get(attr_map.get("email", "email"), "")
         name = userinfo.get(attr_map.get("name", "name"), "")
-        subject = userinfo.get("sub", userinfo.get("id", email))
+        subject = userinfo.get("sub") or userinfo.get("id") or email
+        if not subject:
+            raise ValueError("The provider sent neither a user id nor an email address")
 
         # Check domain restriction
         if provider.allowed_domains:
@@ -1297,6 +1458,7 @@ class AuthService:
         # Find existing user by SSO binding
         user = self.get_user_by_sso(provider.id, str(subject))
         if user:
+            self._require_usable(user)
             # Update role from group mapping if it changed
             if role != provider.default_role and user.role != role:
                 self.update_user(user.id, {"role": role})
@@ -1304,9 +1466,10 @@ class AuthService:
             self._record_successful_login(user)
             return user
 
-        # Find by email
-        user = self.get_user_by_email(email)
+        # Find by email, unless the provider says that it has not checked the address
+        user = self._account_to_join(provider, email) if email and userinfo.get("email_verified") is not False else None
         if user:
+            self._require_usable(user)
             # Bind SSO to existing user
             conn = self._get_conn()
             cur = conn.cursor()
@@ -1340,6 +1503,49 @@ class AuthService:
             sso_provider_id=provider.id,
             sso_subject=str(subject),
         )
+
+    def process_saml_identity(self, provider: SSOProvider, identity: "SamlIdentity") -> User:
+        """Find or create the account of someone a SAML provider has signed in.
+
+        The account is found by provider and user id only. An existing account with the same email address is left alone:
+        a provider must not be able to take over an account by claiming its address.
+
+        Raises:
+            ValueError: If this person may not sign in here.
+        """
+        from spiderfoot.auth.saml import role_for
+
+        allowed = {d.strip().lower().lstrip("@") for d in provider.allowed_domains.split(",") if d.strip()}
+        if allowed and identity.email.rpartition("@")[2].lower() not in allowed:
+            raise ValueError("The email domain is not allowed")
+
+        role, provider_decides = role_for(provider, identity.groups)
+        user = self.get_user_by_sso(provider.id, identity.subject)
+        if user:
+            self._require_usable(user)
+            if provider_decides and user.role != role:
+                self.update_user(user.id, {"role": role})
+                user.role = role
+            self._record_successful_login(user)
+            return user
+
+        if not provider.auto_create_users:
+            raise ValueError("User not found and auto-creation is disabled")
+
+        username = (identity.email.split("@")[0] or f"saml_{secrets.token_hex(4)}")[:200]
+        if self.get_user_by_username(username):
+            username = f"{username}_{secrets.token_hex(4)}"
+        user = self.create_user(
+            username=username,
+            email=identity.email,
+            role=role,
+            display_name=identity.name or username,
+            auth_method="saml",
+            sso_provider_id=provider.id,
+            sso_subject=identity.subject,
+        )
+        self._record_successful_login(user)
+        return user
 
     def _map_oauth2_groups_to_role(
         self, provider: SSOProvider, userinfo: dict, attr_map: dict
@@ -1481,6 +1687,7 @@ class AuthService:
         # Find or create user
         user = self.get_user_by_sso(provider.id, username)
         if user:
+            self._require_usable(user)
             # Update role from LDAP groups
             if user.role != role:
                 self.update_user(user.id, {"role": role})
@@ -1555,105 +1762,7 @@ class AuthService:
             raise ValueError("Provider is not an LDAP provider")
 
         user = self.authenticate_ldap(provider, username, password)
-        access_token = self.create_access_token(user)
-        refresh_token = self.create_refresh_token(user)
-        self._create_session(user, access_token, ip_address, user_agent, "ldap")
-
-        return {
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "token_type": "bearer",
-            "expires_in": self.config.jwt_expiry_hours * 3600,
-            "user": user.to_dict(),
-        }
-
-    # ------------------------------------------------------------------
-    # SSO: SAML helpers
-    # ------------------------------------------------------------------
-
-    def get_saml_login_url(self, provider: SSOProvider, acs_url: str = "") -> str:
-        """Build the SAML SSO redirect URL with a proper AuthnRequest.
-
-        Generates a deflate-encoded, base64-encoded SAML 2.0 AuthnRequest
-        per the HTTP-Redirect binding spec (SAMLBindings §3.4.4).
-        """
-        import base64
-        import urllib.parse
-        import zlib
-
-        issuer = provider.sp_entity_id or "spiderfoot"
-        if not acs_url:
-            acs_url = provider.sp_acs_url or ""
-
-        request_id = f"_sf_{uuid.uuid4().hex}"
-        issue_instant = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-
-        authn_request = (
-            f'<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"'
-            f' xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"'
-            f' ID="{request_id}"'
-            f' Version="2.0"'
-            f' IssueInstant="{issue_instant}"'
-            f' Destination="{provider.idp_sso_url}"'
-            f' AssertionConsumerServiceURL="{acs_url}"'
-            f' ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST">'
-            f'<saml:Issuer>{issuer}</saml:Issuer>'
-            f'<samlp:NameIDPolicy Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"'
-            f' AllowCreate="true"/>'
-            f'</samlp:AuthnRequest>'
-        )
-
-        # Deflate → base64 encode (HTTP-Redirect binding)
-        deflated = zlib.compress(authn_request.encode("utf-8"))[2:-4]  # raw deflate
-        encoded = base64.b64encode(deflated).decode("ascii")
-
-        params = {
-            "SAMLRequest": encoded,
-            "RelayState": provider.id,
-        }
-        return f"{provider.idp_sso_url}?{urllib.parse.urlencode(params)}"
-
-    def process_saml_response(
-        self, provider: SSOProvider, saml_response: str
-    ) -> dict[str, str]:
-        """Process a SAML response and extract user attributes.
-
-        In production, this would validate the XML signature using
-        the IdP certificate and extract the NameID and attributes.
-        For now, it decodes the base64 response and extracts basic attributes.
-        """
-        import base64
-        import xml.etree.ElementTree as ET
-
-        try:
-            decoded = base64.b64decode(saml_response)
-            root = ET.fromstring(decoded)
-            # Extract NameID (simplified - real impl would validate signature)
-            namespaces = {
-                "saml": "urn:oasis:names:tc:SAML:2.0:assertion",
-                "samlp": "urn:oasis:names:tc:SAML:2.0:protocol",
-            }
-            name_id = root.find(".//saml:NameID", namespaces)
-            attributes = {}
-            for attr in root.findall(".//saml:Attribute", namespaces):
-                attr_name = attr.get("Name", "")
-                value_elem = attr.find("saml:AttributeValue", namespaces)
-                if attr_name and value_elem is not None and value_elem.text:
-                    attributes[attr_name] = value_elem.text
-
-            email = attributes.get("email", attributes.get("mail", ""))
-            name = attributes.get("displayName", attributes.get("cn", ""))
-            subject = name_id.text if name_id is not None else email
-
-            return {
-                "subject": subject,
-                "email": email,
-                "name": name,
-                "attributes": str(attributes),
-            }
-        except Exception as e:
-            log.error("SAML response processing failed: %s", e)
-            raise ValueError(f"Invalid SAML response: {e}")
+        return self._issue_login(user, ip_address, user_agent, "ldap")
 
     # ------------------------------------------------------------------
     # API Key management
@@ -1761,6 +1870,7 @@ class AuthService:
                     return api_key
             except Exception:
                 continue
+        conn.commit()
         return None
 
     def api_key_to_user_context(self, raw_key: str) -> UserContext:

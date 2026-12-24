@@ -23,11 +23,6 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-try:
-    from fastapi import HTTPException
-except ImportError:
-    from starlette.exceptions import HTTPException  # type: ignore[assignment]
-
 log = logging.getLogger("spiderfoot.api.body_limit")
 
 # Default limits
@@ -57,6 +52,10 @@ def _parse_size(value: str, default: int) -> int:
         return int(value)
     except ValueError:
         return default
+
+
+class _BodyTooLarge(Exception):
+    """Stops reading a body that has no Content-Length once it passes the limit."""
 
 
 class BodySizeLimitMiddleware(BaseHTTPMiddleware):
@@ -90,28 +89,40 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
         limit = self._max_upload if is_upload else self._max_body
 
         if content_length is None:
-            # No Content-Length header (chunked encoding) — wrap body stream
-            # with a size-limited reader to prevent unbounded memory usage
+            # No Content-Length header (chunked encoding): count the bytes as they arrive
             received = 0
+            receive = request._receive
 
-            async def limited_body_iterator():
+            async def limited_receive() -> dict:
                 nonlocal received
-                async for chunk in request.stream():
-                    received += len(chunk)
+                message = await receive()
+                if message.get("type") == "http.request":
+                    received += len(message.get("body", b""))
                     if received > limit:
-                        raise HTTPException(
-                            status_code=413,
-                            detail={
-                                "code": "PAYLOAD_TOO_LARGE",
-                                "message": f"Chunked request body exceeds {limit / (1024 * 1024):.1f} MB limit",
-                                "limit_bytes": limit,
-                            },
-                        )
-                    yield chunk
+                        raise _BodyTooLarge
+                return message
 
-            # Starlette allows overriding the body receive — inject limiter
-            request._receive = limited_body_iterator  # type: ignore[assignment]
-            return await call_next(request)
+            request._receive = limited_receive  # type: ignore[assignment]
+            try:
+                response = await call_next(request)
+            except Exception:
+                if received <= limit:
+                    raise
+                response = None
+            if response is not None and received <= limit:
+                return response
+            # Whatever the route made of the cut-off body, the reason is the size
+            log.warning("Request body too large: over %d bytes (%s %s)", limit, request.method, path)
+            return JSONResponse(
+                status_code=413,
+                content={
+                    "error": {
+                        "code": "PAYLOAD_TOO_LARGE",
+                        "message": f"Chunked request body exceeds {limit / (1024 * 1024):.1f} MB limit",
+                        "limit_bytes": limit,
+                    }
+                },
+            )
 
         try:
             size = int(content_length)

@@ -20,7 +20,7 @@
 | a scan was marked **failed** with "no heartbeat" | its worker process stopped (often out of memory). The scan's results so far are kept; run it again |
 | the scan stopped at the start, saying the DNS server cannot be reached | sf-dns, or the DNS server in Settings, did not answer. There is no silent fallback to another DNS server: fix the address (Settings > Network) or the network |
 | a module reports a refused or missing key | the key is missing or wrong: Modules page, **Test key** |
-| a module reports its quota is used up | the free plan ran out for this period; it comes back by itself, or upgrade the plan |
+| a module reports its quota is used up | the plan ran out for this period. The module stops asking for the rest of that scan and the log says when the quota resets (VirusTotal: 00:00 UTC). It comes back by itself, or upgrade the plan. [Quota guard](../design/quota-guard.md) |
 | Spamhaus "refused the lookup" | lookups that arrive through a public DNS server are refused: add a free Spamhaus DQS key |
 | a module quietly finds nothing it found before | a DNS filter, ad blocker or IDS/IPS on your network may block that service (New Scan explains) |
 | an active module's hosts are "out of scope" in the log | the scope guard refused a host that is not the target's: expected, see [Scope guard](../design/scope-guard.md) |

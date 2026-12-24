@@ -14,14 +14,15 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import json
 import re
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.key_check import KeyCheck, http_check, combine, opt, no_key
+from spiderfoot.web_search import WebSearch
 from spiderfoot.module_type import (
-    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
+    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
 )
 
@@ -29,23 +30,16 @@ sites = {
     # Search string to use, domain name the profile will sit on within
     # those search results.
     "Facebook": [
-        "\"{name}\"+site:facebook.com",
+        "\"{name}\" site:facebook.com",
         [
             r'[ \'"](https?://[a-z\.]*facebook.[a-z\.]+/[^/"\'<> ]+/?)[\'"]',
             r'(https?%3a%2f%2f[a-z\.]*facebook.[a-z\.]+%2f[^\/"\'<> ]+/?)',
         ],
     ],
-    "Google+": [
-        "\"{name}\"+site:plus.google.com",
-        [
-            r'[ \'"](https?://plus.google.[a-z\.]+/\d+[^"\'<>\/ ]+)[\'"]',
-            r'(https?%3a%2f%2fplus.google.[a-z\.]+%2f\d+[^\/"\'<> ]+)',
-        ],
-    ],
     "LinkedIn": [
-        "\"{name}\"+site:linkedin.com",
+        "\"{name}\" site:linkedin.com",
         [
-            r'["\' ](https?://[a-z\.]*linkedin.[a-z\.]+/[^\?"\'<> ]+)[\'"]',
+            r'["\' ](https?://[a-z\.]*linkedin.[a-z\.]+/[^\?"\'<> ]+)[\?\'"]',
             r'(https?%3a%2f%2f[a-z\.]*linkedin.[a-z\.]+%2f[^\?"\'<> ]+)',
         ],
     ],
@@ -61,53 +55,34 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(KeyNeed.REQUIRED, ('google_api_key',)),
+        key=Key(),
         speed=Speed.SLOW,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('Social Media Profile Finder', 'https://developers.google.com/custom-search', ReachOut.ONE, Cost.FREE_WITH_KEY),
+        service=Service('Social Media Profile Finder', 'https://docs.searxng.org/', ReachOut.ONE, Cost.FREE),
     )
 
     meta = {
         'name': "Social Media Profile Finder",
-        'summary': "Tries to discover the social media profiles for human names identified.",
+        'summary': "Search Facebook and LinkedIn, through your own SearXNG server (Settings > Web Search), for the profiles of names found.",
         'dataSource': {
-            'website': "https://developers.google.com/custom-search",
-            'model': "FREE_AUTH_LIMITED",
-            'references': [
-                "https://developers.google.com/custom-search/v1",
-                "https://developers.google.com/custom-search/docs/overview",
-                "https://cse.google.com/cse"
-            ],
-            'apiKeyInstructions': [
-                "Visit https://developers.google.com/custom-search/v1/introduction",
-                "Register a free Google account",
-                "Click on 'Get A Key'",
-                "Connect a Project",
-                "The API Key will be listed under 'YOUR API KEY'"
-            ],
-            'favIcon': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/developers/images/favicon.png",
-            'logo': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/developers/images/favicon.png",
-            'description': "Google Custom Search enables you to create a search engine for your website, your blog, or a collection of websites. "
-            "You can configure your engine to search both web pages and images. "
-            "You can fine-tune the ranking, add your own promotions and customize the look and feel of the search results. "
-            "You can monetize the search by connecting your engine to your Google AdSense account.",
-        }
+            'website': "https://docs.searxng.org/",
+            'model': "FREE_NOAUTH_UNLIMITED",
+            'references': ["https://docs.searxng.org/dev/search_api.html"],
+            'description': "A metasearch engine you run yourself. SpiderFoot sends each search to your server, which "
+                           "queries the search engines behind it.",
+        },
     }
 
     # Default options
     opts = {
         "tighten": True,
-        "google_api_key": "",
-        "google_cse_id": "013611106330597893267:tfgl3wxdtbp",
     }
 
     # Option descriptions
     optdescs = {
         "tighten": "Tighten results by expecting to find the keyword of the target domain mentioned in the social media profile page results?",
-        "google_api_key": "Google API Key for social media profile search.",
-        "google_cse_id": "Google Custom Search Engine ID.",
     }
 
     keywords = None
@@ -120,19 +95,7 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.keywords = None
         self.errorState = False
-    # What events is this module interested in for input
-    def testApiKey(self) -> KeyCheck:
-        """The "Test key" button: one search with each search key that is entered (uses one query each)."""
-        from urllib.parse import quote, urlencode
-
-        checks = []
-        if opt(self, "google_api_key"):
-            cse = opt(self, "google_cse_id")
-            checks.append(no_key("Google Custom Search needs the search engine ID as well as the key.") if not cse else
-                          http_check(self, "https://www.googleapis.com/customsearch/v1?" + urlencode({
-                              "key": opt(self, "google_api_key"), "cx": cse, "q": "example", "num": 1}),
-                              service="Google Custom Search", spends_quota=True, refused_codes=("400", "401", "403")))
-        return combine(checks)
+        self._web = WebSearch(self)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -158,12 +121,6 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
-        if self.opts['google_api_key'] == "":
-            self.error(
-                "You enabled sfp_socialprofiles but did not set a Google API key!")
-            self.errorState = True
-            return
-
         if eventData in self.results:
             self.debug(f"Skipping {eventData}, already checked.")
             return
@@ -179,23 +136,10 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
 
         for site in sites:
             s = str(sites[site][0]).format(name=eventData)
-            searchStr = s.replace(" ", "%20")
-            res = None
-
-            # Google Custom Search (Bing's search API, the old default, was retired in 2025)
-            res = self.sf.googleIterate(
-                searchString=searchStr,
-                opts={
-                    "timeout": self.opts["_fetchtimeout"],
-                    "useragent": self.opts["_useragent"],
-                    "api_key": self.opts["google_api_key"],
-                    "cse_id": self.opts["google_cse_id"],
-                },
-            )
-            self.__dataSource__ = "Google"
-
-            if res is None:
-                self.info("No data returned from Google.")
+            results = self._web.search(s)
+            if self.errorState:
+                return
+            if not results:
                 continue
 
             if self.checkForStop():
@@ -203,14 +147,14 @@ class sfp_socialprofiles(SpiderFootAsyncPlugin):
 
             # Submit the results for analysis
             evt = SpiderFootEvent(
-                "RAW_RIR_DATA", str(res), self.__name__, event
+                "RAW_RIR_DATA", json.dumps(results), self.__name__, event
             )
             self.notifyListeners(evt)
 
             instances = list()
             for searchDom in sites[site][1]:
-                # Search both the urls & the search engine web content
-                search_string = " ".join(res["urls"] + [str(res)])
+                # Quoted, as the patterns expect a link between quotes
+                search_string = " ".join(f'"{item["url"]}"' for item in results)
 
                 matches = re.findall(
                     searchDom, search_string, re.IGNORECASE | re.MULTILINE

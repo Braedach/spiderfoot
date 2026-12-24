@@ -18,8 +18,8 @@ collections:
       - method: regex
         field: type
         value:
-          - MALICIOUS_*
-          - BLACKLIST_*
+          - ^MALICIOUS_
+          - ^BLACKLISTED_
       # Filter to only affiliated entities
       - method: regex
         field: type
@@ -27,7 +27,10 @@ collections:
 aggregation:
   field: source.data
 analysis:
+  # One module often reports the same thing as both blacklisted and
+  # malicious, so count the modules, not the results.
   - method: threshold
-    field: source.data
+    field: module
+    count_unique_only: true
     minimum: 2
 headline: "Affiliated entity considered malicious by multiple sources: {source.data}"

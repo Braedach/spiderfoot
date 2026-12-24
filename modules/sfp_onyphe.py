@@ -15,12 +15,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import time
 from datetime import datetime
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -154,15 +154,15 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
             return None
 
         try:
-            info = json.loads(res["content"])
-            if "status" in info and info["status"] == "nok":
+            info = json_object(res["content"])
+            if info.get("status") == "nok":
                 self.error(
                     f"Unexpected error happened while requesting data from Onyphe. Error message: {info.get('text', '')}"
                 )
                 self.errorState = True
                 return None
 
-            if "results" not in info or info["results"] == []:
+            if not info.get("results"):
                 self.info(f"No Onyphe {endpoint} data found for {ip}")
                 return None
         except Exception as e:
@@ -172,11 +172,11 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
 
         # Go through other pages if user has paid plan
         try:
-            current_page = int(info["page"])
+            current_page = int(info.get("page") or 1)
             if (
                 self.opts["paid_plan"] and
                 info.get("page") and
-                int(info.get("max_page")) > current_page
+                int(info.get("max_page") or 1) > current_page
             ):
                 page = current_page + 1
 
@@ -439,6 +439,7 @@ class sfp_onyphe(SpiderFootAsyncPlugin):
                     if cves is None:
                         continue
 
+                    self.sf.loadCves([cve for cve in cves if cve])
                     for cve in cves:
                         if not cve:
                             continue

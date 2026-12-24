@@ -97,3 +97,21 @@ class TestUpdateScanStatusHelper:
             scan_tasks._update_scan_status("s1", {}, "FINISHED")
         dbh.scanInstanceSet.assert_called_once_with("s1", status="FINISHED")
         dbh.scanLogEvent.assert_not_called()
+
+
+@pytest.mark.parametrize("status, outcome", [("FINISHED", "completed"), ("ERROR-FAILED", "failed"), ("ABORTED", "aborted")])
+def test_the_result_says_how_the_scan_ended(monkeypatch, status, outcome):
+    """The scanner returns normally from a scan that failed, which was then reported as completed."""
+    monkeypatch.setattr("redis.from_url", lambda *a, **k: FakeRedis())
+    dbh = MagicMock()
+    now = ["STARTING"]
+    dbh.scanInstanceGet.side_effect = lambda _id: ("s1", "name", "example.com", 1, 1, 2, now[0], 0)
+    dbh.scanResultSummary.return_value = []
+    monkeypatch.setattr("spiderfoot.db.SpiderFootDb", lambda *a, **k: dbh)
+    monkeypatch.setattr("spiderfoot.scan.scanner.startSpiderFootScanner",
+                        lambda *a, **k: now.__setitem__(0, status))
+    monkeypatch.setattr("spiderfoot.observability.logger.logListenerSetup", lambda *a, **k: MagicMock())
+    monkeypatch.setattr("spiderfoot.workspace.refresh_workspaces_of_scan", lambda *a: None)
+    monkeypatch.setattr(scan_tasks.run_scan, "update_state", lambda *a, **k: None)
+    result = scan_tasks.run_scan.run("name", "s1", "example.com", "INTERNET_NAME", ["sfp_dnsresolve"], {})
+    assert result["status"] == outcome

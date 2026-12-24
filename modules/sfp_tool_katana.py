@@ -245,7 +245,7 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         urls = []
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True,
+                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"],
             )
             if proc.returncode != 0 and proc.stderr:

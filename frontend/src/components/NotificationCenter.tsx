@@ -4,11 +4,14 @@
  */
 import { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Bell, Check, CheckCheck, X, Trash2,
-  Radar, AlertTriangle, Info, Zap,
+  Radar, AlertTriangle, Info, Zap, Square, Globe, Settings2,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { notificationApi } from '../lib/api';
+import { useAuthStore } from '../lib/auth';
 import {
   useNotificationStore,
   type AppNotification,
@@ -18,12 +21,15 @@ import {
 const typeConfig: Record<NotificationType, { icon: typeof Radar; color: string }> = {
   scan_complete: { icon: Check, color: 'text-green-400' },
   scan_failed: { icon: AlertTriangle, color: 'text-red-400' },
+  scan_stopped: { icon: Square, color: 'text-yellow-400' },
+  domain_changed: { icon: Globe, color: 'text-blue-400' },
+  domain_failed: { icon: AlertTriangle, color: 'text-yellow-400' },
   scan_started: { icon: Radar, color: 'text-blue-400' },
   system: { icon: Zap, color: 'text-yellow-400' },
   info: { icon: Info, color: 'text-dark-400' },
 };
 
-function timeAgo(ts: number): string {
+export function timeAgo(ts: number): string {
   const secs = Math.floor((Date.now() - ts) / 1000);
   if (secs < 60) return 'just now';
   if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
@@ -47,12 +53,12 @@ function NotificationItem({ n }: { n: AppNotification }) {
       <Icon className={clsx('h-4 w-4 mt-0.5 flex-shrink-0', cfg.color)} />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">{n.title}</p>
-        <p className="text-xs text-dark-400 truncate">{n.message}</p>
+        <p className="text-xs text-dark-400 whitespace-pre-line line-clamp-3">{n.message}</p>
         <p className="text-[10px] text-dark-600 mt-0.5">{timeAgo(n.timestamp)}</p>
       </div>
       {!n.read && <span className="w-2 h-2 rounded-full bg-spider-400 mt-1.5 flex-shrink-0" />}
       <button
-        onClick={(e) => { e.stopPropagation(); remove(n.id); }}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); remove(n.id); }}
         className="opacity-0 group-hover:opacity-100 text-dark-500 hover:text-dark-300 transition-opacity"
         aria-label="Dismiss"
       >
@@ -68,14 +74,22 @@ function NotificationItem({ n }: { n: AppNotification }) {
 }
 
 export function NotificationBell() {
-  const { unreadCount, toggle } = useNotificationStore();
+  const { unreadCount, toggle, sync } = useNotificationStore();
+  const canRead = useAuthStore((s) => !s.authRequired || s.hasPermission('notification:read'));
+  const { data } = useQuery({
+    queryKey: ['notification-feed'],
+    queryFn: ({ signal }) => notificationApi.feed(50, signal),
+    enabled: canRead,
+    refetchInterval: 30_000,
+  });
+  useEffect(() => { if (data) sync(data); }, [data, sync]);
 
   return (
     <button
       onClick={toggle}
       data-notification-bell
       className="relative p-2 text-dark-400 hover:text-dark-200 hover:bg-dark-800 rounded-lg transition-colors"
-      aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+      aria-label={`Recent alerts${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
     >
       <Bell className="h-4 w-4" />
       {unreadCount > 0 && (
@@ -120,11 +134,11 @@ export function NotificationPanel() {
   return (
     <div
       ref={panelRef}
-      className="absolute bottom-full left-0 mb-2 w-80 max-h-[60vh] bg-dark-800 border border-dark-700 rounded-xl shadow-2xl overflow-hidden animate-fade-in-up z-50"
+      className="absolute bottom-full left-0 mb-2 w-80 max-h-[70vh] bg-dark-800 border border-dark-700 rounded-xl shadow-2xl overflow-hidden animate-fade-in-up z-50"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-dark-700">
-        <h3 className="text-sm font-semibold text-foreground">Notifications</h3>
+        <h3 className="text-sm font-semibold text-foreground">Recent alerts</h3>
         <div className="flex items-center gap-2">
           {unreadCount > 0 && (
             <button
@@ -155,10 +169,17 @@ export function NotificationPanel() {
           <div className="px-4 py-8 text-center">
             <Bell className="h-8 w-8 text-dark-600 mx-auto mb-2" />
             <p className="text-sm text-dark-500">No notifications yet</p>
-            <p className="text-xs text-dark-600 mt-1">Scan events will appear here</p>
+            <p className="text-xs text-dark-600 mt-1">Scans that end and changes on watched domains appear here</p>
           </div>
         )}
       </div>
+      <Link
+        to="/notifications"
+        onClick={() => setOpen(false)}
+        className="flex items-center gap-2 px-4 py-2.5 text-xs text-dark-400 hover:text-spider-400 border-t border-dark-700 transition-colors"
+      >
+        <Settings2 className="h-3.5 w-3.5" /> Get these by email, chat or phone
+      </Link>
     </div>
   );
 }

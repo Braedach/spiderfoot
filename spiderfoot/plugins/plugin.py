@@ -36,6 +36,7 @@ import urllib3
 # every such request: thousands of lines per scan in the worker log, hiding real problems.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 import queue
+import re
 import sys
 from time import sleep
 import traceback
@@ -128,6 +129,9 @@ class SpiderFootPlugin:
     All SpiderFoot modules should inherit from this class and implement
     the required methods.
     """
+
+    # Set by a module whose service has shut down: the scanner does not start it, and logs this text instead
+    service_closed = ""
 
     # Module metadata
     _name = "module_template"
@@ -633,6 +637,75 @@ class SpiderFootPlugin:
         function may be called multiple times Overridden by the implementer."""
 
         return
+
+    # How many failures of one command-line tool are written to the scan's error list; the rest are plain log lines.
+    TOOL_ERRORS_SHOWN = 3
+
+    def toolFailed(self, tool: str, proc: Any, target: str, output_path: str | None = None) -> bool:
+        """True, with the reason in the scan log, when a command-line tool failed and wrote no output.
+
+        A tool that rejects its own arguments exits at once with nothing written. Reading that as "0 found" hid
+        three modules that had never worked, so a failure is always reported as a failure.
+
+        Args:
+            tool: name of the tool, for the log
+            proc: the finished subprocess (returncode, stdout, stderr)
+            target: what the tool was run on
+            output_path: the file the tool was told to write; output there means the run is usable
+        """
+        if not isinstance(proc.returncode, int) or proc.returncode == 0:
+            return False
+        if output_path and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            return False
+        said = proc.stderr or proc.stdout or ""
+        if isinstance(said, bytes):
+            said = said.decode("utf-8", "replace")
+        said = re.sub(r"\x1b\[[0-9;]*m", "", said).strip()[-300:]
+        text = f"{tool} failed on {target} (exit code {proc.returncode}): {said or 'no message'}"
+        self._tool_failures = getattr(self, "_tool_failures", 0) + 1
+        if self._tool_failures <= self.TOOL_ERRORS_SHOWN:
+            self.error(text)
+        else:
+            self.info(text)
+        return True
+
+    def pastTargetLimit(self, tool: str, limit: Any, target: str, option: str = "max_targets") -> bool:
+        """Count one more target for a tool. True once `limit` targets have been used (0 = no limit).
+
+        The first target left out is reported in the scan's error list, so that a limit never cuts a scan short
+        without a word.
+        """
+        limit = int(limit or 0)
+        self._targets_used = getattr(self, "_targets_used", 0) + 1
+        if not limit or self._targets_used <= limit:
+            return False
+        if self._targets_used == limit + 1:
+            self.error(f"{tool} reached its limit of {limit} targets ({option}). {target} and any later target are "
+                       f"not checked. Raise {option} in this module's settings to cover more.")
+        else:
+            self.debug(f"{tool}: not checking {target}, the limit of {limit} targets is reached")
+        return True
+
+    def waitingEvents(self, limit: int) -> list:
+        """Take up to `limit` more events that are already waiting for this module, without blocking.
+
+        For tools that accept a list of targets: starting one process for a batch is much cheaper than one for each
+        event. Stops at the scanner's own end-of-scan marker, which stays in the queue.
+        """
+        events: list = []
+        waiting = getattr(self, "incomingEventQueue", None)
+        if not isinstance(waiting, queue.Queue):
+            return events
+        while len(events) < limit:
+            with waiting.mutex:
+                if not waiting.queue or not hasattr(waiting.queue[0], "eventType"):
+                    break
+            try:
+                events.append(waiting.get_nowait())
+            except queue.Empty:
+                break
+            waiting.task_done()
+        return events
 
     def threadWorker(self) -> None:
         """Main thread loop that processes events from the incoming queue.

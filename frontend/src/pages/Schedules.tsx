@@ -5,10 +5,12 @@
  * Supports create, edit, toggle, delete, and manual trigger.
  */
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { getErrorMessage } from '../lib/errors';
 import {
-  scheduleApi, formatEpoch,
+  scanApi, scheduleApi, formatEpoch,
   type Schedule, type ScheduleCreate,
 } from '../lib/api';
 import {
@@ -43,7 +45,7 @@ export default function SchedulesPage() {
       setCreating(false);
       setToast({ type: 'success', message: 'Schedule created' });
     },
-    onError: () => setToast({ type: 'error', message: 'Failed to create schedule' }),
+    onError: (e) => setToast({ type: 'error', message: getErrorMessage(e, 'Failed to create schedule') }),
   });
 
   const updateMut = useMutation({
@@ -54,7 +56,7 @@ export default function SchedulesPage() {
       setEditing(null);
       setToast({ type: 'success', message: 'Schedule updated' });
     },
-    onError: () => setToast({ type: 'error', message: 'Failed to update schedule' }),
+    onError: (e) => setToast({ type: 'error', message: getErrorMessage(e, 'Failed to update schedule') }),
   });
 
   const deleteMut = useMutation({
@@ -73,7 +75,7 @@ export default function SchedulesPage() {
       queryClient.invalidateQueries({ queryKey: ['schedules'] });
       setToast({ type: 'success', message: 'Schedule triggered — scan started' });
     },
-    onError: () => setToast({ type: 'error', message: 'Failed to trigger schedule' }),
+    onError: (e) => setToast({ type: 'error', message: getErrorMessage(e, 'Failed to trigger schedule') }),
   });
 
   const toggleMut = useMutation({
@@ -84,7 +86,7 @@ export default function SchedulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Schedules" subtitle="Recurring scan schedules powered by Celery Beat">
+      <PageHeader title="Schedules" subtitle="Scans that repeat on their own. Each run is a new scan in the scan list.">
         <button className="btn-primary" onClick={() => setCreating(true)}>
           <PlusCircle className="h-4 w-4" /> New Schedule
         </button>
@@ -102,6 +104,7 @@ export default function SchedulesPage() {
                 <th className="table-header">Interval</th>
                 <th className="table-header">Status</th>
                 <th className="table-header">Last Run</th>
+                <th className="table-header">Next Run</th>
                 <th className="table-header">Runs</th>
                 <th className="table-header text-right">Actions</th>
               </tr>
@@ -115,8 +118,8 @@ export default function SchedulesPage() {
                     <Tooltip content={`Every ${sched.interval_hours}h`}>
                       <span className="flex items-center gap-1">
                         <RotateCcw className="h-3 w-3" />
-                        {sched.interval_hours >= 24
-                          ? `${Math.round(sched.interval_hours / 24)}d`
+                        {sched.interval_hours % 24 === 0
+                          ? `${sched.interval_hours / 24}d`
                           : `${sched.interval_hours}h`}
                       </span>
                     </Tooltip>
@@ -125,7 +128,18 @@ export default function SchedulesPage() {
                     <StatusBadge status={sched.enabled ? 'RUNNING' : 'STOPPED'} />
                   </td>
                   <td className="table-cell text-dark-400 text-xs whitespace-nowrap">
-                    {sched.last_run_at ? formatEpoch(sched.last_run_at) : '—'}
+                    {sched.last_run_at
+                      ? (sched.last_scan_id
+                        ? <Link className="hover:text-spider-400" to={`/scans/${sched.last_scan_id}`}>{formatEpoch(sched.last_run_at)}</Link>
+                        : formatEpoch(sched.last_run_at))
+                      : '—'}
+                    {sched.last_error && (
+                      <p className="text-red-400 whitespace-normal max-w-xs">{sched.last_error}</p>
+                    )}
+                  </td>
+                  <td className="table-cell text-dark-400 text-xs whitespace-nowrap">
+                    {sched.enabled && sched.next_run_at && !(sched.max_runs > 0 && sched.runs_completed >= sched.max_runs)
+                      ? formatEpoch(sched.next_run_at) : '—'}
                   </td>
                   <td className="table-cell text-dark-400 text-xs tabular-nums">
                     {sched.runs_completed}{sched.max_runs > 0 ? ` / ${sched.max_runs}` : ''}
@@ -231,12 +245,23 @@ function ScheduleFormModal({
   const [intervalHours, setIntervalHours] = useState(schedule?.interval_hours ?? 24);
   const [enabled, setEnabled] = useState(schedule?.enabled ?? true);
   const [description, setDescription] = useState(schedule?.description ?? '');
+  const [profile, setProfile] = useState(schedule?.profile ?? '');
+  const [scope, setScope] = useState(schedule?.scope ?? 'external');
+
+  const { data: profileData } = useQuery({
+    queryKey: ['scan-profiles'],
+    queryFn: ({ signal }) => scanApi.profiles(signal),
+  });
+  // A profile that tests the target needs a confirmation at every start, which nobody can give here
+  const profiles = (profileData?.profiles ?? []).filter((p) => !p.requires_authorisation);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit({
       name: name.trim(),
       target: target.trim(),
+      profile: profile || null,
+      scope,
       interval_hours: intervalHours,
       enabled,
       description: description.trim(),
@@ -265,6 +290,30 @@ function ScheduleFormModal({
             placeholder="example.com"
             required
           />
+        </div>
+        <div>
+          <label htmlFor="schedule-scope" className="block text-sm font-medium text-dark-300 mb-1">Where the target is</label>
+          <select
+            id="schedule-scope"
+            className="input w-full"
+            value={scope}
+            onChange={(e) => setScope(e.target.value as 'external' | 'internal')}
+          >
+            <option value="external">External: on the internet</option>
+            <option value="internal">Internal: on this network</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="schedule-profile" className="block text-sm font-medium text-dark-300 mb-1">Scan profile</label>
+          <select
+            id="schedule-profile"
+            className="input w-full"
+            value={profile}
+            onChange={(e) => setProfile(e.target.value)}
+          >
+            <option value="">All modules, except those that probe the target for weaknesses</option>
+            {profiles.map((p) => <option key={p.name} value={p.name}>{p.display_name}</option>)}
+          </select>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>

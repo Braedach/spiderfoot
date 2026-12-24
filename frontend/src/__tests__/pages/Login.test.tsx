@@ -257,7 +257,7 @@ describe('LoginPage', () => {
     expect(screen.getByText('GitHub SSO')).toBeInTheDocument();
   });
 
-  it('renders SAML SSO buttons when providers exist', () => {
+  it('shows a button for a SAML provider that is on', () => {
     storeFns.ssoProviders = [
       { id: 'okta', name: 'Okta SAML', protocol: 'saml', enabled: true, default_role: 'analyst' },
     ];

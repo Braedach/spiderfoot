@@ -14,10 +14,10 @@ from __future__ import annotations
 
 """SpiderFoot plug-in module: fullhunt."""
 
-import json
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -156,7 +156,7 @@ class sfp_fullhunt(SpiderFootAsyncPlugin):
             return None
 
         try:
-            results = json.loads(res['content'])
+            results = json_object(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None

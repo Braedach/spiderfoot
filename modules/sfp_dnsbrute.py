@@ -240,9 +240,8 @@ class sfp_dnsbrute(SpiderFootAsyncPlugin):
 
             name = f"{sub}.{eventData}"
 
-            if len(targetList) <= self.opts['batch_size']:
-                targetList.append(name)
-            else:
+            targetList.append(name)
+            if len(targetList) >= self.opts['batch_size']:
                 self.tryHostWrapper(targetList, event)
                 targetList = list()
 

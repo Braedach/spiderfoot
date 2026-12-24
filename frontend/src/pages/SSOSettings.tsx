@@ -2,7 +2,7 @@
  * SpiderFoot SSO Settings Page (admin only)
  *
  * Full CRUD for SSO providers: OAuth2/OIDC (Keycloak, Azure AD, etc.),
- * LDAP, and SAML. Includes group→role mapping configuration.
+ * SAML 2.0 (under development) and LDAP. Includes group→role mapping configuration.
  * Only accessible to users with config:write permission.
  */
 import { useState, useEffect } from 'react';
@@ -54,6 +54,12 @@ interface SSOProviderRecord {
   userinfo_url?: string;
   scopes?: string;
   jwks_uri?: string;
+  // SAML fields
+  idp_entity_id?: string;
+  idp_sso_url?: string;
+  idp_certificate?: string;
+  sp_entity_id?: string;
+  sp_acs_url?: string;
   // LDAP fields
   ldap_url?: string;
   ldap_base_dn?: string;
@@ -62,14 +68,9 @@ interface SSOProviderRecord {
   ldap_tls?: boolean;
   ldap_bind_dn?: string;
   ldap_bind_password?: string;
-  // SAML fields
-  idp_entity_id?: string;
-  idp_sso_url?: string;
-  sp_entity_id?: string;
-  sp_acs_url?: string;
 }
 
-const PROTOCOLS = ['oauth2', 'ldap', 'saml'] as const;
+const PROTOCOLS = ['oauth2', 'saml', 'ldap'] as const;
 const ROLES = ['viewer', 'analyst', 'operator', 'admin'] as const;
 
 const PROTOCOL_LABELS: Record<string, string> = {
@@ -102,6 +103,22 @@ const KEYCLOAK_DEFAULTS = {
   group_attribute: 'groups',
   admin_group: '/spiderfoot-admins',
 };
+
+// Where each service shows what the form asks for
+const SAML_SERVICES = [
+  { name: 'Microsoft Entra', entity: 'Microsoft Entra Identifier', url: 'Login URL', cert: 'Certificate (Base64)' },
+  { name: 'Google Workspace', entity: 'Entity ID', url: 'SSO URL', cert: 'Certificate' },
+  { name: 'Authentik', entity: 'Issuer', url: 'SSO URL', cert: 'Signing certificate (download)' },
+  { name: 'Keycloak', entity: 'entityID in the realm\'s SAML metadata', url: 'SingleSignOnService (HTTP-Redirect)', cert: 'X509Certificate' },
+];
+
+function UnderDevelopment() {
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border bg-yellow-500/15 text-yellow-400 border-yellow-500/30">
+      Under development
+    </span>
+  );
+}
 
 // ── Component ────────────────────────────────────────────
 
@@ -157,7 +174,7 @@ export default function SSOSettingsPage() {
             SSO Settings
           </h1>
           <p className="text-dark-400 text-sm mt-1">
-            Configure Single Sign-On providers — OAuth2/OIDC (Keycloak), LDAP, SAML
+            Configure Single Sign-On providers — OAuth2/OIDC, SAML 2.0 and LDAP
           </p>
         </div>
         <button
@@ -196,11 +213,12 @@ export default function SSOSettingsPage() {
 
       {/* Info about callback URLs */}
       <div className="mb-4 px-4 py-3 bg-blue-500/5 border border-blue-500/20 rounded-lg text-sm text-dark-300">
-        <p className="font-medium text-blue-400 mb-1">Callback URLs for IDP configuration</p>
+        <p className="font-medium text-blue-400 mb-1">Addresses to enter at the provider</p>
         <p className="text-xs text-dark-400">
           OAuth2 Redirect: <code className="text-blue-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/v1/auth/sso/callback/{'<provider_id>'}</code>
-          <br />
-          SAML ACS: <code className="text-purple-300 bg-dark-800 px-1 rounded">{window.location.origin}/api/v1/auth/sso/saml/acs/{'<provider_id>'}</code>
+        </p>
+        <p className="text-xs text-dark-400 mt-1">
+          SAML: each SAML provider below shows its own entity ID and ACS URL once it is saved.
         </p>
       </div>
 
@@ -221,7 +239,8 @@ export default function SSOSettingsPage() {
               key={p.id}
               className={clsx(
                 'bg-dark-800 border rounded-xl p-5 transition-colors',
-                p.enabled ? 'border-dark-700' : 'border-dark-700/50 opacity-60',
+                p.enabled ? 'border-dark-700' : 'border-dark-700/50',
+                !p.enabled && p.protocol !== 'saml' && 'opacity-60',   // a new SAML provider's addresses are read while it is off
               )}
             >
               <div className="flex items-start justify-between">
@@ -233,6 +252,7 @@ export default function SSOSettingsPage() {
                       <span className={clsx('inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border', PROTOCOL_COLOR[p.protocol] || 'bg-dark-600 text-dark-300 border-dark-600')}>
                         {PROTOCOL_LABELS[p.protocol] || p.protocol}
                       </span>
+                      {p.protocol === 'saml' && <UnderDevelopment />}
                       {p.enabled ? (
                         <span className="inline-flex items-center gap-1 text-xs text-green-400">
                           <CheckCircle className="h-3 w-3" /> Active
@@ -265,15 +285,21 @@ export default function SSOSettingsPage() {
                         )}
                       </div>
                     )}
+                    {p.protocol === 'saml' && p.sp_acs_url && (
+                      <dl className="mt-2 text-xs text-dark-500 space-y-0.5 break-all">
+                        <div>Entity ID (audience): <code className="text-dark-300 select-all">{p.sp_entity_id}</code></div>
+                        <div>ACS URL (reply address): <code className="text-dark-300 select-all">{p.sp_acs_url}</code></div>
+                        <div>
+                          <a href={`/api/v1/auth/sso/saml/metadata/${p.id}`} target="_blank" rel="noreferrer" className="text-spider-400 hover:underline">
+                            Metadata file
+                          </a>{' '}(for services that import it, such as Keycloak and Authentik)
+                        </div>
+                      </dl>
+                    )}
                     {p.protocol === 'ldap' && p.ldap_url && (
                       <div className="mt-1 text-xs text-dark-500">
                         URL: <span className="text-dark-400 font-mono">{p.ldap_url}</span>
                         <span className="ml-3">Base DN: <span className="text-dark-400">{p.ldap_base_dn}</span></span>
-                      </div>
-                    )}
-                    {p.protocol === 'saml' && p.idp_sso_url && (
-                      <div className="mt-1 text-xs text-dark-500">
-                        IDP SSO URL: <span className="text-dark-400">{p.idp_sso_url}</span>
                       </div>
                     )}
                   </div>
@@ -377,6 +403,7 @@ function ProviderFormModal({
   const [groupAttribute, setGroupAttribute] = useState(provider?.group_attribute || 'groups');
   const [adminGroup, setAdminGroup] = useState(provider?.admin_group || '');
   const [groupRoleMap, setGroupRoleMap] = useState('');
+  const [otherMappings, setOtherMappings] = useState<Record<string, unknown>>({});   // set through the API; kept on save
 
   // OAuth2
   const [clientId, setClientId] = useState(provider?.client_id || '');
@@ -387,6 +414,12 @@ function ProviderFormModal({
   const [jwksUri, setJwksUri] = useState(provider?.jwks_uri || '');
   const [scopes, setScopes] = useState(provider?.scopes || 'openid email profile');
 
+  // SAML
+  const [publicUrl, setPublicUrl] = useState(provider?.sp_acs_url ? new URL(provider.sp_acs_url).origin : window.location.origin);
+  const [idpEntityId, setIdpEntityId] = useState(provider?.idp_entity_id || '');
+  const [idpSsoUrl, setIdpSsoUrl] = useState(provider?.idp_sso_url || '');
+  const [idpCertificate, setIdpCertificate] = useState(provider?.idp_certificate || '');
+
   // LDAP
   const [ldapUrl, setLdapUrl] = useState(provider?.ldap_url || '');
   const [ldapBindDn, setLdapBindDn] = useState(provider?.ldap_bind_dn || '');
@@ -396,11 +429,6 @@ function ProviderFormModal({
   const [ldapGroupFilter, setLdapGroupFilter] = useState(provider?.ldap_group_filter || '(member={dn})');
   const [ldapTls, setLdapTls] = useState(provider?.ldap_tls ?? true);
 
-  // SAML
-  const [idpEntityId, setIdpEntityId] = useState(provider?.idp_entity_id || '');
-  const [idpSsoUrl, setIdpSsoUrl] = useState(provider?.idp_sso_url || '');
-  const [spEntityId, setSpEntityId] = useState(provider?.sp_entity_id || '');
-  const [spAcsUrl, setSpAcsUrl] = useState(provider?.sp_acs_url || '');
 
   const [error, setError] = useState('');
 
@@ -420,6 +448,8 @@ function ProviderFormModal({
     if (provider?.attribute_mapping) {
       try {
         const mapping = JSON.parse(provider.attribute_mapping);
+        const { group_role_map: _shownBelow, ...others } = mapping;
+        setOtherMappings(others);
         if (mapping.group_role_map) {
           setGroupRoleMap(JSON.stringify(mapping.group_role_map, null, 2));
         }
@@ -428,6 +458,12 @@ function ProviderFormModal({
       }
     }
   }, [provider]);
+
+  const changeProtocol = (value: string) => {
+    setProtocol(value);
+    setEnabled(value !== 'saml');   // SAML starts off: it is under development, and the provider needs its addresses first
+    if (value === 'saml' && defaultRole === 'admin') setDefaultRole('viewer');
+  };
 
   const applyKeycloakDefaults = () => {
     setAuthorizationUrl(KEYCLOAK_DEFAULTS.authorization_url);
@@ -446,7 +482,7 @@ function ProviderFormModal({
     // Build attribute_mapping JSON with group_role_map
     let attributeMapping = '';
     try {
-      const mapping: Record<string, unknown> = {};
+      const mapping: Record<string, unknown> = { ...otherMappings };
       if (groupRoleMap.trim()) {
         mapping.group_role_map = JSON.parse(groupRoleMap);
       }
@@ -480,6 +516,13 @@ function ProviderFormModal({
         jwks_uri: jwksUri,
         scopes,
       });
+    } else if (protocol === 'saml') {
+      Object.assign(body, {
+        public_url: publicUrl,
+        idp_entity_id: idpEntityId,
+        idp_sso_url: idpSsoUrl,
+        idp_certificate: idpCertificate,
+      });
     } else if (protocol === 'ldap') {
       Object.assign(body, {
         ldap_url: ldapUrl,
@@ -489,13 +532,6 @@ function ProviderFormModal({
         ldap_user_filter: ldapUserFilter,
         ldap_group_filter: ldapGroupFilter,
         ldap_tls: ldapTls,
-      });
-    } else if (protocol === 'saml') {
-      Object.assign(body, {
-        idp_entity_id: idpEntityId,
-        idp_sso_url: idpSsoUrl,
-        sp_entity_id: spEntityId,
-        sp_acs_url: spAcsUrl,
       });
     }
 
@@ -519,7 +555,7 @@ function ProviderFormModal({
           </FormField>
           <FormField label="Protocol">
             <div className="relative">
-              <select value={protocol} onChange={(e) => setProtocol(e.target.value)} disabled={isEdit} className={selectClass}>
+              <select value={protocol} onChange={(e) => changeProtocol(e.target.value)} aria-label="Protocol" disabled={isEdit} className={selectClass}>
                 {PROTOCOLS.map((p) => <option key={p} value={p}>{PROTOCOL_LABELS[p]}</option>)}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-dark-500 pointer-events-none" />
@@ -570,6 +606,45 @@ function ProviderFormModal({
           </div>
         )}
 
+        {/* SAML Fields */}
+        {protocol === 'saml' && (
+          <div className="space-y-4 pt-2 border-t border-dark-700/50">
+            <p className="text-xs text-dark-500 font-medium uppercase tracking-wider flex items-center gap-2">
+              SAML 2.0 Configuration <UnderDevelopment />
+            </p>
+            <p className="text-xs text-dark-400">
+              Save this form with Enabled off, enter the entity ID and ACS URL shown on the provider&apos;s card at your
+              service, then turn it on. Signing in with a SpiderFoot password keeps working. The service must sign its
+              assertions (SHA-256) and must not encrypt them.
+            </p>
+            <FormField label="SpiderFoot address" hint="The address people open SpiderFoot at. Changing it changes the entity ID and ACS URL.">
+              <input type="url" required aria-label="SpiderFoot address" value={publicUrl} onChange={(e) => setPublicUrl(e.target.value)} className={inputClass} placeholder="https://spiderfoot.example.com" />
+            </FormField>
+            <FormField label="Provider entity ID (issuer)">
+              <input type="text" required aria-label="Provider entity ID" value={idpEntityId} onChange={(e) => setIdpEntityId(e.target.value)} className={inputClass} placeholder="https://idp.example.com/saml" />
+            </FormField>
+            <FormField label="Provider sign-in URL" hint="The single sign-on address for HTTP-Redirect">
+              <input type="url" required aria-label="Provider sign-in URL" value={idpSsoUrl} onChange={(e) => setIdpSsoUrl(e.target.value)} className={inputClass} placeholder="https://idp.example.com/saml/sso" />
+            </FormField>
+            <FormField label="Provider signing certificate" hint="PEM. Two certificates may be pasted one after the other while the provider changes keys.">
+              <textarea required aria-label="Provider signing certificate" value={idpCertificate} onChange={(e) => setIdpCertificate(e.target.value)} rows={4} className={clsx(inputClass, 'font-mono text-xs')} placeholder={'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'} />
+            </FormField>
+            <details className="text-xs text-dark-400">
+              <summary className="cursor-pointer text-dark-300">What these are called at each service</summary>
+              <table className="mt-2 w-full text-left">
+                <thead className="text-dark-500">
+                  <tr><th className="pr-3 font-medium">Service</th><th className="pr-3 font-medium">Entity ID</th><th className="pr-3 font-medium">Sign-in URL</th><th className="font-medium">Certificate</th></tr>
+                </thead>
+                <tbody>
+                  {SAML_SERVICES.map((s) => (
+                    <tr key={s.name} className="align-top"><td className="pr-3 text-dark-300">{s.name}</td><td className="pr-3">{s.entity}</td><td className="pr-3">{s.url}</td><td>{s.cert}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </div>
+        )}
+
         {/* LDAP Fields */}
         {protocol === 'ldap' && (
           <div className="space-y-4 pt-2 border-t border-dark-700/50">
@@ -605,29 +680,6 @@ function ProviderFormModal({
           </div>
         )}
 
-        {/* SAML Fields */}
-        {protocol === 'saml' && (
-          <div className="space-y-4 pt-2 border-t border-dark-700/50">
-            <p className="text-xs text-dark-500 font-medium uppercase tracking-wider">SAML 2.0 Configuration</p>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField label="IDP Entity ID">
-                <input type="text" value={idpEntityId} onChange={(e) => setIdpEntityId(e.target.value)} className={inputClass} placeholder="https://idp.example.com/saml/metadata" />
-              </FormField>
-              <FormField label="IDP SSO URL">
-                <input type="url" value={idpSsoUrl} onChange={(e) => setIdpSsoUrl(e.target.value)} className={inputClass} placeholder="https://idp.example.com/saml/sso" />
-              </FormField>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField label="SP Entity ID">
-                <input type="text" value={spEntityId} onChange={(e) => setSpEntityId(e.target.value)} className={inputClass} placeholder="spiderfoot" />
-              </FormField>
-              <FormField label="SP ACS URL">
-                <input type="url" value={spAcsUrl} onChange={(e) => setSpAcsUrl(e.target.value)} className={inputClass} placeholder={`${window.location.origin}/api/v1/auth/sso/saml/acs/...`} />
-              </FormField>
-            </div>
-          </div>
-        )}
-
         {/* Group → Role Mapping */}
         <div className="space-y-4 pt-2 border-t border-dark-700/50">
           <p className="text-xs text-dark-500 font-medium uppercase tracking-wider">User Provisioning & Role Mapping</p>
@@ -636,7 +688,7 @@ function ProviderFormModal({
             <FormField label="Default Role" hint="Role assigned to new SSO users">
               <div className="relative">
                 <select value={defaultRole} onChange={(e) => setDefaultRole(e.target.value)} className={selectClass}>
-                  {ROLES.map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+                  {ROLES.filter((r) => protocol !== 'saml' || r !== 'admin').map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-dark-500 pointer-events-none" />
               </div>
@@ -652,10 +704,10 @@ function ProviderFormModal({
           </label>
 
           <div className="grid grid-cols-2 gap-4">
-            <FormField label="Group Attribute" hint="Claim name in OIDC userinfo containing groups">
+            <FormField label="Group Attribute" hint={protocol === 'saml' ? 'Attribute that holds the groups. Leave it at "groups" to accept the usual names' : 'Claim name in OIDC userinfo containing groups'}>
               <input type="text" value={groupAttribute} onChange={(e) => setGroupAttribute(e.target.value)} className={inputClass} placeholder="groups" />
             </FormField>
-            <FormField label="Admin Group" hint="Group name that grants admin role">
+            <FormField label="Admin Group" hint={protocol === 'saml' ? 'Exact group name (Entra: its object ID). The only way to become an administrator' : 'Group name that grants admin role'}>
               <input type="text" value={adminGroup} onChange={(e) => setAdminGroup(e.target.value)} className={inputClass} placeholder="/spiderfoot-admins" />
             </FormField>
           </div>

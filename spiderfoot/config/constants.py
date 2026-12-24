@@ -24,6 +24,7 @@ __all__ = [
     "MAX_BODY_BYTES",
     "DEFAULT_MAX_TOKENS",
     "DEFAULT_OPENAI_BASE_URL",
+    "DEFAULT_OPENAI_MODEL",
     "DEFAULT_OLLAMA_BASE_URL",
     "DEFAULT_VLLM_BASE_URL",
     "DEFAULT_DOH_URL",
@@ -90,6 +91,9 @@ DEFAULT_MAX_TOKENS: Final[int] = 4096
 DEFAULT_OPENAI_BASE_URL: Final[str] = "https://api.openai.com/v1"
 """Default base URL for OpenAI-compatible API endpoints."""
 
+DEFAULT_OPENAI_MODEL: Final[str] = "gpt-6-luna"
+"""Default OpenAI chat model (OpenAI's replacement for gpt-4o-mini, which it shuts down on 2027-01-14)."""
+
 DEFAULT_OLLAMA_BASE_URL: Final[str] = "http://localhost:11434"
 """Default base URL for Ollama local inference server."""
 
@@ -101,3 +105,13 @@ DEFAULT_DOH_URL: Final[str] = "https://cloudflare-dns.com/dns-query"
 
 DEFAULT_DATABASE_NAME: Final[str] = "spiderfoot"
 """Default PostgreSQL database name."""
+
+
+# Target formats shared by SpiderFootHelpers.targetTypeFromString and ValidationUtils.validate_target_value.
+# A person's name: two or more words of letters in any script, each word may join parts with an apostrophe or hyphen
+# (O'Brien, Mary-Jane) and end with a full stop (an initial, "J. R. Example"). A target needs two words to be read as a
+# name; validating a value already declared a name allows one.
+NAME_WORD_PATTERN = r"[^\W\d_]+(?:['\u2019\-][^\W\d_]+)*\.?"
+HUMAN_NAME_PATTERN = rf"^{NAME_WORD_PATTERN}(?:\s+{NAME_WORD_PATTERN})+$"
+# An autonomous system number, with or without "AS" in front (AS64496, as4200000000, 64496).
+ASN_PATTERN = r"^(?:[Aa][Ss])?\d{1,10}$"

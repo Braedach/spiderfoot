@@ -40,8 +40,7 @@ class CircuitState:
 class DataServiceCircuitBreaker:
     """Synchronous circuit breaker for DataService calls.
 
-    Re-uses the pattern from spiderfoot.api.gateway.CircuitBreaker
-    but is DataService-specific with integrated metrics.
+    DataService-specific, with integrated metrics.
     """
 
     def __init__(

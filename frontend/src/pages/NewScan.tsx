@@ -16,6 +16,7 @@ import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
 import { getErrorMessage } from '../lib/errors';
 import { detectTargetType } from '../lib/targetType';
+import { TargetExamples } from '../components/scan/TargetExamples';
 
 type TabKey = 'usecase' | 'profile' | 'data' | 'module';
 
@@ -221,9 +222,20 @@ export default function NewScanPage() {
   /* A confirmation is about one target: typing another one clears it. */
   useEffect(() => { setAuthorisedToTest(false); }, [target]);
 
+  /* The server reads a scan without any choice as "all modules", so a tab with nothing chosen can't start one. */
+  const nothingChosen = (tab === 'module' && selectedModules.size === 0)
+    || (tab === 'data' && selectedTypes.size === 0)
+    || (tab === 'profile' && !selectedProfile);
+  const nothingChosenMessage = tab === 'module' ? 'Tick at least one module'
+    : tab === 'data' ? 'Tick at least one data type' : 'Choose a profile';
+
   const handleSubmit = () => {
     if (!target.trim()) {
       setToast({ type: 'error', message: 'Please enter a target' });
+      return;
+    }
+    if (nothingChosen) {
+      setToast({ type: 'error', message: nothingChosenMessage });
       return;
     }
     if (profileNeedsAuthorisation && !authorisedToTest) {
@@ -256,7 +268,7 @@ export default function NewScanPage() {
       if (subjectLabel.trim()) payload.subject_label = subjectLabel.trim();
     }
     if (profileNeedsAuthorisation) payload.authorised_to_test = true;
-    // When useCase === 'all' or no selection, send no modules/type_filter → server uses all modules
+    // When useCase === 'all', send no modules/type_filter → server uses all modules
     if (stealthLevel !== 'none') {
       payload.stealth_level = stealthLevel;
     }
@@ -296,7 +308,10 @@ export default function NewScanPage() {
             autoFocus
           />
           {detectedType && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 badge badge-info text-xs animate-fade-in">
+            <span
+              className={`absolute right-3 top-1/2 -translate-y-1/2 badge text-xs animate-fade-in ${detectedType === 'Not recognised' ? 'badge-medium' : 'badge-info'}`}
+              data-testid="target-type-badge"
+            >
               {detectedType}
             </span>
           )}
@@ -341,6 +356,8 @@ export default function NewScanPage() {
             ) : null}
           </p>
         )}
+
+        <TargetExamples detectedType={detectedType} />
 
         <div className="mt-4">
           <label className="section-label mb-2 block">Scan Name (optional)</label>
@@ -436,7 +453,8 @@ export default function NewScanPage() {
         </div>
         <button
           className="btn-primary text-base px-8 py-3"
-          disabled={!target.trim() || createMut.isPending || (profileNeedsAuthorisation && !authorisedToTest)}
+          title={nothingChosen ? nothingChosenMessage : undefined}
+          disabled={!target.trim() || nothingChosen || createMut.isPending || (profileNeedsAuthorisation && !authorisedToTest)}
           onClick={handleSubmit}
         >
           {createMut.isPending ? (

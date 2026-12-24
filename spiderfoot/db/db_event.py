@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from threading import RLock
 import logging
+import re
 import time
 import threading
 import psycopg2
@@ -24,6 +25,9 @@ from .db_utils import get_placeholder, is_transient_error
 from ..config.constants import DB_RETRY_BACKOFF_BASE
 
 log = logging.getLogger(__name__)
+
+# Results are stored with the time in milliseconds; those of builds before 6.2.1 may have it in seconds.
+_SECONDS = "CASE WHEN generated > 100000000000 THEN generated / 1000 ELSE generated END"
 
 class EventManager:
     """Manage scan event persistence in the SpiderFoot database.
@@ -197,8 +201,8 @@ class EventManager:
         if not isinstance(eventType, str) and not isinstance(eventType, list):
             raise TypeError(f"eventType is {type(eventType)}; expected str() or list()")
         # Fix: Use LEFT JOIN for parent event, and allow source_event_hash = 'ROOT' to include root events
-        # Legacy tuple order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk
-        qry = ("SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, c.confidence, c.visibility, c.risk "
+        # Tuple order: generated (ms, or seconds in older scans), data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive
+        qry = ("SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, c.confidence, c.visibility, c.risk, c.false_positive "
                "FROM tbl_scan_results c "
                f"WHERE c.scan_instance_id = {self._ph} ")
         qvars = [instanceId]
@@ -244,6 +248,48 @@ class EventManager:
                 return rows
             except psycopg2.Error as e:
                 raise OSError("SQL error encountered when fetching result events") from e
+
+    def scanResultEventPage(
+        self, instanceId: str, eventType: str = "", query: str = "", filterFp: bool = False,
+        correlationId: str = "", limit: int = 200, offset: int = 0,
+    ) -> tuple[list, int]:
+        """One page of a scan's results, and how many match in all.
+
+        Row order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive,
+        the data of the result it came from.
+        """
+        where = f"c.scan_instance_id = {self._ph}"
+        qvars: list = [instanceId]
+        if eventType and eventType != "ALL":
+            where += f" AND c.type = {self._ph}"
+            qvars.append(eventType)
+        if filterFp:
+            where += " AND c.false_positive <> 1"
+        if correlationId:
+            where += (" AND c.hash IN (SELECT e.event_hash FROM tbl_scan_correlation_results_events e "
+                      f"WHERE e.correlation_id = {self._ph})")
+            qvars.append(correlationId)
+        if query:
+            where += f" AND (c.data ILIKE {self._ph} OR c.module ILIKE {self._ph} OR p.data ILIKE {self._ph})"
+            pattern = "%" + re.sub(r"([\\%_])", r"\\\1", query) + "%"
+            qvars.extend([pattern] * 3)
+        tables = ("tbl_scan_results c LEFT JOIN tbl_scan_results p "
+                  "ON p.scan_instance_id = c.scan_instance_id AND p.hash = c.source_event_hash")
+        with self.dbhLock:
+            try:
+                self.dbh.execute(f"SELECT COUNT(*) FROM {tables} WHERE {where}", qvars)
+                total = int(self.dbh.fetchone()[0])
+                self.dbh.execute(
+                    "SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, "
+                    "c.confidence, c.visibility, c.risk, c.false_positive, p.data AS source_data "
+                    f"FROM {tables} WHERE {where} ORDER BY c.data, c.hash LIMIT {self._ph} OFFSET {self._ph}",
+                    [*qvars, int(limit), int(offset)])
+                rows = self.dbh.fetchall()
+                self.conn.commit()
+                return rows, total
+            except psycopg2.Error as e:
+                self.conn.rollback()
+                raise OSError("SQL error encountered when fetching a page of results") from e
 
     def scanResultEventGraph(self, instanceId: str, eventType: str = 'ALL') -> list:
         """Result events in the 15-column layout the graph builders expect.
@@ -330,7 +376,7 @@ class EventManager:
         if not isinstance(instanceId, str):
             raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
         if self.db_type == 'postgresql':
-            qry = f"SELECT to_char(to_timestamp(generated), 'HH24:MI D') AS hourmin, type, COUNT(*) FROM tbl_scan_results WHERE scan_instance_id = {self._ph} GROUP BY hourmin, type"
+            qry = f"SELECT to_char(to_timestamp({_SECONDS}), 'HH24:MI D') AS hourmin, type, COUNT(*) FROM tbl_scan_results WHERE scan_instance_id = {self._ph} GROUP BY hourmin, type"
         else:
             qry = f"SELECT STRFTIME('%H:%M %w', generated, 'unixepoch') AS hourmin, type, COUNT(*) FROM tbl_scan_results WHERE scan_instance_id = {self._ph} GROUP BY hourmin, type"
         qvars = [instanceId]
@@ -409,7 +455,7 @@ class EventManager:
             raise TypeError(f"sfEvent.sourceEventHash is {type(sfEvent.sourceEventHash)}; expected str()")
         if not sfEvent.sourceEventHash:
             raise ValueError("sfEvent.sourceEventHash is empty")
-        storeData = sfEvent.data
+        storeData = sfEvent.data.replace("\x00", "")               # PostgreSQL text can not hold a NUL character
         if isinstance(truncateSize, int) and truncateSize > 0:
             storeData = storeData[0:truncateSize]
         # Always store generated as int (ms)
@@ -472,7 +518,7 @@ class EventManager:
         for sfEvent in events:
             if not isinstance(sfEvent, SpiderFootEvent):
                 continue
-            storeData = sfEvent.data
+            storeData = sfEvent.data.replace("\x00", "")
             if isinstance(truncateSize, int) and truncateSize > 0:
                 storeData = storeData[:truncateSize]
             generated_ms = int(sfEvent.generated * 1000)
@@ -620,25 +666,13 @@ class EventManager:
             raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
         if not isinstance(parentIds, list):
             raise TypeError(f"parentIds is {type(parentIds)}; expected list()")
-        datamap = list()
-        keepGoing = True
-        nextIds = list()
-        nextSet = self.scanElementChildrenDirect(instanceId, parentIds)
-        for row in nextSet:
-            datamap.append(row[8])
-        for row in nextSet:
-            if row[8] not in nextIds:
-                nextIds.append(row[8])
-        while keepGoing:
-            nextSet = self.scanElementChildrenDirect(instanceId, nextIds)
-            if nextSet is None or len(nextSet) == 0:
-                keepGoing = False
-                break
-            for row in nextSet:
-                datamap.append(row[8])
-                nextIds = list()
-                nextIds.append(row[8])
-        return datamap
+        found: dict[str, None] = {}  # the ids in the order they were found
+        nextIds = list(parentIds)
+        while nextIds:
+            rows = self.scanElementChildrenDirect(instanceId, nextIds) or []
+            nextIds = [h for h in dict.fromkeys(row[8] for row in rows) if h not in found and h not in parentIds]
+            found.update(dict.fromkeys(nextIds))
+        return list(found)
 
     def get_sources(self, scan_id: str, event_hash: str) -> list:
         """Retrieve the source events for a given event hash."""
@@ -715,8 +749,8 @@ class EventManager:
         scan_id = criteria.get('scan_id')
         if not scan_id or not isinstance(scan_id, str):
             raise ValueError("criteria must include a valid 'scan_id' string")
-        # Legacy tuple order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk
-        qry = ("SELECT ROUND(generated) AS generated, data, module, hash, type, source_event_hash, confidence, visibility, risk "
+        # Tuple order: generated (ms, or seconds in older scans), data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive
+        qry = ("SELECT ROUND(generated) AS generated, data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive "
                f"FROM tbl_scan_results WHERE scan_instance_id = {self._ph}")
         qvars = [scan_id]
         if 'type' in criteria and criteria['type']:

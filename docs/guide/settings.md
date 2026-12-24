@@ -8,12 +8,15 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 | the AI provider, model and key for reports | **AI Connections** |
 | users, passwords and roles | **Users** ([Accounts and sign-in](accounts.md)) |
 | your own two-factor sign-in | **Account** ([Accounts and sign-in](accounts.md#two-factor-sign-in)) |
-| single sign-on | **SSO Settings** |
+| single sign-on | **SSO Settings** ([Accounts](accounts.md#single-sign-on), [SAML](saml.md)) |
 | your own tokens for the REST API | **Access Tokens** |
 | scans that repeat on a schedule | **Schedules** |
+| messages about scans and watched domains | **Notifications** ([Notifications and monitoring](notifications.md)) |
 
 Settings has three tabs. Changes are saved with **Save Changes**; **Export** and **Import** copy the whole configuration
-as a JSON file, and **Reset** returns every option to its default.
+as a JSON file, and **Reset** returns every option to its default. Reset also deletes the saved API keys and passwords,
+which can not be undone: use Export first if you want the other options back. A change that could not be written to the
+database, or that has a value out of range, is refused with the reason; it is not reported as saved.
 
 **The Export file holds no secrets.** Module API keys and passwords are written as `********`, and an Import that
 contains `********` keeps the value already saved. So Export and Import copy options between installs, not keys: to
@@ -29,9 +32,9 @@ Export, Import and Reset need an administrator account.
 | **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. [How DNS works](../design/dns.md) |
 | DNS Timeout, Fetch Timeout | seconds before a DNS lookup or a web request gives up |
 | Outbound Proxy Type, Host, Port, User, Password | send module web requests through a SOCKS4, SOCKS5 or HTTP proxy. Empty means a direct connection |
-| User-Agent | the browser name modules send; start it with `@` to pick at random from a file or URL |
+| User-Agent | the browser name modules send; start it with `@` to pick one at random for each scan from a file (one per line), or give the URL of such a list |
 | Generic Usernames | names such as `admin` or `info` that are never treated as one person's account |
-| Internet TLD List URL, TLD List Cache | where the list of internet top-level domains comes from, and how long it is kept |
+| Internet TLD List URL, TLD List Cache | where the list of internet top-level domains comes from, and how long it is kept. If it can not be downloaded, a scan uses the last copy, or the one that comes with SpiderFoot |
 
 **Tor**: Use Tor, and the Tor SOCKS host and port (`sf-tor`, `9050` in the stack). Tor is used only to reach `.onion`
 addresses for the dark-web modules; ordinary sites never go through it. Turning it off stops all Tor use, and the
@@ -53,6 +56,11 @@ settings file; change them there, not here.
 
 Options for MinIO, Elasticsearch and Vector.dev are not shown: those services are not part of this stack. The MinIO
 and Vector.dev code is removed (6.2.1); a value saved by an older install is ignored.
+
+## Mail Server
+
+The server that email notifications go through: address, security, port, sender and sign-in, with a test message. Only an
+administrator can change it. [Which security and port to choose](notifications.md#the-mail-server).
 
 ## AI & Search
 

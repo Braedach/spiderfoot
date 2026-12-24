@@ -94,7 +94,8 @@ def run_test(url: str, session: "requests.Session | None" = None) -> dict:
         return {"ok": False, "message": "The server refused the search. The json format is probably not enabled: add 'json' "
                                          "under search.formats in the server's settings.yml."}
     if code == 429:
-        return {"ok": False, "message": "The server is rate-limiting this request. Its rate limiter is configured on the server."}
+        return {"ok": False, "message": "The server is rate-limiting this request. The limit can come from "
+                "SearXNG's own rate limiter or from a reverse proxy in front of it, and a running scan's searches count towards it."}
     if code != 200:
         return {"ok": False, "message": f"The server answered HTTP {code}; that does not look like a SearXNG server."}
     try:

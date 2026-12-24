@@ -160,7 +160,7 @@ export default function AgentsPage() {
       <InfoNote title="Agents run on request, not on their own" className="mb-4">
         <p>
           An agent only works when something asks it to: generating an <strong className="text-dark-100">AI Report</strong> on a scan,
-          the <strong className="text-dark-100">IaC</strong> advisor, or analysing an uploaded document. Nothing starts them
+          or the <strong className="text-dark-100">IaC</strong> advisor. Nothing starts them
           automatically when a scan finishes, so <em>Idle</em> with zero counts is normal until you use one of those.
         </p>
         <p>

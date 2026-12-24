@@ -24,7 +24,7 @@ class TestDnsServiceConfig(unittest.TestCase):
             "_dnstimeout": "10",
         }
         config = DnsServiceConfig.from_sf_config(sf_opts)
-        self.assertEqual(config.nameservers, ["8.8.8.8", "1.1.1.1"])
+        self.assertEqual(config.nameservers, [])  # the scan decides which server is asked
         self.assertEqual(config.timeout, 10.0)
     
     def test_from_sf_config_empty(self):

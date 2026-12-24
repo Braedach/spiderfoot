@@ -1,0 +1,143 @@
+{
+  "_comment": "New Scan's 'How to enter a target' examples. test/unit/test_target_examples.py checks that the server reads each example as server_type, so an example shown here always starts the scan it promises.",
+  "groups": [
+    {
+      "label": "Domain or host name",
+      "examples": [
+        {
+          "value": "example.com",
+          "server_type": "INTERNET_NAME"
+        },
+        {
+          "value": "www.example.com",
+          "server_type": "INTERNET_NAME"
+        }
+      ],
+      "tip": "Just the name: no http://, no path and no port."
+    },
+    {
+      "label": "IP address",
+      "examples": [
+        {
+          "value": "203.0.113.10",
+          "server_type": "IP_ADDRESS"
+        },
+        {
+          "value": "2001:db8::10",
+          "server_type": "IP_ADDRESS"
+        }
+      ],
+      "tip": "IPv4 or IPv6."
+    },
+    {
+      "label": "Network range",
+      "examples": [
+        {
+          "value": "203.0.113.0/24",
+          "server_type": "NETBLOCK_OWNER"
+        },
+        {
+          "value": "2001:db8::/48",
+          "server_type": "NETBLOCKV6_OWNER"
+        }
+      ],
+      "tip": "A range in CIDR form. Only scan a range you own or are authorised to test."
+    },
+    {
+      "label": "Email address",
+      "examples": [
+        {
+          "value": "name@example.com",
+          "server_type": "EMAILADDR"
+        }
+      ],
+      "tip": "One address."
+    },
+    {
+      "label": "Phone number",
+      "examples": [
+        {
+          "value": "+61 412 345 678",
+          "server_type": "PHONE_NUMBER"
+        },
+        {
+          "value": "+61 8 9321 1234",
+          "server_type": "PHONE_NUMBER"
+        },
+        {
+          "value": "+1 (415) 555-2671",
+          "server_type": "PHONE_NUMBER"
+        },
+        {
+          "value": "+44 20 7946 0958",
+          "server_type": "PHONE_NUMBER"
+        }
+      ],
+      "tip": "Start with + and the country code, and drop the leading 0 (0412 345 678 becomes +61 412 345 678). Spaces, dashes and brackets are fine. Without the + the lookup services cannot tell the number's country."
+    },
+    {
+      "label": "Person name",
+      "examples": [
+        {
+          "value": "\"Pat Example\"",
+          "server_type": "HUMAN_NAME"
+        },
+        {
+          "value": "Pat Example",
+          "server_type": "HUMAN_NAME"
+        },
+        {
+          "value": "Seán O'Brien",
+          "server_type": "HUMAN_NAME"
+        },
+        {
+          "value": "Mary-Jane J. Example",
+          "server_type": "HUMAN_NAME"
+        }
+      ],
+      "tip": "First and last name, in any alphabet. Apostrophes, hyphens and initials are fine; digits are not. Quotes are optional."
+    },
+    {
+      "label": "Username",
+      "examples": [
+        {
+          "value": "\"patexample\"",
+          "server_type": "USERNAME"
+        },
+        {
+          "value": "@patexample",
+          "server_type": "USERNAME"
+        }
+      ],
+      "tip": "In quotes or with a leading @. Without them a single word is read as a host name."
+    },
+    {
+      "label": "ASN",
+      "examples": [
+        {
+          "value": "AS64496",
+          "server_type": "BGP_AS_OWNER"
+        },
+        {
+          "value": "64496",
+          "server_type": "BGP_AS_OWNER"
+        },
+        {
+          "value": "AS4200000000",
+          "server_type": "BGP_AS_OWNER"
+        }
+      ],
+      "tip": "AS and the number, or the number alone. A number of 7 or more digits needs AS in front (AS4200000000), or it is read as a phone number."
+    },
+    {
+      "label": "Bitcoin address",
+      "examples": [
+        {
+          "value": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
+          "server_type": "BITCOIN_ADDRESS"
+        }
+      ],
+      "tip": "A legacy (1… or 3…) or bc1… address."
+    }
+  ]
+}

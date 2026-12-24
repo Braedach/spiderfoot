@@ -6,7 +6,6 @@ Covers:
   - Steps 4-6: Fernet encryption in secret_manager
   - Step 7: HMAC secret auto-generation
   - Step 8: Password change requires current_password
-  - Step 9: SSO stubs blocked without SF_SSO_DEV_MODE
   - Step 10: CSRF covers all /api/v1/ paths
   - Step 11: Body limit handles chunked transfers
   - Step 12: Session IP/UA validation
@@ -227,15 +226,30 @@ class TestBodyLimitChunked(unittest.TestCase):
         from spiderfoot.api.body_limit_middleware import BodySizeLimitMiddleware
         self.assertTrue(hasattr(BodySizeLimitMiddleware, 'dispatch'))
 
-    def test_source_has_limited_body_iterator(self):
-        """The source must contain limited_body_iterator logic."""
-        src_path = (
-            Path(__file__).resolve().parents[2]
-            / "spiderfoot" / "api" / "body_limit_middleware.py"
-        )
-        content = src_path.read_text(encoding="utf-8")
-        self.assertIn("limited_body_iterator", content,
-                       "Must contain limited_body_iterator for chunked body enforcement")
+    def test_chunked_bodies_are_counted_and_still_arrive(self):
+        """A body without a Content-Length reaches the route whole, and is refused once it passes the limit."""
+        from fastapi import FastAPI
+        from fastapi.responses import JSONResponse
+        from fastapi.testclient import TestClient
+        from spiderfoot.api.body_limit_middleware import BodySizeLimitMiddleware
+        app = FastAPI()
+        app.add_middleware(BodySizeLimitMiddleware, max_body=1000)
+
+        async def echo(request):
+            return JSONResponse({"size": len(await request.body())})
+
+        app.add_route("/echo", echo, methods=["POST"])
+
+        @app.post("/json")
+        async def as_json(body: dict):
+            return body
+
+        client = TestClient(app)
+        self.assertEqual(client.post("/echo", content=iter([b"a" * 400, b"b" * 400])).json(), {"size": 800})
+        reply = client.post("/json", content=iter([b'{"a": ', b"1}"]), headers={"Content-Type": "application/json"})
+        self.assertEqual((reply.status_code, reply.json()), (200, {"a": 1}))
+        self.assertEqual(client.post("/echo", content=iter([b"a" * 600, b"b" * 600])).status_code, 413)
+        self.assertEqual(client.post("/json", content=iter([b'{"a": "', b"b" * 1200, b'"}'])).status_code, 413)
 
 
 # ---------------------------------------------------------------------------
@@ -294,45 +308,6 @@ class TestConstantTimeAPIKeyComparison(unittest.TestCase):
         matches = re.findall(r'api_key\s+in\s+self\._keys', self._src)
         self.assertEqual(len(matches), 0,
                          "Found timing-vulnerable 'in' operator for API key check")
-
-
-# ---------------------------------------------------------------------------
-# Step 9: SSO Stubs Gated
-# ---------------------------------------------------------------------------
-
-class TestSSOStubsGated(unittest.TestCase):
-    """Verify SSO stubs are blocked without SF_SSO_DEV_MODE."""
-
-    @classmethod
-    def setUpClass(cls):
-        base = Path(__file__).resolve().parents[2] / "spiderfoot"
-        src_path = base / "auth" / "sso.py"
-        cls._src = src_path.read_text(encoding="utf-8")
-
-    def test_saml_checks_dev_mode(self):
-        """process_saml_response must check SF_SSO_DEV_MODE."""
-        # Find the process_saml_response method and verify it gates on SF_SSO_DEV_MODE
-        self.assertIn("SF_SSO_DEV_MODE", self._src,
-                       "SSO integration must check SF_SSO_DEV_MODE env var")
-
-    def test_dev_mode_gate_returns_error(self):
-        """When SF_SSO_DEV_MODE is not set, stubs must return error."""
-        # Check the source has an error return when dev mode is not active
-        self.assertIn("production SAML library required", self._src,
-                       "Must return error when dev mode is off")
-
-    def test_oidc_checks_dev_mode(self):
-        """process_oidc_callback must also check SF_SSO_DEV_MODE."""
-        # Count SF_SSO_DEV_MODE occurrences — should be at least 2
-        # (one for SAML, one for OIDC)
-        count = self._src.count("SF_SSO_DEV_MODE")
-        self.assertGreaterEqual(count, 4,
-                                "SF_SSO_DEV_MODE must gate both SAML and OIDC paths")
-
-    def test_critical_warning_logged(self):
-        """Dev mode must log CRITICAL warning."""
-        self.assertIn("SSO DEV MODE ACTIVE", self._src,
-                       "Dev mode must log CRITICAL warning")
 
 
 # ---------------------------------------------------------------------------

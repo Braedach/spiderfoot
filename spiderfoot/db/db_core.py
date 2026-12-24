@@ -23,6 +23,7 @@ from spiderfoot.db.db_utils import (
     get_placeholder, get_upsert_clause,
     get_schema_version_queries, is_transient_error, normalize_db_type
 )
+from spiderfoot.db.live_connection import LiveConnection
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -38,6 +39,9 @@ class DbCore:
     """
     # Class-level pool lock – initialised eagerly to avoid TOCTOU races
     _pool_lock: threading.Lock = threading.Lock()
+    # Databases whose tables and event types this process has already set up. Opening a handle used to run the whole
+    # setup every time: some 190 commits, for every API request and once a minute in every API worker.
+    _schema_ready: set[str] = set()
     _pool: "psycopg2.pool.ThreadedConnectionPool | None" = None
 
     # PostgreSQL schema queries (sole database backend)
@@ -103,9 +107,6 @@ class DbCore:
             correlation_id      VARCHAR NOT NULL REFERENCES tbl_scan_correlation_results(id), \
             event_hash          VARCHAR NOT NULL REFERENCES tbl_scan_results(hash) \
         )",
-        "CREATE INDEX IF NOT EXISTS idx_scan_results_id ON tbl_scan_results (scan_instance_id)",
-        "CREATE INDEX IF NOT EXISTS idx_scan_results_type ON tbl_scan_results (scan_instance_id, type)",
-        "CREATE INDEX IF NOT EXISTS idx_scan_results_hash ON tbl_scan_results (scan_instance_id, hash)",
         "CREATE INDEX IF NOT EXISTS idx_scan_results_module ON tbl_scan_results(scan_instance_id, module)",
         "CREATE INDEX IF NOT EXISTS idx_scan_results_srchash ON tbl_scan_results (scan_instance_id, source_event_hash)",
         "CREATE INDEX IF NOT EXISTS idx_scan_logs ON tbl_scan_log (scan_instance_id)",
@@ -113,12 +114,6 @@ class DbCore:
         "CREATE INDEX IF NOT EXISTS idx_scan_correlation_events ON tbl_scan_correlation_results_events (correlation_id)",
         "CREATE INDEX IF NOT EXISTS idx_scan_results_type_time ON tbl_scan_results (scan_instance_id, type, generated DESC)",
         "CREATE INDEX IF NOT EXISTS idx_scan_results_fp ON tbl_scan_results (false_positive) WHERE false_positive = 1",
-    ]
-    # Cycle 73: GIN trigram index for substring search on event data.
-    # pg_trgm extension must be available — creation failure is non-fatal.
-    trigram_schema_queries = [
-        "CREATE EXTENSION IF NOT EXISTS pg_trgm",
-        "CREATE INDEX IF NOT EXISTS idx_scan_results_data_trgm ON tbl_scan_results USING gin(data gin_trgm_ops)",
     ]
     # Canonical SpiderFoot event type catalog.
     # Format: (event_key, description, is_raw, category)
@@ -191,6 +186,7 @@ class DbCore:
         ("DNS_SRV", "DNS SRV record", 0, "DATA"),
         ("DOMAIN_REGISTRAR", "Domain registrar", 0, "ENTITY"),
         ("DOMAIN_WHOIS", "Domain WHOIS data", 1, "DATA"),
+        ("SIMILARDOMAIN_UNCONFIRMED", "Similar domains - unconfirmed", 0, "DATA"),
         ("SIMILARDOMAIN_WHOIS", "Similar domain WHOIS data", 1, "DATA"),
         ("NETBLOCK_WHOIS", "Netblock WHOIS data", 1, "DATA"),
         ("PROVIDER_DNS", "DNS provider", 0, "DESCRIPTOR"),
@@ -302,7 +298,6 @@ class DbCore:
         ("TARGET_WEB_CONTENT_TYPE", "Target web content MIME type", 0, "DESCRIPTOR"),
         ("TARGET_WEB_COOKIE", "Web cookie", 0, "DATA"),
         ("SEARCH_ENGINE_WEB_CONTENT", "Search engine result content", 1, "DATA"),
-        ("DOCUMENT_TEXT", "Extracted document text", 0, "DATA"),
         ("BASE64_DATA", "Base64 encoded data", 1, "DATA"),
         # --- Files ---
         ("INTERESTING_FILE", "Interesting file discovered", 0, "DESCRIPTOR"),
@@ -389,10 +384,6 @@ class DbCore:
         # canonical catalog in spiderfoot/db/__init__.py (SpiderFootDb.eventDetails),
         # which is upserted last and therefore wins at runtime. Keeping these in
         # sync avoids the static list here disagreeing with the live table.
-        ("DOCUMENT_UPLOAD", "Uploaded document", 0, "DATA"),
-        ("REPORT_UPLOAD", "Uploaded report", 0, "DATA"),
-        ("USER_DOCUMENT", "User document", 0, "DATA"),
-        ("USER_INPUT_DATA", "User-supplied input data", 0, "DATA"),
         # --- Additional social media platforms ---
         ("INSTAGRAM_POST", "Instagram post", 0, "DESCRIPTOR"),
         ("MASTODON_POST", "Mastodon post", 0, "DESCRIPTOR"),
@@ -500,12 +491,14 @@ class DbCore:
                         log.info("Created PostgreSQL connection pool (max=%s)",
                                  opts.get('__db_max_connections', 20))
 
-                self.conn = DbCore._checkout()
-                self.dbh = self.conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+                self.conn = LiveConnection(DbCore._checkout, DbCore._discard, psycopg2.extras.DictCursor)
+                self.dbh = self.conn.cursor_proxy
                 self._owns_pooled_conn = True
             except Exception as e:
                 self._log_db_error("Error connecting to PostgreSQL database", e)
                 raise OSError("Error connecting to PostgreSQL database") from e
+            if database_path in DbCore._schema_ready:
+                return
             with self.dbhLock:
                 try:
                     self.create()
@@ -536,6 +529,14 @@ class DbCore:
                     raise OSError("Failed to populate event types") from e
         else:
             raise ValueError(f"Unsupported database type: {self.db_type}")
+
+    @staticmethod
+    def _discard(conn) -> None:
+        """Give a broken connection back to the pool to be thrown away."""
+        try:
+            DbCore._pool.putconn(conn, close=True)
+        except Exception as e:
+            log.debug("Could not discard a connection: %s", e)
 
     @staticmethod
     def _checkout():
@@ -627,17 +628,6 @@ class DbCore:
                                 continue
                             raise
                     self.conn.commit()
-                    # Cycle 73: attempt trigram index creation (non-fatal)
-                    for tqry in self.trigram_schema_queries:
-                        try:
-                            self.dbh.execute(tqry)
-                            self.conn.commit()
-                        except Exception as te:
-                            log.debug("Trigram index setup skipped: %s", te)
-                            try:
-                                self.conn.rollback()
-                            except Exception:
-                                pass
                     if self.get_schema_version() < self.SCHEMA_VERSION:
                         self.set_schema_version(self.SCHEMA_VERSION)
                     self.dbh.execute("SELECT COUNT(*) FROM tbl_event_types")
@@ -682,10 +672,11 @@ class DbCore:
                 if getattr(self, '_owns_pooled_conn', False) and hasattr(DbCore, '_pool') and DbCore._pool and not DbCore._pool.closed:
                     try:
                         # a connection that broke while in use is discarded, not handed to the next request
-                        if isinstance(self.conn.closed, int) and self.conn.closed:
-                            DbCore._pool.putconn(self.conn, close=True)
+                        conn = self.conn.real if isinstance(self.conn, LiveConnection) else self.conn
+                        if isinstance(conn.closed, int) and conn.closed:
+                            DbCore._pool.putconn(conn, close=True)
                         else:
-                            DbCore._pool.putconn(self.conn)
+                            DbCore._pool.putconn(conn)
                     except Exception:
                         self.conn.close()
                 else:

@@ -7,8 +7,8 @@ A scan's page has these tabs:
 | Tab | What it shows |
 |---|---|
 | **Summary** | counts by type of finding, and what is still running |
-| **Browse** | every finding, by type, with the module that found it and where it came from |
-| **Correlations** | findings that the correlation rules link together, highest risk first |
+| **Browse** | every finding, by type, 200 to a page, with the module that found it and where it came from. The filter searches all pages |
+| **Correlations** | findings that the correlation rules link together, highest risk first. Open one to see the results it was made from |
 | **Graph**, **GeoMap** | how findings connect, and where addresses are |
 | **AI Report** | the AI-written report (below) |
 | **IaC** | Terraform, Ansible or Docker Compose drafts that rebuild what was found, with a check of each draft: a list of files and their results, with no diagram (see [Infrastructure as Code](#infrastructure-as-code)) |

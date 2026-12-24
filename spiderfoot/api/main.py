@@ -13,13 +13,13 @@ from fastapi import FastAPI
 from .routers import (
     scan, workspace, config, data, websocket,
     visualization, correlations, rag_correlation, reports,
-    health, scan_progress, tasks, webhooks, export,
+    health, scan_progress, tasks, export,
     engines, schedules, rate_limits, rbac, keys, audit, monitor,
     stix, sarif, scan_metrics, asm, tenants, rbac_roles,
-    ai_scan_config, webhook_delivery,
+    ai_scan_config,
     data_retention, scan_comparison,
-    report_templates, tag_group, notification_rules,
-    frontend_data, sso, ai_providers, websearch, target_check, api_key_transfer,
+    report_templates, tag_group, notifications,
+    frontend_data, ai_providers, websearch, target_check, api_key_transfer,
 )
 from spiderfoot import __version__
 
@@ -82,6 +82,13 @@ async def _lifespan(application: FastAPI):
     except Exception as e:
         _log.warning("Auth service init failed (non-fatal): %s", e)
 
+    # Send notifications, and start the checks of watched domains
+    try:
+        from spiderfoot.notifications.engine import start_thread
+        start_thread()
+    except Exception as e:
+        _log.warning("Notifications not started (non-fatal): %s", e)
+
     # Mark scans whose executor died (no live heartbeat) as failed instead of
     # leaving them RUNNING forever.
     try:
@@ -89,6 +96,12 @@ async def _lifespan(application: FastAPI):
         start_reaper_thread()
     except Exception as e:
         _log.warning("Scan reaper not started (non-fatal): %s", e)
+
+    try:
+        from spiderfoot.scan.schedules import start_schedule_thread
+        start_schedule_thread()
+    except Exception as e:
+        _log.warning("Scheduled scans not started (non-fatal): %s", e)
 
     # Initialize core SpiderFoot DB schema (creates tbl_scan_instance etc.)
     # Also warm up the global RepositoryFactory singleton so every request
@@ -107,6 +120,9 @@ async def _lifespan(application: FastAPI):
             _log.info("RepositoryFactory singleton initialized")
     except Exception as e:
         _log.warning("SpiderFootDb init failed (non-fatal): %s", e)
+
+    from spiderfoot.api.routers.health import mark_startup_complete
+    mark_startup_complete()
 
     yield
     # On shutdown, run all registered cleanup callbacks
@@ -145,7 +161,7 @@ app = FastAPI(
         {"name": "reports", "description": "Report generation and retrieval"},
         {"name": "scan-progress", "description": "SSE scan progress streaming"},
         {"name": "tasks", "description": "Background task management"},
-        {"name": "webhooks", "description": "Outbound webhook configuration"},
+        {"name": "notifications", "description": "Messages about scans and watched domains: destinations, rules, history"},
         {"name": "websockets", "description": "Real-time event streaming via WebSocket"},
     ],
 )
@@ -174,7 +190,6 @@ _VERSIONED_ROUTERS = [
     (reports.router,          "/api", ["reports"]),
     (scan_progress.router,    "/api", ["scan-progress"]),
     (tasks.router,            "/api", ["tasks"]),
-    (webhooks.router,         "/api", ["webhooks"]),
     (export.router,           "/api", ["scans"]),
     (engines.router,          "/api", ["engines"]),
     (schedules.router,        "/api", ["schedules"]),
@@ -194,15 +209,14 @@ _VERSIONED_ROUTERS = [
     (websearch.router,        "/api", ["websearch"]),
     (target_check.router,     "/api", ["target-check"]),
     (api_key_transfer.router, "/api", ["api-key-transfer"]),
-    (webhook_delivery.router, "/api", ["webhook-delivery"]),
     (data_retention.router,   "/api", ["data-retention"]),
     (scan_comparison.router,  "/api", ["scan-comparison"]),
     (auth_router,             "/api", ["authentication"]),
     (report_templates.router, "/api", ["report-templates"]),
     (tag_group.router,        "/api", ["tags-groups"]),
-    (notification_rules.router, "/api", ["notification-rules"]),
+    (notifications.router,    "/api", ["notifications"]),
+    (notifications.mail_router, "/api", ["configuration"]),
     (frontend_data.router,   "/api", ["frontend-data"]),
-    (sso.router,             "/api", ["sso"]),
     (websocket.router,        "/ws",  ["websockets"]),
 ]
 
@@ -270,17 +284,3 @@ try:
     _log.info("Agents service mounted at /agents")
 except Exception as e:
     _log.warning("Agents service not mounted: %s", e)
-
-try:
-    from spiderfoot.enrichment.service import app as enrichment_app
-    app.mount("/enrichment", enrichment_app)
-    _log.info("Enrichment service mounted at /enrichment")
-except Exception as e:
-    _log.warning("Enrichment service not mounted: %s", e)
-
-try:
-    from spiderfoot.user_input.service import app as user_input_app
-    app.mount("/user-input", user_input_app)
-    _log.info("User input service mounted at /user-input")
-except Exception as e:
-    _log.warning("User input service not mounted: %s", e)

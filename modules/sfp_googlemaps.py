@@ -56,14 +56,13 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
                 "https://developers.google.com/maps/documentation/?_ga=2.135220017.1220421370.1587340370-900596925.1587340370"
             ],
             'apiKeyInstructions': [
-                "Visit https://cloud.google.com/maps-platform/",
-                "Register a free Google account",
-                "Click on 'Get Started'",
-                "Click on 'API'",
-                "Select the type of API",
-                "Navigate to https://console.cloud.google.com/apis/credentials",
-                "Click on 'Credentials'",
-                "The API Key will be listed under 'API Keys'"
+                "Open the [Google Cloud console](https://console.cloud.google.com/) and create or choose a project",
+                "Set up billing for the project; Google requires it, though the first 10,000 requests a month are free "
+                "(then US$5 per 1,000, as listed in December 2026)",
+                "Enable the Geocoding API for the project",
+                "Create an API key under [Credentials](https://console.cloud.google.com/apis/credentials) and restrict "
+                "it to the Geocoding API",
+                "Enter the key here",
             ],
             'favIcon': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/cloud/images/favicons/onecloud/favicon.ico",
             'logo': "https://www.gstatic.com/devrel-devsite/prod/v2210deb8920cd4a55bd580441aa58e7853afc04b39a9d9ac4198e1cd7fbe04ef/cloud/images/cloud-logo.svg",
@@ -78,7 +77,7 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
         "api_key": ""
     }
     optdescs = {
-        "api_key": "Google Geocoding API Key."
+        "api_key": "Google Cloud API key with the Geocoding API enabled. The Google Cloud project needs billing set up."
     }
     results = None
     errorState = False
@@ -150,7 +149,7 @@ class sfp_googlemaps(SpiderFootAsyncPlugin):
 
         res = self.query(eventData)
 
-        if not res:
+        if not res or not res['content']:
             self.debug(f"No information found for {eventData}")
             return
 

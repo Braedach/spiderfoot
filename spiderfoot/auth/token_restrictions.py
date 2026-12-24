@@ -29,7 +29,6 @@ _STORED_LIST_STARTS = [
     ("POST", re.compile(r"/api/v1/scans/[^/]+/(rerun|clone|retry|start)")),
     ("POST", re.compile(r"/api/v1/workspaces/[^/]+/multi-scan")),
     ("POST", re.compile(r"/api/v1/schedules(/[^/]+/trigger)?")),
-    ("POST", re.compile(r"/api/v1/scans/schedules")),
 ]
 
 

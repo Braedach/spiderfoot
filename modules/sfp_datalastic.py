@@ -20,6 +20,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
@@ -72,6 +73,9 @@ class sfp_datalastic(SpiderFootAsyncPlugin):
             ],
         }
     }
+
+    # quota guard: a 429 is usually the 600-a-minute ceiling; only a run of them means the quota is gone
+    quota_429_strikes = 3
 
     opts = {
         'api_key': "",
@@ -160,7 +164,7 @@ class sfp_datalastic(SpiderFootAsyncPlugin):
             return None
 
         try:
-            data = json.loads(res['content'])
+            data = json_object(res['content'])
         except (json.JSONDecodeError, TypeError):
             self.error(f"Datalastic: Invalid JSON from {endpoint}")
             return None

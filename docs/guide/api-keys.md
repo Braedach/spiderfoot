@@ -20,13 +20,17 @@ administrators can save or test keys, or turn modules on and off.
 keyed modules pick it up without any change. A key that stops working (refused, quota used up, plan expired) is reported
 in the scan's **Log** tab; the module does not quietly return nothing.
 
+Logs show `***` in place of a key or password, also when a service takes its key in the web address.
+
 Some services need a while before a new key works (Spamhaus DQS can take up to a day). If **Test key** refuses a key
 you have just created, try again later before assuming it is wrong.
 
 **Censys** now uses the Censys Platform API (version 3). Create a Personal Access Token in your Censys account and paste
 it as the API key. If your plan has an organization, enter its ID in the organization field. The old API ID and secret no
 longer work. **Test key** reads your credit balance and costs no credit. **Google Maps** uses the Geocoding API (version
-4) and the same Google Cloud key as before; the Geocoding API must be enabled for that key's project.
+4) and the same Google Cloud key as before; the Geocoding API must be enabled for that key's project, and the project
+must have Google Cloud billing set up. Google lists it as an Essentials service: 10,000 free requests a month, then US$5
+per 1,000 ([Google's price list](https://developers.google.com/maps/billing-and-pricing/pricing), December 2026).
 
 **Have I Been Pwned** needs a key for anything beyond breaches of the target's own website. Core plans check e-mail
 addresses and, for domains verified on your HIBP dashboard, list every breached address on the domain. A Pro plan (Pro
@@ -35,14 +39,25 @@ and the websites they were captured for. The module checks your plan once per sc
 plan. The option **stealer_website_logins** (off by default) also lists every address whose login to the target's own
 website was captured, customers included; turn it on only when that is in scope.
 
-**Cloudflare Radar** takes a Cloudflare API token (a free account is enough). Create a custom token with
-**Account > Radar > Read**. For URL Scanner results also add **Account > URL Scanner > Read** and enter your account ID
-(shown on the dashboard's account home page); without the account ID the module still gives rank and network details.
+**Cloudflare Radar** and **Cloudflare Threat Intelligence** can share one Cloudflare API token (a free account is
+enough):
+
+1. Open [API Tokens](https://dash.cloudflare.com/profile/api-tokens) in Cloudflare.
+2. Press Create Token, then choose Custom token.
+3. Name it `spiderfoot`.
+4. Add these three permissions, all set to Read:
+   - Account > Radar
+   - Account > URL Scanner
+   - Account > Intel
+5. Under account resources, choose your own account only.
+6. Create the token (Cloudflare shows it only once) and enter it in both modules, with your account ID, which is on the
+   dashboard's account home page.
+
+**Cloudflare Radar** needs the URL Scanner permission and the account ID only for URL Scanner results; without them it
+still gives rank and network details.
 **Test key** makes one Radar rank lookup.
 
-**Cloudflare Threat Intelligence** takes a Cloudflare API token and your account ID (a free account is enough for
-the lookups it makes). Create a custom token with **Account > Intel > Read** for your account, and copy the account ID
-from the dashboard's account home page. Passive DNS goes back at most 7 days; Cloudflare refuses an older start.
+**Cloudflare Threat Intelligence** needs the Intel permission and the account ID. Passive DNS goes back at most 7 days; Cloudflare refuses an older start.
 **Test key** reads one ASN overview.
 
 ## Keys worth adding
@@ -53,10 +68,10 @@ search type:
 | Search type | Free keys, best first | Worth paying for |
 |---|---|---|
 | **Email address** | Have I Been Pwned (its own small fee), YouTube (for the usernames found), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
-| **Phone number** | NumVerify (the free plan is HTTP only), Abstract, Neutrino, IntelligenceX | Twilio Lookup (pay per lookup) |
+| **Phone number** | NumVerify (line type and original carrier; the free plan is HTTP only), Abstract, Neutrino (line type and original network), IPQualityScore (carrier, line type, prepaid/VoIP/leaked flags and, on some plans, the owner's name and linked email addresses), IntelligenceX | Twilio Lookup (pay per lookup: the carrier a number is on now, after porting, and its line type, worldwide; caller name for US numbers; line status when turned on) |
 | **Domain** | Google Safe Browsing (non-commercial use only), SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX, Ransomware.live (is the organisation or a supplier named on a ransomware leak site; non-commercial use), Cloudflare Radar (popularity rank, categories, URL Scanner verdicts; free Cloudflare account), Cloudflare Threat Intelligence (categories, threats, WHOIS; free Cloudflare account) | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains; Google Web Risk (Safe Browsing for commercial use, needs Google Cloud billing); Have I Been Pwned Pro (stealer logs for your own verified domains; costly) |
 | **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive, Scamalytics (fraud score, ISP risk, VPN/Tor/proxy; 5,000 lookups a month), Cloudflare Radar (the address's network and hosting provider), Cloudflare Threat Intelligence (Tor, VPN, proxy, malware and botnet lists; a week of passive DNS) | Shodan membership or Censys paid |
-| **Person name** | IntelligenceX, YouTube; Google Custom Search if you already have one (closed to new customers) | Social Links (broad account discovery; commercial and costly) |
+| **Person name** | IntelligenceX, YouTube; the web searches need no key, only your SearXNG server (Settings > Web Search) | Social Links (broad account discovery; commercial and costly) |
 | **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo, Cloudflare Threat Intelligence (the networks an AS announces) | none needed |
 
 Also free and useful for any search: abuse.ch (one Auth-Key covers the abuse.ch and ThreatFox modules), Netlas and

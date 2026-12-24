@@ -28,15 +28,12 @@ class TestHttpServiceConfig(unittest.TestCase):
             "_socks4user": "user",
             "_socks5pwd": "pass",
             "_fetchtimeout": "60",
-            "_googlecseapi": "gkey",
-            "_googlecseid": "gid",
         }
         config = HttpServiceConfig.from_sf_config(sf_opts)
         self.assertEqual(config.proxy_type, "SOCKS5")
         self.assertEqual(config.proxy_host, "proxy.example.com")
         self.assertEqual(config.proxy_port, 9050)
         self.assertEqual(config.timeout, 60)
-        self.assertEqual(config.google_api_key, "gkey")
     
     def test_from_sf_config_defaults(self):
         config = HttpServiceConfig.from_sf_config({})
@@ -173,38 +170,6 @@ class TestHttpService(unittest.TestCase):
         self.assertEqual(stats["session_count"], 0)
         self.assertFalse(stats["proxy_configured"])
     
-    def test_google_iterate_no_key(self):
-        result = self.http.google_iterate("test query")
-        self.assertEqual(result["urls"], [])
-    
-    @patch("spiderfoot.services.http_service.requests")
-    def test_google_iterate_with_results(self, mock_requests):
-        self.http.config.google_api_key = "test-key"
-        self.http.config.google_cse_id = "test-cse"
-        
-        mock_session = MagicMock()
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.reason = "OK"
-        mock_response.headers = {}
-        mock_response.text = json.dumps({
-            "items": [
-                {"link": "https://result1.com"},
-                {"link": "https://result2.com"},
-            ],
-            "url": "https://search.google.com/cse?q=test",
-        })
-        mock_response.url = "https://googleapis.com"
-        
-        mock_session.get.return_value = mock_response
-        mock_requests.Session.return_value = mock_session
-        
-        result = self.http.google_iterate("test query")
-        
-        self.assertEqual(len(result["urls"]), 2)
-        self.assertIn("https://result1.com", result["urls"])
-
-
 class TestHttpServiceSSL(unittest.TestCase):
     """Test SSL/TLS utilities."""
     

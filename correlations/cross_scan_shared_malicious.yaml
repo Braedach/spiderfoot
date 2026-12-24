@@ -10,7 +10,7 @@ collections:
   collect:
       - method: regex
         field: type
-        value: 'MALICIOUS_.*|BLACKLIST_.*'
+        value: 'MALICIOUS_.*|BLACKLISTED_.*'
 aggregation:
   field: data
 analysis:

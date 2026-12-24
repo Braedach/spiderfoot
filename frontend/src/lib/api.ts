@@ -103,7 +103,10 @@ api.interceptors.response.use(
           const newToken = await refreshPromise;
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
           return api(originalRequest);
-        } catch {
+        } catch (refreshError) {
+          // Only a refused refresh ends the session; a restart of the server does not
+          const status = (refreshError as { response?: { status?: number } })?.response?.status;
+          if (!status || status >= 500) return Promise.reject(error);
           try {
             localStorage.removeItem('sf_access_token');
             localStorage.removeItem('sf_refresh_token');
@@ -234,6 +237,8 @@ export const scanApi = {
     api.get<PaginatedResponse<Scan>>('/api/v1/scans', { params, signal }).then((r) => r.data),
 
   search: (params: {
+    /** Text in the name, the target or the scan ID. */
+    q?: string;
     target?: string; status?: string; tag?: string;
     started_after?: string; started_before?: string;
     module?: string; sort_by?: string; sort_order?: string;
@@ -268,7 +273,11 @@ export const scanApi = {
       total_types: number;
     }>(`/api/v1/scans/${id}/summary`, { params: { by }, signal }).then((r) => r.data),
 
-  events: (id: string, params?: { event_type?: string; filter_fp?: boolean }, signal?: AbortSignal) =>
+  events: (id: string, params?: {
+    event_type?: string; filter_fp?: boolean;
+    /** Any of these asks for one page of results; `total` then counts every match. */
+    limit?: number; offset?: number; q?: string; correlation_id?: string;
+  }, signal?: AbortSignal) =>
     api.get<{ events: ScanEvent[]; total: number }>(`/api/v1/scans/${id}/events`, { params, signal }).then((r) => r.data),
 
   eventsUnique: (id: string, eventType?: string, signal?: AbortSignal) =>
@@ -575,6 +584,9 @@ export const configApi = {
 
   reload: (signal?: AbortSignal) => api.post('/api/v1/config/reload', null, { signal }).then((r) => r.data),
 
+  /** Every setting back to its factory value; deletes the saved API keys. */
+  reset: (signal?: AbortSignal) => api.post('/api/v1/config/reset', null, { signal }).then((r) => r.data),
+
   validate: (options: Record<string, unknown>, signal?: AbortSignal) =>
     api.post('/api/v1/config/validate', { options }, { signal }).then((r) => r.data),
 
@@ -594,7 +606,7 @@ export const configApi = {
     api.get('/api/v1/config/export', { signal }).then((r) => r.data),
 
   importConfig: (config: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post('/api/v1/config/import', config, { signal }).then((r) => r.data),
+    api.post<{ message: string; changed: number }>('/api/v1/config/import', { config }, { signal }).then((r) => r.data),
 
   history: (params?: { limit?: number; section?: string }, signal?: AbortSignal) =>
     api.get('/api/v1/config/history', { params, signal }).then((r) => r.data),
@@ -689,9 +701,6 @@ export const workspaceApi = {
 
   deleteTarget: (id: string, targetId: string, signal?: AbortSignal) =>
     api.delete(`/api/v1/workspaces/${id}/targets/${targetId}`, { signal }).then((r) => r.data),
-
-  setActive: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/workspaces/${id}/set-active`, null, { signal }).then((r) => r.data),
 
   clone: (id: string, signal?: AbortSignal) =>
     api.post(`/api/v1/workspaces/${id}/clone`, null, { signal }).then((r) => r.data),
@@ -831,16 +840,6 @@ export const agentApi = {
     stats?: Record<string, unknown>;
   }, signal?: AbortSignal) =>
     api.post('/api/v1/agents/report', data, { signal }).then((r) => r.data),
-
-  /** Analyze a document or text content. */
-  analyzeDocument: (data: {
-    content: string;
-    filename?: string;
-    content_type?: string;
-    target?: string;
-    scan_id?: string;
-  }, signal?: AbortSignal) =>
-    api.post('/api/v1/agents/analyze', data, { signal }).then((r) => r.data),
 };
 
 // ── Agents Report API (used by ReportTab & WorkspaceReportCard) ──
@@ -1053,6 +1052,8 @@ export interface Schedule {
   id: string;
   name: string;
   target: string;
+  profile: string | null;
+  scope: 'external' | 'internal';
   engine: string | null;
   modules: string[] | null;
   interval_hours: number;
@@ -1064,12 +1065,17 @@ export interface Schedule {
   runs_completed: number;
   last_run_at: number | null;
   next_run_at: number | null;
+  last_scan_id: string | null;
+  /** Why the last run did not start (empty when it did). */
+  last_error: string;
   created_at: number;
 }
 
 export interface ScheduleCreate {
   name: string;
   target: string;
+  profile?: string | null;
+  scope?: 'external' | 'internal';
   engine?: string;
   modules?: string[];
   interval_hours?: number;
@@ -1267,51 +1273,6 @@ export const tasksApi = {
     api.delete(`/api/v1/tasks/${id}`, { signal }).then((r) => r.data),
 };
 
-/* ── Webhooks API ──────────────────────────────────────────── */
-
-export interface Webhook {
-  webhook_id: string;
-  name: string;
-  url: string;
-  events: string[];
-  enabled: boolean;
-  created_at: number;
-  last_triggered_at?: number;
-  secret?: string;
-}
-
-export const webhookApi = {
-  list: (signal?: AbortSignal) =>
-    api.get<{ webhooks: Webhook[]; total: number }>('/api/v1/webhooks', { signal }).then((r) => r.data),
-
-  create: (data: { name: string; url: string; events: string[]; secret?: string }, signal?: AbortSignal) =>
-    api.post<Webhook>('/api/v1/webhooks', data, { signal }).then((r) => r.data),
-
-  get: (id: string, signal?: AbortSignal) =>
-    api.get<Webhook>(`/api/v1/webhooks/${id}`, { signal }).then((r) => r.data),
-
-  update: (id: string, data: Partial<Webhook>, signal?: AbortSignal) =>
-    api.patch<Webhook>(`/api/v1/webhooks/${id}`, data, { signal }).then((r) => r.data),
-
-  delete: (id: string, signal?: AbortSignal) =>
-    api.delete(`/api/v1/webhooks/${id}`, { signal }).then((r) => r.data),
-
-  stats: (signal?: AbortSignal) =>
-    api.get('/api/v1/webhooks/stats', { signal }).then((r) => r.data),
-
-  eventTypes: (signal?: AbortSignal) =>
-    api.get<{ event_types: string[] }>('/api/v1/webhooks/event-types', { signal }).then((r) => r.data),
-
-  test: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/webhooks/${id}/test`, null, { signal }).then((r) => r.data),
-
-  history: (id?: string, params?: { limit?: number }, signal?: AbortSignal) =>
-    api.get('/api/v1/webhooks/history', { params: { webhook_id: id, ...params }, signal }).then((r) => r.data),
-
-  setEventFilter: (id: string, eventTypes: string[], signal?: AbortSignal) =>
-    api.put(`/api/v1/webhooks/${id}/event-filter`, { event_types: eventTypes }, { signal }).then((r) => r.data),
-};
-
 /* ── Tags & Groups API ─────────────────────────────────────── */
 
 export interface Tag {
@@ -1379,39 +1340,68 @@ export const tagApi = {
     api.delete(`/api/v1/groups/${id}`, { signal }).then((r) => r.data),
 };
 
-/* ── Monitor API ───────────────────────────────────────────── */
+/* ── Monitor API (watched domains) ─────────────────────────── */
 
 export interface MonitoredDomain {
-  domain_id: string;
   domain: string;
   enabled: boolean;
-  check_interval_hours: number;
-  last_checked_at?: number;
-  change_count: number;
-  created_at: number;
+  interval_hours: number;
+  created: number;
+  last_check: number | null;
+  next_check: number;
+  /** Set while a check is under way. */
+  checking_since: number | null;
+  /** When the first check noted what is there; changes count from then on. */
+  baseline: number | null;
+  failures: number;
+  last_error: string;
+  warning: string;
+  hosts: number;
+  /** In the last 7 days. */
+  recent_changes: number;
 }
 
+export interface MonitoredHost {
+  hostname: string;
+  addresses: string[];
+  up: boolean;
+  first_seen: number;
+  last_seen: number;
+}
+
+export interface DomainChange {
+  id: number;
+  domain: string;
+  kind: 'new' | 'gone' | 'back' | 'moved';
+  hostname: string;
+  old: string[];
+  new: string[];
+  detected: number;
+}
+
+export type MonitoredDomainDetail = MonitoredDomain & { host_list: MonitoredHost[]; changes: DomainChange[] };
+
 export const monitorApi = {
-  list: (params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
-    api.get<PaginatedResponse<MonitoredDomain>>('/api/v1/monitor/domains', { params, signal }).then((r) => r.data),
+  list: (signal?: AbortSignal) =>
+    api.get<{ domains: MonitoredDomain[] }>('/api/v1/monitor/domains', { signal }).then((r) => r.data.domains),
 
-  get: (id: string, signal?: AbortSignal) =>
-    api.get<MonitoredDomain>(`/api/v1/monitor/domains/${id}`, { signal }).then((r) => r.data),
+  get: (domain: string, signal?: AbortSignal) =>
+    api.get<MonitoredDomainDetail>(`/api/v1/monitor/domains/${encodeURIComponent(domain)}`, { signal }).then((r) => r.data),
 
-  create: (data: { domain: string; check_interval_hours?: number }, signal?: AbortSignal) =>
-    api.post<MonitoredDomain>('/api/v1/monitor/domains', data, { signal }).then((r) => r.data),
+  add: (data: { domain: string; interval_hours: number }) =>
+    api.post<MonitoredDomain>('/api/v1/monitor/domains', data).then((r) => r.data),
 
-  update: (id: string, data: Partial<MonitoredDomain>, signal?: AbortSignal) =>
-    api.put<MonitoredDomain>(`/api/v1/monitor/domains/${id}`, data, { signal }).then((r) => r.data),
+  update: (domain: string, data: { enabled?: boolean; interval_hours?: number }) =>
+    api.patch<MonitoredDomain>(`/api/v1/monitor/domains/${encodeURIComponent(domain)}`, data).then((r) => r.data),
 
-  delete: (id: string, signal?: AbortSignal) =>
-    api.delete(`/api/v1/monitor/domains/${id}`, { signal }).then((r) => r.data),
+  remove: (domain: string) =>
+    api.delete(`/api/v1/monitor/domains/${encodeURIComponent(domain)}`).then(() => undefined),
 
-  changes: (id: string, params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
-    api.get(`/api/v1/monitor/domains/${id}/changes`, { params, signal }).then((r) => r.data),
+  check: (domain: string) =>
+    api.post<MonitoredDomain>(`/api/v1/monitor/domains/${encodeURIComponent(domain)}/check`).then((r) => r.data),
 
-  check: (id: string, signal?: AbortSignal) =>
-    api.post(`/api/v1/monitor/domains/${id}/check`, null, { signal }).then((r) => r.data),
+  changes: (limit = 100, signal?: AbortSignal) =>
+    api.get<{ changes: DomainChange[] }>('/api/v1/monitor/changes', { params: { limit }, signal }).then((r) => r.data.changes),
 };
 
 /* ── ASM (Attack Surface Management) API ───────────────────── */
@@ -1456,38 +1446,148 @@ export const asmApi = {
     api.post('/api/v1/asm/link', { asset_id_1: sourceId, asset_id_2: targetId }, { signal }).then((r) => r.data),
 };
 
-/* ── Notification Rules API ────────────────────────────────── */
+/* ── Notifications API ─────────────────────────────────────── */
+
+export interface DestinationField {
+  key: string;
+  label: string;
+  type: 'text' | 'url' | 'password' | 'number' | 'bool' | 'select';
+  /** Never returned by the API: a saved one is only named in `secrets_set`. */
+  secret?: boolean;
+  required?: boolean;
+  default?: string | number;
+  placeholder?: string;
+  help?: string;
+  options?: { value: string; label: string }[];
+}
+
+export interface DestinationKind { id: string; label: string; summary: string; fields: DestinationField[] }
+
+export interface NotifyEventType { id: string; label: string; help: string }
+
+export type DestinationValues = Record<string, string | number | boolean>;
+
+export interface NotifyDestination {
+  id: string;
+  name: string;
+  kind: string;
+  enabled: boolean;
+  created: number;
+  last_ok: number | null;
+  last_error: string | null;
+  last_error_at: number | null;
+  values: DestinationValues;
+  secrets_set: string[];
+  /** The saved address or password can no longer be decrypted. */
+  unreadable: boolean;
+  points_to: string;
+}
+
+export type RiskLevel = '' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+
+export interface NotifyRuleBody {
+  name: string;
+  enabled: boolean;
+  events: string[];
+  min_risk: RiskLevel;
+  only_new: boolean;
+  targets: string[];
+  destinations: string[];
+}
+
+export type NotifyRule = NotifyRuleBody & { id: string; created: number };
+
+export interface NotifyDelivery {
+  id: string;
+  event_id: string;
+  destination_id: string;
+  destination_name: string;
+  destination_kind: string;
+  status: 'waiting' | 'sent' | 'failed';
+  attempts: number;
+  next_attempt: number;
+  error: string;
+  created: number;
+  finished: number | null;
+  type: string;
+  target: string;
+  title: string;
+  link: string;
+}
+
+export interface NotifyFeedEvent {
+  id: string;
+  type: string;
+  target: string;
+  title: string;
+  message: string;
+  link: string;
+  created: number;
+}
 
 export const notificationApi = {
-  list: (params?: { page?: number; page_size?: number }, signal?: AbortSignal) =>
-    api.get('/api/v1/notification-rules', { params, signal }).then((r) => r.data),
+  kinds: (signal?: AbortSignal) =>
+    api.get<{ kinds: DestinationKind[]; events: NotifyEventType[] }>('/api/v1/notifications/kinds', { signal }).then((r) => r.data),
 
-  get: (id: string, signal?: AbortSignal) =>
-    api.get(`/api/v1/notification-rules/${id}`, { signal }).then((r) => r.data),
+  feed: (limit = 50, signal?: AbortSignal) =>
+    api.get<{ events: NotifyFeedEvent[] }>('/api/v1/notifications/feed', { params: { limit }, signal }).then((r) => r.data.events),
 
-  create: (data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post('/api/v1/notification-rules', data, { signal }).then((r) => r.data),
+  settings: (signal?: AbortSignal) =>
+    api.get<{ public_url: string; mail_server_set: boolean }>('/api/v1/notifications/settings', { signal }).then((r) => r.data),
 
-  update: (id: string, data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.patch(`/api/v1/notification-rules/${id}`, data, { signal }).then((r) => r.data),
+  saveSettings: (data: { public_url: string; only_if_unset?: boolean }) =>
+    api.put<{ public_url: string; mail_server_set: boolean }>('/api/v1/notifications/settings', data).then((r) => r.data),
 
-  delete: (id: string, signal?: AbortSignal) =>
-    api.delete(`/api/v1/notification-rules/${id}`, { signal }).then((r) => r.data),
+  destinations: (signal?: AbortSignal) =>
+    api.get<{ destinations: NotifyDestination[] }>('/api/v1/notifications/destinations', { signal }).then((r) => r.data.destinations),
 
-  evaluate: (event: Record<string, unknown>, scanId?: string, signal?: AbortSignal) =>
-    api.post('/api/v1/notification-rules/evaluate', { event, scan_id: scanId }, { signal }).then((r) => r.data),
+  addDestination: (data: { name: string; kind: string; values: DestinationValues }) =>
+    api.post<NotifyDestination>('/api/v1/notifications/destinations', data).then((r) => r.data),
 
-  history: (params?: { limit?: number; rule_id?: string; severity?: string }, signal?: AbortSignal) =>
-    api.get('/api/v1/notification-rules/history', { params, signal }).then((r) => r.data),
+  updateDestination: (id: string, data: { name?: string; enabled?: boolean; values?: DestinationValues }) =>
+    api.patch<NotifyDestination>(`/api/v1/notifications/destinations/${id}`, data).then((r) => r.data),
 
-  stats: (signal?: AbortSignal) =>
-    api.get('/api/v1/notification-rules/stats', { signal }).then((r) => r.data),
+  deleteDestination: (id: string) =>
+    api.delete(`/api/v1/notifications/destinations/${id}`).then(() => undefined),
 
-  operators: (signal?: AbortSignal) =>
-    api.get('/api/v1/notification-rules/operators', { signal }).then((r) => r.data),
+  testDestination: (id: string) =>
+    api.post<{ ok: boolean; error: string }>(`/api/v1/notifications/destinations/${id}/test`).then((r) => r.data),
 
-  channels: (signal?: AbortSignal) =>
-    api.get('/api/v1/notification-rules/channels', { signal }).then((r) => r.data),
+  rules: (signal?: AbortSignal) =>
+    api.get<{ rules: NotifyRule[] }>('/api/v1/notifications/rules', { signal }).then((r) => r.data.rules),
+
+  addRule: (data: NotifyRuleBody) =>
+    api.post<NotifyRule>('/api/v1/notifications/rules', data).then((r) => r.data),
+
+  saveRule: (id: string, data: NotifyRuleBody) =>
+    api.put<NotifyRule>(`/api/v1/notifications/rules/${id}`, data).then((r) => r.data),
+
+  deleteRule: (id: string) =>
+    api.delete(`/api/v1/notifications/rules/${id}`).then(() => undefined),
+
+  deliveries: (params: { limit: number; offset: number; status: string }, signal?: AbortSignal) =>
+    api.get<{ deliveries: NotifyDelivery[]; total: number }>('/api/v1/notifications/deliveries', { params, signal }).then((r) => r.data),
+
+  retryDelivery: (id: string) =>
+    api.post(`/api/v1/notifications/deliveries/${id}/retry`).then(() => undefined),
+};
+
+/* ── Mail server (Settings) ────────────────────────────────── */
+
+export interface MailServer {
+  set: boolean;
+  values: DestinationValues;
+  secrets_set: string[];
+  unreadable: boolean;
+  fields: DestinationField[];
+}
+
+export const mailServerApi = {
+  get: (signal?: AbortSignal) => api.get<MailServer>('/api/v1/config/mail-server', { signal }).then((r) => r.data),
+  /** A password that is left out keeps its saved value. */
+  save: (values: DestinationValues) => api.put<MailServer>('/api/v1/config/mail-server', { values }).then((r) => r.data),
+  remove: () => api.delete('/api/v1/config/mail-server').then(() => undefined),
+  test: (to: string) => api.post<{ ok: boolean; error: string }>('/api/v1/config/mail-server/test', { to }).then((r) => r.data),
 };
 
 /* ── Data Retention API ────────────────────────────────────── */

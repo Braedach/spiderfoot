@@ -20,6 +20,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from spiderfoot.db.repositories.config_repository import ConfigRepository
+from test.unit.utils.as_user import as_user
 
 
 # -----------------------------------------------------------------------
@@ -170,11 +171,13 @@ class TestConfigRepositoryEventTypes:
 class TestConfigEventTypesEndpoint:
     """Integration tests for GET /event-types via TestClient."""
 
-    def _build_client(self, fake_dbh):
+    def _build_client(self, fake_dbh, signed_in=True):
         from fastapi import FastAPI
         from spiderfoot.api.routers import config as config_router
 
         app = FastAPI()
+        if signed_in:
+            as_user(app)
         app.include_router(config_router.router, prefix="/api/v1/config")
 
         # Override config_repository dependency
@@ -215,6 +218,12 @@ class TestConfigEventTypesEndpoint:
         client = self._build_client(dbh)
         resp = client.get("/api/v1/config/event-types")
         assert resp.status_code == 500
+
+    def test_event_types_needs_a_sign_in(self, monkeypatch):
+        monkeypatch.setenv("SF_AUTH_REQUIRED", "true")
+        monkeypatch.setenv("SF_RBAC_ENFORCE", "true")
+        client = self._build_client(FakeDbh(), signed_in=False)
+        assert client.get("/api/v1/config/event-types").status_code == 401
 
 
 # =====================================================================

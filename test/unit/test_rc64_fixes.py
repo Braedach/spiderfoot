@@ -60,10 +60,10 @@ def test_http_service_sockets_resolve_through_the_scan_resolver(listener):
 def test_service_hosts_are_found_in_settings_and_module_options():
     from spiderfoot.sflib.dns_override import service_hosts
     cfg = {"_searxng_url": "https://searxng.home.example/", "_dnsserver": "1.1.1.1",
-           "__modules__": {"sfp_document_analyzer": {"opts": {"tika_url": "http://tika.lan.example:9998"}},
+           "__modules__": {"sfp_tool_phonsint": {"opts": {"api_endpoint": "http://phones.lan.example:5000"}},
                            "sfp_pgp": {"opts": {"keyserver_fetch1": "https://keys.openpgp.org/"}}},
            "llm": {"api_base": "http://ollama.home.example:11434"}}
-    assert service_hosts(cfg) == {"searxng.home.example", "tika.lan.example", "ollama.home.example"}
+    assert service_hosts(cfg) == {"searxng.home.example", "phones.lan.example", "ollama.home.example"}
 
 
 def test_a_registered_service_host_uses_the_system_resolver(monkeypatch):

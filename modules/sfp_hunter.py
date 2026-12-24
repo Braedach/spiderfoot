@@ -13,12 +13,12 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import json
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
@@ -127,7 +127,7 @@ class sfp_hunter(SpiderFootAsyncPlugin):
             return None
 
         try:
-            return json.loads(res['content'])
+            return json_object(res['content'])
         except Exception as e:
             self.error(f"Error processing JSON response from hunter.io: {e}")
 
@@ -160,21 +160,21 @@ class sfp_hunter(SpiderFootAsyncPlugin):
         if not data:
             return
 
-        if "data" not in data:
+        if not isinstance(data.get('data'), dict):
             return
 
         # Check if we have more results on further pages
-        if "meta" in data:
-            maxgoal = data['meta'].get('results', 10)
+        if isinstance(data.get('meta'), dict):
+            maxgoal = data['meta'].get('results') or 10
         else:
             maxgoal = 10
 
-        rescount = len(data['data'].get('emails', list()))
+        rescount = len((data['data'].get('emails') or []))
 
         while rescount <= maxgoal:
             if self.checkForStop():
                 return
-            for email in data['data'].get('emails', list()):
+            for email in (data['data'].get('emails') or []):
                 # Notify other modules of what you've found
                 em = email.get('value')
                 if not em:
@@ -200,9 +200,9 @@ class sfp_hunter(SpiderFootAsyncPlugin):
             data = self.query(eventData, rescount, 10)
             if data is None:
                 return
-            if "data" not in data:
-                return
+            if not isinstance(data.get('data'), dict) or not data['data'].get('emails'):
+                return      # an empty page ends the list, whatever the total said
 
-            rescount += len(data['data'].get('emails', list()))
+            rescount += len((data['data'].get('emails') or []))
 
 # End of sfp_hunter class

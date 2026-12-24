@@ -109,6 +109,51 @@ def test_db_log_handler_keeps_warnings():
     assert h.log_queue.get_nowait()[:3] == ("SCAN9", "WARNING", "slow")
 
 
+@pytest.fixture
+def db_log(monkeypatch):
+    """A listener whose database handler writes to the list it returns."""
+    from queue import Queue
+    from spiderfoot.observability import logger
+    saved = []
+
+    def handle(self):
+        self.dbh = type("Db", (), {"scanLogEvents": lambda _self, batch: saved.extend(b[2] for b in batch) or True})()
+
+    monkeypatch.setattr(logger.SpiderFootDbLogHandler, "makeDbh", handle)
+    monkeypatch.setattr(logger.SpiderFootDbLogHandler, "FLUSH_SECONDS", 0.5)
+    queue = Queue()
+    listener = logger.logListenerSetup(queue, {})
+    yield listener, queue, saved
+    logger.stop_listener(listener)
+
+
+def _line(text):
+    rec = logging.LogRecord("spiderfoot.module.sfp_test", logging.INFO, "", 0, text, (), None)
+    rec.scanId = "SCAN9"
+    return rec
+
+
+def test_a_single_line_is_saved_while_the_scan_is_quiet(db_log):
+    """Lines were saved in fives, so a quiet scan's log stayed empty until it was nearly done."""
+    import time
+    _, queue, saved = db_log
+    queue.put(_line("only line"))
+    end = time.monotonic() + 10
+    while not saved and time.monotonic() < end:
+        time.sleep(0.05)
+    assert saved == ["only line"]
+
+
+def test_stopping_the_listener_saves_the_last_lines_and_ends_its_thread(db_log):
+    from spiderfoot.observability.logger import SpiderFootDbLogHandler
+    listener, queue, saved = db_log
+    queue.put(_line("last line"))
+    listener.stop()
+    assert saved == ["last line"]
+    handler = next(h for h in listener.handlers if isinstance(h, SpiderFootDbLogHandler))
+    assert not handler.logging_thread.is_alive()
+
+
 @pytest.mark.parametrize("env,expected", [("3", 3), ("", None), ("zero", None)])
 def test_embedding_threads(monkeypatch, env, expected):
     import os

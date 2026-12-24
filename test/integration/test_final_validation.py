@@ -2,7 +2,7 @@
 
 Tests interactions between the new infrastructure components:
 event_taxonomy + event_store, scan_workflow,
-result_cache + event_store, alert_rules + event_store,
+result_cache + event_store,
 module_versioning, and full pipeline compositions.
 """
 from __future__ import annotations
@@ -13,9 +13,6 @@ import pytest
 from spiderfoot.events.event_taxonomy import EventCategory, RiskLevel, EventTaxonomy
 from spiderfoot.result_cache import ResultCache, ScanResultCache, EvictionPolicy
 from spiderfoot.plugins.module_api_client import ModuleApiClient, RateLimiter, RequestConfig
-from spiderfoot.notifications.alerts import (
-    AlertSeverity, AlertConditionType, AlertCondition, AlertRule, AlertEngine,
-)
 from spiderfoot.scan.scan_workflow import (
     StepStatus, ModuleStep, SequenceStep, ParallelStep,
     ConditionalStep, ScanWorkflow,
@@ -100,40 +97,6 @@ class TestCacheWithEventStore:
         assert cache.get_result("s1", "sfp_dns") is None
 
 
-class TestAlertRulesWithEventStore:
-    """Alert engine reacting to stored events."""
-
-    def test_alerts_on_critical_events(self):
-        store = EventStore()
-        engine = AlertEngine()
-
-        rule = AlertRule("critical_finding", severity=AlertSeverity.CRITICAL,
-                         message_template="Critical: {event_type}")
-        rule.add_condition(AlertCondition(AlertConditionType.SEVERITY, 90))
-        engine.add_rule(rule)
-
-        event = StoredEvent("e1", "s1", "VULNERABILITY_CVE_CRITICAL",
-                           "sfp_vuln", "CVE-2024-999", priority=EventPriority.CRITICAL)
-        store.store(event)
-
-        alerts = engine.process_event({
-            "event_type": event.event_type,
-            "risk_score": 95,
-            "data": event.data,
-        })
-        assert len(alerts) == 1
-        assert alerts[0].severity == AlertSeverity.CRITICAL
-
-    def test_no_alert_for_low_risk(self):
-        engine = AlertEngine()
-        rule = AlertRule("high_risk", severity=AlertSeverity.HIGH)
-        rule.add_condition(AlertCondition(AlertConditionType.SEVERITY, 70))
-        engine.add_rule(rule)
-
-        alerts = engine.process_event({"risk_score": 30})
-        assert len(alerts) == 0
-
-
 class TestModuleVersioning:
     """Module versioning checks dependency compatibility."""
 
@@ -170,18 +133,11 @@ class TestApiClientWithCache:
         assert stats["total"] == 2
 
 
-class TestWorkflowWithAlerts:
-    """Workflow that triggers alerts on specific conditions."""
+class TestConditionalWorkflow:
+    """A workflow with a step that runs on a condition."""
 
-    def test_conditional_alert_workflow(self):
-        engine = AlertEngine()
-        rule = AlertRule("scan_complete", severity=AlertSeverity.INFO,
-                         message_template="Scan completed")
-        rule.add_condition(AlertCondition(AlertConditionType.CUSTOM,
-                                         lambda ctx: ctx.get("scan_done", False)))
-        engine.add_rule(rule)
-
-        wf = ScanWorkflow("alert_wf")
+    def test_conditional_workflow(self):
+        wf = ScanWorkflow("conditional_wf")
         wf.add_step(ModuleStep("dns", "sfp_dns"))
         wf.add_step(ConditionalStep(
             "check_results",
@@ -190,14 +146,11 @@ class TestWorkflowWithAlerts:
         ))
         result = wf.execute()
 
-        # After workflow, fire alert
-        alerts = engine.process_event({"scan_done": True})
-        assert len(alerts) == 1
         assert result.status == StepStatus.COMPLETED
 
 
 class TestFullPipeline:
-    """End-to-end: modules → workflow → store → cache → alert."""
+    """End-to-end: modules → workflow → store → cache."""
 
     def test_end_to_end(self):
         # 1. Pick modules
@@ -235,14 +188,3 @@ class TestFullPipeline:
         events = store.query(EventQuery(scan_id="scan_001"))
         cache.store_result("scan_001", "all", [e.to_dict() for e in events])
         assert cache.has_result("scan_001", "all")
-
-        # 7. Set up alerting
-        engine = AlertEngine()
-        rule = AlertRule("findings_alert", severity=AlertSeverity.MEDIUM,
-                         message_template="Found {count} events")
-        rule.add_condition(AlertCondition(AlertConditionType.COUNT, 2))
-        engine.add_rule(rule)
-
-        alerts = engine.process_event({"count": store.count()})
-        assert len(alerts) == 1
-        assert "3" in alerts[0].message

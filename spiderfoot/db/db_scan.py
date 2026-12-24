@@ -14,6 +14,7 @@ Scan instance management (create, update, delete, list, get) for SpiderFootDb.
 
 from __future__ import annotations
 
+import json
 import psycopg2
 import logging
 import time
@@ -159,6 +160,76 @@ class ScanManager:
                         time.sleep(DB_RETRY_BACKOFF_BASE * (attempt + 1))
                         continue
                     raise OSError("SQL error encountered when fetching scan list") from e
+
+    def _transaction(self, statements: list[tuple[str, list]], fetch: bool = False) -> list:
+        """Run the statements as one transaction, undone as a whole on an error; returns the last one's rows if asked."""
+        with self.dbhLock:
+            try:
+                for qry, qvars in statements:
+                    self.dbh.execute(qry, qvars)
+                rows = self.dbh.fetchall() if fetch else []
+                self.conn.commit()
+                return rows
+            except psycopg2.Error as e:
+                try:
+                    self.conn.rollback()
+                except Exception:
+                    pass
+                raise OSError("SQL error encountered in a scan query") from e
+
+    def scanResultDelete(self, instanceId: str) -> bool:
+        """Delete a scan's results and the correlations made from them; the scan, its settings and its log stay."""
+        if not isinstance(instanceId, str):
+            raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
+        ph = get_placeholder(self.db_type)
+        self._transaction([
+            ("DELETE FROM tbl_scan_correlation_results_events WHERE correlation_id IN "
+             f"(SELECT id FROM tbl_scan_correlation_results WHERE scan_instance_id = {ph})", [instanceId]),
+            (f"DELETE FROM tbl_scan_correlation_results WHERE scan_instance_id = {ph}", [instanceId]),
+            (f"DELETE FROM tbl_scan_results WHERE scan_instance_id = {ph}", [instanceId]),
+        ])
+        return True
+
+    def _scanExtraGet(self, instanceId: str, column: str) -> str:
+        """One text column of the scan's row in tbl_scan_metadata ('' when it has none)."""
+        ph = get_placeholder(self.db_type)
+        rows = self._transaction(
+            [(f"SELECT {column} FROM tbl_scan_metadata WHERE scan_instance_id = {ph}", [instanceId])], fetch=True)
+        return (rows[0][0] or "") if rows else ""
+
+    def _scanExtraSet(self, instanceId: str, column: str, value: str) -> None:
+        """Store one text column of the scan's row in tbl_scan_metadata."""
+        ph = get_placeholder(self.db_type)
+        self._transaction([(
+            f"INSERT INTO tbl_scan_metadata (scan_instance_id, {column}) VALUES ({ph}, {ph}) "
+            f"ON CONFLICT (scan_instance_id) DO UPDATE SET {column} = EXCLUDED.{column}", [instanceId, value])])
+
+    def scanMetadataGet(self, instanceId: str) -> dict:
+        """The metadata (tags, annotations, archived mark) stored for a scan."""
+        return json.loads(self._scanExtraGet(instanceId, "metadata") or "{}")
+
+    def scanMetadataSet(self, instanceId: str, metadata: dict) -> None:
+        """Replace the metadata stored for a scan."""
+        self._scanExtraSet(instanceId, "metadata", json.dumps(metadata))
+
+    def scanMetadataAll(self) -> dict[str, dict]:
+        """The metadata of every scan that has some, by scan ID."""
+        rows = self._transaction([("SELECT scan_instance_id, metadata FROM tbl_scan_metadata", [])], fetch=True)
+        return {row[0]: json.loads(row[1]) for row in rows if row[1]}
+
+    def scanNotesGet(self, instanceId: str) -> str:
+        """The notes stored for a scan."""
+        return self._scanExtraGet(instanceId, "notes")
+
+    def scanNotesSet(self, instanceId: str, notes: str) -> None:
+        """Replace the notes stored for a scan."""
+        self._scanExtraSet(instanceId, "notes", notes)
+
+    def scanModulesAll(self) -> dict[str, list[str]]:
+        """The modules every scan was started with, by scan ID."""
+        rows = self._transaction(
+            [("SELECT scan_instance_id, val FROM tbl_scan_config WHERE opt = '_modulesenabled'", [])], fetch=True)
+        return {row[0]: [m.strip() for m in str(row[1] or "").split(",") if m.strip()] for row in rows}
 
     def scanInstanceDelete(self, instanceId: str) -> bool:
         """Delete a scan instance and all related records.

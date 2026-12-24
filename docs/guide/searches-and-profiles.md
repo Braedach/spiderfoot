@@ -37,9 +37,26 @@ start until it is ticked; the server checks this too, and a rerun asks again. Th
 | Domain | `example.com` | Full Footprint | a domain or host name |
 | IP address | `203.0.113.10` | IP Address Intelligence | an IPv4 or IPv6 address, or a range you own (`203.0.113.0/24`) |
 | Email address | `name@example.com` | Email Address Intelligence | an email address |
-| Phone number | `+61400000000` | Phone Number Intelligence | a number in international format |
+| Phone number | `+61 412 345 678` | Phone Number Intelligence | a number in international format: + and the country code; spaces, dashes and brackets are fine |
 | Person name | `Pat Example` | Person Name Intelligence | a full name (or a username) |
-| ASN | `AS64496` | ASN Intelligence | an autonomous system number |
+| ASN | `AS64496` | ASN Intelligence | an autonomous system number, with or without AS in front |
+
+**How to enter a target.** New Scan lists examples for every kind of target under the target box, and the badge in
+the box names the kind the scan will run with. The scanner accepts these forms:
+
+| Kind | Examples | Notes |
+|---|---|---|
+| IP address | `203.0.113.10`, `2001:db8::10` | IPv4 or IPv6 |
+| Network range | `203.0.113.0/24`, `2001:db8::/48` | CIDR form; only a range you own or may test |
+| Email address | `name@example.com` | |
+| Phone number | `+61 412 345 678`, `+61 8 9321 1234`, `+1 (415) 555-2671`, `+44 20 7946 0958` | 7 to 15 digits. Start with + and the country code and drop the leading 0; without the +, lookups cannot tell the country |
+| Person name | `"Pat Example"`, `Pat Example`, `Seán O'Brien`, `Mary-Jane J. Example` | two or more words of letters in any alphabet; apostrophes, hyphens and initials are fine, digits are not |
+| Bitcoin address | `1BoatSLRHtKNngkdXEeobR76b53LETtpyT` | legacy or bc1 |
+| ASN | `AS64496`, `64496`, `AS4200000000` | the scan uses the number alone. A number of 7 or more digits needs AS in front, or it is read as a phone number |
+| Username | `"patexample"`, `@patexample` | in quotes or with @; a single bare word is read as a host name |
+| Domain or host name | `example.com`, `www.example.com` | no `http://`, path or port |
+
+Anything else is refused ("Invalid target"), and the badge shows **Not recognised**.
 
 **A private address or range** (for example `10.20.30.0/24`): choose **Internal**. nmap finds the live hosts in the
 range and the other tools follow on each one.

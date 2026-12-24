@@ -178,7 +178,8 @@ def test_viewer_is_refused(monkeypatch, method, path, body):
         r = getattr(c, method)(path, json=body) if body is not None else getattr(c, method)(path)
     assert r.status_code == 403, (path, r.status_code, r.text)
     fake.save_config.assert_not_called()
-    fake.replace_config.assert_not_called()
+    fake.import_config.assert_not_called()
+    fake.factory_reset.assert_not_called()
     fake.set_module_options.assert_not_called()
 
 
@@ -203,6 +204,8 @@ def test_admin_reads_masked_and_saves_without_overwriting_keys(monkeypatch):
     fake = _fake_config()
     fake.validate_config.return_value = (True, [])
     fake.set_module_options.return_value = True
+    fake.save_config.return_value = True
+    fake.import_config.return_value = 1
     from spiderfoot.api.routers import config as config_router
     with patch.object(config_router, "get_app_config", return_value=fake):
         c = _role_client("admin")
@@ -220,7 +223,9 @@ def test_admin_reads_masked_and_saves_without_overwriting_keys(monkeypatch):
         exported = c.get("/api/v1/config/export").json()
         assert CANARY not in str(exported)
         assert c.post("/api/v1/config/import", json={"config": exported}).status_code == 200
-        fake.replace_config.assert_called_once_with(CONFIG)
+        fake.import_config.assert_called_once()
+        # the masked keys in the file are not taken for new keys
+        assert SECRET_MASK not in str(fake.import_config.call_args)
 
 
 def test_rbac_is_enforced_when_the_variable_is_unset(monkeypatch):

@@ -115,7 +115,7 @@ def private_data(event_type: str, data: object) -> str | None:
     name = host.rstrip(".")
     if "." not in name or name.endswith(INTERNAL_SUFFIXES):
         return "an internal host name"
-    from spiderfoot.sflib.dns_override import _SERVICE_HOSTS   # the owner's own services (SearXNG, Tika, ...)
+    from spiderfoot.sflib.dns_override import _SERVICE_HOSTS   # the owner's own services (SearXNG, Ollama, ...)
     if name in _SERVICE_HOSTS:
         return "one of this network's own service hosts"
     return None

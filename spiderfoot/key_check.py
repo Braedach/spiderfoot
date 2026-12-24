@@ -13,6 +13,8 @@ import logging
 from copy import deepcopy
 from dataclasses import dataclass
 
+from spiderfoot.log_redaction import remember_values
+
 log = logging.getLogger("spiderfoot.key_check")
 
 TIMEOUT_SECONDS = 30
@@ -184,6 +186,7 @@ def run_key_check(module_name: str, global_config: dict, overrides: dict | None 
     from spiderfoot.scan.scan_profile import key_options
     key_opts = [k for k in key_options(module_name) if k in opts]
     secrets = [str(opts[k]) for k in key_opts if opts.get(k)]
+    remember_values(*secrets)     # a key that was typed but not saved must not reach the log either
     if key_opts and not secrets:
         return {"status": NO_KEY, "message": "No API key is entered for this module."}
 

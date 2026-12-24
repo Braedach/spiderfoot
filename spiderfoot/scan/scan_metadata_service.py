@@ -67,6 +67,14 @@ class ScanMetadataService:
         if hasattr(dbh, "scanMetadataSet"):
             dbh.scanMetadataSet(scan_id, metadata)
 
+    def all_metadata(self) -> dict[str, dict[str, Any]]:
+        """The metadata of every scan that has some, by scan ID."""
+        return self._ensure_dbh().scanMetadataAll()
+
+    def all_modules(self) -> dict[str, list[str]]:
+        """The modules every scan was started with, by scan ID."""
+        return self._ensure_dbh().scanModulesAll()
+
     # ------------------------------------------------------------------
     # Notes
     # ------------------------------------------------------------------

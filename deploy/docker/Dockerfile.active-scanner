@@ -44,7 +44,9 @@
 # Changelog:
 #   1.2.0 (2026-12-20) - Runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
 #     dropped; bsdmainutils replaced by bsdextrautils, which is what provides hexdump). Base images
-#     re-pinned: python 3.12.16-slim-trixie, debian trixie-slim, golang 1.27.5-trixie.
+#     re-pinned: python 3.12.16-slim-trixie and debian trixie-slim.
+#   1.1.1 (2026-12-23) - Go 1.27.3 -> 1.27.5 and the golang.org/x/net floor 0.62.0 -> 0.64.0: the scan gate stopped
+#     v6.2.1-bd.3-rc.1 on CVE-2026-97044, -97048, -97049, -97050 and -97053 (all high) in the Go tools.
 #   1.1.0 (2026-10-24) - nmap/naabu/masscan get cap_net_raw only (was cap_net_raw+cap_net_admin,
 #     neither used); massdns gets none (UDP only); setcap now fails the build instead of being
 #     silently ignored. See deploy/README.md's "Active scanner" and the stacks' NET_RAW change.
@@ -77,7 +79,7 @@ COPY deploy/docker/go-build.sh /usr/local/bin/go-build
 # finding the scan gate raised against these tools on 2026-10-23, and each is more than 14
 # days old. grpc is pinned to a commit: its fix is on master, not yet in a release.
 # Re-derive this list from the gate's report when it changes (deploy/README.md).
-ENV GO_FLOORS="golang.org/x/net@v0.62.0 golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 \
+ENV GO_FLOORS="golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.55.0 golang.org/x/text@v0.41.0 \
  golang.org/x/mod@v0.40.0 github.com/klauspost/compress@v1.20.5 github.com/jackc/pgx/v5@v5.9.0 \
  github.com/getkin/kin-openapi@v0.149.0 github.com/go-git/go-git/v5@v5.19.2 \
  github.com/sirupsen/logrus@v1.9.3 github.com/valyala/fasthttp@v1.34.0 \
@@ -92,8 +94,8 @@ RUN go-build install github.com/projectdiscovery/naabu/v2/cmd/naabu@v2.6.1
 RUN go-build install github.com/projectdiscovery/katana/cmd/katana@v1.8.0
 RUN go-build install github.com/projectdiscovery/tlsx/cmd/tlsx@v1.4.0
 # nuclei is built from source rather than downloaded: the release binary is compiled with
-# Go 1.26.5, which has fixable standard-library vulnerabilities (fixed in 1.27.3, the
-# toolchain this stage uses).
+# Go 1.26.5, which has fixable standard-library vulnerabilities (fixed in 1.27.3;
+# this stage uses 1.27.5).
 RUN go-build install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.1
 # Brute-forcing / fuzzing
 RUN go-build install github.com/OJ/gobuster/v3@v3.8.2

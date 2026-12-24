@@ -154,10 +154,8 @@ class sfp_luminar(SpiderFootAsyncPlugin):
 
         data = self.query(eventData)
 
-        # Always emit THREAT_INTELLIGENCE, even if data is None, to match test expectations
         if not data or not data.get('data'):
-            e = SpiderFootEvent('THREAT_INTELLIGENCE', f'No results found for {eventData}', 'sfp_luminar', event)
-            self.notifyListeners(e)
+            self.debug(f"No results found for {eventData}")
             return
 
         for result in data.get('data', []):

@@ -20,6 +20,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
+from spiderfoot.ai import openai_chat
+from spiderfoot.config.constants import DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
+
 logger = logging.getLogger("sf.agents")
 
 
@@ -71,7 +74,7 @@ class AgentConfig:
     llm_endpoint: str = ""
     llm_api_key: str = ""
     llm_provider: str = "openai"  # "anthropic" calls Claude directly through the official SDK
-    llm_model: str = "gpt-4o-mini"
+    llm_model: str = DEFAULT_OPENAI_MODEL
     max_concurrent: int = 5
     batch_size: int = 10
     timeout_seconds: int = 120
@@ -117,7 +120,7 @@ class AgentConfig:
             ),
             llm_model=os.environ.get(
                 f"{prefix}LLM_MODEL",
-                os.environ.get("SF_LLM_MODEL", "gpt-4o-mini"),
+                os.environ.get("SF_LLM_MODEL", DEFAULT_OPENAI_MODEL),
             ),
             max_concurrent=max(1, _int_env(f"{prefix}MAX_CONCURRENT", 5)),
             batch_size=max(1, _int_env(f"{prefix}BATCH_SIZE", 10)),
@@ -349,6 +352,7 @@ class BaseAgent(ABC):
         }
         if response_format is not None:
             payload["response_format"] = response_format
+        payload = openai_chat.fit_request(payload, self.config.llm_endpoint, self.config.llm_provider)
 
         session = await self._get_llm_session()
         last_error: Optional[BaseException] = None
@@ -372,11 +376,17 @@ class BaseAgent(ABC):
                                 f"Retryable LLM HTTP {resp.status}: {body[:500]}"
                             ) from _RetryAfter(retry_after)
 
+                        if resp.status in {400, 401, 403, 404, 422}:
+                            # Sending it again gives the same answer. The body names the cause (such as a retired
+                            # model), except for a refused key, where it can repeat part of the key.
+                            detail = "the API key was refused" if resp.status in {401, 403} else (await resp.text())[:500]
+                            raise openai_chat.ProviderError(f"The AI provider refused the request (HTTP {resp.status}): {detail}")
+
                         resp.raise_for_status()
                         data = await resp.json()
-                        return data["choices"][0]["message"].get("content", "")
+                        return openai_chat.answer_text(data)
 
-                except asyncio.CancelledError:
+                except (asyncio.CancelledError, openai_chat.ProviderError):
                     raise
                 except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, RuntimeError) as exc:
                     last_error = exc
@@ -461,6 +471,11 @@ class BaseAgent(ABC):
     def _chat_completion_urls(self) -> List[str]:
         """Return primary and compatibility chat-completions endpoints."""
         endpoint = self.config.llm_endpoint.rstrip("/")
+        if not endpoint:
+            # AI Connections leaves OpenAI's address blank. Without a key nothing is set up, so send nothing.
+            if self.config.llm_provider != "openai" or not self.config.llm_api_key:
+                raise RuntimeError("No AI provider is configured. An administrator needs to set one under AI Connections.")
+            endpoint = DEFAULT_OPENAI_BASE_URL
         if endpoint.endswith("/chat/completions"):
             return [endpoint]
         if endpoint.endswith("/v1"):
