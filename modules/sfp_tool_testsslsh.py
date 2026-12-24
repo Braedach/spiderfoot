@@ -109,12 +109,12 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
             self.error(f"Unable to run testssl.sh: {e}")
             return None
         try:
-            out, err = p.communicate(input=None, timeout=300)
-        except TimeoutExpired:
+            out, err = p.communicate(input=None, timeout=600)
+        except TimeoutExpired as e:
             p.kill()
             p.communicate()
-            self.error(f"testssl.sh did not finish on {target} within 300 seconds")
-            return None
+            self.toolStopped("testssl.sh", target, e)
+            return self._unfinished(fname)
         stdout = out.decode('utf-8', errors='replace')
 
         if p.returncode < 0 or p.returncode >= self.FIRST_ERROR_CODE:
@@ -139,6 +139,22 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
         except ValueError as e:
             self.error(f"Could not parse testssl.sh output for {target} as JSON: {e}")
             return None
+
+    @staticmethod
+    def _unfinished(fname: str) -> list | None:
+        """The findings in the file of a run that was stopped: a JSON list without its end, or with half a last entry."""
+        try:
+            with open(fname, encoding="utf-8") as f:
+                text = f.read().strip()
+        except OSError:
+            return None
+        end = text.rfind("}")
+        while end > 0:
+            try:
+                return json.loads(text[:end + 1] + "]")
+            except ValueError:
+                end = text.rfind("}", 0, end)
+        return None
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""

@@ -104,7 +104,7 @@ class DoTUpstream:
     every pooled connection was dead, the retry took a second dead one, and the lookup failed).
     """
 
-    def __init__(self, address: str, tls_name: str | None, port: int = 853, timeout: float = 5.0, pool: int = 4,
+    def __init__(self, address: str, tls_name: str | None, port: int = 853, timeout: float = 5.0, pool: int = 32,
                  max_idle: float = 8.0):
         self.address, self.tls_name, self.port, self.timeout = address, tls_name, port, timeout
         self._ctx = ssl.create_default_context()

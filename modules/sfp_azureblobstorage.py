@@ -66,6 +66,9 @@ class sfp_azureblobstorage(SpiderFootAsyncPlugin):
         "batch_size": "Maximum concurrent lookups per batch for this module's own enumeration (independent of the scan-wide _maxthreads).",
     }
 
+    # Every name is a host of its own, and most do not exist: no answer is an answer here, asked for twice
+    rate_limit_wait = False
+
     results = None
     s3results = None
 
@@ -136,7 +139,7 @@ class sfp_azureblobstorage(SpiderFootAsyncPlugin):
         # pattern, shared by 6 other modules, silently stalled a scan
         # overnight with no error, no crash, no symptom beyond the scan
         # never finishing.
-        deadline = time.monotonic() + max(30, self.opts.get('_fetchtimeout', 15) * 4)
+        deadline = time.monotonic() + max(60, self.opts.get('_fetchtimeout', 15) * 4)
         while running:
             found = False
             for rt in threading.enumerate():

@@ -10,8 +10,10 @@ so every module that makes its requests with `fetch_url` is covered without chan
 
 ## What it does
 
-1. After each request, it reads the answer. A **429** that does not ask for a short wait (no `Retry-After`, or one over
-   two minutes) means the quota is used up. Modules can list other codes (`quota_codes`, for example 402 "credits used
+1. After each request, it reads the answer. A 429 that names a short wait, or none, may only be a per-minute limit that
+   another scan with the same key is also using, so the request is first made again after a pause (20 and then 65 seconds,
+   or the time the provider names). See [simultaneous scans](simultaneous-scans.md). If it is still refused, a **429** that does not ask for a short wait (no `Retry-After`, or one over
+   15 minutes) means the quota is used up. Modules can list other codes (`quota_codes`, for example 402 "credits used
    up").
 2. It logs **one** error in the scan log, naming the provider and when the quota comes back, for example:
    `VirusTotal API quota exceeded (HTTP 429 Quota Exceeded). sfp_virustotal makes no more requests in this scan; the
@@ -21,6 +23,9 @@ so every module that makes its requests with `fetch_url` is covered without chan
    inside the module (a netblock sweep, paging) stop sending at once.
 
 A new scan starts with the guard cleared.
+
+The scan also records that the quota was the reason, with the reset time, for the scan page and the AI report
+([module outcomes](module-outcomes.md)).
 
 ## When the quota comes back
 
@@ -52,12 +57,12 @@ limit. Class settings a module can change:
 Providers that report a used-up quota inside a 200 answer can override `quotaExhausted(result)` (return True, False,
 or None for the default rule), or call `self.quotaExceeded(url=..., reset=..., detail=...)` themselves.
 
-Tuned modules: VirusTotal (daily UTC, quota summary); DeHashed, Netlas and RocketReach (2 strikes); Datalastic, SubDomainRadar,
+Tuned modules: VirusTotal (daily UTC, quota summary); DeHashed and RocketReach (2 strikes); Datalastic, SubDomainRadar,
 LeakCheck and AbstractAPI (3 strikes); Intelligence X, X-Force, SubDomainRadar, ipregistry, NeutrinoAPI, WhoisFreaks
 and Blockchain Analytics (402 counts); AbstractAPI, Blockchain Analytics, Bug Bounty and CVEs by Software Version (only
 the provider's host is cut off).
 
 RocketReach used to call the API with `requests` directly; it now goes through `fetch_url` and is covered (2 strikes:
-it waits out one short 429).
+a short 429 is waited out first).
 
 Not covered: modules that make requests outside `fetch_url` (CVEs by Software Version's NVD and GitHub calls).

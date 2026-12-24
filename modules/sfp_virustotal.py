@@ -109,6 +109,8 @@ class sfp_virustotal(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+        self.shared_gap = 15.0 if self.opts['publicapi'] else 0.0      # the public API allows 4 requests a minute
+
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: the user endpoint, which takes the key as the user id."""
         return http_check(self, "https://www.virustotal.com/api/v3/users/" + urllib.parse.quote(str(self.opts["api_key"]), safe=""),
@@ -208,10 +210,6 @@ class sfp_virustotal(SpiderFootAsyncPlugin):
         for attempt in range(2):
             res = self.fetch_url(f"https://www.virustotal.com/api/v3/{path}", timeout=self.opts['_fetchtimeout'],
                                  useragent="SpiderFoot", headers=self._vtHeaders())
-
-            # Public API is limited to 4 queries per minute
-            if self.opts['publicapi'] and not self.errorState:
-                time.sleep(15)
 
             code = str((res or {}).get('code') or '')
             if code == "429" and not self.errorState and attempt == 0:

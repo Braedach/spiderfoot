@@ -73,6 +73,8 @@ class sfp_crt(SpiderFootAsyncPlugin):
         'retrywait': "Seconds to wait before the first retry (it grows with each further retry).",
     }
 
+    RETRY_PAUSE = 0         # it makes a failed request again itself
+
     results = None
     cert_ids = None
     errorState = False
@@ -122,6 +124,8 @@ class sfp_crt(SpiderFootAsyncPlugin):
             # no status at all is a timeout or a refused connection (fetch_url returns code None): retry it too. Until
             # rc.64 that counted as an answer, so the one crt.sh timeout of the rc.63 domain scan was never retried.
             if code and code not in ('429', '500', '502', '503', '504'):
+                return res
+            if self.leftAlone("crt.sh"):
                 return res
             if attempt < attempts - 1:
                 wait = float(self.opts.get('retrywait', 3)) * (attempt + 1)
@@ -244,10 +248,13 @@ class sfp_crt(SpiderFootAsyncPlugin):
             code = str((res or {}).get('code') or '')
             if code != '200' or not res['content']:
                 unread.append(f"{cert_id} (HTTP {code or 'none'})")
+                self.cert_ids.pop(cert_id, None)        # when the domain is asked about again, only these are fetched
                 continue
             # A busy crt.sh also sends its error page with status 200
             if "-----BEGIN CERTIFICATE-----" not in str(res['content']):
                 unread.append(f"{cert_id} (not a certificate)")
+                self.noteReply("crt.sh", 503)
+                self.cert_ids.pop(cert_id, None)
                 continue
 
             try:

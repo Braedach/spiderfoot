@@ -57,9 +57,11 @@ class FakeRepo:
     def delete_scan(self, scan_id):
         return self._scans.pop(scan_id, None) is not None
 
-    def update_status(self, scan_id, status, *, started=None, ended=None):
-        if scan_id in self._scans:
-            self._scans[scan_id].status = status
+    def update_status(self, scan_id, status, *, started=None, ended=None, unless=()):
+        if scan_id not in self._scans or self._scans[scan_id].status in unless:
+            return False
+        self._scans[scan_id].status = status
+        return True
 
     def get_config(self, scan_id):
         return {"_modulesenabled": "sfp__stor_db"}

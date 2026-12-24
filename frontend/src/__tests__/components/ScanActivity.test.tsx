@@ -66,6 +66,14 @@ describe('ScanActivity', () => {
     expect(screen.getByText('and 23 more working')).toBeTruthy();                        // 31 working, 8 listed
   });
 
+  it('says how much a module has left, and how long that takes when it is known', () => {
+    render(<ScanActivity progress={{ ...base, running: [
+      { name: 'sfp_cleanbrowsing', progress: '', running_for_s: 40, results: 0, waiting: 1350, left_s: 7080 },
+      { name: 'sfp_whois', progress: '', running_for_s: 40, results: 0, waiting: 3, left_s: null }] }} />);
+    expect(screen.getByText('1,350 to go, about 1h 58m left')).toBeTruthy();
+    expect(screen.getByText('3 to go')).toBeTruthy();
+  });
+
   it('formats names and quiet times for people', () => {
     expect(formatElapsed(40)).toBe('40s');
     expect(formatElapsed(600)).toBe('10m');
@@ -75,5 +83,15 @@ describe('ScanActivity', () => {
     expect(formatQuiet(30)).toBe('30 seconds');
     expect(formatQuiet(600)).toBe('10 minutes');
     expect(formatQuiet(7200)).toBe('2.0 hours');
+  });
+
+  it('shows the usual time of the profile, and that a scan past it goes on', () => {
+    const { rerender } = render(<ScanActivity progress={{ ...base, expected_minutes: 60, elapsed_s: 600 }} />);
+    expect(screen.getByText(/This profile usually takes about 1h/)).toBeTruthy();
+    expect(screen.queryByText(/goes on until every module is done/)).toBeNull();
+    rerender(<ScanActivity progress={{ ...base, expected_minutes: 60, elapsed_s: 5040 }} />);
+    expect(screen.getByText(/goes on until every module is done/)).toBeTruthy();
+    rerender(<ScanActivity progress={base} />);
+    expect(screen.queryByText(/usually takes/)).toBeNull();
   });
 });

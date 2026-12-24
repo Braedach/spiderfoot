@@ -67,8 +67,13 @@ class ScanManager:
                         continue
                     raise OSError("Unable to create scan instance in database") from e
 
-    def scanInstanceSet(self, instanceId: str, started: str | None = None, ended: str | None = None, status: str | None = None) -> None:
-        """Update fields on an existing scan instance."""
+    def scanInstanceSet(self, instanceId: str, started: str | None = None, ended: str | None = None,
+                        status: str | None = None, unless: tuple[str, ...] = ()) -> bool:
+        """Update fields on an existing scan instance.
+
+        ``unless`` names statuses that must not be overwritten. The check and the write are one statement, so a status
+        that another process sets at the same moment is safe. Returns False when nothing was changed.
+        """
         if not isinstance(instanceId, str):
             raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
         ph = get_placeholder(self.db_type)
@@ -85,16 +90,20 @@ class ScanManager:
             set_clauses.append(f"status = {ph}")
             qvars.append(status)
         if not set_clauses:
-            return  # Nothing to update
+            return False  # Nothing to update
         qry += ", ".join(set_clauses)
         qry += f" WHERE guid = {ph}"
         qvars.append(instanceId)
+        if unless:
+            qry += f" AND status NOT IN ({', '.join([ph] * len(unless))})"
+            qvars.extend(unless)
         with self.dbhLock:
             for attempt in range(3):
                 try:
                     self.dbh.execute(qry, qvars)
+                    changed = self.dbh.rowcount != 0
                     self.conn.commit()
-                    return
+                    return changed
                 except psycopg2.Error as e:
                     self._log_db_error("Unable to set information for the scan instance.", e)
                     try:
@@ -224,6 +233,14 @@ class ScanManager:
     def scanNotesSet(self, instanceId: str, notes: str) -> None:
         """Replace the notes stored for a scan."""
         self._scanExtraSet(instanceId, "notes", notes)
+
+    def scanModuleOutcomesGet(self, instanceId: str) -> list[dict]:
+        """How each module of a scan ended; [] for a scan of an older version."""
+        return json.loads(self._scanExtraGet(instanceId, "modules") or "[]")
+
+    def scanModuleOutcomesSet(self, instanceId: str, outcomes: list[dict]) -> None:
+        """Store how each module of a scan is doing, or ended."""
+        self._scanExtraSet(instanceId, "modules", json.dumps(outcomes))
 
     def scanModulesAll(self) -> dict[str, list[str]]:
         """The modules every scan was started with, by scan ID."""

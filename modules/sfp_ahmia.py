@@ -163,7 +163,7 @@ class sfp_ahmia(SpiderFootAsyncPlugin):
                 continue
 
             res = self.fetch_url(
-                link,
+                link, visit=True,
                 timeout=self.opts['_fetchtimeout'],
                 useragent=self.opts['_useragent'],
                 verify=False

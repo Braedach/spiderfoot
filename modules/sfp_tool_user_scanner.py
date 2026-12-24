@@ -193,7 +193,7 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
         if not _EMAIL.match(email):
             self.debug(f"Not checking '{email}': not a plain email address.")
             return
-        if self._checked >= int(self.opts.get('max_emails', 5)):
+        if not self._late and self._checked >= int(self.opts.get('max_emails', 5)):
             self.debug(f"Not checking '{email}': the limit of {self.opts.get('max_emails')} addresses is reached.")
             return
         if self.checkForStop():
@@ -206,7 +206,7 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        self._checked += 1
+        self._checked += not self._late      # a target that is done again was counted the first time
         self.info(f"Checking which sites {email} is registered on with user-scanner...")
         with tempfile.TemporaryDirectory(prefix="sf_userscanner_") as workdir:
             output = os.path.join(workdir, "report.json")
@@ -214,9 +214,9 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
             env = {**os.environ, "HOME": workdir, "NO_COLOR": "1", "USER_SCANNER_CONFIG": self._write_settings(workdir)}
             try:
                 proc = subprocess.run(cmd, capture_output=True, text=True, cwd=workdir, env=env,
-                                      stdin=subprocess.DEVNULL, timeout=int(self.opts.get('run_timeout', 600)))
-            except subprocess.TimeoutExpired:
-                self.error(f"user-scanner timed out after {self.opts.get('run_timeout')}s checking {email}.")
+                                      stdin=subprocess.DEVNULL, timeout=self.toolTime(int(self.opts.get('run_timeout', 600))))
+            except subprocess.TimeoutExpired as e:
+                self.toolStopped("user-scanner", email, e, again=True)
                 return
             except Exception as e:
                 self.error(f"user-scanner could not be run: {e}")

@@ -120,10 +120,13 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
         cmd = [binary, "--no-colour", target]
 
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"],
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=self.opts["timeout"],
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("sslscan", data, e)
 
             output = proc.stdout or ""
             if not output:
@@ -240,7 +243,5 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
             )
             self.notifyListeners(evt)
 
-        except subprocess.TimeoutExpired:
-            self.error(f"sslscan timed out for {data}")
         except Exception as e:
             self.error(f"sslscan error: {e}")

@@ -132,13 +132,12 @@ class sfp_tool_snallygaster(SpiderFootAsyncPlugin):
         ]
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
-            out, stderr = p.communicate(input=None, timeout=600)
+            out, stderr = p.communicate(input=None, timeout=self.toolTime(600))
             stdout = out.decode('utf-8', errors='replace')
-        except TimeoutExpired:
+        except TimeoutExpired as e:
             p.kill()
-            stdout, stderr = p.communicate()
-            self.debug(
-                f"Timed out waiting for snallygaster to finish on {eventData}")
+            p.communicate()
+            self.toolStopped("snallygaster", eventData, e, again=True)
             return
         except Exception as e:
             self.error(f"Unable to run snallygaster: {e}")

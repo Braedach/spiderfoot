@@ -117,7 +117,8 @@ class sfp_whois(SpiderFootAsyncPlugin):
                         table[tld.lower()] = base if base.endswith("/") else base + "/"
         except Exception as e:
             self.debug(f"Could not read the IANA RDAP bootstrap file: {type(e).__name__}")
-        self._bootstrap = table
+        if table or not self.answerMissing():
+            self._bootstrap = table
         return table
 
     def _rdap_base(self, domain: str) -> str | None:
@@ -256,10 +257,11 @@ class sfp_whois(SpiderFootAsyncPlugin):
 
             try:
                 # NOTE: ipwhois does not support proxy configuration
-                r = ipwhois.IPWhois(ip)
+                r = ipwhois.IPWhois(ip, timeout=20)
                 data = str(r.lookup_rdap(depth=1))
             except Exception as e:
                 self.error(f"Unable to perform WHOIS query on {ip}: {e}")
+                self.handleLater()
         else:
             registrar = None
             # RDAP first: structured, and it says "slow down" instead of returning a short error page. Over 200 port-43
@@ -278,11 +280,14 @@ class sfp_whois(SpiderFootAsyncPlugin):
                 except Exception as e:
                     self.error(
                         f"Unable to perform WHOIS query on {eventData}: {e}")
+                    if isinstance(e, OSError):          # no answer, not "there is no such domain"
+                        self.handleLater()
                 else:
                     # This is likely to be an error about being throttled rather than real data
                     if data and len(str(data)) < 250:
                         self.error(
                             f"WHOIS data ({len(data)} bytes) is smaller than 250 bytes. Throttling from WHOIS server is probably happening. Ignoring response.")
+                        self.handleLater("rate-limited")
                         return
 
         if not data:
@@ -293,8 +298,10 @@ class sfp_whois(SpiderFootAsyncPlugin):
         if eventName.startswith("NETBLOCK") and len(str(data)) < 250:
             self.error(
                 f"WHOIS data ({len(data)} bytes) is smaller than 250 bytes. Throttling from WHOIS server is probably happening. Ignoring response.")
+            self.handleLater("rate-limited")
             return
 
+        self.answeredOtherwise()        # RDAP and WHOIS stand in for each other
         rawevt = SpiderFootEvent(typ, data, self.__name__, event)
         self.notifyListeners(rawevt)
 

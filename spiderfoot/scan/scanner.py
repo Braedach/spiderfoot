@@ -26,10 +26,10 @@ from collections import OrderedDict
 
 
 
-from spiderfoot.sflib import SpiderFoot
+from spiderfoot.sflib import SpiderFoot, dns_retry, provider_dns
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
 from spiderfoot import auth_headers, cdn_ranges
-from spiderfoot.scan import egress_health, scope_policy
+from spiderfoot.scan import child_processes, egress_health, module_outcomes, scope_policy
 from spiderfoot.log_redaction import remember_secrets, remember_values
 from spiderfoot.observability.logger import logWorkerSetup
 from spiderfoot import SpiderFootDb
@@ -71,6 +71,41 @@ def get_scan_activity(scan_id: str) -> dict:
 
 
 from spiderfoot.scan.scan_progress import update_running_since  # noqa: E402  (kept importable from here)
+
+def work_left(module: Any) -> dict:
+    """How many events a module still has to handle and roughly how long that takes, or {}. Never raises."""
+    try:
+        return module.work_left()
+    except Exception:
+        return {}
+
+
+QUIET_AFTER = 300               # seconds without a new result before the scan log says what the scan is doing
+
+
+def quiet_text(running: list[dict], quiet_for: float) -> str:
+    """The scan log's line for a scan that has found nothing new for a while but is still working."""
+    def one(m: dict) -> str:
+        parts = [f"{m['waiting']:,} to go" if m.get("waiting") else "", m.get("progress") or "",
+                 f"about {format_seconds(m['left_s'])} left" if m.get("left_s") else ""]
+        said = ", ".join(p for p in parts if p)
+        return m["name"] + (f" ({said})" if said else "")
+    busy = sorted((m for m in running if not m["name"].startswith("sfp__stor_")),
+                  key=lambda m: (-(m.get("left_s") or 0), -(m.get("waiting") or 0)))
+    if not busy:
+        return ""
+    more = f", and {len(busy) - 8} more" if len(busy) > 8 else ""
+    return (f"No new result for {format_seconds(quiet_for)}, but the scan is still working. Busy: "
+            + ", ".join(one(m) for m in busy[:8]) + more + ".")
+
+
+def format_seconds(seconds: float) -> str:
+    """"40 seconds", "12 minutes", "1 h 10 min"."""
+    minutes = round(seconds / 60)
+    if seconds < 90:
+        return f"{seconds:.0f} seconds"
+    return f"{minutes} minutes" if minutes < 60 else f"{minutes // 60} h {minutes % 60} min"
+
 
 _running_since: dict[str, dict[str, float]] = {}      # scan id -> module name -> when it was first seen running (this run of it)
 
@@ -135,6 +170,14 @@ def clean_target_value(value: str, target_type: str) -> str:
     return value
 
 
+_STOPPED = (DB_STATUS_ABORT_REQUESTED, DB_STATUS_ABORTED)
+_GOING_ON = ("INITIALIZING", DB_STATUS_STARTING, DB_STATUS_STARTED, DB_STATUS_RUNNING)
+
+
+class ScanStopped(AssertionError):
+    """A person stopped the scan."""
+
+
 class SpiderFootScanner():
     """SpiderFootScanner object.
 
@@ -167,6 +210,11 @@ class SpiderFootScanner():
         self.__moduleInstances = {}
         self.__modconfig = {}
         self.__scanName = None
+        self.__scanStartTime = time.time()
+        self.__children = frozenset()
+        self.__expectedTimeNoted = False
+        self.__outcomes = []
+        self.__outcomesAt = 0.0
 
         if not isinstance(globalOpts, dict):
             raise TypeError(
@@ -401,7 +449,8 @@ class SpiderFootScanner():
                 f" static fallback: {e}")
             self.__cdnRanges = dict(cdn_ranges.FALLBACK_RANGES)
 
-        self.__setStatus("INITIALIZING", time.time() * 1000, None)
+        with suppress(ScanStopped):         # __startScan() ends a scan that was stopped this early
+            self.__setStatus("INITIALIZING", time.time() * 1000, None)
 
         # Fallback only - the real default lives in
         # spiderfoot/config/app_config.py's CoreConfig.max_threads.
@@ -469,8 +518,43 @@ class SpiderFootScanner():
         ]:
             raise ValueError(f"Invalid scan status {status}")
 
+        if status in _GOING_ON:
+            # A stop asked for while the scan starts is already in the database: starting must not write over it
+            if self.__dbh.scanInstanceSet(self.__scanId, started, ended, status, unless=_STOPPED) is False:
+                raise ScanStopped(status)
+        else:
+            self.__dbh.scanInstanceSet(self.__scanId, started, ended, status)
         self.__status = status
-        self.__dbh.scanInstanceSet(self.__scanId, started, ended, status)
+
+    def _stopIfAsked(self) -> None:
+        """Raise ScanStopped when the scan's stored status says a person stopped it."""
+        row = self.__dbh.scanInstanceGet(self.__scanId)
+        if row and row[6] in _STOPPED:
+            raise ScanStopped(row[6])
+
+    STOP_SECONDS = 60       # how long a stopped scan waits for its modules to notice before it counts as stopped
+
+    def _stopModules(self) -> None:
+        """End the work of a stopped scan: no further events or requests, and the external tools it started are ended.
+
+        A module waiting for a tool notices nothing until the tool ends, which can take hours. Some modules then start
+        the tool on the next target, so this goes on until every module is idle.
+        """
+        for mod in self.__moduleInstances.values():
+            mod._stopScanning = True
+        self.__sharedThreadPool.shutdown(wait=False)
+        deadline = time.monotonic() + self.STOP_SECONDS
+        ended = 0
+        while True:
+            ended += child_processes.end_all(besides=self.__children)
+            busy = [m.__name__ for m in self.__moduleInstances.values() if m.running]
+            if not busy or time.monotonic() > deadline:
+                break
+            sleep(.25)
+        if ended:
+            self.__sf.status(f"Ended {ended} external tool process(es) that were still running.")
+        if busy:
+            self.__sf.status(f"Still finishing a last step, with no further requests: {', '.join(sorted(busy))}")
 
     def _log_module_error(self, modName, msg, exc):
         """Log a formatted error message for a specific module."""
@@ -480,6 +564,9 @@ class SpiderFootScanner():
         """Load modules, fire initial events, and execute the scan lifecycle."""
         failed = True
         self.__scanStartTime = time.time()
+        self.__children = child_processes.running()
+        dns_retry.reset()
+        provider_dns.reset_silent()
 
         try:
             self.__setStatus(DB_STATUS_STARTING, time.time() * 1000, None)
@@ -693,13 +780,11 @@ class SpiderFootScanner():
                     'DOMAIN_NAME', self.__targetValue, "SpiderFoot UI", rootEvent)
                 psMod.notifyListeners(firstEvent)
 
-            scanstatus = self.__dbh.scanInstanceGet(self.__scanId)
-            if scanstatus and scanstatus[6] == DB_STATUS_ABORT_REQUESTED:
-                raise AssertionError(DB_STATUS_ABORT_REQUESTED)
-
+            self._stopIfAsked()
             self.waitForThreads()
             self._logScopeGuardSummary()
             self._logEgressSummary()
+            self._logUnansweredNames()
             failed = False
 
         except (KeyboardInterrupt, AssertionError):
@@ -729,6 +814,7 @@ class SpiderFootScanner():
             except Exception as e:
                 log.debug("complete_scan_services failed for scan %s: %s", self.__scanId, e)
 
+            self.__sharedThreadPool.shutdown(wait=False)    # a scan that ended before its modules started still has it
             self.__dbh.close()
 
     def runCorrelations(self) -> None:
@@ -747,12 +833,49 @@ class SpiderFootScanner():
         created = sum(r.get('correlations_created', 0) for r in results.values() if isinstance(r, dict))
         self.__sf.status(f"Correlation rules made {created} result(s) for scan {self.__scanId}")
 
+    def _storeOutcomes(self, final: bool = False) -> None:
+        """Keep how each module is doing, for the scan page and the AI. Never raises.
+
+        While the scan runs: every few seconds, when a module's state changed. ``final`` stores it in any case.
+        """
+        if not final and time.monotonic() - self.__outcomesAt < 5:
+            return
+        self.__outcomesAt = time.monotonic()
+        try:
+            now = module_outcomes.collect(self.__moduleInstances, self.__moduleList)
+            brief = [(o["module"], o["state"], o.get("reason")) for o in now]
+            if final or brief != self.__outcomes:
+                self.__dbh.scanModuleOutcomesSet(self.__scanId, now)
+                self.__outcomes = brief
+        except Exception as e:
+            log.warning("Could not store how the modules of scan %s ended: %s", self.__scanId, e)
+
+    def _noteExpectedTime(self) -> None:
+        """Say once in the scan log that the scan is past its profile's expected time. The scan goes on."""
+        expected = int(self.__config.get("_expected_minutes") or 0)
+        if not expected or self.__expectedTimeNoted or time.time() - self.__scanStartTime < expected * 60:
+            return
+        self.__expectedTimeNoted = True
+        self.__sf.status(f"This scan is past the {expected} minutes its profile usually takes. It goes on until every "
+                         "module is done, so no results are lost; stop it by hand if you do not want to wait.")
+
+    def _noteQuiet(self) -> None:
+        """Say in the scan log, every few minutes, what a scan without new results is still working on."""
+        now = time.monotonic()
+        if now - max(self.__lastResultAt, self.__quietNotedAt) < QUIET_AFTER:
+            return
+        self.__quietNotedAt = now
+        text = quiet_text(get_scan_activity(self.__scanId).get("running", []), now - self.__lastResultAt)
+        if text:
+            self.__sf.status(text)
+
     def waitForThreads(self) -> None:
         """Dispatch events to modules and block until all processing is complete."""
         if not self.eventQueue:
             return
 
         counter = 0
+        self.__lastResultAt = self.__quietNotedAt = time.monotonic()
 
         try:
             for mod in self.__moduleInstances.values():
@@ -767,9 +890,10 @@ class SpiderFootScanner():
                 counter += 1
 
                 if log_status:
-                    scanstatus = self.__dbh.scanInstanceGet(self.__scanId)
-                    if scanstatus and scanstatus[6] == DB_STATUS_ABORT_REQUESTED:
-                        raise AssertionError(DB_STATUS_ABORT_REQUESTED)
+                    self._stopIfAsked()
+                    self._noteExpectedTime()
+                    self._noteQuiet()
+                    self._storeOutcomes()
 
                 try:
                     sfEvent = self.eventQueue.get_nowait()
@@ -779,6 +903,8 @@ class SpiderFootScanner():
                     if self.threadsFinished(log_status):
                         sleep(.1)
                         if self.threadsFinished(log_status):
+                            if not self.eventQueue.empty():
+                                continue        # a module's last result arrived after the queue was read
                             if final_passes < 1:
                                 break
                             for mod in self.__moduleInstances.values():
@@ -788,12 +914,17 @@ class SpiderFootScanner():
                             while not self.threadsFinished(log_status):
                                 log_status = counter % 100 == 0
                                 counter += 1
+                                if log_status:
+                                    self._stopIfAsked()
+                                    self._noteExpectedTime()
+                                    self._noteQuiet()
                                 sleep(.01)
                             final_passes -= 1
                     else:
                         sleep(.1)
                     continue
 
+                self.__lastResultAt = time.monotonic()
                 if not isinstance(sfEvent, SpiderFootEvent):
                     raise TypeError(
                         f"sfEvent is {type(sfEvent)}; expected SpiderFootEvent")
@@ -819,7 +950,11 @@ class SpiderFootScanner():
                 except Exception as e:
                     log.debug("Event bridge forwarding failed: %s", e)
 
+        except AssertionError:                  # stopped by a person, or by a module that asked for it
+            self._stopModules()
+            raise
         finally:
+            self._storeOutcomes(final=True)
             for mod in self.__moduleInstances.values():
                 mod._stopScanning = True
             self.__sharedThreadPool.shutdown(wait=True)
@@ -1046,6 +1181,13 @@ class SpiderFootScanner():
         for line in self.__egressHealth.summary():
             self.__sf.status(f"Egress health: {line}")
 
+    def _logUnansweredNames(self) -> None:
+        """Name the hosts whose DNS lookup got no answer after every try: they were not checked, not found missing."""
+        names = dns_retry.unanswered()
+        if names:
+            shown = ", ".join(names[:25]) + (f" and {len(names) - 25} more" if len(names) > 25 else "")
+            self.__sf.status(f"DNS gave no answer for {len(names)} name(s), so modules could not check them: {shown}")
+
     def _logScopeGuardSummary(self) -> None:
         """Write what the scope policy blocked (or would have blocked), and what the private data rule kept back."""
         withheld = self.__scopePolicy.withheld_summary()
@@ -1137,7 +1279,7 @@ class SpiderFootScanner():
                 _running_since.get(self.__scanId, {}), list(modules_running), time.time())
             _scan_activity[self.__scanId] = {
                 "running": [{"name": m.__name__, "progress": module_progress_text(m),
-                             "since": _running_since[self.__scanId].get(m.__name__)}
+                             **work_left(m), "since": _running_since[self.__scanId].get(m.__name__)}
                             for m in self.__moduleInstances.values() if getattr(m, "running", False)],
                 "queued_events": sum(q for _, q in modules_waiting),
             }

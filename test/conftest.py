@@ -142,6 +142,21 @@ def check_resource_leaks():
             logging.warning(f"Potential thread leak detected: {thread_names}")
 
 @pytest.fixture(autouse=True)
+def _no_waiting_for_others(monkeypatch):
+    """Tests answer 429 and fail DNS lookups on purpose: do not wait minutes before the next try, or remember a limit."""
+    from spiderfoot.plugins import shared_rate
+    from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
+    from spiderfoot.sflib import dns_retry, provider_dns
+    monkeypatch.setattr(SpiderFootModernPlugin, "RATE_LIMIT_WAITS", ())
+    monkeypatch.setattr(dns_retry, "PAUSES", ())
+    monkeypatch.setattr(shared_rate, "_client", lambda: None)
+    yield
+    shared_rate.reset()
+    dns_retry.reset()
+    provider_dns.reset_silent()
+
+
+@pytest.fixture(autouse=True)
 def default_options(request):
     # Ensure modules directory exists and is accessible
     modules_dir = PROJECT_ROOT / "modules"

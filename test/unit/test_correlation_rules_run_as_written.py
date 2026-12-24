@@ -211,3 +211,19 @@ def test_a_loop_between_results_ends(monkeypatch):
     a = scan.add("DNS_TEXT", "a", "h99")
     scan.events[-1]["source_event_hash"] = scan.add("DNS_TEXT", "b", a)
     assert run(monkeypatch, scan, "dns_txt_sensitive").titles == []
+
+
+def test_accounts_are_one_finding_for_each_user_name_and_none_is_left_out(monkeypatch):
+    scan = Scan()
+    hashes = []
+    for user, count in (("alice", 40), ("bob", 2)):
+        name = scan.add("USERNAME", user, scan.domain, "sfp_accounts")
+        hashes += [scan.add("ACCOUNT_EXTERNAL_OWNED", f"Site {n} (Category: social)", name, "sfp_accounts") for n in range(count)]
+    hashes.append(scan.add("ACCOUNT_EXTERNAL_OWNED", "Straight from the target", "ROOT"))
+    stored = []
+    create = Dbh.correlationResultCreate
+    monkeypatch.setattr(Dbh, "correlationResultCreate", lambda self, **kw: stored.extend(kw["eventHashes"]) or create(self, **kw))
+    dbh = run(monkeypatch, scan, "account_external")
+    assert sorted(dbh.titles) == ["External accounts found for alice: 40", "External accounts found for bob: 2",
+                                  "External accounts found for example.com: 1"]
+    assert sorted(stored) == sorted(hashes)

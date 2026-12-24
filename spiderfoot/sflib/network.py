@@ -59,7 +59,8 @@ def resolveHost(host: str) -> list:
         return []
     try:
         import dns.resolver
-        answers = dns.resolver.resolve(host, "A")
+        from . import dns_retry
+        answers = dns_retry.ask(host, lambda: dns.resolver.resolve(host, "A"))
         addrs = [rdata.address for rdata in answers]
     except ImportError:
         # dnspython not installed — fall back to socket
@@ -76,11 +77,12 @@ def resolveHost(host: str) -> list:
 def resolveIP(ipaddr: str) -> list:
     """Return a normalised resolution of an IPv4 or IPv6 address as a flat list (not a tuple)."""
     import socket
+    from . import dns_retry
     from .helpers import normalizeDNS, validIP, validIP6
     if not validIP(ipaddr) and not validIP6(ipaddr):
         return []
     try:
-        addrs = normalizeDNS(socket.gethostbyaddr(ipaddr))
+        addrs = normalizeDNS(dns_retry.ask(ipaddr, lambda: socket.gethostbyaddr(ipaddr)))
     except (socket.herror, socket.gaierror, OSError):
         return []
     if not addrs:
@@ -91,9 +93,10 @@ def resolveHost6(hostname: str) -> list:
     """Return a normalised IPv6 resolution of a hostname."""
     if not hostname:
         return []
+    from . import dns_retry
     addrs = list()
     try:
-        for r in socket.getaddrinfo(hostname, None, socket.AF_INET6):
+        for r in dns_retry.ask(hostname, lambda: socket.getaddrinfo(hostname, None, socket.AF_INET6)):
             addrs.append(r[4][0])
     except (socket.gaierror, OSError):
         return []

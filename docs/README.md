@@ -26,9 +26,12 @@
 | | |
 |---|---|
 | [How a scan runs](design/scan-flow.md) | events, queues, the scope guard and the scan workers |
+| [Simultaneous scans](design/simultaneous-scans.md) | what scans that run at the same time share, and how nothing is lost |
+| [Second chances](design/second-chances.md) | what happens when a source or a tool does not answer in time |
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
 | [Quota guard](design/quota-guard.md) | how a module stops when its API key's quota is used up |
+| [Module outcomes](design/module-outcomes.md) | how a scan records which sources were not fully checked, and why |
 | [Internal and external testing](design/internal-network-plan.md) | scanning your own network from inside and outside |
 | [Workspaces](design/workspaces.md) | grouping scans into one piece of work, and its API (partly built) |
 

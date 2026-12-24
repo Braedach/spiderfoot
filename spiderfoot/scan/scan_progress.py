@@ -82,6 +82,8 @@ class ProgressSnapshot:
     queued_events: int = 0                        # events waiting for a module to take them
     events_per_min: float = 0.0                   # results stored per minute over the last few minutes
     quiet_for_s: float = 0.0                      # seconds since the last result was stored
+    expected_minutes: int = 0                     # how long the profile usually takes (0: not stated)
+    elapsed_s: float = 0.0                        # how long the scan has been running
 
     def to_dict(self) -> dict:
         """Return a dictionary representation."""
@@ -101,6 +103,8 @@ class ProgressSnapshot:
             "queued_events": self.queued_events,
             "events_per_min": round(self.events_per_min, 1),
             "quiet_for_s": round(self.quiet_for_s, 1),
+            "expected_minutes": self.expected_minutes,
+            "elapsed_s": round(self.elapsed_s),
         }
 
 
@@ -386,6 +390,7 @@ def enrich_running(running: list, results_by_module: dict, now: float) -> list:
     for m in running or []:
         since = m.get("since")
         out.append({"name": m.get("name", ""), "progress": m.get("progress", ""),
+                    "waiting": int(m.get("waiting") or 0), "left_s": m.get("left_s"),
                     "running_for_s": round(max(0.0, now - since), 1) if since else 0.0,
                     "results": int(results_by_module.get(m.get("name", ""), 0))})
     return out

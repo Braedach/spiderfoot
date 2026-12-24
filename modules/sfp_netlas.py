@@ -62,9 +62,6 @@ class sfp_netlas(SpiderFootAsyncPlugin):
         },
     }
 
-    # quota guard: the module waits out one 429 (Retry-After) before giving up
-    quota_429_strikes = 2
-
     opts = {
         "api_key": "",
         "max_hosts": 50,
@@ -87,7 +84,7 @@ class sfp_netlas(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
-        self._lookups = 0
+        self._asked: set[str] = set()
         self._limit_noted = False
 
     def testApiKey(self) -> KeyCheck:
@@ -110,30 +107,19 @@ class sfp_netlas(SpiderFootAsyncPlugin):
     def query(self, host: str) -> dict | None:
         """Host Info for one address or domain, or None (no data, or a failure that has been reported)."""
         limit = int(self.opts.get("max_hosts", 50) or 0)
-        if limit and self._lookups >= limit:
+        if limit and host not in self._asked and len(self._asked) >= limit:
             if not self._limit_noted:
                 self._limit_noted = True
                 self.info(f"Netlas: the limit of {limit} lookups for this scan is reached (option max_hosts).")
             return None
-        self._lookups += 1
+        self._asked.add(host)          # a host that is asked again later counts once
         headers = {"Accept": "application/json"}
         key = str(self.opts.get("api_key") or "").strip()
         if key:
             headers["Authorization"] = f"Bearer {key}"
         url = self.API + urllib.parse.quote(host, safe="") + "/"
 
-        res = None
-        for attempt in range(2):
-            res = self.fetch_url(url, headers=headers, timeout=30, useragent=self.opts.get("_useragent", "SpiderFoot"))
-            if str(res.get("code")) == "429" and attempt == 0:
-                try:
-                    hdrs = {str(k).lower(): v for k, v in (res.get("headers") or {}).items()}
-                    wait = min(int(hdrs.get("retry-after", 10)), 60)
-                except (TypeError, ValueError):
-                    wait = 10
-                time.sleep(wait)
-                continue
-            break
+        res = self.fetch_url(url, headers=headers, timeout=30, useragent=self.opts.get("_useragent", "SpiderFoot")) or {}
         time.sleep(float(self.opts.get("pause", 1) or 0))
 
         code = str(res.get("code"))

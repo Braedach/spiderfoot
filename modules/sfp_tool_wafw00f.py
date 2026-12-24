@@ -130,12 +130,11 @@ class sfp_tool_wafw00f(SpiderFootAsyncPlugin):
         ]
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
-            stdout, stderr = p.communicate(input=None, timeout=300)
-        except TimeoutExpired:
+            stdout, stderr = p.communicate(input=None, timeout=self.toolTime(300))
+        except TimeoutExpired as e:
             p.kill()
-            stdout, stderr = p.communicate()
-            self.debug(
-                f"Timed out waiting for wafw00f to finish on {eventData}")
+            p.communicate()
+            self.toolStopped("wafw00f", eventData, e, again=True)
             return
         except Exception as e:
             self.error(f"Unable to run wafw00f: {e}")

@@ -17,6 +17,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.sflib import dns_retry
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -95,7 +96,7 @@ class sfp_cloudfront(SpiderFootAsyncPlugin):
     def queryDns(self, domain: str):
         """Check if domain has CloudFront CNAME records."""
         try:
-            answers = dns.resolver.resolve(domain, "CNAME")
+            answers = dns_retry.ask(domain, lambda: dns.resolver.resolve(domain, "CNAME"))
             records = [str(answer).rstrip(".").lower() for answer in answers]
 
             for record in records:

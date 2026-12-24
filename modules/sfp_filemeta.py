@@ -16,6 +16,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import io
+import time
 import urllib.parse
 
 import pypdf
@@ -145,6 +146,11 @@ class sfp_filemeta(SpiderFootAsyncPlugin):
         content = self.sf.fetchBytes(eventData, timeout=self.opts['timeout'],
                                      useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=10000000,
                                      verify=False)
+        if content is None and not self.checkForStop():     # once more: a large file on a slow site needs its time
+            time.sleep(2)
+            content = self.sf.fetchBytes(eventData, timeout=max(60, int(self.opts['timeout']) * 2),
+                                         useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=10000000,
+                                         verify=False)
         if content is None:
             self.info(f"Could not download file for meta analysis: {eventData}")
             return

@@ -180,7 +180,7 @@ class TestAccountsUnreachableSites(TestModuleBase):
         m = _Accounts()
         m.__name__ = "sfp_accounts"
         m.opts = dict(_Accounts.opts, _fetchtimeout=5, _useragent="t", musthavename=False)
-        m.siteResults, m.unreachable, m.unreachableReported = {}, set(), set()
+        m.siteResults, m.unreachable, m.unreachableReported, m.silent = {}, set(), set(), {}
         import threading
         m.lock = threading.Lock()
         m.fetch_url = lambda url, **kw: answers[url.split("//")[1].split("/")[0]]
@@ -216,7 +216,7 @@ class TestAccountsUnreachableSites(TestModuleBase):
         m.checkSites("firstuser", sites=sites)
         m.checkSites("seconduser", sites=sites)
         assert "Not seen before: slow.example" in m.warnings[0]
-        assert m.warnings[1] == "1 of 2 account sites did not answer, so accounts there were not checked"
+        assert m.warnings[1] .startswith("1 of 2 account sites did not answer, so accounts there were not checked yet. They")
 
     def test_nothing_is_said_when_every_site_answers(self):
         m = self._module({"up.example": {"code": "200", "content": "profile"}})
@@ -227,4 +227,4 @@ class TestAccountsUnreachableSites(TestModuleBase):
         answers = {f"s{i:02}.example": {"code": None, "content": None} for i in range(20)}
         m = self._module(answers)
         m.checkSites("janeexample", sites=[self._site(h) for h in answers])
-        assert m.warnings[0].endswith("s14.example and 5 more")
+        assert "s14.example and 5 more" in m.warnings[0]

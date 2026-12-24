@@ -682,7 +682,7 @@ class Mutation:
             if status not in ("RUNNING", "STARTING", "STARTED"):
                 return MutationResult(success=False, message=f"The scan is not running ({status})")
 
-            dbh.scanInstanceSet(scan_id, status="ABORT-REQUESTED")
+            dbh.scanInstanceSet(scan_id, status="ABORT-REQUESTED", unless=("FINISHED", "ERROR-FAILED", "ABORTED"))
             _log.info("GraphQL stopScan: %s", scan_id)
             return MutationResult(
                 success=True,

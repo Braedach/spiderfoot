@@ -108,7 +108,8 @@ class sfp_discord(SpiderFootAsyncPlugin):
                 return
             url = f"https://discord.com/api/v10/channels/{channel_id}/messages?limit={max_messages}"
             try:
-                resp = requests.get(url, headers=headers, timeout=15)
+                resp = requests.get(url, headers=headers, timeout=30)
+                self.noteReply("discord.com", resp.status_code)
                 if resp.status_code == 401:
                     self.error(f"[handleEvent] Unauthorized: Invalid Discord bot token for channel {channel_id}.")
                     continue
@@ -119,6 +120,10 @@ class sfp_discord(SpiderFootAsyncPlugin):
                     self.error(f"[handleEvent] Discord API error: {resp.status_code} {resp.text}")
                     continue
                 messages = resp.json()
+            except requests.RequestException as e:
+                self.noteReply("discord.com")
+                self.error(f"Discord did not answer for channel {channel_id}: {type(e).__name__}")
+                continue
             except Exception as e:
                 self.error(f"[handleEvent] Exception fetching Discord messages: {e}")
                 continue

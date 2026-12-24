@@ -329,6 +329,16 @@ G. INTERNAL NETWORK SCANS. When the digest says "SCAN TYPE: INTERNAL NETWORK SCA
      finding by itself.
    - The same answer from almost every address (for example one DNS banner on port 53 across the range) points to the
      gateway answering for all of them; say so rather than counting it as many hosts.
+
+H. SOURCES NOT FULLY CHECKED. When the digest lists any, add a short section with that name, near the Coverage and
+   Limitations section: one line for each source with the reason given, and for a used-up quota when it resets.
+   - A source whose quota or rate limit ran out, or that has no key, was not checked. That is a limit of the account at
+     the provider, not a fault or design flaw of the module: never describe it as broken, failing or unreliable.
+   - Never say such a source found nothing, and never call the target clean, unlisted or unexposed because of it.
+   - "Key refused or quota used up" means the provider did not say which: do not pick one.
+   - Only "Error in the module" is a fault of the software. Say so plainly when it is listed.
+   - If a missing source matters for a conclusion, say the conclusion is limited by it, and recommend repeating the scan
+     after the quota resets or once a key is saved.
 """
 SYSTEM_PROMPT = SYSTEM_PROMPT + EVIDENCE_RULES
 
@@ -438,7 +448,13 @@ def _scan_digest(dbh, sid: str, target: str, budget: int, label: str = "") -> tu
         scan_scope = str(cfg.get("_scan_scope") or "") or None
     except Exception:
         context, scan_scope = {}, None
-    d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context, scan_scope=scan_scope)
+    try:                                    # why a source was not checked: a used-up quota is not "nothing found"
+        outcomes = dbh.scanModuleOutcomesGet(sid) or []
+    except Exception as e:
+        logger.warning("Module outcomes of scan %s unavailable: %s", sid, e)
+        outcomes = []
+    d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context, scan_scope=scan_scope,
+                     outcomes=outcomes)
     return (label + render_digest(d, max_chars=budget), render_appendix(d),
             {"scan_id": sid, **{k: d[k] for k in ("target", "target_type", "internal", "total_events", "accounting")}})
 

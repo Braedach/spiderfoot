@@ -204,6 +204,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             "-w", wordlist,
             "-t", str(self.opts["threads"]),
             "-timeout", str(self.opts["timeout"]),
+            "-maxtime", str(self.opts["run_timeout"]),     # it ends by itself, and so writes what it found
             "-o", output_path,
             "-of", "json",
             "-s",  # silent
@@ -228,10 +229,13 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["run_timeout"],
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=int(self.opts["run_timeout"]) + 30,
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("ffuf", base_url, e)
             if self.toolFailed("ffuf", proc, base_url, output_path):
                 return
 
@@ -278,8 +282,6 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
                 self.info(f"ffuf found {len(results) - skipped} paths on {base_url}"
                           + (f" ({skipped} Windows device names ignored)" if skipped else ""))
 
-        except subprocess.TimeoutExpired:
-            self.error(f"ffuf timed out for {base_url}")
         except Exception as e:
             self.error(f"ffuf error: {e}")
         finally:

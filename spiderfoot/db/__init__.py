@@ -119,7 +119,8 @@ def get_schema_queries(db_type: str) -> list[str]:
             "CREATE TABLE IF NOT EXISTS tbl_scan_metadata ( \
                 scan_instance_id    VARCHAR NOT NULL PRIMARY KEY REFERENCES tbl_scan_instance(guid) ON DELETE CASCADE, \
                 metadata            TEXT, \
-                notes               TEXT \
+                notes               TEXT, \
+                modules             TEXT \
             )",
             # Workspaces: created with the schema (it used to be created on first use by spiderfoot/workspace.py).
             # The ALTERs bring tables made by older builds up to date.
@@ -144,6 +145,9 @@ def get_schema_queries(db_type: str) -> list[str]:
             "IF NOT EXISTS (SELECT 1 FROM information_schema.columns "
             "  WHERE table_name = 'tbl_workspaces' AND column_name = 'workflows') THEN "
             "  ALTER TABLE tbl_workspaces ADD COLUMN workflows TEXT; END IF; "
+            "IF NOT EXISTS (SELECT 1 FROM information_schema.columns "
+            "  WHERE table_name = 'tbl_scan_metadata' AND column_name = 'modules') THEN "
+            "  ALTER TABLE tbl_scan_metadata ADD COLUMN modules TEXT; END IF; "
             "END $$",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_module ON tbl_scan_results(scan_instance_id, module)",
             "CREATE INDEX IF NOT EXISTS idx_scan_results_srchash ON tbl_scan_results (scan_instance_id, source_event_hash)",
@@ -665,7 +669,8 @@ class SpiderFootDb:
     def scanInstanceList(self) -> list:
         """List all scan instances."""
         return self._scan.scanInstanceList()
-    def scanInstanceSet(self, instanceId: str, started: str = None, ended: str = None, status: str = None) -> bool:
+    def scanInstanceSet(self, instanceId: str, started: str = None, ended: str = None, status: str = None,
+                        unless: tuple = ()) -> bool:
         """
         Direct pass-through to the underlying _scan.scanInstanceSet method.
 
@@ -674,14 +679,15 @@ class SpiderFootDb:
             started (int): The timestamp when the scan started.
             ended (int): The timestamp when the scan ended.
             status (str): The status of the scan instance.
+            unless (tuple): Statuses that must not be overwritten.
 
         Returns:
-            bool: True if the update was successful, False otherwise.
+            bool: True if the scan was changed, False otherwise.
 
         Note:
             If additional validation or transformation is needed, implement it here for future maintainability.
         """
-        return self._scan.scanInstanceSet(instanceId, started, ended, status)
+        return self._scan.scanInstanceSet(instanceId, started, ended, status, unless)
     # --- CONFIGURATION MANAGEMENT ---
     def configSet(self, *args, **kwargs) -> None:
         """Save configuration key-value pairs."""
@@ -950,6 +956,14 @@ class SpiderFootDb:
     def scanNotesSet(self, instanceId: str, notes: str) -> None:
         """Replace the notes stored for a scan."""
         self._scan.scanNotesSet(instanceId, notes)
+
+    def scanModuleOutcomesGet(self, instanceId: str) -> list[dict]:
+        """How each module of a scan ended (scan/module_outcomes.py); [] for a scan of an older version."""
+        return self._scan.scanModuleOutcomesGet(instanceId)
+
+    def scanModuleOutcomesSet(self, instanceId: str, outcomes: list[dict]) -> None:
+        """Store how each module of a scan is doing, or ended."""
+        self._scan.scanModuleOutcomesSet(instanceId, outcomes)
 
     def scanModulesAll(self) -> dict[str, list[str]]:
         """The modules every scan was started with, by scan ID."""

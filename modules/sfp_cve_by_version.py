@@ -23,8 +23,9 @@ import re
 import time
 from urllib.parse import quote
 
-from spiderfoot import SpiderFootEvent, SpiderFootPlugin
+from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, http_check, combine, opt
+from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
@@ -292,7 +293,7 @@ def read_github_advisories(rows: list, product: str, version: str) -> list[dict]
     return out
 
 
-class sfp_cve_by_version(SpiderFootPlugin):
+class sfp_cve_by_version(SpiderFootModernPlugin):
     """Known CVEs for the software versions a scan finds or is told about."""
 
     module_type = ModuleType(
@@ -362,21 +363,13 @@ class sfp_cve_by_version(SpiderFootPlugin):
     results = None
 
     def setup(self, sfc, userOpts=None):
-        self.sf = sfc
+        super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
         self._lookups = 0
         self._last_nvd = 0.0
         self._warned = set()
         self._declared = None
-        for opt in list(userOpts or {}):
-            self.opts[opt] = userOpts[opt]
-
-    def fetch_url(self, url: str, method: str = "GET", headers: dict | None = None, data=None, timeout: int = 30,
-                  useragent: str = "SpiderFoot", **_ignored) -> dict | None:
-        """What the "Test key" button calls (this module reads the web through ``self.sf``, not the modern plugin)."""
-        return self.sf.fetchUrl(url, timeout=timeout, useragent=useragent, headers=headers,
-                                postData=data if method == "POST" else None)
 
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one CVE lookup at NVD and GitHub's rate-limit endpoint, for each key that is entered."""
@@ -400,9 +393,17 @@ class sfp_cve_by_version(SpiderFootPlugin):
 
     # -- network ---------------------------------------------------------------------------------------------------
 
+    def _ask(self, url: str, headers: dict | None = None, body: str | None = None) -> dict | None:
+        # NVD is slow for a product with many records: 30 seconds is little
+        kwargs = {"postData": body} if body is not None else {}
+        res = self.fetch_url(url, timeout=max(60, int(self.opts.get("_fetchtimeout") or 0)), headers=headers,
+                             useragent=self.opts.get("_useragent", "SpiderFoot"), **kwargs)
+        if (res or {}).get("code") == "403" and url.startswith(NVD) and not self.opts.get("nvd_api_key"):
+            self.noteReply("services.nvd.nist.gov", 429)        # NVD says "too many requests" with a 403
+        return res
+
     def _get_json(self, url: str, headers: dict | None = None, post: dict | None = None):
-        res = self.sf.fetchUrl(url, timeout=self.opts.get("_fetchtimeout", 30), useragent=self.opts.get("_useragent", "SpiderFoot"),
-                               headers=headers, postData=json.dumps(post) if post is not None else None)
+        res = self._ask(url, headers, json.dumps(post) if post is not None else None)
         if not res or res.get("code") != "200" or not res.get("content"):
             code = (res or {}).get("code")
             base = url.split("?")[0]
@@ -495,8 +496,7 @@ class sfp_cve_by_version(SpiderFootPlugin):
         if saved and saved.get("etag"):
             headers["If-None-Match"] = saved["etag"]
         url = f"https://api.github.com/repos/{repo}/security-advisories?per_page=100"
-        res = self.sf.fetchUrl(url, timeout=self.opts.get("_fetchtimeout", 30), useragent=self.opts.get("_useragent", "SpiderFoot"),
-                               headers=headers)
+        res = self._ask(url, headers)
         code = (res or {}).get("code")
         rows = None
         etag = ""
@@ -554,7 +554,8 @@ class sfp_cve_by_version(SpiderFootPlugin):
         self.results[key] = True
         if self._lookups >= self.opts["max_lookups"]:
             return
-        self._lookups += 1
+        if not self._late:              # a version that is asked again was counted the first time
+            self._lookups += 1
 
         found = {}
         if self.opts["use_nvd"]:

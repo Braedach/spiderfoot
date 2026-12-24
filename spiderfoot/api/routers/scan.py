@@ -24,6 +24,7 @@ from typing import Any, Literal
 
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.db.db_utils import epoch_seconds
+from spiderfoot.scan import module_outcomes
 from spiderfoot.scan.scan_service_facade import ScanService, ScanServiceError
 from spiderfoot.sflib.core import SpiderFoot
 
@@ -278,7 +279,8 @@ def _with_module_option_overrides(sf_config: dict, overrides: dict) -> dict:
 
 # Global options a scan's own start sets (a profile's, the scope guard, stealth). Everything else global (database, Redis,
 # LLM and storage settings) stays as it is now: an old scan must not put back an old infrastructure setting.
-_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
+_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check",
+                               "_expected_minutes"})
 
 _CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.IGNORECASE)
 
@@ -990,6 +992,8 @@ def plan_scan(scan_request: ScanRequest, config, scan_id: str) -> tuple[list[str
                 sf_config = _with_module_option_overrides(sf_config, module_overrides)
             if profile.max_threads:
                 sf_config["_maxthreads"] = int(profile.max_threads)
+            if profile.timeout_minutes:
+                sf_config["_expected_minutes"] = int(profile.timeout_minutes)
             selection = f"Profile: {profile.display_name}"
             log.info(
                 "Using scan profile '%s' (%d modules) for scan %s",
@@ -1324,6 +1328,33 @@ async def get_scan_history(
             "count": row[2] if len(row) > 2 else 0,
         })
     return {"history": history}
+
+
+def _module_outcomes(svc: ScanService, scan_id: str) -> list[dict]:
+    """How each module of a scan ended, with the reason in words."""
+    out = []
+    for item in svc.get_module_outcomes(scan_id):
+        title, meaning = module_outcomes.REASONS.get(item.get("reason", ""), ("", ""))
+        out.append({**item, "reason_title": title, "reason_meaning": meaning})
+    return out
+
+
+@router.get("/scans/{scan_id}/modules", summary="How each module of a scan ended, and why a source was not fully checked")
+async def get_scan_modules(
+    scan_id: SafeId,
+    api_key: str = optional_auth_dep,
+    svc: ScanService = Depends(get_scan_service),
+) -> dict:
+    """The modules of a scan: ``state`` is ran, partial or stopped.
+
+    A partial or stopped one has a ``reason`` code (quota, rate-limited, key-refused, key-or-quota, key-missing, unreachable,
+    timed-out, not-set-up, module-error, not-started, stopped) and, for a used-up quota, ``resets_at`` when the provider said so.
+    The list is empty for a scan made by a version that did not record it.
+    """
+    if svc.get_scan(scan_id) is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    modules = _module_outcomes(svc, scan_id)
+    return {"modules": modules, "total": len(modules), "not_fully_checked": sum(1 for m in modules if m.get("reason"))}
 
 
 @router.get("/scans/{scan_id}/events/unique")
@@ -1720,7 +1751,9 @@ async def stop_scan(
                 _hooks.on_aborted(scan_id, reason="API stop request")
             except Exception as e:
                 log.debug("on_aborted hook failed for scan %s: %s", scan_id, e)
-        return ScanStopResponse(message="Scan stopped successfully", status=new_status)
+        # A running scan stops itself: it shows as ABORTED once its modules and tools have stopped
+        message = "Scan stopped successfully" if new_status == DB_STATUS_ABORTED else "The scan is stopping"
+        return ScanStopResponse(message=message, status=new_status)
     except ScanServiceError as e:
         log.warning("Scan operation conflict: %s", e)
         raise HTTPException(status_code=409, detail="Scan operation conflict") from e
@@ -1817,6 +1850,13 @@ async def export_scan_event_results(
         ws.append(headings)
         for r in rows:
             ws.append(excel_row(r))
+        outcomes = _module_outcomes(svc, scan_id)
+        if outcomes:
+            sheet = wb.create_sheet("Modules")
+            sheet.append(["Module", "Source", "State", "Reason", "Quota resets", "Detail"])
+            for m in outcomes:
+                sheet.append(excel_row([m["module"], m["source"], m["state"], m["reason_title"], module_outcomes.when_reset(m),
+                                        m.get("detail", "")]))
         with BytesIO() as f:
             wb.save(f)
             f.seek(0)
@@ -1860,6 +1900,7 @@ async def export_scan_event_results(
             "scan_id": scan_id,
             "total": len(json_rows),
             "events": json_rows,
+            "modules": _module_outcomes(svc, scan_id),
         }, indent=2)
         return Response(
             content=payload,

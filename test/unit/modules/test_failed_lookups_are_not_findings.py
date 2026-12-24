@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import threading
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -20,6 +21,7 @@ def make(name, **opts):
     m.opts = dict(cls.opts, **opts)
     m.results = {}
     m.errorState = False
+    m.unanswered, m._lock = {}, threading.Lock()
     m.notifyListeners = MagicMock()
     m.checkForStop = MagicMock(return_value=False)
     m.error = MagicMock()

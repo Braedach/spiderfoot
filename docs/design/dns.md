@@ -69,11 +69,19 @@ Any core service that is down or degraded is shown first, in a "Needs attention"
 
 ## Many lookups at once
 
-sf-dns answers 32 queries at a time; the rest wait. DNSTwist and TLD Searcher each look up thousands of made-up names, so
-they share one limit of 32 open lookups (`spiderfoot/sflib/name_lookup.py`), whichever of them run together in a scan. A
+sf-dns answers 96 queries at a time and keeps up to 32 connections open to its upstream server; further queries wait.
+That is room for two scans at once. DNSTwist and TLD Searcher each look up thousands of made-up names, so within a scan
+they share one limit of 32 open lookups (`spiderfoot/sflib/name_lookup.py`). A
 name whose lookup fails is tried twice more, 8 at a time, after a pause of 5 and then 20 seconds. A name that still has no
 answer is listed as unconfirmed; it never counts as "does not exist". DNSTwist only makes up the names: its own lookups
 could not share the limit, and it drops a name without a word when a lookup times out.
+
+Every other module's lookup that gets no answer is tried twice more, after 1 and then 5 seconds
+(`spiderfoot/sflib/dns_retry.py`). "This name does not exist" is an answer and is not asked again. Names that never got an
+answer are listed in the scan log when the scan ends, and a failed lookup is not kept in the cache.
+
+The DNS-filter modules (CleanBrowsing, Quad9 and the others) leave a provider's server alone for a minute once it has
+been silent twice in a row, and use the provider's other server. CleanBrowsing logs how many names it could not check.
 
 Every ten minutes sf-dns logs its totals. `servfail` counts lookups it could not complete, and `refused` counts lookups
 that the DNS server in Settings answered with an error.

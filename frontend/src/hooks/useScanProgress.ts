@@ -27,6 +27,10 @@ export interface RunningModule {
   running_for_s: number;
   /** Results this module has stored so far. */
   results: number;
+  /** Events it still has to handle. */
+  waiting?: number;
+  /** Roughly how many seconds that takes at its current pace (null when unknown). */
+  left_s?: number | null;
 }
 
 export interface ScanProgressSnapshot {
@@ -46,6 +50,10 @@ export interface ScanProgressSnapshot {
   events_per_min: number;
   /** Seconds since the last result was stored. */
   quiet_for_s: number;
+  /** How long the profile usually takes, in minutes (0 when it does not say). */
+  expected_minutes?: number;
+  /** Seconds the scan has been running. */
+  elapsed_s?: number;
 }
 
 interface UseScanProgressOpts {
@@ -147,11 +155,14 @@ export function useScanProgress(
               ? data.running.map((m: Record<string, unknown>) => ({
                 name: String(m.name ?? ''), progress: String(m.progress ?? ''),
                 running_for_s: Number(m.running_for_s ?? 0), results: Number(m.results ?? 0),
+                waiting: Number(m.waiting ?? 0), left_s: m.left_s == null ? null : Number(m.left_s),
               }))
               : [],
             queued_events: Number(data.queued_events ?? 0),
             events_per_min: Number(data.events_per_min ?? 0),
             quiet_for_s: Number(data.quiet_for_s ?? 0),
+            expected_minutes: Number(data.expected_minutes ?? 0),
+            elapsed_s: Number(data.elapsed_s ?? 0),
           };
           setProgress(snapshot);
         } catch {

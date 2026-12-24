@@ -64,14 +64,15 @@ range and the other tools follow on each one.
 
 ## Profiles
 
-"Time limit" is the profile's run limit in minutes (none: runs until done). Profiles marked **authorised** always ask
+"Usual time" is how many minutes the profile usually takes (none: not stated). It is not a limit: a scan that takes
+longer says so in its log and on the scan page, and goes on until every module is done, so that no results are lost. Profiles marked **authorised** always ask
 for the authorisation statement; any other profile asks when it would run an invasive module (above). Profiles choose
 modules by what their module type says (passive, keyed, slow, Tor, invasive and so on), so a new module joins the right
 profiles without a list being edited.
 
-| Profile | What it does | Time limit |
+| Profile | What it does | Usual time |
 |---|---|---|
-| **Quick Reconnaissance** | Fast: modules that need no key and are not slow or invasive, plus one light crawl of the target's own site (at most 30 pages, 2 levels). That crawl is the only contact with the target. Can still take hours on a large domain, because account lookups are kept. | 30 |
+| **Quick Reconnaissance** | Fast: modules that need no key and are not slow or invasive, plus one light crawl of the target's own site (at most 30 pages, 2 levels). That crawl is the only contact with the target. Can still take hours on a large domain, because account lookups are kept. | 60 |
 | **Passive Only** | Only modules that make no contact with the target, and no external tools. | none |
 | **Full Footprint** | Every module except Tor and unreliable ones, active ones included; sqlmap and dalfox are left out. The Domain search. Asks for authorisation, because it runs invasive modules. | none |
 | **IP Address Intelligence** | Ownership, network, reputation, open ports and services, TLS and web fingerprints and known weaknesses for one address or a range you own. Neighbouring ranges are not followed. | 60 |
@@ -265,4 +266,6 @@ knows, is refused. Refusals are counted in the scan log. [How the scope guard wo
 Phone, email and name searches usually finish in minutes. A domain can take hours: Full Footprint and Quick
 Reconnaissance check account names across hundreds of sites, and the active tools work through every host found.
 The scan page shows which modules are still working, and a scan whose worker dies is marked failed rather than left
-running. Two scans run at a time; others wait as *Queued*.
+running. Two scans run at a time; others wait as *Queued*. Two scans at once find what each finds alone, but take longer
+where they share an API key's rate limit or your SearXNG server, because their requests take turns.
+[What simultaneous scans share](../design/simultaneous-scans.md).

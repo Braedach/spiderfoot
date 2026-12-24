@@ -676,6 +676,8 @@ class SpiderFootPlugin:
         without a word.
         """
         limit = int(limit or 0)
+        if getattr(self, "_late", False):
+            return False            # done again after a passing failure: it was counted the first time
         self._targets_used = getattr(self, "_targets_used", 0) + 1
         if not limit or self._targets_used <= limit:
             return False

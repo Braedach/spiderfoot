@@ -156,11 +156,13 @@ class TestModuleRocketreach(TestModuleBase):
         module.handleEvent(SpiderFootEvent('DOMAIN_NAME', 'example.com', 'test', None))
         module.handleEvent(SpiderFootEvent('EMAILADDR', 'a@example.com', 'test', None))
         self.assertTrue(module.errorState)
-        self.assertEqual(len(sent), 2)          # the first 429 and its one retry; nothing after
+        self.assertEqual(len(sent), 2)          # nothing after the second refusal
 
     @patch('time.sleep')
     def test_short_rate_limit_is_waited_out(self, _sleep):
         module = self._module()
+        module.RATE_LIMIT_WAITS = (0.01,)
+        module._pause = lambda seconds: True
         sent = self._serve(module, [{'code': '429', 'content': '{}', 'headers': {'Retry-After': '3'}},
                                     self._ok({'profiles': [{'name': 'John Doe'}], 'pagination': {}}, code='201')])
         events = []

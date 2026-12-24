@@ -68,6 +68,7 @@ def _poll_scan_progress(
     history: list[tuple[float, int]] = []          # (time, events stored): the rate is over the last few minutes
     last_change = time.time()
     last_total = -1
+    started = last_change
     while not stop_event.wait(_PROGRESS_POLL_INTERVAL):
         try:
             from spiderfoot.db import SpiderFootDb
@@ -102,6 +103,7 @@ def _poll_scan_progress(
                 running_modules=enrich_running(activity.get("running", []), results_by_module, now),
                 queued_events=activity.get("queued_events", 0),
                 events_per_min=round(per_min, 1), quiet_for_s=round(now - last_change, 1),
+                expected_minutes=int(global_opts.get("_expected_minutes") or 0), elapsed_s=round(now - started),
             )
         except Exception as poll_err:
             logger.debug("scan.progress_poll_failed scan_id=%s: %s", scan_id, poll_err)
@@ -577,6 +579,8 @@ def update_scan_progress(
     queued_events: int = 0,
     events_per_min: float = 0.0,
     quiet_for_s: float = 0.0,
+    expected_minutes: int = 0,
+    elapsed_s: float = 0.0,
 ) -> None:
     """Lightweight task to update scan progress in Redis.
 
@@ -601,6 +605,8 @@ def update_scan_progress(
         "queued_events": queued_events,
         "events_per_min": events_per_min,
         "quiet_for_s": quiet_for_s,
+        "expected_minutes": expected_minutes,
+        "elapsed_s": elapsed_s,
         "updated_at": time.time(),
     }
 

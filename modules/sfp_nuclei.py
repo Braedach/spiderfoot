@@ -188,7 +188,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                 [nuclei_path, '-version'],
                 stdin=subprocess.DEVNULL, capture_output=True,
                 text=True,
-                timeout=15,
+                timeout=60,
             )
             if result.returncode == 0:
                 version = result.stdout.strip() or result.stderr.strip()

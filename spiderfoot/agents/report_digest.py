@@ -37,6 +37,7 @@ from collections import Counter, OrderedDict
 from typing import Callable, Iterable
 
 from spiderfoot.agents.hit_scoring import score_accounts, summarise as summarise_scores
+from spiderfoot.scan.module_outcomes import AI_NOTE, describe
 
 # Row layout of SpiderFootDb.scanResultEvent(): generated, data, module, hash, type, source_event_hash, confidence,
 # visibility, risk
@@ -281,11 +282,12 @@ def not_tested(modules_run: set[str], target_type: str) -> list[str]:
 
 def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iterable[tuple] = (),
                  modules_run: Iterable[str] | None = None, context: dict | None = None,
-                 scan_scope: str | None = None) -> dict:
+                 scan_scope: str | None = None, outcomes: Iterable[dict] = ()) -> dict:
     """Build the digest of one scan from all of its event rows.
 
     ``context`` is what the owner told the scan about the subject (``country``, ``region``); it is kept under another name
-    here because a local counter of related-host events is also called ``context`` below.
+    here because a local counter of related-host events is also called ``context`` below. ``outcomes`` is how each module
+    ended (scan/module_outcomes.py); empty for a scan of an older version.
     """
     subject_context = dict(context or {})
     all_rows = [r for r in rows if isinstance(r, (list, tuple)) and len(r) >= 9]
@@ -297,6 +299,10 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
     # so on its own it must not silence "no breach or leak database was consulted".
     modules_seen = set(modules_run or []) or {str(r[_MODULE]) for r in rows if not (
         r[_MODULE] == "sfp_haveibeenpwned" and str(r[_DATA]).startswith("Known breach of "))}
+
+    outcomes = [dict(o) for o in outcomes]
+    # A module that ran and found nothing did look; one that stopped did not. Have I Been Pwned: as above.
+    modules_seen |= {str(o["module"]) for o in outcomes if o.get("state") == "ran"} - {"sfp_haveibeenpwned"}
 
     by_type = Counter(str(r[_TYPE]) for r in rows)
     by_module = Counter(str(r[_MODULE]) for r in rows)
@@ -448,6 +454,9 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "personal_omitted": dict(personal_omitted.most_common()),
         "limitations": summarise_log(log_entries),
         "not_tested": not_tested(modules_seen, target_type),
+        "modules_ran": [str(o["module"]) for o in outcomes if o.get("state") == "ran"],
+        "modules_total": len(outcomes),
+        "gaps": describe(outcomes),
     }
 
 
@@ -532,6 +541,11 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
                  + f"  (total {sum(acc.values())})"]
     tail += ["", "── COVERAGE AND LIMITATIONS (what went wrong during the scan; include these in the report) ──"]
     tail += [f"  - {n} x {m}" for n, m in d["limitations"]] or ["  (no errors or warnings were logged)"]
+    if d.get("modules_total"):
+        tail += ["", f"── SOURCES NOT FULLY CHECKED ({d['modules_total']} modules were loaded; rule H) ──"]
+        tail += [AI_NOTE, *(f"  - {line}" for line in d["gaps"])] if d["gaps"] else ["  (none: every module finished its work)"]
+        tail += ["", f"Modules that finished their work ({len(d['modules_ran'])}), whether or not they found anything: "
+                     + ", ".join(d["modules_ran"])]
     tail += ["", "── WHAT THIS SCAN DID NOT TEST (state these plainly in the report) ──"]
     tail += [f"  - {line}" for line in d["not_tested"]]
 
@@ -665,6 +679,9 @@ def render_appendix(d: dict, max_lines: int = 3000) -> str:
     if total > shown:
         out += ["", f"**Note:** {total - shown} of {total} inventory lines were left out of this appendix for length. They "
                     "are all still in the scan results and the export."]
+    if d.get("modules_total"):
+        out += ["", "### A.3 Sources not fully checked (finding nothing from these means nothing)"]
+        out.extend(f"- {line}" for line in d["gaps"]) if d["gaps"] else out.append("(none: every module finished its work)")
     if d.get("personal_omitted"):
         out += ["", "**Withheld on purpose:** personal details of people who are not the target ("
                 + ", ".join(f"{t} {n}" for t, n in d["personal_omitted"].items())

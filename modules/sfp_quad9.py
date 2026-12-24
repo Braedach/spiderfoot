@@ -18,7 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.sflib.provider_dns import BLOCKED, provider_resolver, provider_verdict
+from spiderfoot.sflib.provider_dns import BLOCKED, UNKNOWN, provider_resolver, provider_verdict
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -100,6 +100,7 @@ class sfp_quad9(SpiderFootAsyncPlugin):
 
         verdict = provider_verdict(res, qry)
         self.debug(f"{qry}: {verdict}")
+        self.noteSource("Quad9", verdict != UNKNOWN)
         return verdict
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
