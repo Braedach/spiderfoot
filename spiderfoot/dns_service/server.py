@@ -29,6 +29,9 @@ else:  # run as a script (the stack does this): only this folder is loaded, not 
 
 log = logging.getLogger("spiderfoot.dns_service")
 
+# Two scans run at a time, each with up to 32 guessed names in the air (sflib/name_lookup.py) besides its modules' own
+# lookups. With fewer workers than that, queries wait here until the scan has given up on them.
+WORKERS = 96
 REFRESH_SECONDS = 60
 STATS_SECONDS = 600
 
@@ -68,7 +71,7 @@ def _encode(reply: dns.message.Message, request: dns.message.Message, limit: int
 
 
 class DnsServer:
-    def __init__(self, resolver: Resolver, workers: int = 32):
+    def __init__(self, resolver: Resolver, workers: int = WORKERS):
         self.resolver = resolver
         self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="sf-dns")
 

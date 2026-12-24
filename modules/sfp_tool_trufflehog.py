@@ -153,11 +153,11 @@ class sfp_tool_trufflehog(SpiderFootAsyncPlugin):
             p = Popen(args, stdout=PIPE, stderr=PIPE)
             out, _ = p.communicate(input=None, timeout=600)
             stdout = out.decode('utf-8', errors='replace')
-        except TimeoutExpired:
+        except TimeoutExpired as e:
             p.kill()
-            stdout, stderr = p.communicate()
-            self.debug(f"Timed out waiting for trufflehog to finish on {url}")
-            return
+            stdout = p.communicate()[0].decode('utf-8', errors='replace')
+            stdout = stdout[:stdout.rfind("\n") + 1]        # the last line may be cut off
+            self.toolStopped("trufflehog", url, e)
         except Exception as e:
             self.error(f"Unable to run trufflehog: {e}")
             return

@@ -31,7 +31,7 @@ from copy import deepcopy
 from spiderfoot.config.app_config import AppConfig
 
 AFFECTED_MODULES = [
-    ("sfp_accounts", "sfp_accounts", 20),
+    ("sfp_accounts", "sfp_accounts", 40),
     ("sfp_s3bucket", "sfp_s3bucket", 20),
     ("sfp_tldsearch", "sfp_tldsearch", 50),
     ("sfp_dnsbrute", "sfp_dnsbrute", 100),

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib import dns_retry
 from spiderfoot.sflib.dns_override import scan_resolver
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -142,7 +143,7 @@ class sfp_dnscommonsrv(SpiderFootAsyncPlugin):
                 continue
 
             try:
-                answers = res.query(name, 'SRV', timeout=10)
+                answers = dns_retry.ask(name, lambda: res.resolve(name, 'SRV', lifetime=10))
             except Exception as e:
                 answers = []
 

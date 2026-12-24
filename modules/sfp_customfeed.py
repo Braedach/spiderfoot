@@ -212,8 +212,7 @@ class sfp_customfeed(SpiderFootAsyncPlugin):
             return
 
         if self.opts['url'] == "":
-            self.error(
-                "You enabled sfp_customfeed but defined no custom feed URL!")
+            self.info("No custom feed is set (the module's url option), so Custom Threat Feed checks nothing.")
             self.errorState = True
             return
 

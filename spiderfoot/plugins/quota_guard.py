@@ -17,7 +17,7 @@ from email.utils import parsedate_to_datetime
 
 # A 429 that asks us to wait no longer than this is a short-term rate limit, not a used-up quota: the module may
 # wait and retry as it already does, and the guard leaves it alone.
-SHORT_WAIT_SECONDS = 120
+SHORT_WAIT_SECONDS = 900
 
 # Option names that hold an API credential. A module with one of these set is treated as an API module with a
 # quota cap; keyless modules are left to their own 429 handling.
@@ -29,10 +29,15 @@ _RESET_HEADERS = ("x-ratelimit-reset", "ratelimit-reset", "x-rate-limit-reset", 
 BLOCKED_STATUS = "quota-exceeded"
 
 
+def is_key_option(name: object) -> bool:
+    """True for the name of an option that holds a credential (api_key, token, secret, ...)."""
+    return isinstance(name, str) and not name.startswith("_") and _KEY_OPTION.search(name) is not None
+
+
 def has_api_key(opts: dict | None) -> bool:
-    """True when any credential option (api_key, token, secret, ...) holds a value."""
+    """True when any credential option holds a value."""
     for name, value in (opts or {}).items():
-        if not isinstance(name, str) or name.startswith("_") or not _KEY_OPTION.search(name):
+        if not is_key_option(name):
             continue
         if isinstance(value, str) and value.strip():
             return True

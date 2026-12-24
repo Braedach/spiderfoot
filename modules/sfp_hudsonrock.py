@@ -143,6 +143,8 @@ class sfp_hudsonrock(SpiderFootAsyncPlugin):
             )
             if res is None or str(res.get('code', '')) != '429' or wait is None:
                 break
+            if self.leftAlone(urllib.parse.urlsplit(url).hostname or ""):
+                break
             retry_after = str(((res.get('headers') or {}).get('Retry-After') or '')).strip()
             pause = min(int(retry_after), 120) if retry_after.isdigit() else wait
             self.debug(f"Hudson Rock rate limit for {qry}; retrying in {pause}s")

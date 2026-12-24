@@ -244,10 +244,13 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         count = 0
         urls = []
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"],
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"],
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("katana", target, e)
             if proc.returncode != 0 and proc.stderr:
                 self.debug(f"katana stderr: {proc.stderr[:500]}")
 
@@ -281,8 +284,6 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                             evt_type = "LINKED_URL_EXTERNAL"
 
                         self.notifyListeners(SpiderFootEvent(evt_type, url, self.__name__, event))
-        except subprocess.TimeoutExpired:
-            self.error(f"katana timed out for {target}")
         except Exception as e:
             self.error(f"katana error: {e}")
         finally:

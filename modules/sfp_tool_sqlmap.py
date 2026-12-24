@@ -298,9 +298,8 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
                     self._command(binary, url, outdir, forms=forms), stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=int(self.opts["timeout"]) + 30,
                 )
-            except subprocess.TimeoutExpired:
-                self.error(f"sqlmap timed out for {url}")
-                return
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("sqlmap", url, e)
             except Exception as e:  # noqa: BLE001 - report and go on with the scan
                 self.error(f"sqlmap error: {e}")
                 return

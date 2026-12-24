@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { scanApi, formatEpoch, formatDuration, type Scan, type EventSummaryDetail } from '../../lib/api';
 import { Skeleton, TableSkeleton } from '../ui';
 import MiniStat from './MiniStat';
+import ModuleOutcomes from './ModuleOutcomes';
 
 function SummaryTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
   const { data: summaryData, isLoading } = useQuery({
@@ -50,6 +51,8 @@ function SummaryTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
         <MiniStat label="Correlations" value={corrTotal} />
         <MiniStat label="Duration" value={formatDuration(scan?.started ?? 0, scan?.ended ?? 0)} />
       </div>
+
+      <ModuleOutcomes scanId={scanId} isRunning={['RUNNING', 'STARTING'].includes(scan?.status?.toUpperCase() ?? '')} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Doughnut chart (CSS-based) */}

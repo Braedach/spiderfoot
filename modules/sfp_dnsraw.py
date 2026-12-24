@@ -18,9 +18,11 @@ from __future__ import annotations
 import re
 
 import dns.rdatatype
+import dns.resolver
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib import dns_retry
 from spiderfoot.sflib.dns_override import scan_resolver
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -115,11 +117,14 @@ class sfp_dnsraw(SpiderFootAsyncPlugin):
             try:
                 # the scan's own DNS (encrypted for a public target): a raw UDP query to the configured server can
                 # be rewritten by the gateway, and the system resolver gives the LAN's split-horizon answers
-                res = scan_resolver(timeout=30).resolve(
-                    eventData, dns.rdatatype.from_text(rec), raise_on_no_answer=False).response
+                res = dns_retry.ask(eventData, lambda: scan_resolver(timeout=30).resolve(
+                    eventData, dns.rdatatype.from_text(rec), raise_on_no_answer=False)).response
 
                 if not len(res.answer):
                     continue
+            except dns.resolver.NXDOMAIN:
+                self.debug(f"{eventData} does not exist, so it has no DNS records")
+                break
             except Exception as e:
                 self.error(
                     f"Failed to obtain DNS response for {eventData} ({e})")

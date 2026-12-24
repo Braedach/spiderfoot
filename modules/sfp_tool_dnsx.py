@@ -192,9 +192,12 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
             cmd.extend(["-rl", str(self.opts["rate_limit"])])
 
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120 + 2 * len(hosts),
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120 + 2 * len(hosts),
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("dnsx", label, e)
             if self.toolFailed("dnsx", proc, label, output_path):
                 return
 
@@ -260,8 +263,6 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                         )
                         self.notifyListeners(evt)
 
-        except subprocess.TimeoutExpired:
-            self.error(f"dnsx timed out for {label}")
         except Exception as e:
             self.error(f"dnsx error: {e}")
         finally:

@@ -189,13 +189,10 @@ class TestModule(TestModuleBase):
             self._send(m, "HUMAN_NAME", name)
         assert len(self.urls) == 2 and len([i for i in self.infos if "limit of 2 searches" in i]) == 1
 
-    def test_it_waits_between_searches_but_not_before_the_first(self):
-        m = self._module([answer([])] * 3, _searxng_delay=2)
-        with mock.patch("spiderfoot.web_search.time.sleep") as sleep:
-            self._send(m, "HUMAN_NAME", "Alpha One")
-            self._send(m, "HUMAN_NAME", "Beta Two")
-            self._send(m, "HUMAN_NAME", "Gamma Three")
-        assert [c.args[0] for c in sleep.call_args_list] == [2.0, 2.0]
+    def test_its_searches_take_turns_with_every_other_search(self):
+        m = self._module([answer([])], _searxng_delay=2)
+        self._send(m, "HUMAN_NAME", "Alpha One")
+        assert m.shared_gap == 2 and m._shares_rate()       # fetch_url does the waiting, over all running scans
 
     # --- failures say what to do, and never leak the full address
     def test_a_refusal_points_at_the_json_setting_and_stops_the_module(self):

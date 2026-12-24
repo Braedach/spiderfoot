@@ -7,7 +7,6 @@ The server address, the switch and the limits are the global settings under Sett
 from __future__ import annotations
 
 import json
-import time
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -46,6 +45,9 @@ class WebSearch:
         self.base = configured_base(module.opts)
         self.sent = 0
         self._limit_noted = False
+        # Every module and every running scan searches the same server: they take turns, and a refused search is tried again
+        module.shared_gap = max(0.0, setting(module.opts, '_searxng_delay', 2.0))
+        module.rate_limit_wait = True
         if self.base is None:
             module.info("Web Search (SearXNG) is not configured (Settings > Web Search: turn it on and enter the address of "
                         f"your SearXNG server), so {module.meta['name']} is skipped.")
@@ -68,9 +70,6 @@ class WebSearch:
                 module.info(f"Web Search: the limit of {limit} searches for this scan is reached "
                             "(Settings > Web Search); further terms are not searched.")
             return None
-        delay = max(0.0, setting(module.opts, '_searxng_delay', 2.0))
-        if self.sent > 0 and delay:
-            time.sleep(delay)
         self.sent += 1
 
         url = f"{self.base}/search?{urlencode({'q': query, 'format': 'json', 'safesearch': 0})}"
@@ -88,9 +87,9 @@ class WebSearch:
             module.errorState = True
             return None
         if code == "429":
-            module.error(f"The SearXNG server at {host} is rate-limiting requests; Web Search stops for this scan. The "
-                         "limit can come from SearXNG's own rate limiter or from a reverse proxy in front of it, and another "
-                         "scan searching at the same time counts towards it.")
+            module.error(f"The SearXNG server at {host} is still rate-limiting requests after pauses, so Web Search stops for "
+                         "this scan. The limit can come from SearXNG's own rate limiter or from a reverse proxy in front of "
+                         "it, and another scan searching at the same time counts towards it.")
             module.errorState = True
             return None
         if code != "200":

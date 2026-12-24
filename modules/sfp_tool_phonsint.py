@@ -222,7 +222,7 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
         if number is None:
             self.debug(f"Not checking '{event.data}': not a number in international form (+ and 6 to 15 digits).")
             return
-        if self._checked >= int(self.opts.get('max_numbers', 3)):
+        if not self._late and self._checked >= int(self.opts.get('max_numbers', 3)):
             self.debug(f"Not checking '{number}': the limit of {self.opts.get('max_numbers')} numbers is reached.")
             return
         if self.checkForStop():
@@ -235,16 +235,16 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        self._checked += 1
+        self._checked += not self._late      # a target that is done again was counted the first time
         self.info(f"Checking which sites {number} is registered on with phonsint...")
         with tempfile.TemporaryDirectory(prefix="sf_phonsint_") as workdir:
             output = os.path.join(workdir, "report.json")
             cmd = self._build_cmd(binary, number, output)
             try:
                 proc = subprocess.run(cmd, capture_output=True, text=True, cwd=workdir, env=self._build_env(workdir),
-                                      stdin=subprocess.DEVNULL, timeout=int(self.opts.get('run_timeout', 300)))
-            except subprocess.TimeoutExpired:
-                self.error(f"phonsint timed out after {self.opts.get('run_timeout')}s checking {number}.")
+                                      stdin=subprocess.DEVNULL, timeout=self.toolTime(int(self.opts.get('run_timeout', 300))))
+            except subprocess.TimeoutExpired as e:
+                self.toolStopped("phonsint", number, e, again=True)
                 return
             except Exception as e:
                 self.error(f"phonsint could not be run: {e}")

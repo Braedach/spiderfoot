@@ -416,7 +416,8 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "(1.1.1.1, 9.9.9.9 and 8.8.8.8 do). Scans of a private address or range always use this network's own "
         "resolver. Leave empty to use this network's own resolver for every scan."
     ),
-    "_fetchtimeout": "Number of seconds before giving up on a HTTP request.",
+    "_fetchtimeout": "Number of seconds before giving up on a web page. A page that does not come is asked for once more, "
+                     "with at least 20 seconds; the services that modules ask always get at least 30.",
     "_internettlds": "List of Internet TLDs.",
     "_internettlds_cache": (
         "Hours to cache the Internet TLD list. This can safely be "
@@ -447,7 +448,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
     ),
     "_searxng_max_queries": "Most searches SpiderFoot sends to SearXNG for one scan target.",
     "_searxng_delay": (
-        "Seconds SpiderFoot waits between searches. How fast the search engines behind SearXNG may really be queried is "
+        "Seconds SpiderFoot waits between searches, counted over all running scans. How fast the search engines behind SearXNG may really be queried is "
         "governed by the SearXNG server (its rate limiter and engine settings); this only caps what SpiderFoot sends."
     ),
     "_searxng_timeout": "Seconds to wait for each SearXNG search.",

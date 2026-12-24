@@ -1,0 +1,39 @@
+# Module outcomes
+
+A module that stops leaves the same gap in the results as one that looked and found nothing. Each scan therefore records
+how every module ended (`spiderfoot/scan/module_outcomes.py`), so that people and the AI can tell the two apart.
+
+`state` is `ran` (it finished its work), `partial` (part of its requests or results failed) or `stopped` (it took no more
+results). A partial or stopped module has a reason:
+
+| Code | Shown as | Decided from |
+|---|---|---|
+| `quota` | Quota used up | the [quota guard](quota-guard.md), or the module's own message. `resets_at` is set when the provider said when |
+| `rate-limited` | Rate limited | HTTP 429 to the last or to some requests |
+| `key-refused` | Key refused | HTTP 401 or 403, or the module's message |
+| `key-or-quota` | Key refused or quota used up | the module's message names both, because the provider did not say which |
+| `key-missing` | No key set | every key option is empty and nothing was sent, or the module's message |
+| `unreachable` | Service not reachable | no answer or HTTP 5xx, also when it was [asked again later](second-chances.md) |
+| `timed-out` | Timed out | a request or tool that ran out of time |
+| `not-set-up` | Not set up | a setting, file or tool is missing, for example Web Search with no server |
+| `module-error` | Error in the module | its code raised an exception. The only one that is a fault of the software |
+| `not-started` | Not started | it could not be loaded, or its service has closed |
+| `stopped` | Stopped by itself | none of the above fits: `detail` holds the module's own message |
+
+`detail` is the module's last message, with saved credentials removed. A failed request makes a module `partial` only
+when all its requests go to one provider and the answer did not come later in the scan; a module that visits many sites expects some to fail.
+
+## Where it goes
+
+- Stored in `tbl_scan_metadata.modules`, every few seconds while the scan runs (when a state changes) and once at its end.
+- `GET /api/v1/scans/{id}/modules`, the scan's Summary tab, a Modules sheet in the Excel export and `modules` in the JSON
+  export. CSV has no room for it.
+- The AI report's digest, with the modules that ran. Evidence rule H in `spiderfoot/agents/report_generator.py` tells the
+  model that such a source was not checked, that finding nothing there means nothing, and that a quota, a rate limit or a
+  missing key is not a fault of the module. The appendix lists the same sources without a model.
+- AI answers to a search over scans (`/rag/correlate`). The agents that judge one result at a time get no list, because they
+  draw no conclusions about a whole scan.
+
+## Limits
+
+A module that swallows a failure without logging it, in something other than an HTTP request, counts as `ran`.

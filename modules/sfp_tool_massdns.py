@@ -145,9 +145,12 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
         ]
 
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("massdns", data, e)
             if self.toolFailed("massdns", proc, data, output_path):
                 return
 
@@ -179,8 +182,6 @@ class sfp_tool_massdns(SpiderFootAsyncPlugin):
                             )
                             self.notifyListeners(evt)
 
-        except subprocess.TimeoutExpired:
-            self.error(f"massdns timed out")
         except Exception as e:
             self.error(f"massdns error: {e}")
         finally:

@@ -171,21 +171,22 @@ class sfp_tool_onesixtyone(SpiderFootAsyncPlugin):
                 self.communitiesFile,
                 target
             ]
+            stopped = False
             try:
                 p = Popen(args, stdout=PIPE, stderr=PIPE)
                 out, stderr = p.communicate(input=None, timeout=60)
                 stdout = out.decode('utf-8', errors='replace')
-            except TimeoutExpired:
+            except TimeoutExpired as e:
                 p.kill()
-                stdout, stderr = p.communicate()
-                self.debug(
-                    f"Timed out waiting for onesixtyone to finish on {target}")
-                continue
+                out, stderr = p.communicate()
+                stdout = out.decode('utf-8', errors='replace')
+                stopped = True
+                self.toolStopped("onesixtyone", target, e)
             except Exception as e:
                 self.error(f"Unable to run onesixtyone: {e}")
                 continue
 
-            if p.returncode != 0:
+            if p.returncode != 0 and not stopped:
                 self.error(
                     f"Unable to read onesixtyone output\nstderr: {stderr}\nstdout: {stdout}")
                 continue

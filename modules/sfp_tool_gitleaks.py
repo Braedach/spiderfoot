@@ -149,7 +149,7 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
             # Clone the repo
             clone_cmd = ["git", "clone", "--depth", "50", "--", repo_url, os.path.join(clone_dir, "repo")]
             clone_proc = subprocess.run(
-                clone_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+                clone_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=self.toolTime(300),
                 # A repository that is gone or private makes git ask for a login: fail instead of waiting for one.
                 env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
             )
@@ -176,7 +176,7 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
 
             proc = subprocess.run(
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"],
+                timeout=self.toolTime(self.opts["timeout"]),
             )
             if self.toolFailed("gitleaks", proc, repo_url, report_path):
                 return
@@ -238,8 +238,8 @@ class sfp_tool_gitleaks(SpiderFootAsyncPlugin):
 
             self.info(f"gitleaks found {leak_count} secrets in {repo_url}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"gitleaks timed out for {repo_url}")
+        except subprocess.TimeoutExpired as e:
+            self.toolStopped("gitleaks", repo_url, e, again=True)
         except Exception as e:
             self.error(f"gitleaks error: {e}")
         finally:

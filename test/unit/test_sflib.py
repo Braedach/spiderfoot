@@ -251,44 +251,14 @@ class TestSpiderFootComprehensive(TestModuleBase):
         result = self.sf.cacheGet("", 24)
         self.assertIsNone(result)
 
-    @patch('spiderfoot.sflib.helpers.SpiderFootHelpers.cachePath')
-    @patch('spiderfoot.sflib.helpers.open', new_callable=mock_open)
-    @patch('builtins.open', new_callable=mock_open)
-    def test_cachePut_string_data(self, mock_builtins_open, mock_io_open, mock_cache_path):
-        """Test cachePut with string data."""
-        mock_cache_path.return_value = "/tmp/cache"
-        
-        self.sf.cachePut("test_label", "test data")
-        self.assertTrue(
-            mock_builtins_open.called or mock_io_open.called,
-            "Expected either builtins.open or spiderfoot.sflib.io.open to have been called."
-        )
-
-    @patch('spiderfoot.sflib.helpers.SpiderFootHelpers.cachePath')
-    @patch('spiderfoot.sflib.helpers.open', new_callable=mock_open)
-    @patch('builtins.open', new_callable=mock_open)
-    def test_cachePut_list_data(self, mock_builtins_open, mock_io_open, mock_cache_path):
-        """Test cachePut with list data."""
-        mock_cache_path.return_value = "/tmp/cache"
-        
-        self.sf.cachePut("test_label", ["line1", "line2"])
-        self.assertTrue(
-            mock_builtins_open.called or mock_io_open.called,
-            "Expected either builtins.open or spiderfoot.sflib.io.open to have been called."
-        )
-
-    @patch('spiderfoot.sflib.helpers.SpiderFootHelpers.cachePath')
-    @patch('spiderfoot.sflib.helpers.open', new_callable=mock_open)
-    @patch('builtins.open', new_callable=mock_open)
-    def test_cachePut_bytes_data(self, mock_builtins_open, mock_io_open, mock_cache_path):
-        """Test cachePut with bytes data."""
-        mock_cache_path.return_value = "/tmp/cache"
-        
-        self.sf.cachePut("test_label", b"test bytes data")
-        self.assertTrue(
-            mock_builtins_open.called or mock_io_open.called,
-            "Expected either builtins.open or spiderfoot.sflib.io.open to have been called."
-        )
+    def test_cachePut_writes_text_lists_and_bytes(self):
+        """What is put in the cache is read back whole."""
+        with tempfile.TemporaryDirectory() as folder, \
+                patch('spiderfoot.sflib.helpers.SpiderFootHelpers.cachePath', return_value=folder):
+            for data, expected in (("test data", "test data"), (["line1", b"line2"], "line1\nline2\n"),
+                                   (b"test bytes data", "test bytes data")):
+                self.sf.cachePut("test_label", data)
+                self.assertEqual(self.sf.cacheGet("test_label", 1), expected)
 
     # ===== CONFIGURATION SERIALIZATION =====
 

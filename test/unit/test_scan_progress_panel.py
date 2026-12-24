@@ -94,8 +94,50 @@ def test_a_module_clock_starts_when_it_is_first_seen_and_stops_when_it_stops():
 
 def test_the_panel_gets_elapsed_time_and_result_count_for_each_running_module():
     from spiderfoot.scan.scan_progress import enrich_running
-    out = enrich_running([{"name": "sfp_tool_nikto", "progress": "55 of 118", "since": 100.0},
+    out = enrich_running([{"name": "sfp_tool_nikto", "progress": "55 of 118", "since": 100.0,
+                           "waiting": 12, "left_s": 600},
                           {"name": "sfp_accounts", "progress": "", "since": None}], {"sfp_tool_nikto": 1235}, 4420.0)
-    assert out[0] == {"name": "sfp_tool_nikto", "progress": "55 of 118", "running_for_s": 4320.0, "results": 1235}
-    assert out[1]["running_for_s"] == 0.0 and out[1]["results"] == 0                 # unknown start, no results yet
+    assert out[0] == {"name": "sfp_tool_nikto", "progress": "55 of 118", "running_for_s": 4320.0, "results": 1235,
+                      "waiting": 12, "left_s": 600}
+    assert out[1]["running_for_s"] == 0.0 and out[1]["results"] == 0 and out[1]["waiting"] == 0 and out[1]["left_s"] is None                 # unknown start, no results yet
     assert enrich_running([], {}, 1.0) == [] and enrich_running(None, {}, 1.0) == []
+
+
+def test_a_quiet_scan_says_what_it_is_still_working_on():
+    from spiderfoot.scan.scanner import quiet_text
+    text = quiet_text([{"name": "sfp__stor_db"}, {"name": "sfp_whois", "waiting": 0, "progress": ""},
+                       {"name": "sfp_tool_nikto", "progress": "3 of 9 servers tested so far"},
+                       {"name": "sfp_cleanbrowsing", "waiting": 1350, "left_s": 7080, "progress": ""}], 720)
+    assert text == ("No new result for 12 minutes, but the scan is still working. Busy: sfp_cleanbrowsing (1,350 to go, about "
+                    "1 h 58 min left), sfp_whois, sfp_tool_nikto (3 of 9 servers tested so far).")
+    assert quiet_text([{"name": "sfp__stor_db"}], 720) == ""
+
+
+def test_the_quiet_line_comes_every_few_minutes_and_not_while_results_arrive(monkeypatch):
+    from spiderfoot.scan import scanner
+    scan = scanner.SpiderFootScanner.__new__(scanner.SpiderFootScanner)
+    said, now = [], [1000.0]
+    monkeypatch.setattr(scanner.time, "monotonic", lambda: now[0])
+    monkeypatch.setitem(scanner._scan_activity, "S1", {"running": [{"name": "sfp_whois"}]})
+    scan._SpiderFootScanner__sf = type("S", (), {"status": staticmethod(said.append)})
+    scan._SpiderFootScanner__scanId = "S1"
+    scan._SpiderFootScanner__lastResultAt = scan._SpiderFootScanner__quietNotedAt = 1000.0
+    for second in range(0, 1300, 10):
+        now[0] = 1000.0 + second
+        scan._noteQuiet()
+    assert len(said) == 4 and "5 minutes" in said[0] and "20 minutes" in said[3]
+    scan._SpiderFootScanner__lastResultAt = now[0]
+    scan._noteQuiet()
+    assert len(said) == 4
+
+
+def test_a_module_says_how_much_it_has_left_once_it_knows_its_pace():
+    import queue
+    from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
+    module = SpiderFootModernPlugin()
+    module.incomingEventQueue = queue.Queue()
+    for n in range(30):
+        module.incomingEventQueue.put(n)
+    assert module.work_left() == {"waiting": 30, "left_s": None}
+    module._took.extend([20.0] * 5)
+    assert module.work_left() == {"waiting": 30, "left_s": 600}

@@ -144,10 +144,13 @@ class sfp_tool_gau(SpiderFootAsyncPlugin):
         cmd.append(data)
 
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"],
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=self.opts["timeout"],
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("gau", data, e)
             if self.toolFailed("gau", proc, data, output_path):
                 return
 
@@ -171,8 +174,6 @@ class sfp_tool_gau(SpiderFootAsyncPlugin):
 
             self.info(f"gau found {count} URLs for {data}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"gau timed out for {data}")
         except Exception as e:
             self.error(f"gau error: {e}")
         finally:

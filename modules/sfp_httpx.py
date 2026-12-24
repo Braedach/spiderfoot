@@ -341,8 +341,8 @@ class sfp_httpx(SpiderFootAsyncPlugin):
                 )
                 if self.toolFailed("httpx", proc, label, output_path):
                     return
-            except subprocess.TimeoutExpired:
-                self.error(f"httpx timed out on {label}; keeping what it found before that")
+            except subprocess.TimeoutExpired as e:
+                self.toolStopped("httpx", label, e)
 
             # Parse output
             if os.path.exists(output_path):

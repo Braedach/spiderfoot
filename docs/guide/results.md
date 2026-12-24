@@ -70,6 +70,8 @@ the database, so it works on any finished scan without rescanning.
   than 200 findings, 200 are listed (confirmed first, spread across hosts) and the report says how many there were.
 - The digest is limited to 900,000 characters (`SF_REPORT_DIGEST_MAX_CHARS`); the account-confidence list may take at most a
   fifth of it. What does not fit is counted in the report.
+- The report has a section on sources that were not fully checked, such as one whose quota ran out. The same list is on the
+  scan's Summary tab.
 - Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.
 - The report covers what the scan stored. A module that could not check something says so in the scan log, and the digest
   includes "what was not tested", so the report should not claim that a source was consulted when it was not.

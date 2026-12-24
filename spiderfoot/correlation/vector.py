@@ -224,8 +224,13 @@ class VectorCorrelationEngine:
         rag: Any = None,
         reranker: Any = None,
         config: VectorCorrelationConfig | None = None,
+        coverage: Any = None,
     ) -> None:
-        """Initialize the VectorCorrelationEngine."""
+        """Initialize the VectorCorrelationEngine.
+
+        ``coverage(scan_ids)`` returns the text that tells the model which sources those scans did not fully check.
+        """
+        self._coverage = coverage
         self._config = config or VectorCorrelationConfig()
         self._qdrant = qdrant
         self._embeddings = embeddings
@@ -608,7 +613,8 @@ class VectorCorrelationEngine:
 
             retriever = MockRetriever(chunks)
             self._rag.set_retriever(retriever)
-            response = self._rag.query(query)
+            scan_ids = sorted({h.event.scan_id for h in hits if h.event.scan_id})
+            response = self._rag.query(query, coverage=self._coverage(scan_ids) if self._coverage else "")
             return response.answer
         except Exception as e:
             log.warning("RAG analysis failed, returning empty: %s", e)

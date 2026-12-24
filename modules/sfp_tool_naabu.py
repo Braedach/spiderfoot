@@ -210,10 +210,13 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
 
         started = time.monotonic()
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"],
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=self.opts["timeout"],
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("naabu", data, e)
             if self.toolFailed("naabu", proc, data, output_path):
                 return
 
@@ -252,8 +255,6 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
 
             self.info(f"naabu found {port_count} open ports on {data}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"naabu timed out for {data}")
         except Exception as e:
             self.error(f"naabu error: {e}")
         finally:

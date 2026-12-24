@@ -74,6 +74,11 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
         # subjack moved its list into subjack/ (the old path now answers "404: Not Found"), and that 404
         # page was cached for 48 hours as if it were the list: the module stopped on every rc.62 scan. Only a list that
         # parses is cached now, and the cache key changed so an old cached 404 page is never read.
+        self.fingerprints = None
+        self.loadFingerprints()
+
+    def loadFingerprints(self) -> bool:
+        """Read the list of fingerprints, once in a scan. False when it did not come."""
         url = "https://raw.githubusercontent.com/haccer/subjack/master/subjack/fingerprints.json"
         fingerprints = self._parse_fingerprints(self.cache_get("subjack-fingerprints-v2", 48))
         if fingerprints is None:
@@ -82,10 +87,12 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
             if fingerprints is None:
                 self.error(f"The subdomain takeover fingerprint list could not be read from {url}"
                            f" (HTTP {res.get('code')}); no takeover checks were made.")
-                self.errorState = True
-                return
+                if res.get('code'):
+                    self.errorState = True
+                return False
             self.cache_put("subjack-fingerprints-v2", res['content'])
         self.fingerprints = fingerprints
+        return True
 
     @staticmethod
     def _parse_fingerprints(content) -> list | None:
@@ -127,6 +134,9 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
+        if self.fingerprints is None and not self.loadFingerprints():
+            return                  # this name is taken up again later in the scan
+
         if eventName == "AFFILIATE_INTERNET_NAME":
             for data in self.fingerprints:
                 if self.checkForStop():
@@ -147,6 +157,7 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
                         res = self.fetch_url(
                             f"{proto}://{eventData}/",
                             timeout=15,
+                            visit=True,
                             useragent=self.opts['_useragent'],
                             verify=False
                         )

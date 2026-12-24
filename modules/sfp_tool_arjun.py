@@ -161,7 +161,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         try:
             proc = subprocess.run(
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["run_timeout"],
+                timeout=self.toolTime(self.opts["run_timeout"]),
             )
             if self.toolFailed("arjun", proc, data, output_path):
                 return
@@ -211,8 +211,8 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
 
                         self.info(f"arjun found {len(params)} params on {url}: {', '.join(params)}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"arjun timed out for {data}")
+        except subprocess.TimeoutExpired as e:
+            self.toolStopped("arjun", data, e, again=True)
         except Exception as e:
             self.error(f"arjun error: {e}")
         finally:

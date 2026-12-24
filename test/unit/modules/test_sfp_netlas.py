@@ -83,13 +83,45 @@ def test_refusals_are_one_clear_error_and_stop(code):
     assert len(m.calls) == 1 and m.errorState and len(m.errors) == 1 and KEY not in m.errors[0]
 
 
-def test_rate_limit_waits_for_retry_after_once(monkeypatch):
-    import modules.sfp_netlas as mod
-    waits = []
-    monkeypatch.setattr(mod.time, "sleep", lambda s: waits.append(s))
-    m = _mod([(429, {}), (200, HOST)])
+def _limited(m, headers, key=""):
+    """Let the module's requests go through fetch_url, with only the sending replaced."""
+    answers = m.fetch_url
+    del m.fetch_url
+    m._fetch_url_unrecorded = lambda url, *a, **kw: {**answers(url), "headers": headers}
+    m.RATE_LIMIT_WAITS = (0.01, 0.01)
+    m.opts["api_key"] = key
+    return m
+
+
+@pytest.mark.parametrize("key", ["", KEY])
+def test_a_rate_limit_is_waited_out(key):
+    m = _limited(_mod([(429, {}), (429, {}), (200, HOST)]), {}, key)
     m.handleEvent(_ev())
-    assert len(m.calls) == 2 and 1 in waits and not m.errorState
+    assert len(m.calls) == 3 and m.events and not m.errorState and not m.errors
+
+
+def test_a_wait_of_some_minutes_is_not_a_used_up_quota(monkeypatch):
+    m = _limited(_mod([(429, {}), (200, HOST)]), {"Retry-After": "600"}, KEY)
+    waits = []
+    monkeypatch.setattr(m, "_pause", lambda s: waits.append(round(s)) or True)
+    m.handleEvent(_ev())
+    assert m.events and not m.errorState and 590 <= max(waits) <= 600
+    assert "limits requests, asked again in" in m.progress_text()
+
+
+def test_a_used_up_quota_stops_the_module_and_says_why():
+    m = _limited(_mod([(429, {})] * 9), {"Retry-After": "40000"}, KEY)
+    m.handleEvent(_ev())
+    m.handleEvent(_ev(data="203.0.113.6"))
+    assert len(m.calls) == 1 and m.errorState and "quota exceeded" in m.errors[0]
+
+
+def test_the_same_host_asked_again_counts_once():
+    m = _mod([(404, {})] * 5, max_hosts=1)
+    m.query("203.0.113.1")
+    m.query("203.0.113.1")
+    m.query("203.0.113.2")
+    assert len(m.calls) == 2
 
 
 def test_per_scan_lookup_limit():

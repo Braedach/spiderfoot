@@ -71,10 +71,14 @@ class sfp_4chan(SpiderFootAsyncPlugin):
     def _fetch_catalog(self, board: str) -> list[dict] | None:
         url = f"https://a.4cdn.org/{board}/catalog.json"
         try:
-            resp = requests.get(url, timeout=10)
+            resp = requests.get(url, timeout=30)
+            self.noteReply("a.4cdn.org", resp.status_code)
             if resp.status_code == 200:
                 return resp.json()
             self.log.error(f"Failed to fetch catalog for board {board}: {resp.status_code}")
+        except requests.RequestException as e:
+            self.noteReply("a.4cdn.org")
+            self.log.error(f"No answer for {url}: {type(e).__name__}")
         except Exception as e:
             self.log.error(f"Exception fetching catalog for board {board}: {e}")
         return None
@@ -82,10 +86,14 @@ class sfp_4chan(SpiderFootAsyncPlugin):
     def _fetch_thread(self, board: str, thread_id: int) -> dict | None:
         url = f"https://a.4cdn.org/{board}/thread/{thread_id}.json"
         try:
-            resp = requests.get(url, timeout=10)
+            resp = requests.get(url, timeout=30)
+            self.noteReply("a.4cdn.org", resp.status_code)
             if resp.status_code == 200:
                 return resp.json()
             self.log.error(f"Failed to fetch thread {thread_id} on board {board}: {resp.status_code}")
+        except requests.RequestException as e:
+            self.noteReply("a.4cdn.org")
+            self.log.error(f"No answer for {url}: {type(e).__name__}")
         except Exception as e:
             self.log.error(f"Exception fetching thread {thread_id} on board {board}: {e}")
         return None

@@ -284,6 +284,7 @@ def _get_vector_engine():
                 rag=rag,
                 reranker=reranker,
                 config=config,
+                coverage=_scan_coverage,
             )
             log.info("Vector correlation engine initialised "
                      "(qdrant=%s, embeddings=%s, reranker=%s, rag=%s)",
@@ -335,6 +336,25 @@ def _get_collection_manager():
                 detail="Collection manager unavailable",
             )
     return _collection_mgr
+
+
+MAX_COVERAGE_SCANS = 10
+
+
+def _scan_coverage(scan_ids: list[str]) -> str:
+    """Which sources the scans did not fully check, and why, for the model. '' when there is nothing to say."""
+    try:
+        from spiderfoot.db import SpiderFootDb
+        from spiderfoot.scan.module_outcomes import coverage_text
+        dbh = SpiderFootDb(SpiderFootDb.build_config_from_env())
+        try:
+            texts = [(sid, coverage_text(dbh.scanModuleOutcomesGet(sid))) for sid in scan_ids[:MAX_COVERAGE_SCANS]]
+        finally:
+            dbh.close()
+        return "\n".join(f"Scan {sid}: {text}" for sid, text in texts if text)
+    except Exception as e:
+        log.warning("Could not read which sources the scans did not check: %s", e)
+        return ""
 
 
 def _get_workspace_scan_ids(workspace_id: str) -> list[str]:

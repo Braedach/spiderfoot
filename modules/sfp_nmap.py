@@ -178,7 +178,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         try:
             result = subprocess.run(
                 [nmap_path, '--version'],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, text=True, timeout=60,
             )
             if result.returncode == 0:
                 version_line = result.stdout.split('\n')[0]
@@ -288,7 +288,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         cmd.extend(['--max-retries', str(max_retries)])
 
         # Host timeout
-        host_timeout = self.opts.get('host_timeout', 300)
+        host_timeout = int(self.toolTime(self.opts.get('host_timeout', 300)))
         cmd.extend(['--host-timeout', f'{host_timeout}s'])
 
         # XML output
@@ -314,6 +314,8 @@ class sfp_nmap(SpiderFootAsyncPlugin):
     def _parse_nmap_xml(self, xml_output: str) -> list[dict]:
         """Parse Nmap XML output into structured findings."""
         findings = []
+        if not xml_output:
+            return findings
         try:
             root = ET.fromstring(xml_output)
         except ET.ParseError as e:
@@ -324,6 +326,9 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             host_status = host.find('status')
             if host_status is not None and host_status.get('state') != 'up':
                 continue
+
+            if host.get('timedout') == 'true':
+                self._host_unfinished = True
 
             # Get host address
             addr_elem = host.find('address')
@@ -403,6 +408,12 @@ class sfp_nmap(SpiderFootAsyncPlugin):
 
         return findings
 
+    @staticmethod
+    def _closed_xml(text: str) -> str:
+        """The XML of a run that was stopped, cut off after its last finished host ("" when there is none)."""
+        end = text.rfind("</host>")
+        return text[:end + len("</host>")] + "</nmaprun>" if end >= 0 else ""
+
     def _run_nmap(self, target: str, netblock: bool = False) -> list[dict]:
         """Run Nmap against a target (an address, a name, or a whole netblock) and return findings."""
         cmd = self._build_nmap_cmd(target, netblock=netblock)
@@ -414,17 +425,26 @@ class sfp_nmap(SpiderFootAsyncPlugin):
                 cmd,
                 capture_output=True,
                 text=True,
-                timeout=max_duration,
+                timeout=self.toolTime(max_duration),
             )
 
             if proc.returncode != 0 and not proc.stdout:
                 self.error(f"Nmap failed: {proc.stderr[:500]}")
                 return []
 
-            return self._parse_nmap_xml(proc.stdout)
+            self._host_unfinished = False
+            found = self._parse_nmap_xml(proc.stdout)
+            if self._host_unfinished:           # nmap itself gave up on a slow host (--host-timeout)
+                self.toolStopped("Nmap", target, subprocess.TimeoutExpired(
+                    cmd, self.toolTime(int(self.opts.get('host_timeout', 300)))), again=True)
+            return found
 
-        except subprocess.TimeoutExpired:
-            self.error(f"Nmap scan timed out after {max_duration}s")
+        except subprocess.TimeoutExpired as e:
+            # nmap writes a host when it is done with it: a range is kept in part, a single host is done again
+            found = self._parse_nmap_xml(self._closed_xml(self.toolStopped("Nmap", target, e, again=True).stdout))
+            if found:
+                self.info(f"Keeping what nmap had finished of {target}: {len(found)} detail(s).")
+            return found
         except Exception as e:
             self.error(f"Nmap execution failed: {e}")
 

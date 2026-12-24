@@ -18,7 +18,7 @@ from __future__ import annotations
 import dns.resolver
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.sflib.provider_dns import BLOCKED, plain_dns_intercepted, provider_resolver, provider_verdict
+from spiderfoot.sflib.provider_dns import BLOCKED, UNKNOWN, plain_dns_intercepted, provider_resolver, provider_verdict
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -103,6 +103,7 @@ class sfp_comodo(SpiderFootAsyncPlugin):
 
         verdict = provider_verdict(res, qaddr)
         self.debug(f"{qaddr}: {verdict}")
+        self.noteSource("Comodo Secure DNS", verdict != UNKNOWN)
         return verdict
 
     def handleEvent(self, event: SpiderFootEvent) -> None:

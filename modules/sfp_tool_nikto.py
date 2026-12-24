@@ -281,10 +281,13 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
 
         started = time.monotonic()
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=maxtime + 60,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=maxtime + 60,
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("nikto", target, e)
             if self.toolFailed("nikto", proc, target, output_path):
                 return
 
@@ -362,8 +365,6 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
                 self.info(f"nikto could not test {target}: {failures[0]} (not recorded as a finding)")
             self.info(f"nikto found {vuln_count - dropped} findings for {target}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"nikto timed out for {target}")
         except Exception as e:
             self.error(f"nikto error: {e}")
         finally:

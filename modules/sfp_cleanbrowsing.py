@@ -16,10 +16,11 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import dns.resolver
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.sflib.provider_dns import BLOCKED, provider_resolver, provider_verdict
+from spiderfoot.sflib.provider_dns import BLOCKED, UNKNOWN, provider_resolver, provider_verdict
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -79,6 +80,10 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
+        self.unanswered: dict[str, list[str]] = {}
+        self.reported: dict[str, int] = {}
+        self._lock = threading.Lock()
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -100,10 +105,11 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
     def queryFamilyDNS(self, qaddr: str) -> str:
         """Query FamilyDNS."""
-        res = provider_resolver([("185.228.168.168", "family-filter-dns.cleanbrowsing.org"), ("185.228.168.169", "family-filter-dns.cleanbrowsing.org")])
+        res = provider_resolver([("185.228.168.168", "family-filter-dns.cleanbrowsing.org"), ("185.228.169.168", "family-filter-dns.cleanbrowsing.org")])
 
         verdict = provider_verdict(res, qaddr)
         self.debug(f"{qaddr}: {verdict}")
+        self._noteUnanswered("Family", qaddr, verdict)
         return verdict
 
     def queryAdultDNS(self, qaddr: str) -> str:
@@ -112,6 +118,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
         verdict = provider_verdict(res, qaddr)
         self.debug(f"{qaddr}: {verdict}")
+        self._noteUnanswered("Adult", qaddr, verdict)
         return verdict
 
     def querySecurityDNS(self, qaddr: str) -> str:
@@ -120,7 +127,31 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
         verdict = provider_verdict(res, qaddr)
         self.debug(f"{qaddr}: {verdict}")
+        self._noteUnanswered("Security", qaddr, verdict)
         return verdict
+
+    def _noteUnanswered(self, which: str, name: str, verdict: str) -> None:
+        """Remember a name that a filter gave no answer about; the scan log hears of a silent filter at once."""
+        with self._lock:
+            names = self.unanswered.setdefault(which, [])
+            if name in names:
+                names.remove(name)          # asked again: count it once, and only if there is still no answer
+            if verdict != UNKNOWN:
+                return
+            names.append(name)
+            first = len(names) == 1
+        if first:
+            self.error(f"CleanBrowsing's {which} filter does not answer, so {name} was not checked against it. Its servers "
+                       "are asked again every few minutes; the total is logged when the scan ends.")
+
+    def finish(self) -> None:
+        """Say how many names could not be checked. Called more than once; a total is logged only when it is new."""
+        with self._lock:
+            total = {which: len(names) for which, names in self.unanswered.items() if names}
+        if total and total != self.reported:
+            self.reported = total
+            self.info("Not checked because CleanBrowsing did not answer: "
+                      + ", ".join(f"{count} name(s) by the {which} filter" for which, count in sorted(total.items())))
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -154,9 +185,13 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
         if not self.resolve_host(eventData) and not self.resolve_host6(eventData):
             return
 
-        family = self.queryFamilyDNS(eventData) == BLOCKED
-        adult = self.queryAdultDNS(eventData) == BLOCKED
-        security = self.querySecurityDNS(eventData) == BLOCKED
+        # At the same time, so that a slow filter does not add its wait to the others'
+        asks = {"Family": self.queryFamilyDNS, "Adult": self.queryAdultDNS, "Security": self.querySecurityDNS}
+        with ThreadPoolExecutor(len(asks)) as pool:
+            verdicts = dict(zip(asks, pool.map(lambda ask: ask(eventData), asks.values())))
+        for which in sorted(verdicts, key=lambda w: verdicts[w] == UNKNOWN):       # a silent one last: it decides
+            self.noteSource(f"CleanBrowsing's {which} filter", verdicts[which] != UNKNOWN)
+        family, adult, security = (verdicts[which] == BLOCKED for which in asks)
 
         if not (family or adult or security):
             return
