@@ -187,7 +187,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
 
             proc = subprocess.run(
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["run_timeout"],
+                timeout=self.toolTime(self.opts["run_timeout"]),
                 env=env,
             )
 
@@ -218,8 +218,8 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             self.info(f"gowitness opened {target}: " + (f"screenshot kept as {summary['screenshot']}"
                       if summary["screenshot"] else "details recorded, picture not kept (screenshot_dir is not set)"))
 
-        except subprocess.TimeoutExpired:
-            self.error(f"gowitness timed out for {target}")
+        except subprocess.TimeoutExpired as e:
+            self.toolStopped("gowitness", target, e, again=True)
         except Exception as e:
             self.error(f"gowitness error: {e}")
         finally:

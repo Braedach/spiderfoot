@@ -51,7 +51,28 @@ class BlockchainAnalyzer:
         self.known_exchanges = self._load_exchange_data()
         self.sanctions_lists = self._load_sanctions_data()
         self.risk_indicators = self._load_risk_indicators()
-        
+        self.module = None          # the module, for its log and for what it asks again later
+        self.unanswered = False     # no source of transactions answered about the last address
+
+    def _get(self, url: str, params: dict | None = None) -> dict | None:
+        """The JSON answer of a block explorer, or None when there is none (the reason is logged, without the key)."""
+        host = url.split("/")[2]
+        code = None
+        try:
+            response = requests.get(url, params=params, timeout=30)
+            code = response.status_code
+            if code == 200:
+                return response.json()
+            problem = f"HTTP {code}"
+        except (requests.RequestException, ValueError) as e:
+            problem = type(e).__name__
+        finally:
+            if self.module:
+                self.module.noteReply(host, code)
+        if self.module:
+            self.module.info(f"{host} gave no transactions ({problem}).")
+        return None
+
     def _load_exchange_data(self) -> dict[str, dict]:
         """Load known exchange address patterns and identifiers."""
         return {
@@ -112,6 +133,7 @@ class BlockchainAnalyzer:
             analysis_result['classifications'].append('sanctioned')
         
         # Analyze transaction patterns
+        self.unanswered = False
         transactions = self._get_address_transactions(address, crypto_type)
         analysis_result['transactions'] = transactions[:10]  # Limit for performance
         
@@ -147,87 +169,63 @@ class BlockchainAnalyzer:
         """Get Bitcoin transactions using multiple APIs."""
         transactions = []
         
+        answers = []
         # Try BlockCypher API
-        if 'blockcypher' in self.api_keys:
-            try:
-                url = f"https://api.blockcypher.com/v1/btc/main/addrs/{address}/full"
-                params = {'token': self.api_keys['blockcypher'], 'limit': 50}
-                response = requests.get(url, params=params, timeout=10)
-                
-                if response.status_code == 200:
-                    data = response.json()
-                    for tx in data.get('txs', []):
-                        transactions.append({
-                            'hash': tx.get('hash'),
-                            'value': sum(output.get('value', 0) for output in tx.get('outputs', [])),
-                            'timestamp': tx.get('confirmed'),
-                            'confirmations': tx.get('confirmations', 0)
-                        })
-                        
-            except Exception as e:
-                self.debug(f"BlockCypher lookup failed for {address}, trying Blockchain.info: {type(e).__name__}")
-        
+        if self.api_keys.get('blockcypher'):
+            answers.append(self._get(f"https://api.blockcypher.com/v1/btc/main/addrs/{address}/full",
+                                     {'token': self.api_keys['blockcypher'], 'limit': 50}))
+            for tx in (answers[-1] or {}).get('txs') or []:
+                transactions.append({
+                    'hash': tx.get('hash'),
+                    'value': sum(output.get('value', 0) for output in tx.get('outputs', [])),
+                    'timestamp': tx.get('confirmed'),
+                    'confirmations': tx.get('confirmations', 0)
+                })
+
         # Try Blockchain.info API as fallback
         if not transactions:
-            try:
-                url = f"https://blockchain.info/rawaddr/{address}?limit=50"
-                response = requests.get(url, timeout=10)
-                
-                if response.status_code == 200:
-                    data = response.json()
-                    for tx in data.get('txs', []):
-                        transactions.append({
-                            'hash': tx.get('hash'),
-                            'value': sum(output.get('value', 0) for output in tx.get('out', [])),
-                            'timestamp': tx.get('time'),
-                            'confirmations': 0  # Not provided by this API
-                        })
-                        
-            # requests has its own ConnectionError, which the built-in name does not catch
-            except (requests.RequestException, AttributeError, TypeError, ValueError, KeyError) as e:
-                self.error(f"Transactions of {address} could not be read: {type(e).__name__}")
-        
+            answers.append(self._get(f"https://blockchain.info/rawaddr/{address}?limit=50"))
+            for tx in (answers[-1] or {}).get('txs') or []:
+                transactions.append({
+                    'hash': tx.get('hash'),
+                    'value': sum(output.get('value', 0) for output in tx.get('out', [])),
+                    'timestamp': tx.get('time'),
+                    'confirmations': 0  # Not provided by this API
+                })
+
+        self.unanswered = not any(answer is not None for answer in answers)
         return transactions
-    
+
     def _get_ethereum_transactions(self, address: str) -> list[dict]:
         """Get Ethereum transactions using Etherscan API."""
         transactions = []
-        
-        if 'etherscan' in self.api_keys:
-            try:
-                url = "https://api.etherscan.io/v2/api"
-                params = {
-                    'chainid': 1,
-                    'module': 'account',
-                    'action': 'txlist',
-                    'address': address,
-                    'startblock': 0,
-                    'endblock': 99999999,
-                    'page': 1,
-                    'offset': 50,
-                    'sort': 'desc',
-                    'apikey': self.api_keys['etherscan']
-                }
-                
-                response = requests.get(url, params=params, timeout=10)
-                
-                if response.status_code == 200:
-                    data = response.json()
-                    for tx in data.get('result', []):
-                        transactions.append({
-                            'hash': tx.get('hash'),
-                            'value': int(tx.get('value', '0')),
-                            'timestamp': int(tx.get('timeStamp', '0')),
-                            'confirmations': 0,  # Calculate based on current block
-                            'gas_used': int(tx.get('gasUsed', '0'))
-                        })
-                        
-            # requests has its own ConnectionError, which the built-in name does not catch
-            except (requests.RequestException, AttributeError, TypeError, ValueError, KeyError) as e:
-                self.error(f"Transactions of {address} could not be read: {type(e).__name__}")
-        
+
+        if self.api_keys.get('etherscan'):
+            data = self._get("https://api.etherscan.io/v2/api", {
+                'chainid': 1,
+                'module': 'account',
+                'action': 'txlist',
+                'address': address,
+                'startblock': 0,
+                'endblock': 99999999,
+                'page': 1,
+                'offset': 50,
+                'sort': 'desc',
+                'apikey': self.api_keys['etherscan']
+            })
+            self.unanswered = data is None
+            rows = (data or {}).get('result')
+            for tx in rows if isinstance(rows, list) else []:       # a text when Etherscan refuses the request
+                transactions.append({
+                    'hash': tx.get('hash'),
+                    'value': int(tx.get('value', '0')),
+                    'timestamp': int(tx.get('timeStamp', '0')),
+                    'confirmations': 0,  # Calculate based on current block
+                    'gas_used': int(tx.get('gasUsed', '0'))
+                })
+
         return transactions
-    
+
     def _analyze_address_clustering(self, address: str, crypto_type: str) -> list[str]:
         """Analyze address clustering to find related addresses."""
         # This is a simplified clustering analysis
@@ -390,6 +388,7 @@ class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
         }
         
         self.analyzer = BlockchainAnalyzer(api_keys)
+        self.analyzer.module = self
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: a status request for each explorer key that is entered."""
         from urllib.parse import quote, urlencode
@@ -464,6 +463,11 @@ class sfp_blockchain_analytics(SpiderFootAsyncPlugin):
         
         # Perform comprehensive analysis
         analysis_result = self.analyzer.analyze_address(address, crypto_type)
+        if self.analyzer.unanswered:
+            self.error(f"No source of transactions answered for {address}; it was judged without them.")
+            analysis_result['transactions_checked'] = False
+            if self._late:
+                return      # it was asked again, with the same outcome
         
         # Emit main analysis event
         analysis_event = SpiderFootEvent(

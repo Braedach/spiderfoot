@@ -142,6 +142,20 @@ def outcome(name: str, module: Any) -> dict:
 
     if failures:
         return because("module-error", f"It failed on {failures} result(s) and went on with the others. {said}")
+    lost = Counter(getattr(module, "_unchecked", None) or {})
+    waiting = len(getattr(module, "_missed", None) or ())
+    if lost or waiting:
+        reason = lost.most_common(1)[0][0] if lost else getattr(module, "_last_request", "unreachable")
+        count = sum(lost.values())
+        return because(reason if reason in REASONS else "unreachable",
+                       f"{count} result(s) could not be checked, also not when they were asked about again later in the scan."
+                       if count else f"{waiting} result(s) are to be asked about again before the scan ends.")
+    said_so = getattr(module, "not_checked", "")
+    if isinstance(said_so, str) and said_so:
+        return because("unreachable", said_so)
+    tools = int(getattr(module, "_tools_stopped", 0) or 0)
+    if tools:
+        return because("timed-out", f"{tools} run(s) of its tool were stopped at the time limit; what was found until then is kept.")
     failed = total - requests[ANSWERED]
     if failed and _one_service(module):
         reason, _ = max(((k, n) for k, n in requests.items() if k != ANSWERED), key=lambda kn: kn[1])

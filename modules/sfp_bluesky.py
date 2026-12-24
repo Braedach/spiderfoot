@@ -123,7 +123,8 @@ class sfp_bluesky(SpiderFootAsyncPlugin):
             url += f"&since={since}"
         headers = {"Authorization": f"Bearer {access_token}"}
         try:
-            resp = requests.get(url, headers=headers, timeout=15)
+            resp = requests.get(url, headers=headers, timeout=30)
+            self.noteReply("bsky.social", resp.status_code)
             if resp.status_code == 401:
                 self.error("[handleEvent] Unauthorized: Invalid Bluesky access token.")
                 return None
@@ -131,6 +132,10 @@ class sfp_bluesky(SpiderFootAsyncPlugin):
                 self.error(f"[handleEvent] Bluesky API error: {resp.status_code} {resp.text}")
                 return None
             data = resp.json()
+        except requests.RequestException as e:
+            self.noteReply("bsky.social")
+            self.error(f"Bluesky did not answer: {type(e).__name__}")
+            return None
         except Exception as e:
             self.error(f"[handleEvent] Exception fetching Bluesky posts: {e}")
             return None

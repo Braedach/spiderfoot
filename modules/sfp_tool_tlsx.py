@@ -167,10 +167,13 @@ class sfp_tool_tlsx(SpiderFootAsyncPlugin):
             cmd.extend(["-max-version", self.opts["max_version"]])
 
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"] + 30,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=self.opts["timeout"] + 30,
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("tlsx", target, e)
             if self.toolFailed("tlsx", proc, target, output_path):
                 return
 
@@ -292,8 +295,6 @@ class sfp_tool_tlsx(SpiderFootAsyncPlugin):
                         )
                         self.notifyListeners(evt)
 
-        except subprocess.TimeoutExpired:
-            self.error(f"tlsx timed out for {target}")
         except Exception as e:
             self.error(f"tlsx error: {e}")
         finally:

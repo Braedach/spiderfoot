@@ -175,7 +175,7 @@ class sfp_torch(SpiderFootAsyncPlugin):
                     if self.checkForStop():
                         return
                     if self.opts['fetchlinks']:
-                        res = self.fetch_url(link, timeout=self.opts['_fetchtimeout'],
+                        res = self.fetch_url(link, visit=True, timeout=self.opts['_fetchtimeout'],
                                                useragent=self.opts['_useragent'])
 
                         if res['content'] is None:

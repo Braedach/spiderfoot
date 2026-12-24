@@ -131,10 +131,13 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
     def _noteUnanswered(self, which: str, name: str, verdict: str) -> None:
         """Remember a name that a filter gave no answer about; the scan log hears of a silent filter at once."""
-        if verdict != UNKNOWN:
-            return
+        self.noteSource(f"CleanBrowsing's {which} filter", verdict != UNKNOWN)
         with self._lock:
             names = self.unanswered.setdefault(which, [])
+            if name in names:
+                names.remove(name)          # asked again: count it once, and only if there is still no answer
+            if verdict != UNKNOWN:
+                return
             names.append(name)
             first = len(names) == 1
         if first:
@@ -144,7 +147,7 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
     def finish(self) -> None:
         """Say how many names could not be checked. Called more than once; a total is logged only when it is new."""
         with self._lock:
-            total = {which: len(names) for which, names in self.unanswered.items()}
+            total = {which: len(names) for which, names in self.unanswered.items() if names}
         if total and total != self.reported:
             self.reported = total
             self.info("Not checked because CleanBrowsing did not answer: "

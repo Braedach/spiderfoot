@@ -538,7 +538,8 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "(1.1.1.1, 9.9.9.9 and 8.8.8.8 do). Scans of a private address or range always use this network's own "
         "resolver. Leave empty to use this network's own resolver for every scan."
     ),
-    "_fetchtimeout": "Number of seconds before giving up on a HTTP request.",
+    "_fetchtimeout": "Number of seconds before giving up on a web page. A page that does not come is asked for once more, "
+                     "with at least 20 seconds; the services that modules ask always get at least 30.",
     "_internettlds": "List of Internet TLDs.",
     "_internettlds_cache": (
         "Hours to cache the Internet TLD list. This can safely be "

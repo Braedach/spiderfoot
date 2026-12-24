@@ -81,7 +81,7 @@ class sfp_archiveorg(SpiderFootAsyncPlugin):
         'uploadpages': False,
         'webframeworkpages': False,
         'javascriptpages': False,
-        '_fetchtimeout': 0.1,
+        '_fetchtimeout': 30,
         '_useragent': 'SpiderFoot'
     }
 

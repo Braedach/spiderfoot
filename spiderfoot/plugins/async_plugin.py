@@ -203,6 +203,8 @@ class SpiderFootAsyncPlugin(SpiderFootModernPlugin):
                 duration = time.monotonic() - t0
                 self._count_request(result)
                 self._quota_check(url, result)
+                if not self._quota_blocked(url):
+                    self._note_answer(self._quota_host(url), result, self._last_request)
                 if result is None or result.get("code") is None:
                     return AsyncResult(
                         data=result, error="fetch returned no status",

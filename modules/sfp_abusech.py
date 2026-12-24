@@ -105,7 +105,7 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
-        self._failed_feeds = set()      # a feed that failed once is not asked again this scan, and the others carry on
+        self._failed_feeds = set()      # a feed that was refused is not asked again this scan, and the others carry on
         self._urlhaus_no_key_noted = False
     # What events is this module interested in for input
     def testApiKey(self) -> KeyCheck:
@@ -138,6 +138,11 @@ class sfp_abusech(SpiderFootAsyncPlugin):
             "MALICIOUS_COHOST",
             "MALICIOUS_NETBLOCK"
         ]
+
+    def _feedFailed(self, feed: str) -> None:
+        """Do not ask for a feed again in this scan, unless it only failed to answer: then it is asked again later."""
+        if not self.answerMissing():
+            self._failed_feeds.add(feed)
 
     def queryFeodoTrackerBlacklist(self, target: str, targetType: str) -> bool:
         """Query FeodoTrackerBlacklist."""
@@ -179,12 +184,12 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         if res['code'] != "200":
             self.error(
                 f"Unexpected HTTP response code {res['code']} from Abuse.ch Feodo Tracker; this list is skipped.")
-            self._failed_feeds.add('feodo')
+            self._feedFailed('feodo')
             return None
 
         if res['content'] is None:
             self.error("Received no content from Abuse.ch Feodo Tracker; this list is skipped.")
-            self._failed_feeds.add('feodo')
+            self._feedFailed('feodo')
             return None
 
         self.cache_put("abusech_feodo", res['content'])
@@ -257,12 +262,12 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         if res['code'] != "200":
             self.error(
                 f"Unexpected HTTP response code {res['code']} from the Abuse.ch SSL Blacklist; this list is skipped.")
-            self._failed_feeds.add('ssl')
+            self._feedFailed('ssl')
             return None
 
         if res['content'] is None:
             self.error("Received no content from the Abuse.ch SSL Blacklist; this list is skipped.")
-            self._failed_feeds.add('ssl')
+            self._feedFailed('ssl')
             return None
 
         self.cache_put("abusech_ssl", res['content'])
@@ -353,16 +358,16 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         if res['code'] in ("401", "403", "404"):
             self.error(f"Abuse.ch URLhaus refused the Auth-Key (HTTP {res['code']}); check the key in Settings. "
                        "URLhaus is skipped.")
-            self._failed_feeds.add('urlhaus')
+            self._feedFailed('urlhaus')
             return None
         if res['code'] != "200":
             self.error(f"Unexpected HTTP response code {res['code']} from Abuse.ch URLhaus; URLhaus is skipped.")
-            self._failed_feeds.add('urlhaus')
+            self._feedFailed('urlhaus')
             return None
 
         if res['content'] is None:
             self.error("Received no content from Abuse.ch URLhaus; URLhaus is skipped.")
-            self._failed_feeds.add('urlhaus')
+            self._feedFailed('urlhaus')
             return None
 
         self.cache_put("abusech_urlhaus", res['content'])

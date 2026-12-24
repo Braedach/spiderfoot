@@ -137,7 +137,8 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
             )
             self.debug(f"[handleEvent] Fetching transactions for {address} from {url}")
             try:
-                resp = requests.get(url, timeout=15)
+                resp = requests.get(url, timeout=30)
+                self.noteReply("api.etherscan.io", resp.status_code)
                 if resp.status_code != 200:
                     self.error(f"[handleEvent] Etherscan API error: {resp.status_code}")
                     continue
@@ -178,6 +179,9 @@ class sfp_arbitrum(SpiderFootAsyncPlugin):
                     event
                 )
                 self.notifyListeners(evt_addr)
+            except requests.RequestException as e:
+                self.noteReply("api.etherscan.io")
+                self.error(f"Etherscan did not answer for {address}: {type(e).__name__}")    # e holds the URL, and so the key
             except Exception as e:
                 self.error(f"[handleEvent] Error fetching Arbitrum transactions for {address}: {e}")
 

@@ -211,7 +211,7 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
         if len(username) < int(self.opts.get('min_length', 4)) or not _USERNAME.match(username):
             self.debug(f"Not looking up '{username}': too short or not a plain username.")
             return
-        if self._searched >= int(self.opts.get('max_usernames', 10)):
+        if not self._late and self._searched >= int(self.opts.get('max_usernames', 10)):
             self.debug(f"Not looking up '{username}': the limit of {self.opts.get('max_usernames')} usernames is reached.")
             return
         if self.checkForStop():
@@ -224,16 +224,16 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        self._searched += 1
+        self._searched += not self._late      # a target that is done again was counted the first time
         self.info(f"Looking up the username '{username}' with Maigret...")
         with tempfile.TemporaryDirectory(prefix="sf_maigret_") as workdir:
             cmd = self._build_cmd(binary, username, workdir)
             env = {**os.environ, "HOME": workdir, "NO_COLOR": "1"}
             try:
                 proc = subprocess.run(cmd, capture_output=True, text=True, cwd=workdir, env=env,
-                                      stdin=subprocess.DEVNULL, timeout=int(self.opts.get('run_timeout', 900)))
-            except subprocess.TimeoutExpired:
-                self.error(f"Maigret timed out after {self.opts.get('run_timeout')}s looking up '{username}'.")
+                                      stdin=subprocess.DEVNULL, timeout=self.toolTime(int(self.opts.get('run_timeout', 900))))
+            except subprocess.TimeoutExpired as e:
+                self.toolStopped("Maigret", username, e, again=True)
                 return
             except Exception as e:
                 self.error(f"Maigret could not be run: {e}")

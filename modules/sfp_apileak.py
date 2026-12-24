@@ -104,7 +104,8 @@ class sfp_apileak(SpiderFootAsyncPlugin):
         self.debug(f"Searching GitHub for leaks with query: {query} (URL: {url})")
         leaks_found = 0
         try:
-            resp = requests.get(url, headers=headers, timeout=10)
+            resp = requests.get(url, headers=headers, timeout=30)
+            self.noteReply("api.github.com", resp.status_code)
             if resp.status_code == 401:
                 self.error("GitHub API token is invalid or expired.")
                 return
@@ -137,7 +138,8 @@ class sfp_apileak(SpiderFootAsyncPlugin):
                     raw_url = item.get("url")
                     if raw_url:
                         try:
-                            file_resp = requests.get(raw_url, headers=headers, timeout=10)
+                            file_resp = requests.get(raw_url, headers=headers, timeout=30)
+                            self.noteReply("api.github.com", file_resp.status_code)
                             if file_resp.status_code == 200:
                                 content = file_resp.json().get("content", "")
                                 try:
@@ -154,9 +156,15 @@ class sfp_apileak(SpiderFootAsyncPlugin):
                                             event
                                         )
                                         self.notifyListeners(evt2)
+                        except requests.RequestException as e:
+                            self.noteReply("api.github.com")
+                            self.error(f"{file_url} was not checked, GitHub did not answer: {type(e).__name__}")
                         except Exception as e:
                             self.error(f"Error fetching file content from GitHub: {e}")
             if leaks_found == 0:
                 self.info(f"No API key or credential leaks found for query: {query}")
+        except requests.RequestException as e:
+            self.noteReply("api.github.com")
+            self.error(f"GitHub did not answer: {type(e).__name__}")
         except Exception as e:
             self.error(f"Error searching GitHub: {e}")

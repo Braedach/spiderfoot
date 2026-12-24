@@ -18,7 +18,6 @@ import dns.rdatatype
 import dns.resolver
 import pytest
 
-from modules.sfp_accounts import sfp_accounts
 from modules.sfp_cleanbrowsing import sfp_cleanbrowsing
 from modules.sfp_customfeed import sfp_customfeed
 from modules.sfp_dnscommonsrv import sfp_dnscommonsrv
@@ -362,21 +361,6 @@ def test_no_custom_feed_is_no_error():
     module = _module(sfp_customfeed, url="")
     module.handleEvent(_event("INTERNET_NAME", "www.example"))
     assert module.errors == [] and len(module.infos) == 1
-
-
-@pytest.mark.parametrize("second, found, unchecked", [("200", True, False), ("429", False, True)])
-def test_a_site_that_limits_requests_is_asked_again_and_never_counts_as_no_account(second, found, unchecked):
-    module = _module(sfp_accounts)
-    module.LIMITED_WAIT = 0
-    answers = ["429", second]
-    module.fetch_url = lambda *a, **kw: {"code": answers.pop(0), "content": "testuser profile page", "headers": {},
-                                         "realurl": "", "status": ""}
-    site = {"name": "Example", "uri_check": "https://site.example/{account}", "e_code": 200, "e_string": "profile",
-            "m_string": "not found", "m_code": 404, "cat": "social", "known": ["someone"]}
-    result = module.checkSites("testuser", sites=[site])
-    assert bool(result) is found and answers == []
-    said = " ".join(module.infos + module.errors)
-    assert ("Example" in said) is unchecked
 
 
 # ------------------------------------------------------------------------------------------------ expected time

@@ -153,12 +153,10 @@ class sfp_tool_nbtscan(SpiderFootAsyncPlugin):
             p = Popen(args, stdout=PIPE, stderr=PIPE)
             out, _ = p.communicate(input=None, timeout=timeout)
             stdout = out.decode('utf-8', errors='replace')
-        except TimeoutExpired:
+        except TimeoutExpired as e:
             p.kill()
-            stdout, stderr = p.communicate()
-            self.debug(
-                f"Timed out waiting for nbtscan to finish on {eventData}")
-            return
+            stdout = p.communicate()[0].decode('utf-8', errors='replace')
+            self.toolStopped("nbtscan", eventData, e)
         except Exception as e:
             self.error(f"Unable to run nbtscan: {e}")
             return

@@ -61,7 +61,7 @@ from typing import Any
 
 from .plugin import SpiderFootPlugin
 from ..config.constants import DEFAULT_TTL_ONE_HOUR
-from . import quota_guard, shared_rate
+from . import quota_guard, second_chance, shared_rate
 from ..module_type import ReachOut
 from ..scan.scan_state_map import DB_STATUS_FINISHED
 
@@ -69,7 +69,7 @@ from ..scan.scan_state_map import DB_STATUS_FINISHED
 log = logging.getLogger("spiderfoot.modern_plugin")
 
 
-class SpiderFootModernPlugin(SpiderFootPlugin):
+class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
     """
     Enhanced SpiderFootPlugin with first-class service integration.
 
@@ -112,6 +112,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         self._metrics_imported = False
         self._busy = False
         self._log = None
+        self._start_second_chance()
 
     # ------------------------------------------------------------------
     # Logging
@@ -255,31 +256,45 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                   timeout: int = 30,
                   use_cache: bool = True,
                   cache_ttl: int = DEFAULT_TTL_ONE_HOUR,
+                  visit: bool = False,
                   **kwargs) -> dict | None:
         """Fetch a URL using HttpService (or fallback to self.sf.fetchUrl).
 
         Accepts all legacy fetchUrl kwargs (useragent, postData, etc.)
         and passes them through automatically.
 
+        ``visit`` says that the URL is a page of somebody else (a search result, a site of the target), not the source this
+        module depends on: when it does not answer, the source is fine.
+
         Returns a dict with keys: content, code, headers, realurl, status
         """
         blocked = self._scope_egress_blocked(url)
         if blocked:
             return blocked
-        result = None
+        host = self._quota_host(url)
+        result = None if visit else self._held_back(url, host)
+        if result:
+            return result
         tries = 0
         while True:
             if self._quota_blocked(url):
+                self._note_blocked()
                 return quota_guard.blocked_result(url)
             if not self._wait_for_turn(url):
                 return result or self._stopped_result(url)
-            result = self._fetch_url_unrecorded(url, method, headers, data, timeout, time.monotonic(), **kwargs)
+            result = self._fetch_url_unrecorded(url, method, headers, data, self._patience_for(host, timeout, tries, visit),
+                                                time.monotonic(), **kwargs)
             self._record_egress(url, result)
-            self._count_request(result)
-            if not self._ask_again(url, result, tries):
+            if not (self._failed_once(host, result, tries, visit) or self._ask_again(url, result, tries)):
                 break
             tries += 1
+        if visit:
+            return result
+        self._count_request(result)
+        self._note_blocked()                    # so that a used-up quota does stop the module
         self._quota_check(url, result)
+        if not self._quota_blocked(url):
+            self._note_answer(host, result, self._last_request)
         return result
 
     # ------------------------------------------------------------------
@@ -646,6 +661,8 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         """Override to add metrics instrumentation."""
         # Record event production metric
         self._record_event_produced(sfEvent.eventType)
+        if self._already_sent(sfEvent):
+            return
 
         # Delegate to parent implementation
         super().notifyListeners(sfEvent)
@@ -731,6 +748,8 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
             return True
         # An event that was taken from the queue but not marked as busy yet: the scan must not end in between
         waiting = self.incomingEventQueue
+        if self._waits_to_ask_again():
+            return True
         return self._enable_metrics and isinstance(waiting, queue.Queue) and waiting.unfinished_tasks > waiting.qsize()
 
     def threadWorker(self) -> None:
@@ -746,8 +765,16 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
             if self.checkForStop():
                 break
 
+            if self._missed and self.incomingEventQueue.empty():
+                self._busy = True               # before it is taken: the scan must not end in between
+                missed = self._next_missed()
+                if missed is not None:
+                    self._handle(missed.event, missed)
+                    continue
+                self._busy = False
+
             try:
-                sfEvent = self.incomingEventQueue.get(timeout=1)
+                sfEvent = self.incomingEventQueue.get(timeout=0.2 if self._missed else 1)
             except queue.Empty:
                 continue
 
@@ -762,6 +789,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                     self.__name__,
                 )
                 self._busy = True       # some modules do most of their work here: the scan waits for it
+                self._give_up_missed()
                 try:
                     self.finish()
                 except Exception as e:
@@ -771,19 +799,27 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 self.incomingEventQueue.task_done()
                 continue
 
-            self._currentEvent = sfEvent
-
-            self._busy = True
-            try:
-                t0 = time.monotonic()
-                self.handleEvent(sfEvent)
-                self._record_module_duration(time.monotonic() - t0)
-            except Exception as e:
-                self._handle_event_exception(e, sfEvent)
-            finally:
-                self._busy = False
+            if not self._set_aside(sfEvent):
+                self._handle(sfEvent)
 
             self.incomingEventQueue.task_done()
+
+    def _handle(self, sfEvent: Any, missed: Any = None) -> None:
+        """Give the module one event; ``missed`` is set for an event whose source did not answer the first time."""
+        self._currentEvent = sfEvent
+        self._busy = True
+        raised = False
+        try:
+            t0 = time.monotonic()
+            self._begin_event(missed)
+            self.handleEvent(sfEvent)
+            self._record_module_duration(time.monotonic() - t0)
+        except Exception as e:
+            raised = True
+            self._handle_event_exception(e, sfEvent)
+        finally:
+            self._end_event(sfEvent, missed, raised)
+            self._busy = False
 
     # A module that raises on this many events is switched off for the rest of the scan.
     MAX_EVENT_FAILURES = 5
@@ -797,14 +833,19 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         failure is written to the scan log with its exception type and message (the traceback goes to the worker
         log), and the module is disabled only after MAX_EVENT_FAILURES of them, with a message saying so.
         """
-        self._event_failures = getattr(self, "_event_failures", 0) + 1
         etype = getattr(event, "eventType", "?")
+        if self._handling and self.ask_again_later and self._last_verdict != second_chance.FINE:
+            self.info(f"{self.__name__} could not finish a {etype} event, because its source did not answer "
+                      f"({type(exc).__name__}: {exc}). It is asked again later in this scan.")
+            return
+        self._event_failures = getattr(self, "_event_failures", 0) + 1
         self.error(f"Module {self.__name__} failed on a {etype} event: {type(exc).__name__}: {exc}")
         self.log.debug("Traceback for the failure in module %s", self.__name__, exc_info=True)
         self._record_module_error(type(exc).__name__)
         if self._event_failures >= self.MAX_EVENT_FAILURES:
             self.error(f"Module {self.__name__} is switched off for the rest of this scan after "
                        f"{self._event_failures} failures")
+            self._note_blocked()
             self.errorState = True
 
     # ------------------------------------------------------------------

@@ -27,6 +27,9 @@ different sites is left alone, and so is one that sets `rate_limit_wait = False`
 3. Still refused, or refused with a longer wait: the quota is used up and the [quota guard](quota-guard.md) stops the
    module for that scan. **Waiting cannot help here.** Two scans on one key use its daily allowance twice as fast.
 
+Step 3 is for modules with a key. A keyless service that still refuses is asked again later in the scan
+([second chances](second-chances.md)).
+
 A module with a known limit sets `shared_gap`, the least number of seconds between two requests over all scans.
 VirusTotal's public API uses 15 (4 requests a minute). The state is in Redis (`sf:rate:<host>`,
 `spiderfoot/plugins/shared_rate.py`); without Redis each scan keeps its own.

@@ -81,6 +81,8 @@ class sfp_ripe(SpiderFootAsyncPlugin):
         "min_timeout": "Minimum seconds to wait for a RIPEstat answer (its whois answer for a large netblock is about 50 KB).",
     }
 
+    RETRY_PAUSE = 0         # it makes a failed request again itself
+
     results = None
     currentEventSrc = None
     memCache = None
@@ -137,6 +139,8 @@ class sfp_ripe(SpiderFootAsyncPlugin):
         for attempt in range(attempts):
             res = self.fetch_url(url, timeout=timeout, useragent=self.opts['_useragent'])
             if res['content'] is not None:
+                break
+            if self.leftAlone("stat.ripe.net"):
                 break
             if attempt + 1 < attempts:
                 self.debug(f"No answer from RIPEstat for {url} (attempt {attempt + 1} of {attempts}); retrying.")

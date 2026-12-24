@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: no result lost to a timeout
+
+- **Sources get time to answer.** Most modules gave the service they depend on the general limit for web pages, 5 seconds, and took no answer for "nothing found" or switched themselves off for the rest of the scan. A source now gets at least 30 seconds, and a `.onion` address 60.
+- **A source that fails is asked again, twice over.** A failed request (no answer, HTTP 408, 429, 502, 503, 504, 520 to 524) is repeated after 3 seconds. If that fails too, the result it was for is kept and handled again later in the same scan. Results already reported are not reported twice.
+- **One failure no longer switches a module off.** 179 modules could do that after any unexpected answer. They still stop for a refused key and a used-up quota.
+- **A service that is down holds nothing up.** After two failures it is left alone and tried again from time to time, while new work for it waits. When it stays dead, the scan waits about 3 to 5 minutes at its end, then says how many results were not checked, on the scan page and to the AI too.
+- **External tools that run out of time keep what they had found**, or, when they only write at the very end, run once more on that target with twice the time. It used to be thrown away.
+- **Account Finder is about twice as fast** (in a simulation of 689 sites, with the same accounts found) and misses less: sites that did not answer are asked again before the scan ends, about every name they missed. Its default is now 40 checks at a time (`batch_size`); a value you saved stays.
+- **Web pages that do not come are asked for once more** by the web spider and the other modules that read pages.
+- **Wayback Machine:** its own limit was a tenth of a second. **CVEs by Software Version** waits out rate limits and no longer loses a product when NVD is slow. **crt.sh** fetches only the certificates it missed. **WHOIS** answers cut short by throttling are asked for again. **Subdomain takeover, Account Finder and abuse.ch** try again when their list does not come, instead of being off for the whole scan. **Blockchain Analytics** crashed when a source of transactions failed.
+- How it works, and what a module has to do for it: [second chances](docs/design/second-chances.md). No new routes and no change to the stack file.
+
 ## Unreleased: several scans at once, with nothing lost
 
 - **Two scans at the same time no longer make each other's modules fail.** Scans share your API keys, your address, SearXNG and the DNS server. A provider that answers "too many requests" used to switch the module off for the rest of the scan. Now every running scan pauses, the request is made again, and requests to that provider take turns for a while. A quota that is really used up still stops the module, with the reset time in the log.
@@ -14,7 +26,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **CleanBrowsing:** a filter server that does not answer is left alone for five minutes instead of holding up every name, and the log says how many names were not checked. One of its server addresses was wrong. The other DNS-filter modules skip silent servers too.
 - **External accounts are one finding for each user name**, listing every account, instead of one finding for each account (1,280 of 1,302 findings in a test scan). No account is left out.
 - **Common SRV records work again:** the module asked the DNS library in a way it does not support, so every lookup failed and it never found anything.
-- **Account Finder** no longer counts a site that answers "too many requests" as "no account there": it asks again, and lists the site as not checked if that fails too.
+- **Account Finder** no longer counts a site that answers "too many requests" as "no account there": it asks again at the end of the scan, and lists the site as not checked if that fails too.
 - **VirusTotal's 15-second pause and the pause between web searches count over all scans**, not for each module.
 - The raw DNS module no longer logs an error for a name that does not exist, nor Custom Threat Feed when no feed is set.
 - New page: [what simultaneous scans share](docs/design/simultaneous-scans.md). No change to the stack file.

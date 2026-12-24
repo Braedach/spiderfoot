@@ -95,7 +95,8 @@ class sfp_junkfiles(SpiderFootAsyncPlugin):
                                verify=False)
         if res['code'] != "404":
             host = SpiderFootHelpers.urlBaseUrl(junkUrl)
-            self.skiphosts[host] = True
+            if res['code']:                 # no answer at all says nothing about the site's other files
+                self.skiphosts[host] = True
             return False
         return True
 

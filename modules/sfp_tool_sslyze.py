@@ -161,7 +161,7 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
         try:
             proc = subprocess.run(
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"] + 30,
+                timeout=self.toolTime(self.opts["timeout"] + 30),
             )
             if self.toolFailed("sslyze", proc, data, output_path):
                 return
@@ -291,8 +291,8 @@ class sfp_tool_sslyze(SpiderFootAsyncPlugin):
                         )
                         self.notifyListeners(evt)
 
-        except subprocess.TimeoutExpired:
-            self.error(f"sslyze timed out for {data}")
+        except subprocess.TimeoutExpired as e:
+            self.toolStopped("sslyze", data, e, again=True)
         except Exception as e:
             self.error(f"sslyze error: {e}")
         finally:

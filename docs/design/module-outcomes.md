@@ -13,7 +13,7 @@ results). A partial or stopped module has a reason:
 | `key-refused` | Key refused | HTTP 401 or 403, or the module's message |
 | `key-or-quota` | Key refused or quota used up | the module's message names both, because the provider did not say which |
 | `key-missing` | No key set | every key option is empty and nothing was sent, or the module's message |
-| `unreachable` | Service not reachable | no answer, or HTTP 5xx |
+| `unreachable` | Service not reachable | no answer or HTTP 5xx, also when it was [asked again later](second-chances.md) |
 | `timed-out` | Timed out | a request or tool that ran out of time |
 | `not-set-up` | Not set up | a setting, file or tool is missing, for example Web Search with no server |
 | `module-error` | Error in the module | its code raised an exception. The only one that is a fault of the software |
@@ -21,7 +21,7 @@ results). A partial or stopped module has a reason:
 | `stopped` | Stopped by itself | none of the above fits: `detail` holds the module's own message |
 
 `detail` is the module's last message, with saved credentials removed. A failed request makes a module `partial` only
-when all its requests go to one provider; a module that visits many sites expects some to fail.
+when all its requests go to one provider and the answer did not come later in the scan; a module that visits many sites expects some to fail.
 
 ## Where it goes
 
@@ -36,5 +36,4 @@ when all its requests go to one provider; a module that visits many sites expect
 
 ## Limits
 
-A few modules send their requests without `fetch_url` (six use `requests` directly, and CVEs by Software Version has its own path). For
-those, only the module's message is known. A module that swallows a failure without logging it counts as `ran`.
+A module that swallows a failure without logging it, in something other than an HTTP request, counts as `ran`.

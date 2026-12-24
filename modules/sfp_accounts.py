@@ -58,7 +58,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         "userfromemail": True,
         "permutate": False,
         "usernamesize": 4,
-        "batch_size": 20
+        "batch_size": 40
     }
 
     # Option descriptions
@@ -74,7 +74,11 @@ class sfp_accounts(SpiderFootAsyncPlugin):
 
     # HTTP answers that mean the site is down, overloaded or limiting requests, not that the account is missing
     UNAVAILABLE_CODES = ("429", "502", "503", "504")
-    # a site that said "too many requests" is asked once more after this many seconds: another scan may be asking it too
+    # A site that did not answer for this many names in a row is not asked about the next names until the end of the scan
+    SILENT_AFTER = 2
+    # Seconds a site gets when it is asked again at the end; in the first round it is the general limit, which is short
+    LATE_TIMEOUT = 20
+    # and the pause after "too many requests" there: another scan may be asking the site too
     LIMITED_WAIT = 20
     # how many unreachable sites one log line names
     LIST_LIMIT = 15
@@ -83,11 +87,11 @@ class sfp_accounts(SpiderFootAsyncPlugin):
     reportedUsers = list()
     unreachable = set()
     unreachableReported = set()
-    limited = list()
     siteResults = dict()
     sites = list()
     errorState = False
     distrustedChecked = False
+    not_checked = ""
     lock = None
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
@@ -98,7 +102,10 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         self.reportedUsers = list()
         self.unreachable = set()
         self.unreachableReported = set()
-        self.limited = list()
+        self.silent = {}            # site name -> names in a row it did not answer about
+        self.postponed = {}         # site name -> (site, [(name, event, type of result)]) still to be asked
+        self.neverAnswered = {}     # site name -> names it was never checked for
+        self.not_checked = ""       # for the module's outcome (scan/module_outcomes.py)
         self.errorState = False
         self.distrustedChecked = False
         self.__dataSource__ = "Social Media"
@@ -106,18 +113,25 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         self.commonNames = SpiderFootHelpers.humanNamesFromWordlists()
         self.words = SpiderFootHelpers.dictionaryWordsFromWordlists()
 
+        self.sites = []
+        self.loadSites()
+
+    SITE_LIST = "https://raw.githubusercontent.com/WebBreacher/WhatsMyName/main/wmn-data.json"
+
+    def loadSites(self) -> bool:
+        """Load the list of account sites: the copy of the last two days, a new one, or else an older copy."""
         content = self.cache_get("sfaccountsv2", 48)
         if content is None:
-            url = "https://raw.githubusercontent.com/WebBreacher/WhatsMyName/main/wmn-data.json"
-            data = self.fetch_url(url, useragent="SpiderFoot")
-
-            if data is None or data['content'] is None:
-                self.error(f"Unable to fetch {url}")
-                self.errorState = True
-                return
-
-            content = data['content']
-            self.cache_put("sfaccountsv2", content)
+            data = self.fetch_url(self.SITE_LIST, useragent="SpiderFoot")
+            if data and data.get('content') and str(data.get('code') or "200") == "200":
+                content = data['content']
+                self.cache_put("sfaccountsv2", content)
+            else:
+                content = self.sf.cacheGet("sfaccountsv2", 0)
+                if not isinstance(content, str) or not content:
+                    self.error(f"Unable to fetch {self.SITE_LIST}")
+                    return False
+                self.info("The list of account sites could not be fetched; an older copy of it is used.")
 
         try:
             self.sites = [site for site in json.loads(
@@ -125,7 +139,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         except Exception as e:
             self.error(f"Unable to parse social media accounts list: {e}")
             self.errorState = True
-            return
+        return bool(self.sites)
 
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -139,17 +153,21 @@ class sfp_accounts(SpiderFootAsyncPlugin):
     # a check that asks a search page ("/search?query=...") rather than a profile URL
     WEAK_CHECK = re.compile(r"(?:[?&](?:search|query|q|s)=|/search(?:/|\?|$))", re.IGNORECASE)
 
-    def checkSite(self, name: str, site: dict) -> None:
-        """Check Site."""
+    def checkSite(self, name: str, site: dict, timeout: int | None = None, results: dict | None = None) -> str:
+        """Check one site for a name. Returns "limited" or "silent" when it was not possible, else "".
+
+        What it finds goes into ``results`` (``siteResults`` when not given).
+        """
+        results = self.siteResults if results is None else results
         if 'uri_check' not in site:
-            return
+            return ""
 
         # A name with a dot cannot be a one-label subdomain: "jane.mary.example.example.com" is a different, nested
         # name, and such sites answer for any subdomain (a wildcard), so the check would "find" an account that cannot
         # exist. Not a loss of data: there is no such account.
         if "." in name and "://{account}." in site['uri_check']:
             self.debug(f"Skipping {site['name']}: a dotted name cannot be a subdomain there.")
-            return
+            return ""
 
         url = site['uri_check'].format(account=name)
         if 'uri_pretty' in site:
@@ -169,7 +187,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         res = self.fetch_url(
             url,
             postData=post,
-            timeout=self.opts['_fetchtimeout'],
+            timeout=timeout or self.opts['_fetchtimeout'],
             useragent=self.opts['_useragent'],
             noLog=True,
             verify=False
@@ -181,34 +199,32 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         if res is None or res.get('code') is None or str(res.get('code')) in self.UNAVAILABLE_CODES:
             with self.lock:
                 self.unreachable.add(site['name'])
-                self.siteResults[retname] = False
-                if res is not None and str(res.get('code')) == "429":
-                    self.limited.append(site)
-            return
+                results[retname] = False
+            return "limited" if res is not None and str(res.get('code')) == "429" else "silent"
 
         if not res.get('content'):
             with self.lock:
-                self.siteResults[retname] = False
-            return
+                results[retname] = False
+            return ""
 
         if site.get('e_code') != site.get('m_code'):
             if res['code'] != str(site.get('e_code')):
                 with self.lock:
-                    self.siteResults[retname] = False
-                return
+                    results[retname] = False
+                return ""
 
         if site.get('e_string') not in res['content'] or (site.get('m_string') and site.get('m_string') in res['content']):
             with self.lock:
-                self.siteResults[retname] = False
-            return
+                results[retname] = False
+            return ""
 
         if self.opts['musthavename']:
             if name.lower() not in res['content'].lower():
                 self.debug(
                     f"Skipping {site['name']} as username not mentioned.")
                 with self.lock:
-                    self.siteResults[retname] = False
-                return
+                    results[retname] = False
+                return ""
 
         # Some sites can't handle periods so treat bob.abc and bob as the same
         # NOTE: WhatsMyName does not yet support usernames containing '.'
@@ -216,11 +232,12 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             firstname = name.split(".")[0]
             if firstname + "<" in res['content'] or firstname + '"' in res['content']:
                 with self.lock:
-                    self.siteResults[retname] = False
-                return
+                    results[retname] = False
+                return ""
 
         with self.lock:
-            self.siteResults[retname] = True
+            results[retname] = True
+        return ""
 
     # A check that makes no progress for this long is treated as hung. The floor is a class attribute so
     # tests can shorten it. MAX_DURATION is a hard ceiling for one username's whole run.
@@ -293,11 +310,16 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             time.sleep(0.1)
         if timed_out:
             self.error(
-                "Account-site checks stopped making progress - abandoning"
-                " the remaining sites for this username (a site may be"
-                " unresponsive).")
+                "Account-site checks stopped making progress. The remaining"
+                " sites for this username are asked again before the scan ends"
+                " (a site may be unresponsive).")
 
-        self.askLimitedAgain(username)
+            with self.lock:
+                while not queue.empty():        # not even asked: these are asked at the end of the scan, like the silent ones
+                    self.unreachable.add(queue.get_nowait()['name'])
+
+        for site in sites:
+            self.silent[site['name']] = self.silent.get(site['name'], 0) + 1 if site['name'] in self.unreachable else 0
         self.reportUnreachable(len(sites))
 
         duration = time.monotonic() - startTime
@@ -306,21 +328,6 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             f'Scan statistics: name={username}, count={len(self.siteResults)}, duration={duration:.2f}, rate={scanRate:.0f}')
 
         return [site for site, found in self.siteResults.items() if found]
-
-    def askLimitedAgain(self, username: str) -> None:
-        """Ask the sites that answered "too many requests" once more, one at a time."""
-        with self.lock:
-            again, self.limited = self.limited, []
-        if not again or not self._pause(self.LIMITED_WAIT):
-            return
-        for site in again:
-            if self.checkForStop():
-                return
-            with self.lock:
-                self.unreachable.discard(site['name'])
-            self.checkSite(username, site)
-        with self.lock:
-            self.limited = []
 
     def reportUnreachable(self, total: int) -> None:
         """Say in the scan log how many sites did not answer, naming each one only the first time."""
@@ -331,12 +338,12 @@ class sfp_accounts(SpiderFootAsyncPlugin):
 
         new = [n for n in names if n not in self.unreachableReported]
         self.unreachableReported.update(names)
-        text = f"{len(names)} of {total} account sites did not answer, so accounts there were not checked"
+        text = f"{len(names)} of {total} account sites did not answer, so accounts there were not checked yet"
         if new:
             shown = ", ".join(new[:self.LIST_LIMIT])
             more = f" and {len(new) - self.LIST_LIMIT} more" if len(new) > self.LIST_LIMIT else ""
             text += f". Not seen before: {shown}{more}"
-        self.warning(text)
+        self.warning(text + ". They are asked again before the scan ends.")
 
     def generatePermutations(self, username: str) -> list:
         """GeneratePermutations."""
@@ -437,7 +444,11 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             self.debug(f"Ignoring {eventName}, from self.")
             return
 
-        if eventData in list(self.results.keys()):
+        if eventData in self.results:
+            return
+
+        if not self.sites and not self.loadSites():
+            self.errorState = True      # when the list did not come for a moment, this name is taken up again later
             return
 
         self.results[eventData] = True
@@ -524,28 +535,93 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         # this module, and we don't want duplicates (one based on EMAILADDR and another
         # based on USERNAME).
         if eventName == "USERNAME":
-            res = self.checkSites(user)
-            for site in res:
-                evt = SpiderFootEvent(
-                    "ACCOUNT_EXTERNAL_OWNED",
-                    site,
-                    self.__name__,
-                    event
-                )
-                self.notifyListeners(evt)
+            self.findAccounts(user, event, "ACCOUNT_EXTERNAL_OWNED")
 
             if self.opts['permutate']:
                 permutations = self.generatePermutations(user)
                 for puser in permutations:
                     if self.checkForStop():
                         return
-                    res = self.checkSites(puser)
-                    for site in res:
-                        evt = SpiderFootEvent(
-                            "SIMILAR_ACCOUNT_EXTERNAL",
-                            site,
-                            self.__name__,
-                            event
-                        )
-                        self.notifyListeners(evt)
+                    self.findAccounts(puser, event, "SIMILAR_ACCOUNT_EXTERNAL")
+
+    def findAccounts(self, username: str, event: SpiderFootEvent, eventType: str) -> None:
+        """Report the accounts with this name, and note the sites that must still be asked about it."""
+        sites = [site for site in self.sites if self.silent.get(site['name'], 0) < self.SILENT_AFTER]
+        for text in self.checkSites(username, sites):
+            self.notifyListeners(SpiderFootEvent(eventType, text, self.__name__, event))
+        asked = {site['name'] for site in sites}
+        for site in self.sites:
+            if site['name'] in self.unreachable or site['name'] not in asked:
+                self.postponed.setdefault(site['name'], (site, []))[1].append((username, event, eventType))
+
+    def finish(self) -> None:
+        """Ask the sites that did not answer again, with more time, about every name they were not checked for."""
+        if self.errorState or not self.postponed:
+            return
+        todo, found, missing = Queue(), Queue(), {}
+        for item in self.postponed.values():
+            todo.put(item)
+        names = {name for _, asked in self.postponed.values() for name, _, _ in asked}
+        self.info(f"Asking {len(self.postponed)} account site(s) that did not answer once more, about {len(names)} name(s).")
+        self.postponed = {}
+
+        def work() -> None:
+            while not self.checkForStop():
+                try:
+                    site, asked = todo.get_nowait()
+                except QueueEmpty:
+                    return
+                try:
+                    left = self.askAgain(site, asked, found)
+                except Exception as e:
+                    self.debug(f"{site['name']}: {type(e).__name__}: {e}")
+                    left = len(asked)
+                if left:
+                    missing[site['name']] = left
+
+        threads = [threading.Thread(target=work, name=f"sfp_accounts_again_{i}", daemon=True)
+                   for i in range(min(todo.qsize(), max(1, int(self.opts['batch_size']))))]
+        for thread in threads:
+            thread.start()
+        deadline = time.monotonic() + self.MAX_DURATION
+        while True:
+            alive = any(t.is_alive() for t in threads) and time.monotonic() < deadline
+            try:
+                text, event, eventType = found.get(timeout=0.2)
+                self.notifyListeners(SpiderFootEvent(eventType, text, self.__name__, event))
+            except QueueEmpty:
+                if not alive:
+                    break
+        while not todo.empty():                 # only after the deadline
+            site, asked = todo.get_nowait()
+            missing[site['name']] = len(asked)
+
+        if missing:
+            self.neverAnswered.update(missing)
+            missing = self.neverAnswered
+            total = sum(missing.values())
+            self.not_checked = (f"{len(missing)} of {len(self.sites)} account sites did not answer, also not when they were asked "
+                                f"again before the scan ended: {total} name and site pair(s) were not checked.")
+            shown = sorted(missing)
+            more = f" and {len(shown) - self.LIST_LIMIT} more" if len(shown) > self.LIST_LIMIT else ""
+            self.warning(f"{self.not_checked} Sites: {', '.join(shown[:self.LIST_LIMIT])}{more}")
+
+    def askAgain(self, site: dict, asked: list, found: Queue) -> int:
+        """Ask one site about the names it did not answer about. Returns how many are still not checked."""
+        waited = False
+        for done, (username, event, eventType) in enumerate(asked):
+            if self.checkForStop():
+                return len(asked) - done
+            results: dict = {}
+            timeout = max(self.LATE_TIMEOUT, int(self.opts['_fetchtimeout']))
+            failed = self.checkSite(username, site, timeout, results)
+            if failed == "limited" and not waited and self._pause(self.LIMITED_WAIT):
+                waited = True
+                failed = self.checkSite(username, site, timeout, results)
+            if failed:
+                return len(asked) - done        # no use in asking it about the other names
+            for text, there in results.items():
+                if there:
+                    found.put((text, event, eventType))
+        return 0
 # End of sfp_accounts class

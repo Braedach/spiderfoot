@@ -226,12 +226,15 @@ class sfp_subfinder(SpiderFootAsyncPlugin):
             self.debug(f"Running: {' '.join(cmd)}")
 
             timeout_secs = (self.opts["max_enum_time"] + 2) * 60
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=timeout_secs,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_secs,
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("subfinder", data, e)
 
             if proc.returncode != 0 and proc.stderr:
                 self.debug(f"subfinder stderr: {proc.stderr[:500]}")
@@ -252,8 +255,6 @@ class sfp_subfinder(SpiderFootAsyncPlugin):
                 )
                 self.notifyListeners(evt)
 
-        except subprocess.TimeoutExpired:
-            self.error(f"subfinder timed out after {timeout_secs}s for {data}")
         except Exception as e:
             self.error(f"subfinder error: {e}")
         finally:

@@ -270,7 +270,7 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
             if self._nuclei_ok is None:
                 try:
                     proc = subprocess.run([self.opts.get("nuclei_path", "nuclei"), "-version"], capture_output=True,
-                                          text=True, timeout=15)
+                                          text=True, timeout=60)
                     self._nuclei_ok = proc.returncode == 0
                 except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
                     self._nuclei_ok = False

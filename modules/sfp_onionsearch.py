@@ -250,7 +250,7 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
                         if verify_budget <= 0:
                             continue
                         verify_budget -= 1
-                        page = self.fetch_url(link, timeout=int(self.opts.get('_fetchtimeout', 30)),
+                        page = self.fetch_url(link, visit=True, timeout=int(self.opts.get('_fetchtimeout', 30)),
                                               useragent=self.opts.get('_useragent', 'Mozilla/5.0'))
                         body = (page or {}).get('content') or ""
                         text = _TAG.sub(" ", body)

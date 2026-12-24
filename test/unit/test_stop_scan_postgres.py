@@ -66,9 +66,45 @@ class sfp_stub_finish(SpiderFootModernPlugin):  # noqa: N801
             self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", "last result", self.__name__, self.event))
 
 
+class sfp_stub_source(SpiderFootModernPlugin):  # noqa: N801
+    """Asks a service that is down when the scan starts, and stops at any answer it did not expect."""
+    meta = {"name": "Stub"}
+    opts: dict = {}
+    rate_limit_wait = True
+    RETRY_PAUSE = 0.01
+    REST_SECONDS = (0.5,)
+    failures = 3
+    asked = 0
+
+    def setup(self, sfc, userOpts=None):  # noqa: N803
+        super().setup(sfc, userOpts or {})
+        self.results = self.tempStorage()
+
+    def watchedEvents(self):  # noqa: N802
+        return ["IP_ADDRESS"]
+
+    def producedEvents(self):  # noqa: N802
+        return ["RAW_RIR_DATA"]
+
+    def _fetch_url_unrecorded(self, url, *_, **__):
+        type(self).asked += 1
+        return {"code": None if self.asked <= self.failures else "200", "content": "found", "headers": {}, "status": "Timeout"}
+
+    def handleEvent(self, event):  # noqa: N802
+        if self.errorState or event.data in self.results:
+            return
+        self.results[event.data] = True
+        res = self.fetch_url("https://api.example.com/")
+        if res["code"] != "200":
+            self.error("Unexpected answer")
+            self.errorState = True
+            return
+        self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", res["content"], self.__name__, event))
+
+
 @pytest.fixture()
 def config(monkeypatch):
-    for cls in (sfp_stub_tool, sfp_stub_finish):
+    for cls in (sfp_stub_tool, sfp_stub_finish, sfp_stub_source):
         stub = types.ModuleType(f"modules.{cls.__name__}")
         setattr(stub, cls.__name__, cls)
         monkeypatch.setitem(sys.modules, f"modules.{cls.__name__}", stub)
@@ -82,7 +118,7 @@ def config(monkeypatch):
     return {**base, "_useragent": "SpiderFoot", "_dnsserver": "", "_socks1type": "", "_fetchtimeout": 5, "_maxthreads": 3,
             "_internettlds": "", "_internettlds_cache": 72, "_genericusers": "", "__logging": False, "__outputfilter": None,
             "__correlationrules__": [],
-            "__modules__": {n: {"opts": {}} for n in ("sfp_stub_tool", "sfp_stub_finish", "sfp__stor_db")}}
+            "__modules__": {n: {"opts": {}} for n in ("sfp_stub_tool", "sfp_stub_finish", "sfp_stub_source", "sfp__stor_db")}}
 
 
 @pytest.fixture()
@@ -179,3 +215,12 @@ def test_a_database_of_an_older_version_gets_the_column(config, db, monkeypatch)
         db.conn.commit()
     SpiderFootDb(config, init=True).close()
     assert db.scanModuleOutcomesGet("NONE") == []
+
+
+def test_a_scan_waits_for_a_service_that_comes_back(config, db):
+    sfp_stub_source.asked = 0
+    scan_id = new_scan(db)
+    run(config, scan_id, "sfp_stub_source")
+    assert status(db, scan_id) == "FINISHED"
+    assert [row[1] for row in db.scanResultEvent(scan_id, "RAW_RIR_DATA")] == ["found"]
+    assert [o["state"] for o in db.scanModuleOutcomesGet(scan_id) if o["module"] == "sfp_stub_source"] == ["ran"]

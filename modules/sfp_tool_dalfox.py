@@ -155,10 +155,13 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
 
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"] + 30,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=self.opts["timeout"] + 30,
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("dalfox", data, e)
             if self.toolFailed("dalfox", proc, data, output_path):
                 return
 
@@ -228,8 +231,6 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
 
             self.info(f"dalfox found {vuln_count} XSS issues for {data}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"dalfox timed out for {data}")
         except Exception as e:
             self.error(f"dalfox error: {e}")
         finally:

@@ -137,10 +137,13 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
             cmd.append("--banners")
 
         try:
-            proc = subprocess.run(
-                cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=self.opts["timeout"],
-            )
+            try:
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    timeout=self.opts["timeout"],
+                )
+            except subprocess.TimeoutExpired as e:
+                proc = self.toolStopped("masscan", data, e)
             if self.toolFailed("masscan", proc, data, output_path):
                 return
 
@@ -201,8 +204,6 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
 
             self.info(f"masscan found {len(open_ports)} open ports on {data}")
 
-        except subprocess.TimeoutExpired:
-            self.error(f"masscan timed out for {data}")
         except Exception as e:
             self.error(f"masscan error: {e}")
         finally:
