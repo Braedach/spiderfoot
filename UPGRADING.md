@@ -13,6 +13,10 @@ also moves `:latest`. Builds in between are release candidates, tagged `v6.2.1-b
 ## Upgrading to the next build after `v6.2.1-bd.2` (`v6.2.1-bd.3` and its candidates)
 
 Set `SPIDERFOOT_TAG` to the new tag, then `pull` and redeploy, and reload the interface. No stack-file change is needed.
+If the build includes the image cleanup (CHANGELOG, "Image cleanup"), it is the exception: **take `deploy/stack-podman.yml`
+2.23.0 or later from the new tag and redeploy from it.** sf-api and sf-celery-worker now run the `spiderfoot-base` image,
+because the `spiderfoot-api` and `spiderfoot-scanner` images are no longer published. An older stack file would look for
+images the new tag does not have. Old tags keep all five images, so going back to one works with its own stack file.
 The database updates itself at the first start, which can take a few seconds. Let running scans finish first.
 
 Before the update:
@@ -20,7 +24,7 @@ Before the update:
 - **Saved scan schedules start running.** Until now a schedule never started a scan. An overdue one starts within a minute
   of the update, so delete or disable any you do not want.
 - **SAML sign-in is rebuilt, and off until you turn it on.** If you use it, make sure you can sign in another way first. After
-  the update an administrator checks the provider under **SSO Settings** and turns it on ([SAML sign-in](docs/guide/saml.md),
+  the update an administrator checks the provider under **Settings > Single Sign-On** and turns it on ([SAML sign-in](docs/guide/saml.md),
   under development). In `v6.2.1-bd.3-rc.3` and earlier candidates it is not available at all.
 
 After the update:

@@ -22,27 +22,39 @@ def _read(path: str) -> str:
 
 # ── Dockerfile Security ─────────────────────────────────────────────────────
 
-class TestDockerfileAPI:
-    """Verify API Dockerfile security best practices.
+class TestApiAndWorkerRunBase:
+    """sf-api and sf-celery-worker run the base image with their own command (stack-podman.yml 2.23.0).
 
-    Dockerfile.api is a thin single-stage extension of spiderfoot-base.
-    Security hardening (USER, SUID, pip, etc.) lives in Dockerfile.base
-    and is tested by TestDockerfileBase.
+    There is no Dockerfile.api or Dockerfile.scanner any more: those images held the base image's files plus a
+    start command, so the stack files now carry the command, the role and the healthcheck those images set.
+    Security hardening (USER, SUID, pip, etc.) lives in Dockerfile.base and is tested by TestDockerfileBase.
     """
 
-    @pytest.fixture(autouse=True)
-    def setup(self):
-        self.content = _read(os.path.join(DOCKER_DIR, "Dockerfile.api"))
+    @pytest.fixture(autouse=True, params=["stack-podman.yml", "stack-docker.yml"])
+    def setup(self, request):
+        import yaml
+        self.services = yaml.safe_load(_read(os.path.join(ROOT, "deploy", request.param)))["services"]
 
-    def test_has_healthcheck(self):
-        assert "HEALTHCHECK" in self.content
+    def test_no_api_or_scanner_image(self):
+        assert not os.path.exists(os.path.join(DOCKER_DIR, "Dockerfile.api"))
+        assert not os.path.exists(os.path.join(DOCKER_DIR, "Dockerfile.scanner"))
+        for svc in self.services.values():
+            image = str(svc.get("image", ""))
+            assert "spiderfoot-api:" not in image and "spiderfoot-scanner:" not in image
 
-    def test_no_env_secrets(self):
-        """No hardcoded secrets in ENV directives."""
-        env_lines = [l for l in self.content.splitlines() if l.strip().startswith("ENV ")]
-        for line in env_lines:
-            assert "password" not in line.lower() or "changeme" not in line.lower()
-            assert "secret" not in line.lower() or "=" not in line
+    @pytest.mark.parametrize("name,role", [("sf-api", "api"), ("sf-celery-worker", "scanner")])
+    def test_runs_base_with_command_role_and_healthcheck(self, name, role):
+        svc = self.services[name]
+        assert "spiderfoot-base:" in svc["image"]
+        assert svc["entrypoint"] == ["/usr/local/bin/docker-entrypoint.sh"]
+        assert svc["command"], "the base image has no CMD: the stack must give one"
+        assert f"SF_SERVICE_ROLE={role}" in svc["environment"]
+        assert svc["healthcheck"]["test"][0] == "CMD"
+
+    def test_worker_command_matches_old_image(self):
+        cmd = self.services["sf-celery-worker"]["command"]
+        assert "--queues=default,report,export,agents,monitor" in cmd and "worker" in cmd
+        assert self.services["sf-api"]["command"][-4:] == ["--service", "api", "--port", "8001"]
 
 
 class TestDockerfileFrontend:

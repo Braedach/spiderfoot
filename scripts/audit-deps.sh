@@ -64,13 +64,13 @@ echo ""
 echo -e "${YELLOW}[3/3] Docker image scan (trivy)${NC}"
 if command -v trivy &>/dev/null; then
     echo "  Scanning spiderfoot API image..."
-    if docker image inspect spiderfoot-api:latest &>/dev/null 2>&1; then
-        trivy image --severity HIGH,CRITICAL --exit-code 1 spiderfoot-api:latest 2>&1 || {
+    if docker image inspect spiderfoot-base:latest &>/dev/null 2>&1; then
+        trivy image --severity HIGH,CRITICAL --exit-code 1 spiderfoot-base:latest 2>&1 || {
             echo -e "${RED}  ✗ API image has HIGH/CRITICAL vulnerabilities${NC}"
             ISSUES=$((ISSUES + 1))
         }
     else
-        echo "  (spiderfoot-api:latest not built, skipping)"
+        echo "  (spiderfoot-base:latest not built, skipping)"
     fi
 
     echo "  Scanning spiderfoot frontend image..."

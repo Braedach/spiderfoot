@@ -1,5 +1,5 @@
 /**
- * SpiderFoot SSO Settings Page (admin only)
+ * Settings > Single Sign-On (admin only)
  *
  * Full CRUD for SSO providers: OAuth2/OIDC (Keycloak, Azure AD, etc.),
  * SAML 2.0 (under development) and LDAP. Includes group→role mapping configuration.
@@ -7,7 +7,6 @@
  */
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   Shield,
   Plus,
@@ -122,8 +121,7 @@ function UnderDevelopment() {
 
 // ── Component ────────────────────────────────────────────
 
-export default function SSOSettingsPage() {
-  useDocumentTitle('SSO Settings');
+export default function SSOSettings() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
 
@@ -169,12 +167,12 @@ export default function SSOSettingsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
-            <Shield className="h-7 w-7 text-spider-400" />
-            SSO Settings
-          </h1>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Shield className="h-5 w-5 text-spider-400" />
+            Single Sign-On
+          </h2>
           <p className="text-dark-400 text-sm mt-1">
-            Configure Single Sign-On providers — OAuth2/OIDC, SAML 2.0 and LDAP
+            Let people sign in through another service: OAuth2/OIDC, SAML 2.0 or LDAP
           </p>
         </div>
         <button

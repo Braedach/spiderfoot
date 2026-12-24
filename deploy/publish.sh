@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.3.0
+# Version: 1.4.0
 # Created: 2026-10-23
 #
 # Summary:
 #   Purpose:
-#     Builds this fork's 5 container images from an explicit release tag
+#     Builds this fork's 3 container images from an explicit release tag
 #     (never a floating branch) on a dedicated build host - never the host
 #     SpiderFoot ends up running on. Pushes them to GHCR and creates a
 #     matching GitHub Release.
 #
 #     Images (flat names, linked to this repo by their OCI source label):
-#       ghcr.io/braedach/spiderfoot-base
-#       ghcr.io/braedach/spiderfoot-api
-#       ghcr.io/braedach/spiderfoot-scanner
+#       ghcr.io/braedach/spiderfoot-base            (sf-api, sf-celery-worker, sf-agents, sf-dns, sf-tor)
 #       ghcr.io/braedach/spiderfoot-active-scanner
 #       ghcr.io/braedach/spiderfoot-frontend
 #
@@ -67,7 +65,7 @@
 #     - The 3 patches an older build script applied at build time (nginx
 #       DNS resolver, nginx /api/v1/agents/ timeout, frontend client timeout)
 #       are committed in the fork's source now. Nothing is patched here.
-#     - The 5 builds run here so labels, tags and :latest can be controlled.
+#     - The builds run here so labels, tags and :latest can be controlled.
 #       Every Dockerfile is in deploy/docker/ (api and scanner moved there
 #       from upstream's docker/ in 6.2.0).
 #     - This script is the only supported publisher. The inherited GitHub
@@ -75,6 +73,9 @@
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.4.0 (2026-12-24) - Builds 3 images, not 5: spiderfoot-api and spiderfoot-scanner are gone (the stacks run
+#     spiderfoot-base with their commands, stack-podman.yml 2.23.0). Tags published before this keep all five.
+#   1.3.1 (2026-12-20) - The npm audit runs on node:26-alpine, the same pin as the frontend build.
 #   1.3.0 (2026-12-04) - api and scanner are built from deploy/docker/ (moved from
 #     upstream's docker/ with docker-entrypoint.sh); every Dockerfile is in one place.
 #     Refuses a tag whose version differs from VERSION at that commit.
@@ -122,7 +123,7 @@ GHCR_NAMESPACE="braedach"
 GH_REPO_SLUG="Braedach/spiderfoot"
 
 # Order matters: base first, the rest are built FROM it.
-SERVICES=(base api scanner active-scanner frontend)
+SERVICES=(base active-scanner frontend)   # api and scanner run the base image since 1.4.0
 
 TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+-bd\.[0-9]+(-rc\.[0-9]+)?$'
 
@@ -322,9 +323,6 @@ build_service() {   # $1 = service
   case "$svc" in
     base)
       dockerfile="deploy/docker/Dockerfile.base"; ctx="$REPO_ROOT" ;;
-    api|scanner)
-      dockerfile="deploy/docker/Dockerfile.${svc}"; ctx="$REPO_ROOT"
-      extra+=(--build-arg "BASE_IMAGE=spiderfoot-base:${TAG}") ;;
     active-scanner)
       dockerfile="deploy/docker/Dockerfile.active-scanner"; ctx="$REPO_ROOT"
       extra+=(--build-arg "BASE_IMAGE=spiderfoot-base:${TAG}") ;;
@@ -353,11 +351,11 @@ for svc in "${SERVICES[@]}"; do
     exit 1
   fi
 done
-ok "All 5 images carry revision ${SHA}"
+ok "All ${#SERVICES[@]} images carry revision ${SHA}"
 
 # ---- scan gate: nothing is pushed unless EVERY image passes ------------------
 # Fails on any fixable CRITICAL/HIGH vulnerability or unallowed secret (see
-# deploy/scan-gate.sh). Runs for all 5 before stopping, so one run lists every
+# deploy/scan-gate.sh). Runs for all of them before stopping, so one run lists every
 # failure. Also writes a CycloneDX SBOM per image, attached to the Release.
 SCAN_DIR="${STATE_ROOT}/scan-${TAG}"
 rm -rf "$SCAN_DIR"; mkdir -p "$SCAN_DIR"
@@ -370,7 +368,7 @@ done
 # Trivy cannot see inside the frontend's minified JS bundle, so the npm
 # dependencies compiled into it are audited here, against the lockfile
 # `npm ci` builds from. Runtime deps only; high/critical fail the build.
-NODE_IMG=node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53
+NODE_IMG=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33   # same pin as Dockerfile.frontend's builder
 if ! docker run --rm -v "${REPO_ROOT}/frontend/package.json:/a/package.json:ro" \
      -v "${REPO_ROOT}/frontend/package-lock.json:/a/package-lock.json:ro" -w /a "$NODE_IMG" \
      npm audit --omit=dev --audit-level=high 2>&1 | tee -a "$LOG_FILE"; then
@@ -380,7 +378,7 @@ if [[ ${#FAILED_SCANS[@]} -gt 0 ]]; then
   error "Scan gate FAILED for: ${FAILED_SCANS[*]}. Nothing was pushed. Reports: ${SCAN_DIR}"
   exit 1
 fi
-ok "Scan gate passed for all 5 images"
+ok "Scan gate passed for all ${#SERVICES[@]} images"
 
 # ---- push to GHCR: version tag, plus :latest for non-rc only -----------------
 DIGEST_FILE="${STATE_ROOT}/images-${TAG}.txt"
@@ -407,9 +405,9 @@ for svc in "${SERVICES[@]}"; do
   fi
 done
 if [[ "$IS_RC" -eq 1 ]]; then
-  ok "Pushed 5 images at ${TAG}; :latest deliberately NOT moved (rc build)"
+  ok "Pushed ${#SERVICES[@]} images at ${TAG}; :latest deliberately NOT moved (rc build)"
 else
-  ok "Pushed 5 images at ${TAG} and moved :latest"
+  ok "Pushed ${#SERVICES[@]} images at ${TAG} and moved :latest"
 fi
 
 # ---- GitHub Release ---------------------------------------------------------

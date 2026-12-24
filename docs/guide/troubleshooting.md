@@ -13,6 +13,7 @@
 |---|---|
 | a container is not healthy after the first start | usually a folder permission from [Install, step 2](install.md#2-create-the-data-folders): check the owner of the folder in its log |
 | a blank page after an upgrade | the browser kept the previous version: reload the page |
+| after an upgrade, `spiderfoot-api` or `spiderfoot-scanner` is "not found" or "manifest unknown" | the stack file is older than the tag. Those two images are no longer published: sf-api and sf-celery-worker run `spiderfoot-base`. Take the stack file from the same tag as the images and redeploy from it ([Upgrading](../../UPGRADING.md)) |
 | **Launch Scan** asks you to confirm you are authorised | the scan would run an invasive module (a port scanner or a web test). Tick the box if you are authorised to test the target; otherwise choose a profile without invasive modules, such as Passive Only |
 | New Scan says some modules were left out | the scope: an internal scan leaves out modules that only ask public services, an external scan leaves out internal-only ones. Check External or Internal is right for the target |
 | the scan log says deliveries were withheld | a private address or internal name was not sent to an outside service: expected, nothing to do |
