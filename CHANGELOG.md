@@ -5,7 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: administrator pages moved into Settings
 
-- **SSO Settings is now the Single Sign-On tab in Settings.** Only administrators see it. The old address `/sso-settings` opens it, and the addresses entered at sign-in providers do not change.
+- **Users and SSO Settings are now tabs in Settings**, named Users and Single Sign-On. Only administrators see them, and the Administration group is gone from the menu. The old addresses `/users` and `/sso-settings` open the tabs, and the addresses entered at sign-in providers do not change.
 - The open Settings tab is in the page's address (`/settings?tab=...`), so it survives a reload and can be linked to. No new routes.
 
 ## Unreleased: How to get a key, on the Modules page

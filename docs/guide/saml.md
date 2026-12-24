@@ -77,8 +77,8 @@ page is not supported.
 - **A new person becomes a viewer**, or gets the *default role* you choose. The default can not be administrator.
 - **Only a group makes an administrator.** Enter its exact name (Entra: its object ID) in *Admin Group*. Other groups get a
   role in *Group → Role Mapping*. Once a group is named in either place the service decides the role at every sign-in: a
-  person who leaves the group loses the role the next time they sign in, and a role set on the Users page does not last.
-  Without groups, roles are set on the Users page as usual.
+  person who leaves the group loses the role the next time they sign in, and a role set under Settings > Users does not last.
+  Without groups, roles are set under Settings > Users as usual.
 - **An account that already exists is not joined to a SAML sign-in**, even with the same email address. The person gets a
   second account, with a few characters added if the username is taken.
 - **Allowed Domains** limits who may sign in by email domain. With **Auto-create users** off, only people who have signed in
@@ -86,7 +86,7 @@ page is not supported.
 - These accounts have no SpiderFoot password, and an administrator cannot set one.
 - Two-factor sign-in is the service's job for these accounts.
 - **A person removed at the service keeps an open SpiderFoot session** until it ends (30 days, see
-  [Sessions](accounts.md#sessions)). Disable the account on the Users page to end it at once. Signing out of SpiderFoot does
+  [Sessions](accounts.md#sessions)). Disable the account under Settings > Users to end it at once. Signing out of SpiderFoot does
   not sign you out of the service.
 
 ## When it does not work

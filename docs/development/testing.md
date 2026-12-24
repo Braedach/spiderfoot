@@ -72,7 +72,7 @@ run is compared with it, and a module that produced output before and produces n
 
 ### L5. Interface
 - A written page checklist: Dashboard, New Scan (hint, stealth note, profile options), Scans, scan detail (events, graph, log,
-  report), Modules (every key box), Settings, AI Connections, Schedules, Users, login and logout. Per page: renders,
+  report), Modules (every key box), Settings (with Users and Single Sign-On), AI Connections, Schedules, login and logout. Per page: renders,
   **no console errors, no failed requests**, the main action works.
 - Automated browser smoke (Playwright) against a **test instance** with a seeded test account, so no real credentials are used.
   Until then the checklist is run by hand in a signed-in browser pane after every deploy.

@@ -13,7 +13,7 @@ import {
 import {
   Settings as SettingsIcon, Globe, Upload, Download,
   RotateCcw, Save, Eye, EyeOff, AlertTriangle,
-  Loader2, Database, Sparkles, Mail, Lock,
+  Loader2, Database, Sparkles, Mail, Lock, Users as UsersIcon,
 } from 'lucide-react';
 import {
   PageHeader, SearchInput, Toast, ConfirmDialog, EmptyState, Tabs, InfoNote,
@@ -25,6 +25,7 @@ import { useAuthStore } from '../lib/auth';
 import { getErrorMessage } from '../lib/errors';
 import { LOG_FONT_SIZES, setLogFontSize, useLogFontSize, type LogFontSize } from '../lib/logFontSize';
 
+const Users = lazy(() => import('./Users'));
 const SSOSettings = lazy(() => import('./SSOSettings'));
 
 const TABS: { key: SettingsTab; label: string; icon: typeof SettingsIcon; permission?: string }[] = [
@@ -32,6 +33,7 @@ const TABS: { key: SettingsTab; label: string; icon: typeof SettingsIcon; permis
   { key: 'data', label: 'Data & Storage', icon: Database },
   { key: 'ai', label: 'AI & Search', icon: Sparkles },
   { key: 'mail', label: 'Mail Server', icon: Mail },
+  { key: 'users', label: 'Users', icon: UsersIcon, permission: 'user:read' },
   { key: 'sso', label: 'Single Sign-On', icon: Lock, permission: 'config:write' },
 ];
 
@@ -46,7 +48,7 @@ export default function SettingsPage() {
   const tab = current.key;
   const setTab = (key: SettingsTab) => setParams(key === 'system' ? {} : { tab: key }, { replace: true });
   /* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
-  const ownPage = tab === 'sso';
+  const ownPage = tab === 'users' || tab === 'sso';
   useDocumentTitle(ownPage ? current.label : 'Settings');
   const logFontSize = useLogFontSize();
   const [selectedSection, setActiveSection] = useState('global:core');
@@ -240,6 +242,7 @@ export default function SettingsPage() {
 
       {ownPage && (
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+          {tab === 'users' && <Users />}
           {tab === 'sso' && <SSOSettings />}
         </Suspense>
       )}

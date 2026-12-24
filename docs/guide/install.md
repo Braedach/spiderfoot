@@ -83,7 +83,7 @@ network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` together in the settings file 
 
 ## 6. Sign in
 
-Open `http://<server>:5001`, sign in as `admin` with the password from step 3, and change it on the **Users** page.
+Open `http://<server>:5001`, sign in as `admin` with the password from step 3, and change it under **Settings > Users**.
 For access from other machines, put a reverse proxy with HTTPS in front of it. Do not expose port 5001 to the internet.
 
 ## 7. Set the DNS server

@@ -3,7 +3,7 @@
  *
  * Covers: sidebar navigation rendering, nav item presence, active highlighting,
  * sidebar collapse/expand, services dropdown, user menu, mobile header,
- * admin-only items, and about modal.
+ * and about modal.
  */
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -116,22 +116,12 @@ describe('Layout', () => {
     expect(screen.queryByText('MinIO')).not.toBeInTheDocument();
   });
 
-  /* ─── Admin-only nav items ──────────────────────────────── */
+  /* ─── Administrator pages ───────────────────────────────── */
 
-  it('shows Users link for admin user', () => {
+  it('has no Users or SSO Settings entry of its own: they are tabs in Settings', () => {
     setAdminUser();
-    renderLayout();
-    expect(screen.getByText('Users')).toBeInTheDocument();
-  });
-
-  it('does not show Users link for unauthenticated user', () => {
     renderLayout();
     expect(screen.queryByText('Users')).not.toBeInTheDocument();
-  });
-
-  it('has no SSO Settings entry of its own: it is a tab in Settings', () => {
-    setAdminUser();
-    renderLayout();
     expect(screen.queryByText('SSO Settings')).not.toBeInTheDocument();
   });
 

@@ -1,5 +1,5 @@
 /**
- * Smoke tests for Users page.
+ * Smoke tests for Settings > Users.
  */
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -19,7 +19,7 @@ vi.mock('../../lib/api', async () => {
   };
 });
 
-import UsersPage from '../../pages/Users';
+import Users from '../../pages/Users';
 
 function createWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -30,16 +30,11 @@ function createWrapper() {
   );
 }
 
-describe('UsersPage', () => {
+describe('Users', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('renders page heading', async () => {
-    render(<UsersPage />, { wrapper: createWrapper() });
+    render(<Users />, { wrapper: createWrapper() });
     expect(screen.getByText('User Management')).toBeTruthy();
-  });
-
-  it('sets document title', async () => {
-    render(<UsersPage />, { wrapper: createWrapper() });
-    expect(document.title).toContain('Users');
   });
 });

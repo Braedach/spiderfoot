@@ -6,7 +6,6 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 |---|---|
 | module options and module API keys | **Modules** page ([API keys](api-keys.md)) |
 | the AI provider, model and key for reports | **AI Connections** |
-| users, passwords and roles | **Users** ([Accounts and sign-in](accounts.md)) |
 | your own two-factor sign-in | **Account** ([Accounts and sign-in](accounts.md#two-factor-sign-in)) |
 | your own tokens for the REST API | **Access Tokens** |
 | scans that repeat on a schedule | **Schedules** |
@@ -60,6 +59,12 @@ and Vector.dev code is removed (6.2.1); a value saved by an older install is ign
 
 The server that email notifications go through: address, security, port, sender and sign-in, with a test message. Only an
 administrator can change it. [Which security and port to choose](notifications.md#the-mail-server).
+
+## Users
+
+Accounts, their roles and passwords, and turning two-factor sign-in off for someone who is locked out. Only
+administrators see this tab ([Accounts and sign-in](accounts.md)). Import, Export and Reset do not cover it. Your own
+two-factor sign-in is on the **Account** page.
 
 ## Single Sign-On
 

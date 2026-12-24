@@ -18,7 +18,7 @@ vi.mock('../../lib/api', async () => {
       importConfig: vi.fn(),
       reload: vi.fn(),
     },
-    authApi: { ...(actual.authApi as object), ssoProviders: vi.fn().mockResolvedValue({ items: [] }) },
+    authApi: { ...(actual.authApi as object), ssoProviders: vi.fn().mockResolvedValue({ items: [] }), users: vi.fn().mockResolvedValue({ items: [], total: 0 }) },
     dataApi: {
       modules: vi.fn().mockResolvedValue([]),
     },
@@ -59,6 +59,7 @@ describe('Settings', () => {
   });
 
   describe.each([
+    ['users', 'Users', 'User Management'],
     ['sso', 'Single Sign-On', 'Add Provider'],
   ])('administrator tab %s', (key, label, content) => {
     it('opens from its address, without the configuration buttons', async () => {

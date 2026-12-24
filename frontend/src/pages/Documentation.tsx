@@ -451,7 +451,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Two-factor sign-in',
-        content: `On the **Account** page, turn on a second step at sign-in: scan the QR code with any authenticator app, confirm with a code, and keep the ten recovery codes shown once. An administrator can reset it on the **Users** page for someone who lost both phone and codes. Single sign-on and LDAP accounts use their provider's own second factor.`,
+        content: `On the **Account** page, turn on a second step at sign-in: scan the QR code with any authenticator app, confirm with a code, and keep the ten recovery codes shown once. An administrator can reset it under **Settings > Users** for someone who lost both phone and codes. Single sign-on and LDAP accounts use their provider's own second factor.`,
       },
       {
         title: 'Access tokens',

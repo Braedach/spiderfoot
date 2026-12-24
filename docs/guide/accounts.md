@@ -2,7 +2,7 @@
 
 ## Users and roles
 
-Administrators add and change users on the **Users** page. Every user has one role; each role can do everything the one
+Administrators add and change users under **Settings > Users**. Every user has one role; each role can do everything the one
 before it can, and more.
 
 | Role | Can |
@@ -43,7 +43,7 @@ Good to know:
 - A code works once; a code from up to 30 seconds either side is accepted, for a phone clock that is slightly off.
 - The code must be entered within five minutes of the password. Five wrong codes end the attempt and lock the account
   (30 minutes by default, `SF_LOCKOUT_DURATION_MINUTES`).
-- An administrator can turn two-factor off for a user who has lost both phone and recovery codes (Users page).
+- An administrator can turn two-factor off for a user who has lost both phone and recovery codes (Settings > Users).
 - It applies to local accounts. Single sign-on and LDAP users get their second factor from their provider, and access
   tokens for the REST API are not affected.
 - The secret is stored encrypted with `SF_JWT_SECRET_KEY`. If that secret changes, everyone with two-factor turned on
