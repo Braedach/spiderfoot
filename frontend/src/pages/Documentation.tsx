@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dataApi, Module } from '../lib/api';
+import { useAddress, useTabAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { KIND_TEXT, ModuleKind, REACH_TEXT, moduleKind, moduleSource, moduleTraits } from '../lib/moduleKind';
 import { Search, Cpu, Tag, ChevronRight, ChevronDown, BookOpen, Layers, Shield, ExternalLink, KeyRound, Wrench, Globe, FolderOpen } from 'lucide-react';
@@ -35,12 +36,14 @@ function KindBadge({ kind, large }: { kind: ModuleKind; large?: boolean }) {
 }
 
 
+const TABS = ['modules', 'events', 'guides'] as const;
+
 export default function DocumentationPage() {
   useDocumentTitle('Documentation');
   const [search, setSearch] = useState('');
-  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
-  const [selectedModule, setSelectedModule] = useState<Module | null>(null);
-  const [activeTab, setActiveTab] = useState<'modules' | 'events' | 'guides'>('modules');
+  const [activeTab, setActiveTab] = useTabAddress(TABS);
+  const [params, go] = useAddress();
+  const kindFilter: KindFilter = KIND_FILTERS.find((f) => f.key === params.get('kind'))?.key ?? 'all';
 
   const { data: modulesData } = useQuery({
     queryKey: ['doc-modules'],
@@ -58,6 +61,7 @@ export default function DocumentationPage() {
   const modules = modulesData?.items ?? [];
   const entityTypes = entityData?.entity_types ?? [];
   const categories = catData?.module_categories ?? [];
+  const selectedModule = modules.find((m) => m.name === params.get('module'));
 
   const matchesKind = (m: Module): boolean => {
     if (kindFilter === 'all') return true;
@@ -98,10 +102,10 @@ export default function DocumentationPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 bg-dark-800 rounded-lg p-1 w-fit">
-        {(['modules', 'events', 'guides'] as const).map((tab) => (
+        {TABS.map((tab) => (
           <button
             key={tab}
-            onClick={() => { setActiveTab(tab); setSelectedModule(null); setKindFilter('all'); }}
+            onClick={() => setActiveTab(tab)}
             className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
               activeTab === tab
                 ? 'bg-spider-600 text-white'
@@ -142,7 +146,7 @@ export default function DocumentationPage() {
             {KIND_FILTERS.map((f) => (
               <button
                 key={f.key}
-                onClick={() => setKindFilter(f.key)}
+                onClick={() => go({ kind: f.key === 'all' ? null : f.key })}
                 aria-pressed={kindFilter === f.key}
                 className={clsx(
                   'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
@@ -163,7 +167,7 @@ export default function DocumentationPage() {
             {filtered.map((mod) => (
               <button
                 key={mod.name}
-                onClick={() => setSelectedModule(mod)}
+                onClick={() => go({ module: mod.name })}
                 className="flex items-center gap-4 p-4 bg-dark-800/60 border border-dark-700 rounded-lg hover:border-dark-500 transition-colors text-left group"
               >
                 <Cpu className="h-5 w-5 text-spider-500 flex-shrink-0" />
@@ -196,7 +200,7 @@ export default function DocumentationPage() {
       {activeTab === 'modules' && selectedModule && (
         <div className="space-y-6">
           <button
-            onClick={() => setSelectedModule(null)}
+            onClick={() => go({ module: null })}
             className="text-sm text-spider-400 hover:text-spider-300 flex items-center gap-1"
           >
             ← Back to modules
@@ -386,7 +390,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Reading the results',
-        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **Scan Settings** and **Log**.\n\nRead the **Log** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer) and "nothing found" are different things, and the log says which.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.\n\n**Deleting a scan** deletes its results, log, AI report, notifications and search entries, and cannot be undone. A workspace report stays while another scan it covers exists.`,
+        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **Scan Settings** and **Log**.\n\nRead the **Log** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer) and "nothing found" are different things, and the log says which.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.\n\n**Deleting a scan** deletes its results, log, AI report, notifications and search entries, and cannot be undone. A workspace report stays while any other scan it uses exists.`,
       },
       {
         title: 'The AI report',
@@ -488,9 +492,13 @@ const GUIDES: Guide[] = [
   },
 ];
 
+/** The name a guide or section has in the address: "The AI report" is the-ai-report. */
+const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
 function GuidesPanel() {
-  const [expandedGuide, setExpandedGuide] = useState<string | null>(null);
-  const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [params, go] = useAddress();
+  const expandedGuide = GUIDES.find((g) => slug(g.title) === params.get('guide'));
+  const expandedSection = params.get('section');
 
   return (
     <div className="space-y-4">
@@ -502,21 +510,20 @@ function GuidesPanel() {
             <button
               key={guide.title}
               onClick={() => {
-                setExpandedGuide(expandedGuide === guide.title ? null : guide.title);
-                setExpandedSection(null);
+                go({ guide: expandedGuide === guide ? null : slug(guide.title), section: null });
               }}
               className={`w-full flex items-center gap-3 p-4 rounded-xl border transition-all text-left ${
-                expandedGuide === guide.title
+                expandedGuide === guide
                   ? 'bg-spider-600/10 border-spider-600/40 text-foreground'
                   : 'bg-dark-800/60 border-dark-700 text-dark-300 hover:border-dark-500 hover:text-foreground'
               }`}
             >
-              <guide.icon className={`h-5 w-5 flex-shrink-0 ${expandedGuide === guide.title ? 'text-spider-400' : 'text-dark-500'}`} />
+              <guide.icon className={`h-5 w-5 flex-shrink-0 ${expandedGuide === guide ? 'text-spider-400' : 'text-dark-500'}`} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium">{guide.title}</p>
                 <p className="text-xs text-dark-500 truncate">{guide.desc}</p>
               </div>
-              <ChevronRight className={`h-4 w-4 flex-shrink-0 transition-transform ${expandedGuide === guide.title ? 'rotate-90 text-spider-400' : 'text-dark-600'}`} />
+              <ChevronRight className={`h-4 w-4 flex-shrink-0 transition-transform ${expandedGuide === guide ? 'rotate-90 text-spider-400' : 'text-dark-600'}`} />
             </button>
           ))}
         </div>
@@ -525,16 +532,16 @@ function GuidesPanel() {
         <div className="md:col-span-2">
           {expandedGuide ? (
             <div className="space-y-3">
-              {GUIDES.find((g) => g.title === expandedGuide)?.sections.map((section) => (
+              {expandedGuide.sections.map((section) => (
                 <div key={section.title} className="bg-dark-800/60 border border-dark-700 rounded-xl overflow-hidden">
                   <button
-                    onClick={() => setExpandedSection(expandedSection === section.title ? null : section.title)}
+                    onClick={() => go({ section: expandedSection === slug(section.title) ? null : slug(section.title) }, { replace: true })}
                     className="w-full flex items-center justify-between p-4 text-left hover:bg-dark-700/30 transition-colors"
                   >
                     <span className="text-sm font-medium text-foreground">{section.title}</span>
-                    <ChevronDown className={`h-4 w-4 text-dark-400 transition-transform ${expandedSection === section.title ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`h-4 w-4 text-dark-400 transition-transform ${expandedSection === slug(section.title) ? 'rotate-180' : ''}`} />
                   </button>
-                  {expandedSection === section.title && (
+                  {expandedSection === slug(section.title) && (
                     <div className="px-4 pb-4 animate-fade-in">
                       <div className="prose prose-sm prose-invert max-w-none">
                         {section.content.split('\n\n').map((para, i) => (

@@ -62,9 +62,11 @@ def scan(db):
     return sid
 
 
-def report(name, scan_id, workspace=None, covers=None):
+def report(name, scan_id, workspace=None, covers=None, sources=None, created=None):
     data = {"report_id": name, "scan_id": scan_id, "workspace_id": workspace, "title": name, "status": "completed",
-            "metadata": {"scan_ids": covers} if covers is not None else {}}
+            "metadata": {k: v for k, v in (("scan_ids", covers), ("source_scan_ids", sources)) if v is not None}}
+    if created is not None:
+        data["created_at"] = created
     store = ReportStore(StoreConfig())
     store.save(data)
     store.close()
@@ -91,10 +93,11 @@ def notified():
 def test_deleting_a_scan_deletes_its_reports_and_notifications_only(db):
     a, b = scan(db), scan(db)
     report("a1", a, covers=[a]), report("a2", a), report("b", b, covers=[b])
-    report("both", a, "w1", [a, b]), report("only-a", a, "w2", [a]), report("unclear", a, "w3")
+    report("both", a, "w1", [a, b], [a, b]), report("only-a", a, "w2", [a], [a]),
+    report("compared-with-b", a, "w4", [a], [a, b]), report("unclear", a, "w3")
     notification(a), notification(b)
     db.scanInstanceDelete(a)
-    assert reports() == {"b", "both", "unclear"}
+    assert reports() == {"b", "both", "compared-with-b", "unclear"}
     assert notified() == {b}
     db.scanInstanceDelete(b)                        # the last scan of the workspace report
     assert reports() == {"unclear"}
@@ -104,14 +107,15 @@ def test_the_clean_up_removes_only_what_has_no_scan(db, index, caplog):
     a = scan(db)
     report("kept", a, covers=[a]), report("some-gone", "GONE1", "w1", ["GONE1", a]), report("unclear", "GONE1", "w2")
     report("no-scan", "")
-    report("gone", "GONE1", covers=["GONE1"]), report("gone-old", "GONE2"), report("all-gone", "GONE1", "w1", ["GONE1", "GONE2"])
+    report("gone", "GONE1", covers=["GONE1"]), report("gone-old", "GONE2"), report("all-gone", "GONE1", "w1", ["GONE1"], ["GONE1", "GONE2"])
+    report("compared", "GONE1", "w1", ["GONE1"], ["GONE1", a])
     notification(a), notification("GONE1")
     notify.add_event({"dedup_key": "domain:example.com:1", "type": "domain.changed", "target": "x", "title": "t", "message": "m"}, [])
     indexed(index, a), indexed(index, "GONE3")
     index.ensure_collection("scan_GONE4", vector_size=1)
     with caplog.at_level(logging.WARNING):
         assert clean_up() == {"reports": 3, "notifications": 1, "indexed scans": 2}
-    assert reports() == {"kept", "some-gone", "unclear", "no-scan"}
+    assert reports() == {"kept", "some-gone", "compared", "unclear", "no-scan"}
     assert notified() == {a}
     assert sql("SELECT COUNT(*) FROM tbl_notify_event")[0][0] == 2
     assert index.list_collections() == ["sf_osint_events", "sf_index_state"]
@@ -119,6 +123,28 @@ def test_the_clean_up_removes_only_what_has_no_scan(db, index, caplog):
     assert "3 reports, 1 notifications, 2 indexed scans" in caplog.text and "Kept 2 reports" in caplog.text
     assert "GONE" not in caplog.text and "example.com" not in caplog.text
     assert clean_up() == {"reports": 0, "notifications": 0, "indexed scans": 0}
+
+
+def test_an_older_workspace_report_stays_while_a_scan_it_may_have_used_exists(db, index, caplog):
+    """Reports from before ``source_scan_ids`` do not name the scans they were compared with."""
+    scan(db)
+    report("after-the-scan", "GONE1", "w1", ["GONE1"]), report("before-the-scan", "GONE1", "w1", ["GONE1"], created=time.time() - 3600)
+    with caplog.at_level(logging.WARNING):
+        assert clean_up()["reports"] == 1
+    assert reports() == {"after-the-scan"} and "Kept 1 reports" in caplog.text
+
+
+def test_the_agents_service_stores_every_scan_a_workspace_report_was_given(db, monkeypatch):
+    from spiderfoot.agents import service
+    current, previous = scan(db), scan(db)
+    monkeypatch.setattr(service, "_report_store", ReportStore(StoreConfig()))
+    request = service.ReportRequest(scan_ids=[current, previous], workspace_id="w1", target="ws")
+    service._persist_report(request, {"result_type": "scan_report", "scan_id": current,
+                                      "data": {"report": "text", "scan_ids": [current]}}, 1.0)
+    db.scanInstanceDelete(current)
+    assert len(reports()) == 1
+    db.scanInstanceDelete(previous)
+    assert reports() == set()
 
 
 def test_nothing_is_removed_when_there_are_no_scans(db, index, caplog):

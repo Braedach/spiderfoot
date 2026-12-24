@@ -562,9 +562,9 @@ class Query:
         """
         try:
             from spiderfoot.ai.qdrant_client import get_qdrant_client, Filter
-            from spiderfoot.services.embedding_service import EmbeddingService
+            from spiderfoot.services.embedding_service import get_embedding_service
 
-            embed_svc = EmbeddingService()
+            embed_svc = get_embedding_service()
             query_vector = embed_svc.embed_text(query)
             if not query_vector:
                 return VectorSearchResult(

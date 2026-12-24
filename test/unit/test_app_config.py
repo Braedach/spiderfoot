@@ -784,3 +784,19 @@ class TestEdgeCases:
         assert len(cfg._extra) == 100
         for k, v in extras.items():
             assert cfg._extra[k] == v
+
+
+def test_search_index_options_are_not_settings_because_nothing_would_read_them(monkeypatch):
+    monkeypatch.setenv("SF_EMBEDDING_PROVIDER", "fastembed")
+    cfg = AppConfig()
+    cfg.apply_env_overrides()
+    assert not [k for k in cfg.to_dict() if k.startswith(("_embedding_", "_reranker_", "_qdrant_", "_vcorr_"))]
+
+
+def test_search_index_options_saved_or_imported_earlier_cause_no_error():
+    old = {"_embedding_provider": "sentence_transformer", "_qdrant_port": "not-a-number", "_reranker_top_k": "", "_vcorr_enabled": "yes"}
+    cfg = AppConfig.from_dict(old)
+    cfg.merge(old)
+    cfg.apply_env_overrides()
+    assert cfg.validate() == []
+    assert AppConfig.from_dict(cfg.to_dict()).to_dict()["_embedding_provider"] == "sentence_transformer"

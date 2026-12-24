@@ -343,3 +343,77 @@ class TestScanSearchOnDemand:
             assert rag_mod._agents_index("S1", False) == {"status": "done"} and seen["method"] == "GET"
         with patch.object(rag_mod.urllib.request, "urlopen", side_effect=OSError("down")):
             assert rag_mod._agents_index("S1", False) is None
+
+
+# ---------------------------------------------------------------------------
+# Search index status, shown on AI Connections
+# ---------------------------------------------------------------------------
+
+LOCAL = {"provider": "fastembed", "model": "all-MiniLM-L6-v2", "dimensions": 384, "sends_to": None, "ok": True, "message": None}
+
+
+class TestSearchStatus:
+    @pytest.fixture(autouse=True)
+    def _env(self, monkeypatch):
+        import os
+        for name in list(os.environ):
+            if name.startswith(("SF_QDRANT_",)):
+                monkeypatch.delenv(name)
+        monkeypatch.setattr(rag_mod, "describe_embedding", lambda *_a: dict(LOCAL))
+        self.agents = dict(LOCAL)
+        monkeypatch.setattr(rag_mod, "_agents_embedding", lambda _h: self.agents)
+
+    def _get(self):
+        resp = client.get(f"{API}/status")
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def test_same_model_on_both_sides(self):
+        body = self._get()
+        assert body["same_model"] is True and body["indexing"]["ok"] is True
+
+    def test_a_different_model_on_each_side_is_reported(self):
+        self.agents["model"] = "other"
+        assert self._get()["same_model"] is False
+
+    def test_an_ai_service_that_does_not_answer_is_unknown_not_fine(self):
+        self.agents = None
+        body = self._get()
+        assert body["indexing"] is None and body["same_model"] is None
+
+    def test_without_a_qdrant_server_the_store_is_a_problem(self):
+        store = self._get()["vector_store"]
+        assert store["url"] is None and store["reachable"] is False and "SF_QDRANT_BACKEND" in store["message"]
+
+    def _qdrant(self, monkeypatch, answers):
+        from spiderfoot.ai.qdrant_client import HttpVectorBackend
+        monkeypatch.setenv("SF_QDRANT_BACKEND", "http")
+        monkeypatch.setenv("SF_QDRANT_HOST", "qdrant")
+        monkeypatch.setenv("SF_QDRANT_API_KEY", "secret-key")
+        monkeypatch.setattr(HttpVectorBackend, "_request", lambda _s, _m, path, body=None: answers.get(path, {"error": "404"}))
+
+    def test_the_qdrant_address_is_whole_and_the_key_is_not_shown(self, monkeypatch):
+        self._qdrant(monkeypatch, {"/collections": {"result": {}}, "/collections/sf_osint_events": {"result": {
+            "points_count": 7, "config": {"params": {"vectors": {"size": 384, "distance": "Cosine"}}}}}})
+        body = self._get()
+        assert body["vector_store"] == {"url": "http://qdrant:6333", "reachable": True, "findings": 7, "dimensions": 384, "message": None}
+        assert "secret-key" not in str(body)
+
+    def test_an_index_of_another_size_is_reported(self, monkeypatch):
+        self._qdrant(monkeypatch, {"/collections": {"result": {}}, "/collections/sf_osint_events": {"result": {
+            "points_count": 7, "config": {"params": {"vectors": {"size": 1536, "distance": "Cosine"}}}}}})
+        assert "1536" in self._get()["vector_store"]["message"]
+
+    def test_qdrant_down_and_empty_are_told_apart(self, monkeypatch):
+        self._qdrant(monkeypatch, {})
+        assert self._get()["vector_store"]["reachable"] is False
+        self._qdrant(monkeypatch, {"/collections": {"result": {}}})
+        store = self._get()["vector_store"]
+        assert store["reachable"] is True and store["findings"] == 0
+
+
+def test_a_search_says_why_it_cannot_embed():
+    from spiderfoot.services.embedding_service import EmbeddingUnavailable
+    with patch("spiderfoot.services.embedding_service.get_embedding_service", side_effect=EmbeddingUnavailable("fastembed is not installed")):
+        resp = client.post(f"{API}/search", json={"query": "q"})
+    assert resp.status_code == 503 and "fastembed is not installed" in resp.text

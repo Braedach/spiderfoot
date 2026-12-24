@@ -6,10 +6,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased: deleting a scan deletes its report
 
 - **Privacy fault fixed: a deleted scan's AI report stayed in the database.** Every way of deleting a scan (one, several at once, the API, GraphQL) now also deletes its AI reports and the notifications about it, in the same transaction, and then its entries in the search index, its "indexed" marker and its agent results. GraphQL used to leave the search entries too. The Scans page also removes the browser's own copy of the report, and the delete prompt says what goes.
-- **Existing leftovers are deleted by the update, for good.** Two minutes after it starts, and once a day after that, the agents service removes reports, scan notifications and search entries whose scans no longer exist, and logs how many of each. **To keep any, back up first** ([UPGRADING.md](UPGRADING.md)). It removes nothing when the database has no scans at all (it may be the wrong database or an unfinished restore), and keeps and counts a report that does not say which scans it covers.
-- **A workspace report covers several scans and stays while one of them exists**, so it can still hold details of a deleted scan. Delete it on the workspace's AI Report tab, or with the last scan it covers.
+- **Existing leftovers are deleted by the update, for good.** Two minutes after it starts, and once a day after that, the agents service removes reports, scan notifications and search entries whose scans no longer exist, and logs how many of each. **To keep any, back up first** ([UPGRADING.md](UPGRADING.md)). It removes nothing when the database has no scans at all (it may be the wrong database or an unfinished restore), and keeps and counts a report when it cannot tell whether one of its scans still exists.
+- **A workspace report stays while any scan it draws on exists**, the older ones it was only compared with included, so it can still hold details of a deleted scan. Delete it on the workspace's AI Report tab, or with the last of its scans. Workspace reports made before this change do not list every scan they used: one is removed only when no scan is left that is older than the report.
 - A scan deleted while its report is being written, or while it is being indexed, leaves nothing behind either. Reports are no longer served from a copy in the API's memory after they are deleted.
 - No new routes, settings or tables.
+## Unreleased: every page, tab and section has an address
+
+- **What is open is now in the address bar**, so it can be bookmarked or linked to, survives a reload, and the browser's Back button steps through it: the tabs of a scan, a workspace, New Scan, Notifications, Documentation and Settings; the type of finding open in Browse; the open workspace (`/workspaces/<id>`); a Settings section; a module and a guide; and the status filter and page of the scan list. [The list of addresses](docs/guide/addresses.md).
+- **Signing in opens the page you asked for**, not always the Dashboard: after opening a link while signed out, after a session ends, and through single sign-on.
+- Search texts and scan targets are never put in an address. The one address with a domain in it, a watched domain in Monitoring (`/monitoring?domain=...`), is as before, because the links in notifications use it.
+- A workspace that no longer exists says so. No new API routes, and earlier addresses still work.
+
+## Unreleased: the AI & Search tab is removed
+
+- **Settings > AI & Search is removed.** Its 27 fields (embeddings, reranker, vector search) were saved but never read: the services take these values from the stack file. The features stay. **AI Connections** now shows which embedding model is in use, whether it works, the Qdrant address and whether Qdrant answers. The old address `/settings?tab=ai` opens AI Connections. Values saved there earlier, or in an imported settings file, are ignored. New route: `GET /api/v1/rag/status` (analyst and above); the agents service gains `GET /embedding`.
+- **A search index that cannot work says so.** If the local embedding model was missing or did not support the model named, SpiderFoot used placeholder vectors with only a log line, so searches returned unrelated findings. Now the search answers 503 with the reason, and the scan is not marked as indexed. The same goes for a remote provider that fails or returns too few vectors.
+- **GraphQL `semanticSearch` returned unrelated findings.** It always searched with placeholder vectors, whatever the stack was set to. It now uses the model the findings were indexed with.
+- **Removed choices that no longer work:** `sentence_transformer` and `cross_encoder` (not installed since the switch to fastembed) and `huggingface` (Hugging Face closed the address it used). A stack file that still names one gets an error. `cohere` and `jina` now use their own default model when none is set.
+- The Settings guide explains the choices, what applies when Ollama is the AI provider, and [how to change the embedding model](docs/guide/settings.md#changing-the-embedding-model). The stack files change in comments only.
 
 ## Unreleased: long results kept whole, and look-alike searches that lose no names
 

@@ -2,8 +2,8 @@
 
 The tables with a foreign key to the scan go with its row. These have none:
 
-* ``reports``: the AI reports. A workspace's report covers several scans; ``scan_id`` holds the first and the metadata lists
-  them all. A report goes when none of the scans it covers exists any more.
+* ``reports``: the AI reports. A workspace's report draws on several scans: ``scan_ids`` in its metadata lists the ones it
+  is about, ``source_scan_ids`` also those they were compared with. A report goes when none of them exists any more.
 * ``tbl_notify_event``: the notification about the scan's end, which quotes its findings (its deliveries go with it).
 * Qdrant: the scan's findings in the search index, and the "indexed" marker.
 * Redis: agent results and progress, which also expire on their own.
@@ -24,7 +24,7 @@ _LOCK = "spiderfoot-scan-leftovers"
 
 
 def covered_scans(scan_id: str | None, workspace_id: str | None, metadata: Any) -> set[str] | None:
-    """The scans a stored report was written from; None when the report does not say."""
+    """The scans a stored report draws on, as far as it says; None when it does not say."""
     if isinstance(metadata, str):
         try:
             metadata = json.loads(metadata or "{}")
@@ -32,10 +32,10 @@ def covered_scans(scan_id: str | None, workspace_id: str | None, metadata: Any) 
             return None
     if not isinstance(metadata, dict):
         return None
-    listed = metadata.get("scan_ids") or []
-    if not isinstance(listed, list) or (workspace_id and not listed):
+    listed, sources = metadata.get("scan_ids") or [], metadata.get("source_scan_ids") or []
+    if not isinstance(listed, list) or not isinstance(sources, list) or (workspace_id and not listed):
         return None
-    return {str(s) for s in [scan_id, *listed] if s} or None
+    return {str(s) for s in [scan_id, *listed, *sources] if s} or None
 
 
 def _tables(cur: Any) -> set[str]:
@@ -52,20 +52,33 @@ def _existing(cur: Any, scan_ids: Iterable[str]) -> set[str]:
 
 def _delete_uncovered(cur: Any, rows: list[Any]) -> tuple[int, int]:
     """Delete the reports of which no scan exists. ``rows`` were read before this looks at the scans, and a scan's row is
-    always older than its report, so a new scan's report is safe. Returns (deleted, kept because they do not say)."""
+    always older than its report, so a new scan's report is safe. Returns (deleted, kept because it cannot be told).
+
+    Workspace reports from before ``source_scan_ids`` do not name the scans they were compared with. Such a scan is older than
+    the report, so one of these goes only when no scan that old is left."""
     covers = {row[0]: covered_scans(row[1], row[2], row[3]) for row in rows}
     existing = _existing(cur, set().union(*(c for c in covers.values() if c)))
-    gone = [report_id for report_id, c in covers.items() if c and not c & existing]
+    cur.execute("SELECT MIN(created) FROM tbl_scan_instance")
+    oldest_scan = (cur.fetchone()[0] or float("inf")) / 1000            # stored in milliseconds
+    gone, unclear = [], 0
+    for report_id, _, workspace_id, metadata, created in rows:
+        scans = covers[report_id]
+        if scans and scans & existing:
+            continue
+        if scans is None or (workspace_id and "source_scan_ids" not in json.loads(metadata) and oldest_scan <= created):
+            unclear += 1
+        else:
+            gone.append(report_id)
     if gone:
         cur.execute("DELETE FROM reports WHERE report_id = ANY (%s)", (gone,))
-    return len(gone), sum(1 for c in covers.values() if c is None)
+    return len(gone), unclear
 
 
 def delete_rows(cur: Any, scan_id: str) -> None:
     """Delete a scan's reports and notifications, in the caller's transaction, after the scan's own row is deleted."""
     tables = _tables(cur)
     if "reports" in tables:
-        cur.execute("SELECT report_id, scan_id, workspace_id, metadata_json FROM reports "
+        cur.execute("SELECT report_id, scan_id, workspace_id, metadata_json, created_at FROM reports "
                     "WHERE scan_id = %s OR position(%s IN metadata_json) > 0", (scan_id, scan_id))
         rows = [r for r in cur.fetchall() if scan_id in (covered_scans(r[1], r[2], r[3]) or ())]
         _delete_uncovered(cur, rows)
@@ -111,7 +124,7 @@ def clean_up() -> dict[str, int] | None:
             tables = _tables(cur)
             reports, events, unclear = [], [], 0
             if "reports" in tables:
-                cur.execute("SELECT report_id, scan_id, workspace_id, metadata_json FROM reports")
+                cur.execute("SELECT report_id, scan_id, workspace_id, metadata_json, created_at FROM reports")
                 reports = cur.fetchall()
             if "tbl_notify_event" in tables:
                 cur.execute("SELECT id, split_part(dedup_key, ':', 2) FROM tbl_notify_event WHERE starts_with(dedup_key, 'scan:')")
@@ -134,7 +147,7 @@ def clean_up() -> dict[str, int] | None:
     finally:
         conn.close()
     if unclear:
-        log.warning("Kept %d reports that do not say which scans they cover", unclear)
+        log.warning("Kept %d reports because it is not clear that all their scans are gone", unclear)
     if any(removed.values()):
         log.warning("Removed what deleted scans had left behind: %s", ", ".join(f"{n} {kind}" for kind, n in removed.items()))
     return removed

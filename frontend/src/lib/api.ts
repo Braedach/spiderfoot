@@ -10,6 +10,7 @@
  *
  * Regenerate the SDK:  npm run generate:api
  */
+import { saveReturnPath } from './returnPath';
 import axios from 'axios';
 
 const api = axios.create({
@@ -114,6 +115,7 @@ api.interceptors.response.use(
           } catch { /* ignore storage errors on clear */ }
           // Redirect to login after refresh failure (avoid redirect loops)
           if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+            saveReturnPath(window.location.pathname + window.location.search);
             window.location.href = '/login';
           }
         } finally {
@@ -357,6 +359,29 @@ export interface WebSearchTestResult {
   engines?: string[];
   unresponsive?: string[];
 }
+
+export interface EmbeddingInUse {
+  provider: string | null;
+  model: string | null;
+  dimensions: number | null;
+  /** Host the text is sent to; null when it stays in the container. */
+  sends_to: string | null;
+  ok: boolean;
+  message: string | null;
+}
+
+export interface SearchStatus {
+  search: EmbeddingInUse;
+  /** Null when the AI service did not answer. */
+  indexing: EmbeddingInUse | null;
+  same_model: boolean | null;
+  vector_store: { url: string | null; reachable: boolean; findings: number | null; dimensions: number | null; message: string | null };
+}
+
+export const ragApi = {
+  /** The embedding model and vector store in use, and whether they work. They are set in the stack file. */
+  status: (signal?: AbortSignal) => api.get<SearchStatus>('/api/v1/rag/status', { signal }).then((r) => r.data),
+};
 
 export const webSearchApi = {
   /** Test a SearXNG address (the saved one when none is given). The answer is a verdict, never the server's response. */

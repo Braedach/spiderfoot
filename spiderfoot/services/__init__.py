@@ -50,11 +50,10 @@ from .embedding_service import (
     EmbeddingProvider,
     EmbeddingResult,
     EmbeddingService,
+    EmbeddingUnavailable,
     get_embedding_service,
-    HuggingFaceEmbeddingBackend,
     MockEmbeddingBackend,
     OpenAIEmbeddingBackend,
-    SentenceTransformerBackend,
 )
 
 # Service client and server (JSON over HTTP)
@@ -71,7 +70,6 @@ from .http_service import HttpService, HttpServiceConfig
 # Reranker service
 from .reranker_service import (
     CohereRerankerBackend,
-    CrossEncoderBackend,
     JinaRerankerBackend,
     MockRerankerBackend,
     normalize_scores,
@@ -131,11 +129,10 @@ __all__ = [
     "EmbeddingProvider",
     "EmbeddingResult",
     "EmbeddingService",
+    "EmbeddingUnavailable",
     "get_embedding_service",
-    "HuggingFaceEmbeddingBackend",
     "MockEmbeddingBackend",
     "OpenAIEmbeddingBackend",
-    "SentenceTransformerBackend",
     # Service client and server
     "ServiceCallError",
     "ServiceClient",
@@ -146,7 +143,6 @@ __all__ = [
     "HttpServiceConfig",
     # Reranker service
     "CohereRerankerBackend",
-    "CrossEncoderBackend",
     "JinaRerankerBackend",
     "MockRerankerBackend",
     "normalize_scores",

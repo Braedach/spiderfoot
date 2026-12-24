@@ -25,7 +25,7 @@ Before the update:
   If the build includes "deleting a scan deletes its report" (CHANGELOG), these leftovers are removed about two minutes after
   the start, with the notifications and search entries of those scans. The sf-agents log says how many. Only a backup brings
   them back, so **back up the database first if you may want one**. To see which reports have lost their scan (a workspace
-  report is only removed when all the scans it covers are gone):
+  report in this list may be kept: it goes only when it is certain that no scan it used is left):
 
   ```sql
   SELECT r.report_id, r.title, to_timestamp(r.created_at) FROM reports r

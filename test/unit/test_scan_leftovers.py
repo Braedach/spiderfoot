@@ -18,6 +18,7 @@ from spiderfoot.scan.scan_leftovers import covered_scans, purge_outside_database
     ("A", None, "{}", {"A"}),
     ("A", None, '{"scan_ids": ["A"]}', {"A"}),
     ("A", "w", '{"scan_ids": ["A", "B"]}', {"A", "B"}),
+    ("A", "w", '{"scan_ids": ["A"], "source_scan_ids": ["A", "OLD"]}', {"A", "OLD"}),
     ("A", "w", "{}", None),                         # a workspace report that does not list its scans
     ("", None, '{"scan_ids": []}', None),
     ("A", None, "not json", None),

@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dataApi, type Module } from '../lib/api';
+import { useAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   Cpu, Lock, Unlock, KeyRound,
@@ -14,13 +15,24 @@ import ApiKeyTransfer from '../components/ApiKeyTransfer';
 import { moduleNeedsKey, moduleCredentialStatus } from '../lib/settingsMeta';
 import { KIND_TEXT, REACH_TEXT, moduleKind, moduleSource } from '../lib/moduleKind';
 
-type FilterKey = 'all' | 'needs_credential' | 'credential_missing' | 'key_exists';
+const FILTERS = ['all', 'needs_credential', 'credential_missing', 'key_exists'] as const;
+type FilterKey = typeof FILTERS[number];
 
 export default function ModulesPage() {
   useDocumentTitle('Modules');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<FilterKey>('all');
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [params, go] = useAddress();
+  const filter = FILTERS.find((f) => f === params.get('show')) ?? 'all';
+  const expanded = params.get('module');
+  const setExpanded = (name: string | null) => go({ module: name }, { replace: true });
+  const [linkedModule] = useState(expanded);
+  /* A link to a module opens the page at that module, once: not again when a filter brings its row back. */
+  const shown = useRef(false);
+  const showOnce = useCallback((row: HTMLDivElement | null) => {
+    if (!row || shown.current) return;
+    shown.current = true;
+    row.scrollIntoView?.({ block: 'center' });
+  }, []);
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
 
   const { data: modulesData, isLoading } = useQuery({
@@ -120,7 +132,7 @@ export default function ModulesPage() {
           ] as [FilterKey, string][]).map(([f, label]) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() => go({ show: f === 'all' ? null : f })}
               className={filter === f ? 'tab-button-active text-xs' : 'tab-button text-xs'}
             >
               {label}
@@ -146,7 +158,7 @@ export default function ModulesPage() {
                   const isExpanded = expanded === m.name;
 
                   return (
-                    <div key={m.name} className="card-hover p-0 overflow-hidden">
+                    <div key={m.name} ref={m.name === linkedModule ? showOnce : undefined} className="card-hover p-0 overflow-hidden">
                       <div className="flex items-center gap-3 px-4 py-3">
                         {/* Info */}
                         <div className="flex-1 min-w-0" onClick={() => setExpanded(isExpanded ? null : m.name)}>

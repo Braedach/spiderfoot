@@ -465,6 +465,13 @@ async def index_overview():
         raise HTTPException(status_code=503, detail=f"Indexing is not available: {exc}") from exc
 
 
+@app.get("/embedding", dependencies=[Depends(require_permission("report:read"))])
+async def embedding_in_use():
+    """The embedding model findings are indexed with, tried once (shown on AI Connections)."""
+    from spiderfoot.services.embedding_service import describe_embedding
+    return await asyncio.to_thread(describe_embedding, True)
+
+
 # ── Reports as background jobs, so the page can show real progress ─────────────────────────────────────────────
 # POST /report/start returns at once with a job id; GET /report/status/{id} says which step the report is on and for how long;
 # GET /report/result/{id} returns what POST /report returns. (POST /report still works as before.) Jobs live in this process:
@@ -644,6 +651,8 @@ def _persist_report(
                 "model": data.get("model"),
                 "generated_at": data.get("generated_at"),
                 "scan_ids": data.get("scan_ids", []),
+                # every scan the report was given, the older ones it only compares with too: see scan/scan_leftovers.py
+                "source_scan_ids": list(request.scan_ids or []),
                 "target": data.get("target"),
                 "qdrant_available": data.get("qdrant_available"),
                 "workspace_id": request.workspace_id or None,

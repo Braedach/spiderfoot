@@ -107,8 +107,10 @@ for scans that finished in the last 14 days. Searching a scan that is not indexe
 
 - **The report does not depend on the index.** It is written from the digest. The index is only for search.
 - Embeddings are made locally (`fastembed`, a small model downloaded once into the shared cache folder; no key needed).
-  Nothing leaves the stack for indexing. Indexing and searching must use the same embedding model, so changing it means
-  re-indexing earlier scans.
+  Nothing leaves the stack for indexing. Indexing and searching must use the same embedding model, so
+  [changing it](settings.md#changing-the-embedding-model) means indexing earlier scans again.
+- If the model cannot be loaded, searching answers `503` with the reason and the scan is not marked as indexed. **AI
+  Connections** shows what is in use and whether it works.
 
 ## Scan progress
 
@@ -124,7 +126,9 @@ log, tags and notes, its AI reports, the notifications about it, and its entries
 
 What stays:
 
-- **A workspace report**, while at least one of the scans it covers exists. It can still quote the deleted scan; delete it on
+- **A workspace report**, while at least one of the scans it draws on exists, including an older one it was only
+  compared with. A report made before the version that introduced this does not list them all, so it stays while any scan older
+  than the report exists. It can still quote the deleted scan; delete it on
   the workspace's AI Report tab.
 - Files you chose to write or export: downloads, screenshots kept by gowitness (`screenshot_dir`) and JSONL output files.
 - A copy of the report in **another** browser that showed it. The browser you delete the scan in drops its copy.

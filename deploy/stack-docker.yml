@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/stack-docker.yml
-# Version: 2.13.0
+# Version: 2.13.1
 # Created: 2026-10-23
 # Updated: 2026-12-06
 #
@@ -94,8 +94,8 @@
 #     - Qdrant holds nothing that cannot be rebuilt from Postgres. A Qdrant upgrade that skips minor versions cannot
 #       reuse its data directory: stop sf-qdrant, clear /srv/spiderfoot/qdrant, start it and re-index
 #       (stack-podman.yml Changelog 2.3.0).
-#     - The embedding provider is fastembed. sentence_transformer silently degrades to mock (meaningless) embeddings
-#       on current images (stack-podman.yml Changelog 2.1.0).
+#     - The embedding provider is fastembed. Every service that has SF_EMBEDDING_* must have the same values.
+#       Changing them means indexing every scan again: docs/guide/settings.md, "Changing the embedding model".
 #     - depends_on is start-order only, not health-gated - deliberate.
 #     - read_only with tmpfs mode=1777 on the api and worker containers, and nginx's tmpfs with cap_add
 #       [CHOWN, SETGID, SETUID] on the frontend, were both found the hard way: do not "tidy" them.
@@ -105,6 +105,7 @@
 #       to investigate, and keep active tools pointed at targets isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.13.1 (2026-12-24) - Mirrors stack-podman.yml 2.23.1. Comment only: the warning about SF_EMBEDDING_* is corrected.
 #   2.13.0 (2026-12-24) - Mirrors stack-podman.yml 2.23.0. sf-api and sf-celery-worker run the spiderfoot-base image with their own command (as sf-agents, sf-dns and
 #     sf-tor already do). The spiderfoot-api and spiderfoot-scanner images held exactly the base image's files plus a start
 #     command, so they are no longer built: a release publishes 3 images (base, active-scanner, frontend) instead of 5.
