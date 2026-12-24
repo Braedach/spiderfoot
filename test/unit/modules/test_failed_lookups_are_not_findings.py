@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import importlib
 import json
-from subprocess import TimeoutExpired
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -113,97 +112,91 @@ def test_tiktok_page_without_a_profile():
 
 # ---------------------------------------------------------------- tools
 
-@pytest.mark.parametrize("row,registered", [
-    ({"dns_a": ["!ServFail"], "dns_ns": ["!ServFail"], "dns_mx": ["!ServFail"]}, False),
-    ({"dns_a": ["192.0.2.1"], "dns_mx": ["!ServFail"]}, True),
-    ({"dns-a": ["192.0.2.1"]}, True),
-    ({"dns_a": [""]}, False),
-])
-def test_dnstwist_rows(row, registered):
-    from modules.sfp_tool_dnstwist import sfp_tool_dnstwist
-    assert sfp_tool_dnstwist._is_registered({"fuzzer": "bitsquatting", "domain": "examp1e.com", **row}) is registered
-
-
-def run_dnstwist(rows, answers, names=(), timed_out=False, **attributes):
-    """Run DNSTwist's module on made-up output. `answers` is what the module's own lookup of a name gives, `names` what
-    DNSTwist lists before it looks anything up. Returns the names asked for, the events, the log and the errors."""
+def run_dnstwist(names, answers, returncode=0, **attributes):
+    """Run DNSTwist's module on made-up names. ``answers`` is what a lookup of each gives: True, False, or None for none.
+    Returns the names asked for, the events, the log and the errors."""
     m = make("sfp_tool_dnstwist", skipwildcards=False, _internettlds=["com"])
     m.sf.domainKeyword.return_value = "example"
     m.getTarget = MagicMock(return_value=SimpleNamespace(matches=lambda name, **kw: name == "example.com"))
     for key, value in attributes.items():
         setattr(m, key, value)
-    asked = []
+    asked, commands = [], []
 
-    def resolve(name, *args, **kwargs):
-        asked.append(name)
-        if answers[name]:
-            raise answers[name]
+    def check(todo, check, **kwargs):
+        asked.extend(todo)
+        return {name: answers[name] for name in todo}
 
     def start(cmd, **kwargs):
-        process = MagicMock(returncode=0)
-        if "list" in cmd:
-            process.communicate.return_value = ("\n".join(names).encode(), b"")
-        elif timed_out:
-            process.communicate.side_effect = [TimeoutExpired(cmd, 300), (b"", b"")]
-        else:
-            process.communicate.return_value = (json.dumps(rows).encode(), b"")
+        commands.append(cmd)
+        process = MagicMock(returncode=returncode)
+        process.communicate.return_value = ("\n".join(names).encode(), b"broken")
         return process
 
     m.info = MagicMock()
     with patch("modules.sfp_tool_dnstwist.which", return_value="/bin/true"), \
             patch("modules.sfp_tool_dnstwist.Popen", side_effect=start), \
-            patch("modules.sfp_tool_dnstwist.dns.resolver.Resolver", return_value=MagicMock(resolve=resolve)):
+            patch("modules.sfp_tool_dnstwist.check_names", side_effect=check):
         m.handleEvent(ev("DOMAIN_NAME", "example.com"))
+    assert all("-r" not in cmd for cmd in commands)             # DNSTwist itself looks nothing up
     return asked, found(m), [c.args[0] for c in m.info.call_args_list], [c.args[0] for c in m.error.call_args_list]
 
 
-FAILED = {"dns_ns": ["!ServFail"]}
-ROWS = [{"domain": "example.com", "dns_a": ["192.0.2.1"]}, {"domain": "real.com", "dns_a": ["192.0.2.2"]},
-        {"domain": "slow.com", **FAILED}, {"domain": "bare.com", **FAILED}, {"domain": "gone.com", **FAILED},
-        {"domain": "zz.com", **FAILED}, {"domain": "aa.com", **FAILED}]
-ANSWERS = {"slow.com": None, "bare.com": NO_A, "gone.com": NX, "zz.com": SILENT, "aa.com": dns.resolver.NoNameservers}
+def test_dnstwist_reports_names_that_exist_and_lists_the_unknown_ones():
+    answers = {"real.com": True, "gone.com": False, "zz.com": None, "aa.com": None}
+    asked, events, log, errors = run_dnstwist(["example.com", *answers, "real.com"], answers)
+    assert not errors and asked == list(answers)
+    assert log[0].startswith("Checking 4 look-alike names of example.com")
+    assert log[-1].startswith("Look-alike names of example.com: 1 exist, 2 could not be checked")
+    assert events[0] == ("SIMILARDOMAIN", "real.com") and len(events) == 2
+    assert events[1][0] == "SIMILARDOMAIN_UNCONFIRMED"
+    assert events[1][1].splitlines()[1:] == ["aa.com", "zz.com"]
 
 
-def test_dnstwist_tries_a_failed_name_once_more_and_lists_the_rest():
-    asked, events, log, errors = run_dnstwist(ROWS, ANSWERS, names=["example.com", *ANSWERS, "real.com"])
-    assert not errors
-    assert log[0].startswith("Checking 6 look-alike names of example.com")
-    assert log[-1].startswith("Look-alike names of example.com: 3 exist, 2 could not be checked")
-    assert sorted(asked) == sorted(ANSWERS)                     # each once, and not the ones that already answered
-    assert [d for t, d in events if t == "SIMILARDOMAIN"] == ["real.com", "slow.com", "bare.com"]
-    lists = [d for t, d in events if t == "SIMILARDOMAIN_UNCONFIRMED"]
-    assert len(lists) == 1 and lists[0].startswith("2 look-alike names of example.com")
-    assert lists[0].splitlines()[1:] == ["aa.com", "zz.com"]
+def test_dnstwist_that_can_not_list_its_names_says_so():
+    asked, events, _, errors = run_dnstwist([], {}, returncode=1)
+    assert asked == events == [] and "none were checked: broken" in errors[0]
 
 
-def test_dnstwist_lists_the_names_it_had_no_time_for():
-    asked, events, _, errors = run_dnstwist(ROWS, ANSWERS, RETRY_TOTAL_SECONDS=0)
-    assert asked == [] and not errors
-    assert events[-1][1].splitlines()[1:] == ["aa.com", "bare.com", "gone.com", "slow.com", "zz.com"]
+def test_dnstwist_of_a_stopped_scan_reports_nothing():
+    _, events, _, _ = run_dnstwist(["real.com"], {"real.com": None}, checkForStop=lambda: True)
+    assert events == []
 
 
-def test_dnstwist_without_failures_adds_no_list():
-    _, events, _, errors = run_dnstwist(ROWS[:2], {})
-    assert not errors and events == [("SIMILARDOMAIN", "real.com")]
+def run_tldsearch(answers, wildcards=None, **opts):
+    m = make("sfp_tldsearch", _internettlds=["// comment", "*.ck", "!www.ck", "com", *answers], **opts)
+    m.sf.domainKeyword.return_value = "example"
+    m.getTarget = MagicMock(return_value=SimpleNamespace(matches=lambda name, **kw: name == "example.com"))
+    m.info = MagicMock()
+    with patch("modules.sfp_tldsearch.check_names", side_effect=lambda names, check, **kw: {
+            name: answers[tld] for name, tld in names.items()}), \
+            patch("modules.sfp_tldsearch.wildcard_addresses", side_effect=lambda tld: (wildcards or {}).get(tld, frozenset())):
+        m.handleEvent(ev("INTERNET_NAME", "www.example.com"))
+    assert m.info.call_count < 10
+    return found(m)
 
 
-def test_dnstwist_that_runs_out_of_time_says_so_and_loses_no_names():
-    asked, events, _, errors = run_dnstwist([], ANSWERS, names=["example.com", *ANSWERS], timed_out=True)
-    assert len(errors) == 1 and "did not finish example.com in 300 seconds" in errors[0]
-    assert sorted(asked) == sorted(ANSWERS)
-    assert [d for t, d in events if t == "SIMILARDOMAIN"] == ["slow.com", "bare.com"]
-    assert events[-1][1].splitlines()[1:] == ["aa.com", "zz.com"]
+def test_tldsearch_lists_wildcard_and_failed_names_apart():
+    one, two = frozenset({"192.0.2.1"}), frozenset({"192.0.2.2"})
+    answers = {"net": one, "org": frozenset(), "wild.se": one, "own.se": two, "odd.io": one, "bad.fr": None}
+    events = run_tldsearch(answers, {"wild.se": one, "own.se": one, "odd.io": None})
+    assert [d for t, d in events if t == "SIMILARDOMAIN"] == ["example.net", "example.odd.io"]
+    doubtful, failed = [d.splitlines() for t, d in events if t == "SIMILARDOMAIN_UNCONFIRMED"]
+    assert doubtful[0].startswith("2 names for example under TLDs that answer to any name")
+    assert doubtful[1:] == ["example.own.se (its address differs from a made-up name's)", "example.wild.se"]
+    assert failed[0].startswith("1 names") and failed[1:] == ["example.bad.fr"]
 
 
-def test_dnstwist_that_runs_out_of_time_without_a_list_of_names_says_so():
-    asked, events, _, errors = run_dnstwist([], {}, timed_out=True)
-    assert asked == events == [] and "were not checked" in errors[0]
+def test_tldsearch_reports_wildcard_names_when_told_to():
+    one = frozenset({"192.0.2.1"})
+    assert run_tldsearch({"wild.se": one}, {"wild.se": one}, skipwildcards=False) == [("SIMILARDOMAIN", "example.wild.se")]
 
 
 def test_no_module_follows_up_unconfirmed_names():
     from pathlib import Path
-    users = [p.name for p in Path("modules").glob("sfp_*.py") if "SIMILARDOMAIN_UNCONFIRMED" in p.read_text()]
-    assert users == ["sfp_tool_dnstwist.py"]
+    users = {p.stem for p in Path("modules").glob("sfp_*.py") if "SIMILARDOMAIN_UNCONFIRMED" in p.read_text()}
+    assert users == {"sfp_tool_dnstwist", "sfp_tldsearch"}
+    for name in users:
+        assert "SIMILARDOMAIN_UNCONFIRMED" not in make(name).watchedEvents()
 
 
 def run_sslyze(scan_result):

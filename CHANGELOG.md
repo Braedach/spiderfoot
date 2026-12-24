@@ -3,6 +3,17 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: long results kept whole, and look-alike searches that lose no names
+
+- **Results are no longer cut off at 1,024 characters.** The limit was meant for web pages but applied to everything: certificates, WHOIS records, HTTP headers, replies from services such as Shodan, and the list of look-alike names that could not be checked (about 30 of 4,517 names were kept). Now only downloaded web pages are shortened, still to 1,024 characters by default, and every other result is stored whole, up to 1,000,000 characters. A result over that is cut and the scan log says so. Modules always read the full result; only the saved copy was short. Results of earlier scans stay as they are.
+- **Database Storage's "maxstorage" option now covers web pages only**, so a value saved earlier does not cut other results.
+- **DNSTwist and TLD Searcher can run in the same scan without losing names.** Together they sent more lookups than sf-dns answers at once, and about a third of DNSTwist's failed. They now share one limit, and a name whose lookup fails is tried twice more, more slowly.
+- **DNSTwist now only makes up the names, and SpiderFoot looks them up.** DNSTwist's own lookups dropped a name without a word when they timed out. Its five-minute limit is gone too: a domain's names get up to 15 minutes, and any not reached are listed as unconfirmed.
+- **TLD Searcher reports the names it could not check.** A failed lookup used to count as "does not exist". They are now listed in one *Similar Domains - Unconfirmed* result.
+- **Names under a domain that answers to any name are marked, not mixed in or dropped.** TLD Searcher lists them in their own *Similar Domains - Unconfirmed* result, and points out any whose address differs from the one a made-up name gets. The wildcard check now also sees IPv6-only wildcards, and no longer remembers a failed check as "no wildcard".
+- TLD Searcher logs its progress about once a minute instead of the full list of names for every batch, and asks far fewer questions: it checks a TLD for wildcard DNS only when a name under it exists.
+- sf-dns counts the lookups that the DNS server in Settings answered with an error ([DNS in scans](docs/design/dns.md)). In Browse, the unique view scrolls inside a long result. No new routes.
+
 ## Unreleased: How to get a key, on the Modules page
 
 - **The Modules page now shows how to get a module's key.** Every module that takes a key already carried the steps, but no page showed them. They are now under "How to get a key" above the options: open while a key is missing, folded once it is saved.

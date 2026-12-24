@@ -209,37 +209,6 @@ class TestDnsWildcardCache(unittest.TestCase):
             self.assertFalse(svc.check_wildcard("no-wildcard.com"))
 
 
-class TestNetworkWildcardCache(unittest.TestCase):
-    """Cycle 57: Standalone checkDnsWildcard also caches."""
-
-    def setUp(self):
-        # Clear the module-level cache before each test
-        from spiderfoot.sflib import network
-        network._wildcard_cache.clear()
-
-    def test_wildcard_cache_populated(self):
-        """checkDnsWildcard should cache its result."""
-        from spiderfoot.sflib.network import checkDnsWildcard, _wildcard_cache
-        with patch("spiderfoot.sflib.network.resolveHost", return_value=["1.2.3.4"]):
-            result = checkDnsWildcard("cached-domain.com")
-            self.assertTrue(result)
-            self.assertIn("cached-domain.com", _wildcard_cache)
-
-    def test_wildcard_cache_avoids_repeat_query(self):
-        """Repeated calls should use cached result."""
-        from spiderfoot.sflib.network import checkDnsWildcard
-        with patch("spiderfoot.sflib.network.resolveHost", return_value=[]) as mock_resolve:
-            checkDnsWildcard("repeat-domain.com")
-            first_count = mock_resolve.call_count
-            checkDnsWildcard("repeat-domain.com")
-            self.assertEqual(mock_resolve.call_count, first_count)
-
-    def test_wildcard_empty_target(self):
-        """Empty target should return False without caching."""
-        from spiderfoot.sflib.network import checkDnsWildcard
-        self.assertFalse(checkDnsWildcard(""))
-
-
 # -----------------------------------------------------------------------
 # Cycle 58 — Bulk DNS resolution
 # -----------------------------------------------------------------------

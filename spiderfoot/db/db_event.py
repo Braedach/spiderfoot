@@ -256,7 +256,7 @@ class EventManager:
         """One page of a scan's results, and how many match in all.
 
         Row order: generated, data, module, hash, type, source_event_hash, confidence, visibility, risk, false_positive,
-        the data of the result it came from.
+        the data of the result it came from (its first 1,024 characters: hundreds of rows can share one long source).
         """
         where = f"c.scan_instance_id = {self._ph}"
         qvars: list = [instanceId]
@@ -281,7 +281,7 @@ class EventManager:
                 total = int(self.dbh.fetchone()[0])
                 self.dbh.execute(
                     "SELECT ROUND(c.generated) AS generated, c.data, c.module, c.hash, c.type, c.source_event_hash, "
-                    "c.confidence, c.visibility, c.risk, c.false_positive, p.data AS source_data "
+                    "c.confidence, c.visibility, c.risk, c.false_positive, LEFT(p.data, 1024) AS source_data "
                     f"FROM {tables} WHERE {where} ORDER BY c.data, c.hash LIMIT {self._ph} OFFSET {self._ph}",
                     [*qvars, int(limit), int(offset)])
                 rows = self.dbh.fetchall()

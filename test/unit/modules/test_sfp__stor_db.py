@@ -20,8 +20,8 @@ def module():
         yield m
 
 
-def event(data="192.0.2.1"):
-    return SpiderFootEvent("IP_ADDRESS", data, "sfp_test", SpiderFootEvent("ROOT", "example.com", "", None))
+def event(data="192.0.2.1", etype="IP_ADDRESS"):
+    return SpiderFootEvent(etype, data, "sfp_test", SpiderFootEvent("ROOT", "example.com", "", None))
 
 
 def test_takes_every_event_and_makes_none():
@@ -39,10 +39,26 @@ def test_stores_an_event(module):
     module.sf.dbh.scanEventStore.assert_called_once_with("scan1", e)
 
 
-def test_a_large_event_is_cut_to_the_limit(module):
-    e = event("x" * 11)
+def test_a_large_web_page_is_cut_to_the_limit(module):
+    e = event("x" * 11, "TARGET_WEB_CONTENT")
     module.handleEvent(e)
     module.sf.dbh.scanEventStore.assert_called_once_with("scan1", e, 10)
+    assert not module.error.called
+
+
+@pytest.mark.parametrize("etype", ["SIMILARDOMAIN_UNCONFIRMED", "DOMAIN_WHOIS", "RAW_RIR_DATA", "LEAKSITE_CONTENT"])
+def test_any_other_result_is_stored_whole(module, etype):
+    e = event("x" * 200_000, etype)
+    module.handleEvent(e)
+    module.sf.dbh.scanEventStore.assert_called_once_with("scan1", e)
+
+
+def test_a_runaway_result_is_cut_and_says_so(module):
+    module.opts["maxstorage"] = 0
+    for etype in ("TARGET_WEB_CONTENT", "RAW_RIR_DATA"):
+        module.handleEvent(event("x" * 1_000_001, etype))
+        assert module.sf.dbh.scanEventStore.call_args.args[2] == 1_000_000
+    assert module.error.call_count == 1 and "RAW_RIR_DATA from sfp_test" in module.error.call_args.args[0]
 
 
 def test_storage_can_be_switched_off(module):
