@@ -257,10 +257,12 @@ class ScanManager:
         3. tbl_scan_config                     (FK → tbl_scan_instance)
         4. tbl_scan_results                    (FK → tbl_scan_instance)
         5. tbl_scan_log                        (FK → tbl_scan_instance)
-        6. tbl_scan_instance                   (parent — deleted last)
+        6. tbl_scan_instance                   (parent)
+        7. AI reports and notifications        (no FK; last, so that a report being saved is seen)
         """
         if not isinstance(instanceId, str):
             raise TypeError(f"instanceId is {type(instanceId)}; expected str()")
+        from spiderfoot.scan.scan_leftovers import delete_rows
         ph = get_placeholder(self.db_type)
 
         # Child tables first (respecting FK dependency order)
@@ -281,12 +283,15 @@ class ScanManager:
         with self.dbhLock:
             for attempt in range(3):
                 try:
+                    # Nothing can be stored for the scan from here on: a late log line would make the deletion fail
+                    self.dbh.execute(f"SELECT 1 FROM tbl_scan_instance WHERE guid = {ph} FOR UPDATE", qvars)
                     self.dbh.execute(qry_corr_events, qvars)
                     self.dbh.execute(qry_corr, qvars)
                     self.dbh.execute(qry_config, qvars)
                     self.dbh.execute(qry_results, qvars)
                     self.dbh.execute(qry_log, qvars)
                     self.dbh.execute(qry_instance, qvars)
+                    delete_rows(self.dbh, instanceId)
                     self.conn.commit()
                     return True
                 except psycopg2.Error as e:

@@ -37,13 +37,16 @@ class ScanIndexer:
     ``load_events(scan_id)`` returns the scan's events, ``engine.index_events(batch)`` embeds and stores a batch, ``qdrant`` holds the
     completion markers (``ensure_collection``, ``upsert``, ``get``) and ``candidates()`` lists scan ids that ought to be indexed.
     ``index_events`` returns how many it stored: a scan with any missing is an error, not indexed.
-    All four are passed in so the logic can be tested without Qdrant, a database or the embedding model.
+    ``exists`` and ``purge`` undo the work when the scan was deleted while it was being indexed.
+    All are passed in so the logic can be tested without Qdrant, a database or the embedding model.
     """
 
     def __init__(self, load_events: Callable[[str], list], engine: Any, qdrant: Any, candidates: Callable[[], list[str]] | None = None,
-                 batch: int = BATCH, pause_s: float | None = None) -> None:
+                 batch: int = BATCH, pause_s: float | None = None, exists: Callable[[str], bool] | None = None,
+                 purge: Callable[[str], None] | None = None) -> None:
         self._load_events, self._engine, self._qdrant = load_events, engine, qdrant
         self._candidates = candidates or (lambda: [])
+        self._exists, self._purge = exists or (lambda _: True), purge or (lambda _: None)
         self._batch = max(1, batch)
         self._pause = float(os.environ.get("SF_INDEX_PAUSE_S", "0.05")) if pause_s is None else pause_s
         self._lock = threading.Lock()
@@ -191,3 +194,16 @@ class ScanIndexer:
             logger.warning("Indexing scan %s failed: %s", scan_id, exc)
             with self._lock:
                 state.update(status="error", error=str(exc)[:300])
+        finally:
+            self._undo_if_deleted(scan_id)
+
+    def _undo_if_deleted(self, scan_id: str) -> None:
+        """Deleting a scan clears the index after the scan's row is gone, so what was stored later is removed here."""
+        try:
+            if self._exists(scan_id):
+                return
+            self._purge(scan_id)
+            with self._lock:
+                self._states.pop(scan_id, None)
+        except Exception as exc:                                    # the daily clean-up finds what is left
+            logger.warning("Could not check whether scan %s still exists: %s", scan_id, exc)

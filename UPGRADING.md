@@ -21,6 +21,16 @@ The database updates itself at the first start, which can take a few seconds. Le
 
 Before the update:
 
+- **Reports of scans you deleted earlier are deleted for good.** Deleting a scan used to leave its AI report in the database.
+  If the build includes "deleting a scan deletes its report" (CHANGELOG), these leftovers are removed about two minutes after
+  the start, with the notifications and search entries of those scans. The sf-agents log says how many. Only a backup brings
+  them back, so **back up the database first if you may want one**. To see which reports have lost their scan (a workspace
+  report in this list may be kept: it goes only when it is certain that no scan it used is left):
+
+  ```sql
+  SELECT r.report_id, r.title, to_timestamp(r.created_at) FROM reports r
+  WHERE NOT EXISTS (SELECT 1 FROM tbl_scan_instance s WHERE s.guid = r.scan_id OR position(s.guid IN r.metadata_json) > 0);
+  ```
 - **Saved scan schedules start running.** Until now a schedule never started a scan. An overdue one starts within a minute
   of the update, so delete or disable any you do not want.
 - **SAML sign-in is rebuilt, and off until you turn it on.** If you use it, make sure you can sign in another way first. After

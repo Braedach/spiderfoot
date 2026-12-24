@@ -273,7 +273,19 @@ def _build_indexer():
         # (guid, name, target, created, started, ended, status, result_count), newest first
         return [r[0] for r in rows if r[6] == "FINISHED" and int(r[7] or 0) > 0 and float(r[5] or 0) >= cutoff]
 
-    return ScanIndexer(_load_scan_events, engine, qdrant, candidates=candidates)
+    def exists(scan_id: str) -> bool:
+        from spiderfoot.db import SpiderFootDb
+        dsn = os.environ.get("SF_POSTGRES_DSN")
+        if not dsn:
+            return True
+        dbh = SpiderFootDb({"__database": dsn, "__dbtype": "postgresql"})
+        try:
+            return dbh.scanInstanceGet(scan_id) is not None
+        finally:
+            dbh.close()
+
+    from spiderfoot.scan.scan_leftovers import purge_outside_database
+    return ScanIndexer(_load_scan_events, engine, qdrant, candidates=candidates, exists=exists, purge=purge_outside_database)
 
 
 def _get_indexer():
@@ -300,6 +312,20 @@ async def _index_poller() -> None:
         await asyncio.sleep(interval)
 
 
+async def _leftovers_poller() -> None:
+    """Soon after the start, and then once a day, remove what deleted scans left behind (spiderfoot/scan/scan_leftovers.py)."""
+    from spiderfoot.scan.scan_leftovers import clean_up
+    await asyncio.sleep(120)                                        # the database may still be upgrading its tables
+    while True:
+        wait = 86400
+        try:
+            await asyncio.to_thread(clean_up)
+        except Exception as exc:                                    # Postgres may be briefly away
+            logger.warning("Could not clean up after deleted scans, trying again in an hour: %s", exc)
+            wait = 3600
+        await asyncio.sleep(wait)
+
+
 @asynccontextmanager
 async def lifespan(app):
     """Application lifespan — init agents, start listener, and drain on shutdown."""
@@ -314,8 +340,13 @@ async def lifespan(app):
     global _index_poller_task
     if os.environ.get("SF_INDEX_AUTO", "true").strip().lower() not in ("0", "false", "no", "off"):
         _index_poller_task = asyncio.create_task(_index_poller())
+    leftovers_task = asyncio.create_task(_leftovers_poller())
 
     yield
+
+    leftovers_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await leftovers_task
 
     if _index_poller_task:
         _index_poller_task.cancel()
@@ -597,7 +628,7 @@ def _persist_report(
         else f"AI Threat Intelligence Report: {data.get('target', request.target)}"
     )
     try:
-        store.save({
+        saved = store.save_for_scans({
             "report_id": str(uuid.uuid4()),
             "scan_id": scan_id,
             "workspace_id": request.workspace_id or None,
@@ -620,6 +651,8 @@ def _persist_report(
                 "model": data.get("model"),
                 "generated_at": data.get("generated_at"),
                 "scan_ids": data.get("scan_ids", []),
+                # every scan the report was given, the older ones it only compares with too: see scan/scan_leftovers.py
+                "source_scan_ids": list(request.scan_ids or []),
                 "target": data.get("target"),
                 "qdrant_available": data.get("qdrant_available"),
                 "workspace_id": request.workspace_id or None,
@@ -628,6 +661,8 @@ def _persist_report(
             "total_tokens_used": 0,  # not tracked by this generator yet
             "created_at": time.time(),
         })
+        if not saved:
+            logger.info("A report was not saved: its scan was deleted while it was being written")
     except Exception as exc:
         logger.warning("Failed to persist report for scan_id=%s: %s", scan_id, exc)
 

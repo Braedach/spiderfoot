@@ -130,31 +130,31 @@ class VectorCollectionManager:
         """Check if a scan collection exists."""
         return self._qdrant.collection_exists(self.scan_collection_name(scan_id))
 
-    def delete_scan_events(self, scan_id: str, collection: str = "osint_events") -> bool:
-        """Delete a scan's indexed vectors from the shared events collection.
+    def delete_scan_vectors(self, scan_id: str) -> None:
+        """Delete everything indexed for a scan, in every collection.
 
-        Confirmed 2026-09-12: unlike ``delete_scan_collection`` above (which
-        deletes a per-scan collection named ``scan_{scan_id}``), the real
-        indexing path (``spiderfoot.events.event_indexer.EventIndexer``) never
-        creates per-scan collections at all - it writes every scan's events
-        into one shared collection (``osint_events``, ``IndexerConfig``'s
-        hardcoded default - not currently env-overridable) with each point's
-        payload tagged by a ``scan_id`` field. Deleting a scan previously left
-        its vectors behind forever (verified live: 653 stale points survived
-        every existing scan-deletion path). This deletes by payload filter
-        instead of by collection name, matching how points are actually
-        stored.
+        Finished scans are indexed into one shared collection, where each point names its scan in ``scan_id``; so do the
+        "indexed" markers and the copies in workspace collections. A collection of the scan's own is dropped.
         """
-        try:
-            self._qdrant.delete_by_filter(
-                collection, Filter(must=[Filter.match("scan_id", scan_id)]),
-            )
-            log.info("Deleted scan %s's vectors from %s", scan_id, collection)
-            return True
-        except Exception as exc:
-            log.warning("Failed to delete scan %s's vectors from %s: %s",
-                        scan_id, collection, exc)
-            return False
+        own = f"{self._qdrant.prefix}{self.scan_collection_name(scan_id)}"
+        for collection in self._qdrant.list_collections():
+            if collection == own:
+                done = self._qdrant.delete_collection(collection)
+            else:
+                done = self._qdrant.delete_by_filter(collection, Filter(must=[Filter.match("scan_id", scan_id)]))
+            if not done:
+                log.warning("Could not delete scan %s from the search index (%s)", scan_id, collection)
+
+    def indexed_scans(self, except_for: set[str]) -> set[str]:
+        """The scans that have something in the search index, without the ones in ``except_for``."""
+        prefix = f"{self._qdrant.prefix}{self.scan_collection_name('')}"
+        found: set[str] = set()
+        for collection in self._qdrant.list_collections():
+            if collection.startswith(prefix):
+                found.add(collection[len(prefix):])
+            else:
+                found |= self._qdrant.payload_values(collection, "scan_id", except_for)
+        return {s for s in found if s} - except_for
 
     # ------------------------------------------------------------------
     # Indexing — scan events

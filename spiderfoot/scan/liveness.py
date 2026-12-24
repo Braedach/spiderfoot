@@ -49,6 +49,15 @@ def _redis() -> Any | None:
         return None
 
 
+def is_alive(scan_id: str) -> bool | None:
+    """Whether some process is still working on the scan. None when Redis cannot say."""
+    client = _redis()
+    try:
+        return bool(client.exists(ALIVE_KEY.format(scan_id=scan_id))) if client else None
+    except Exception:
+        return None
+
+
 class ScanHeartbeat:
     """Context manager keeping ``sf:scan:alive:<id>`` fresh while a scan runs."""
 

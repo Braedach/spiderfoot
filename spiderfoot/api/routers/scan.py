@@ -25,7 +25,7 @@ from typing import Any, Literal
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.db.db_utils import epoch_seconds
 from spiderfoot.scan import module_outcomes
-from spiderfoot.scan.scan_service_facade import ScanService, ScanServiceError
+from spiderfoot.scan.scan_service_facade import ScanNotEnded, ScanService, ScanServiceError
 from spiderfoot.sflib.core import SpiderFoot
 
 from ..dependencies import get_app_config, with_fresh_settings, get_api_key, optional_auth, get_scan_service, safe_filename, SafeId
@@ -750,19 +750,24 @@ async def bulk_stop_scans(
 
 
 @router.post("/scans/bulk/delete")
-async def bulk_delete_scans(
+def bulk_delete_scans(
     request: BulkScanRequest,
     api_key: str = api_key_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> dict:
-    """Delete multiple scans in one request."""
+    """Delete multiple scans in one request. Those still going are stopped first; one that does not end within two
+    minutes is not deleted and is listed under ``errors``."""
+    # Not async, like the other two deletions: it can wait minutes for a scan to end
     results = {"deleted": [], "not_found": [], "errors": []}
+    going = svc.end_scans(request.scan_ids)
     for scan_id in request.scan_ids:
         try:
             record = svc.get_scan(scan_id)
             if record is None:
                 results["not_found"].append(scan_id)
                 continue
+            if scan_id in going:
+                raise ScanNotEnded()
             svc.delete_scan(scan_id)
             _unlink_deleted_scan(scan_id)
             results["deleted"].append(scan_id)
@@ -771,6 +776,8 @@ async def bulk_delete_scans(
                     _hooks.on_deleted(scan_id)
                 except Exception as e:
                     log.debug("on_deleted hook failed for scan %s: %s", scan_id, e)
+        except ScanNotEnded:
+            results["errors"].append({"scan_id": scan_id, "error": ScanNotEnded.MESSAGE})
         except Exception as e:
             log.error("Bulk delete failed for %s: %s", scan_id, e)
             results["errors"].append({"scan_id": scan_id, "error": "Operation failed"})
@@ -1700,16 +1707,19 @@ def _unlink_deleted_scan(scan_id: str) -> None:
 
 
 @router.delete("/scans/{scan_id}", response_model=ScanDeleteResponse)
-async def delete_scan(
+def delete_scan(
     scan_id: SafeId,
     api_key: str = api_key_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> ScanDeleteResponse:
-    """Delete a scan."""
+    """Delete a scan. One that is still going is stopped first; 409 when it does not end within two minutes."""
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
-    svc.delete_scan(scan_id)
+    try:
+        svc.delete_scan(scan_id)
+    except ScanNotEnded as e:
+        raise HTTPException(status_code=409, detail=ScanNotEnded.MESSAGE) from e
     _unlink_deleted_scan(scan_id)
     if _hooks:
         try:
@@ -1720,16 +1730,19 @@ async def delete_scan(
 
 
 @router.delete("/scans/{scan_id}/full", response_model=MessageResponse)
-async def delete_scan_full(
+def delete_scan_full(
     scan_id: SafeId,
     api_key: str = api_key_dep,
     svc: ScanService = Depends(get_scan_service),
 ) -> MessageResponse:
-    """Delete a scan and all related data."""
+    """Delete a scan and all related data. One that is still going is stopped first, as for DELETE /scans/{scan_id}."""
     record = svc.get_scan(scan_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Scan not found")
-    svc.delete_scan_full(scan_id)
+    try:
+        svc.delete_scan_full(scan_id)
+    except ScanNotEnded as e:
+        raise HTTPException(status_code=409, detail=ScanNotEnded.MESSAGE) from e
     _unlink_deleted_scan(scan_id)
     return MessageResponse(message="Scan and all related data deleted successfully")
 
