@@ -211,7 +211,8 @@ def _mail(server, to="a@example.com, b@example.com", **values):
 
 def test_mail_through_a_server_without_encryption(smtp):
     _mail(smtp, security="none")
-    assert "rcpt to:<a@example.com>" in smtp.got and "rcpt to:<b@example.com>" in smtp.got
+    got = [line.lower() for line in smtp.got]           # the case of the command depends on the Python version
+    assert "rcpt to:<a@example.com>" in got and "rcpt to:<b@example.com>" in got
     assert "From: sf@example.com" in smtp.got and any(line.startswith("Subject: SpiderFoot: ") for line in smtp.got)
 
 
