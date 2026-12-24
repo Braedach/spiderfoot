@@ -91,10 +91,18 @@ class sfp_cloudflare_intel(SpiderFootAsyncPlugin):
             'references': ["https://developers.cloudflare.com/security-center/intel-apis/",
                            "https://developers.cloudflare.com/api/resources/intel/"],
             'apiKeyInstructions': [
-                "Sign in to the Cloudflare dashboard (a free account is enough for the lookups this module makes)",
-                "Go to My Profile > API Tokens > Create Token > Custom token",
-                "Add the permission Account > Intel > Read, for your account",
-                "Create the token and enter it here, with your account ID (on the dashboard's account home page)",
+                "Open [API Tokens](https://dash.cloudflare.com/profile/api-tokens) in Cloudflare (a free account is "
+                "enough)",
+                "Press Create Token, then choose Custom token",
+                "Name it spiderfoot",
+                "Add these three permissions, all set to Read (one token serves both Cloudflare Radar and Cloudflare "
+                "Threat Intelligence):\n"
+                "Account > Radar\n"
+                "Account > URL Scanner\n"
+                "Account > Intel",
+                "Under account resources, choose your own account only",
+                "Create the token and enter it here; Cloudflare shows it only once",
+                "Enter your account ID as well (on the dashboard's account home page)",
             ],
             'description': "Cloudflare's Intel API gives what Cloudflare knows of a domain or address from the "
             "traffic it handles and its resolvers: content and security categories, the lists of Tor, VPN, proxy, "

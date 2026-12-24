@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: How to get a key, on the Modules page
+
+- **The Modules page now shows how to get a module's key.** Every module that takes a key already carried the steps, but no page showed them. They are now under "How to get a key" above the options: open while a key is missing, folded once it is saved.
+- **Cloudflare Radar and Cloudflare Threat Intelligence** give the full steps for one token that serves both: the link to Cloudflare's API Tokens page, the three permissions (Radar, URL Scanner and Intel, all Read) and limiting it to your own account.
+- **Google Maps** says what it needs: the Geocoding API enabled on a Google Cloud project with billing set up (10,000 free requests a month, then US$5 per 1,000). The old steps named neither. No new routes.
+
 ## Unreleased: Outdated tests corrected
 
 - **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
