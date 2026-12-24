@@ -5,7 +5,7 @@ How SpiderFoot is built, released and run. The detail (memory, DNS, Tor, AI, sup
 
 ```
 deploy/
-  publish.sh                    build the 5 images, scan them, push to GHCR, create the GitHub release (build host only)
+  publish.sh                    build the 3 images, scan them, push to GHCR, create the GitHub release (build host only)
   scan-gate.sh                  the Trivy + Grype gate publish.sh runs on every image
   stack-docker.yml              Docker Compose stack (development and general use)
   stack-podman.yml              Podman stack (production, run with podman-compose)
@@ -54,8 +54,6 @@ compiles Go and C tools).
 TAG=v6.2.1-bd.2                                    # or the release candidate you are testing
 R=ghcr.io/braedach/spiderfoot
 docker build -f deploy/docker/Dockerfile.base -t $R-base:$TAG .
-docker build -f deploy/docker/Dockerfile.api             --build-arg BASE_IMAGE=$R-base:$TAG -t $R-api:$TAG .
-docker build -f deploy/docker/Dockerfile.scanner         --build-arg BASE_IMAGE=$R-base:$TAG -t $R-scanner:$TAG .
 docker build -f deploy/docker/Dockerfile.active-scanner --build-arg BASE_IMAGE=$R-base:$TAG -t $R-active-scanner:$TAG .
 docker build -f deploy/docker/Dockerfile.frontend -t $R-frontend:$TAG frontend/
 ```
@@ -64,7 +62,7 @@ docker build -f deploy/docker/Dockerfile.frontend -t $R-frontend:$TAG frontend/
 
 ## 3. Publish to your own registry (`publish.sh`)
 
-`publish.sh` builds the same five images, checks each carries the commit's revision, runs the scan gate (a fixable
+`publish.sh` builds the same three images (base, active-scanner, frontend; sf-api and the general worker run base), checks each carries the commit's revision, runs the scan gate (a fixable
 critical or high vulnerability or an unallowed secret blocks the push), pushes, and creates a GitHub release. To use it
 on your own fork, change `GHCR_NAMESPACE` and `GH_REPO_SLUG` near the top of the script, and the `image:` names in the
 stack files.
@@ -81,7 +79,7 @@ stack files.
 git checkout main && git pull --ff-only
 git tag -a v6.2.1-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.2.1-bd.1-rc.N
 nohup ./deploy/publish.sh v6.2.1-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
-tail -f build-rcN.log                              # healthy run ends: Scan gate passed, Pushed 5 images, Release URL
+tail -f build-rcN.log                              # healthy run ends: Scan gate passed, Pushed 3 images, Release URL
 ./deploy/publish.sh v6.2.1-bd.1-rc.N --check       # status only
 ```
 

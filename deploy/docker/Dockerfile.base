@@ -1,13 +1,14 @@
 # =============================================================================
 # deploy/docker/Dockerfile.base
-# Version: 1.1.0
+# Version: 1.2.0
 # Created: 2026-10-23
 #
 # Fork-owned replacement for upstream's docker/Dockerfile.base. The entrypoint
 # (docker-entrypoint.sh) lives beside this file since 6.2.0. Built by
-# deploy/publish.sh with the repository root as the build context. The api,
-# scanner and active-scanner images build FROM this one; sf-agents runs it
-# directly. Revisit if upstream resumes committing (none since 2026-06-02).
+# deploy/publish.sh with the repository root as the build context. The
+# active-scanner image builds FROM this one; sf-api, sf-celery-worker, sf-agents,
+# sf-dns and sf-tor run it directly, each with its own command in the stack file
+# (there are no separate api and scanner images since 2026-12-24). Revisit if upstream resumes committing (none since 2026-06-02).
 #
 # Same layout and behaviour as upstream's. What changed, and why:
 #
@@ -34,19 +35,21 @@
 #     refresh procedure and why base images are not subject to the 14-day
 #     release cool-down).
 #
-# Pinned 2026-10-23: python 3.12.15 on Debian 13.
+# Pinned 2026-12-20: python 3.12.16 on Debian 13 (first pinned 2026-10-23 at 3.12.15).
 #
 # Build (from the repository root):
 #   docker build -f deploy/docker/Dockerfile.base -t spiderfoot-base:test .
 #
 # Changelog:
+#   1.2.0 (2026-12-20) - Runtime packages cut to ca-certificates and tor (dnsutils, libxml2, libxslt1.1,
+#     libjpeg62-turbo and zlib1g were unused, see the apt-get below). Base re-pinned to python 3.12.16.
 #   1.1.0 (2026-12-06) - config/ is no longer copied: it held only the Vector.dev
 #     configuration, removed with the Vector.dev code in 6.2.1.
 #   1.0.0 (2026-10-23) - Initial version.
 # =============================================================================
 
 # -- Stage 1: install the locked Python dependencies --------------------------
-FROM python:3.12-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704 AS builder
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc build-essential libxml2-dev libxslt-dev libjpeg-dev \
@@ -63,7 +66,7 @@ COPY deploy/requirements.lock ./requirements.lock
 RUN pip install --no-cache-dir --require-hashes --no-deps -r requirements.lock
 
 # -- Stage 2: runtime base -----------------------------------------------------
-FROM python:3.12-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 
 LABEL org.opencontainers.image.title="SpiderFoot Base" \
       org.opencontainers.image.description="Shared base for SpiderFoot microservices"
@@ -71,9 +74,15 @@ LABEL org.opencontainers.image.title="SpiderFoot Base" \
 # Runtime-only system libraries. apt-get upgrade patches packages already
 # present in the base layer (e.g. apt itself) - installing new packages alone
 # does not touch those, and apt is purged below, so this is the only chance.
+#
+# Only two packages are needed on top of python:3.12-slim (1.2.0): ca-certificates and tor (sf-tor runs
+# this image). The rest of the old list was dead weight:
+#   - libxml2, libxslt1.1, libjpeg62-turbo: lxml's and Pillow's manylinux wheels carry their own copies
+#     (lxml links them statically; Pillow ships pillow.libs/libjpeg), so nothing loads the system ones.
+#   - dnsutils (dig, nslookup, host): nothing calls them; all DNS goes through dnspython.
+#   - zlib1g: already in the slim image (Python itself needs it), so listing it did nothing.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    libxml2 libxslt1.1 libjpeg62-turbo zlib1g \
-    dnsutils ca-certificates tor \
+    ca-certificates tor \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Copy the locked venv from the builder

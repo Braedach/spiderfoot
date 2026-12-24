@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.22.0
+# Version: 2.23.0
 # Created: 2026-08-06
 # Updated: 2026-12-06
 #
@@ -16,8 +16,8 @@
 #     sf-postgres               PostgreSQL 15: scans, results, settings
 #     sf-redis                  Redis 7: Celery broker, scan heartbeats and progress
 #     sf-qdrant                 Qdrant: vector index of scan findings (rebuildable from Postgres)
-#     sf-api                    REST API (spiderfoot-api image)
-#     sf-celery-worker          general worker: reports, exports, agents, monitoring (spiderfoot-scanner image)
+#     sf-api                    REST API (spiderfoot-base image)
+#     sf-celery-worker          general worker: reports, exports, agents, monitoring (spiderfoot-base image)
 #     sf-celery-worker-active   scan worker with the active recon tools, 2 scans at a time (spiderfoot-active-scanner
 #                               image). Behind the "scan" profile: COMPOSE_PROFILES=scan must be set, or no scan can run.
 #     sf-frontend-ui            web UI on host port 5001 (spiderfoot-frontend image)
@@ -100,6 +100,12 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.23.0 (2026-12-24) - sf-api and sf-celery-worker run the spiderfoot-base image with their own command (as sf-agents, sf-dns and
+#     sf-tor already do). The spiderfoot-api and spiderfoot-scanner images held exactly the base image's files plus a start
+#     command, so they are no longer built: a release publishes 3 images (base, active-scanner, frontend) instead of 5.
+#     The command, environment (SF_SERVICE_ROLE and the rest) and the worker's healthcheck that those images set are now
+#     here. Needs images from the release that carries this change; REDEPLOY from this file (an older tag still has the
+#     old images, and this file works with it too, since the base image of every tag carries the same code).
 #   2.22.0 (2026-12-12) - Comment only: nothing in this file changes. The example tags now name the current build (v6.2.1-bd.2; a candidate is v6.2.1-bd.1-rc.N), and the 2.21.0 entry no longer says the older /api/ paths are unbuilt: they are removed in v6.2.1-bd.2 (also v6.2.1-bd.1-rc.8). Take this file from the v6.2.1-bd.2 tag. No redeploy is needed for this change alone.
 #   2.21.0 (2026-12-06) - Comment only: nothing in this file changes. The API's older /api/ paths are removed (Braedach/spiderfoot#242: merged and released in v6.2.1-bd.2).
 #     Every route, the agents service included, is under /api/v1/. sf-frontend-ui's nginx now serves the agents service at
@@ -188,7 +194,10 @@ services:
       - spiderfoot-net
 
   sf-api:
-    image: ghcr.io/braedach/spiderfoot-api:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    # The base image, started as the API (until 2.23.0 this was the spiderfoot-api image: the same files plus this command).
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "spiderfoot.service_runner", "--service", "api", "--port", "8001"]
     container_name: sf-api
     mem_limit: 2560m
     memswap_limit: 2560m     # same as mem_limit: this container cannot use swap
@@ -205,6 +214,10 @@ services:
       - /tmp
     environment:
       - TZ=${TZ}
+      - SF_SERVICE_ROLE=api
+      - SF_API_HOST=0.0.0.0
+      - SF_API_PORT=8001
+      - SF_API_WORKERS=4
       - SF_DEPLOYMENT_MODE=${SF_DEPLOYMENT_MODE}
       - SF_POSTGRES_DSN=${SF_DATABASE_URL}
       - SF_REDIS_URL=${SF_REDIS_URL}
@@ -248,7 +261,19 @@ services:
       llm-net:
 
   sf-celery-worker:
-    image: ghcr.io/braedach/spiderfoot-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    # The base image, started as the general Celery worker (until 2.23.0 this was the spiderfoot-scanner image: the same
+    # files plus this command and healthcheck).
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
+    command: ["python", "-m", "celery", "-A", "spiderfoot.celery_app:celery_app", "worker", "--loglevel=info",
+              "--queues=default,report,export,agents,monitor", "--concurrency=4", "--hostname=scanner@%h",
+              "--without-heartbeat", "--without-mingle"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "celery", "-A", "spiderfoot.celery_app:celery_app", "inspect", "ping", "--timeout", "5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     container_name: sf-celery-worker
     mem_limit: 512m
     memswap_limit: 512m     # same as mem_limit: this container cannot use swap
@@ -265,6 +290,8 @@ services:
       - /tmp
     environment:
       - TZ=${TZ}
+      - SF_SERVICE_ROLE=scanner
+      - CELERY_WORKER_CONCURRENCY=4
       - SF_DEPLOYMENT_MODE=${SF_DEPLOYMENT_MODE}
       - SF_POSTGRES_DSN=${SF_DATABASE_URL}
       - SF_JWT_SECRET=${SF_JWT_SECRET_KEY}
