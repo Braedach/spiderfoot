@@ -46,6 +46,12 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         'name': "abuse.ch",
         'summary': "Check if a host/domain, IP address or netblock is malicious according to Abuse.ch.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Whether a host spreads malware or controls infected machines. Finding nothing is good "
+                          "news.",
+                'plan': "Free; the same key serves ThreatFox.",
+            },
             'website': "https://www.abuse.ch",
             'model': "FREE_AUTH_UNLIMITED",
             'references': [

@@ -12,7 +12,7 @@ then sees that page if their role allows it.
 | One type of finding in a scan | `/scans/<id>?tab=browse&type=IP_ADDRESS` |
 | A workspace, by tab | `/workspaces/<id>?tab=` `targets`, `scans`, `correlations`, `geomap`, `iac` or `report` |
 | A module's options and key | `/modules?module=sfp_shodan` |
-| Modules by key | `/modules?show=` `needs_credential`, `key_exists` or `credential_missing` |
+| Modules by key | `/modules?show=` `recommended`, `needs_credential`, `key_exists` or `credential_missing` |
 | A module's description | `/documentation?module=sfp_shodan` |
 | Event types, guides | `/documentation?tab=events`, `/documentation?tab=guides&guide=running-a-scan` |
 | Notifications, by tab | `/notifications?tab=` `destinations` or `history` |

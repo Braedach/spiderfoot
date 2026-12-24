@@ -13,9 +13,9 @@ import {
 import ModuleOptionsEditor from '../components/ModuleOptionsEditor';
 import ApiKeyTransfer from '../components/ApiKeyTransfer';
 import { moduleNeedsKey, moduleCredentialStatus } from '../lib/settingsMeta';
-import { KIND_TEXT, REACH_TEXT, moduleKind, moduleSource } from '../lib/moduleKind';
+import { BASIS_TEXT, KIND_TEXT, REACH_TEXT, moduleKind, moduleRecommendation, moduleSource } from '../lib/moduleKind';
 
-const FILTERS = ['all', 'needs_credential', 'credential_missing', 'key_exists'] as const;
+const FILTERS = ['all', 'recommended', 'needs_credential', 'credential_missing', 'key_exists'] as const;
 type FilterKey = typeof FILTERS[number];
 
 export default function ModulesPage() {
@@ -66,6 +66,7 @@ export default function ModulesPage() {
           (m.type?.category ?? m.category ?? '').toLowerCase().includes(q),
       );
     }
+    if (filter === 'recommended') list = list.filter((m) => moduleRecommendation(m));
     // a key the module can run without is not needed, so it is not missing either
     if (filter === 'needs_credential') list = list.filter((m) => moduleNeedsKey(m));
     if (filter === 'credential_missing') list = list.filter((m) => moduleNeedsKey(m) && moduleCredentialStatus(m) === 'missing');
@@ -123,9 +124,10 @@ export default function ModulesPage() {
           placeholder="Search modules..."
           className="flex-1 max-w-md"
         />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {([
             ['all', 'All'],
+            ['recommended', 'Recommended'],
             ['needs_credential', 'Needs API Key'],
             ['key_exists', 'API Key Exists'],
             ['credential_missing', 'Key Missing'],
@@ -140,6 +142,13 @@ export default function ModulesPage() {
           ))}
         </div>
       </div>
+
+      {filter === 'recommended' && (
+        <p className="text-sm text-dark-400">
+          Modules worth getting an API key for, with the reason and what the key costs. This only filters the list: it
+          turns nothing on or off. Free plans change, so check the provider&apos;s site before you rely on one.
+        </p>
+      )}
 
       {/* Module list */}
       {isLoading ? (
@@ -156,6 +165,7 @@ export default function ModulesPage() {
                 {mods.map((m) => {
                   const credStatus = moduleCredentialStatus(m);
                   const isExpanded = expanded === m.name;
+                  const advice = moduleRecommendation(m);
 
                   return (
                     <div key={m.name} ref={m.name === linkedModule ? showOnce : undefined} className="card-hover p-0 overflow-hidden">
@@ -177,6 +187,9 @@ export default function ModulesPage() {
                                 <span className="badge bg-green-900/30 text-green-400 text-[9px] px-1 py-0" data-testid="key-exists-badge">API Key Exists</span>
                               </>
                             )}
+                            {advice && (
+                              <span className="badge bg-blue-900/30 text-blue-400 text-[9px] px-1 py-0" data-testid="recommended-badge">Recommended</span>
+                            )}
                             {m.type?.speed === 'slow' && (
                               <span className="badge bg-yellow-900/30 text-yellow-400 text-[9px] px-1 py-0">Slow</span>
                             )}
@@ -185,6 +198,12 @@ export default function ModulesPage() {
                             )}
                           </div>
                           <p className="text-xs text-dark-500 truncate">{m.descr || m.description}</p>
+                          {advice && filter === 'recommended' && (
+                            <div className="mt-1 text-xs text-dark-300">
+                              <p>{advice.reason}</p>
+                              <p className="text-dark-400">{advice.plan} <span className="text-dark-500">{BASIS_TEXT[advice.basis]}.</span></p>
+                            </div>
+                          )}
                         </div>
 
                         {/* Expand */}
@@ -220,6 +239,13 @@ export default function ModulesPage() {
                                   {moduleSource(m).service}: {moduleSource(m).cost}
                                   {moduleSource(m).manySites ? ' (asks many sites)' : ''}
                                 </p>
+                              </div>
+                            )}
+                            {advice && filter !== 'recommended' && (
+                              <div className="sm:col-span-2">
+                                <p className="text-xs text-dark-500 mb-1">Why get a key</p>
+                                <p className="text-sm text-dark-300">{advice.reason} {advice.plan}</p>
+                                <p className="text-xs text-dark-500">{BASIS_TEXT[advice.basis]}.</p>
                               </div>
                             )}
                             {m.provides && m.provides.length > 0 && (

@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: a Recommended filter for modules
+
+- **The Modules page has a Recommended filter**: the 27 modules worth getting an API key for, each with a one-line reason, what the key costs, and whether it proved useful in test scans or is recommended for what the source offers. New Scan has the same filter on its By Module tab, where **Select Shown** ticks the filtered modules. It only filters the list; no module is turned on or off and no profile changes. Address: `/modules?show=recommended`.
+- A module carries the recommendation itself, as `keyRecommendation` in its `dataSource` ([how](docs/modules/classification.md#7-writing-a-module)). No new routes.
+- The [API keys guide](docs/guide/api-keys.md#keys-worth-adding) is corrected: SecurityTrails is no longer listed as a free key, since its free plan may have ended, and a free GreyNoise key now needs a business e-mail address.
+
 ## Unreleased: no result lost to a timeout
 
 - **Sources get time to answer.** Most modules gave the service they depend on the general limit for web pages, 5 seconds, and took no answer for "nothing found" or switched themselves off for the rest of the scan. A source now gets at least 30 seconds, and a `.onion` address 60.

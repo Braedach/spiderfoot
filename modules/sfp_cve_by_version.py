@@ -313,6 +313,12 @@ class sfp_cve_by_version(SpiderFootModernPlugin):
         "name": "CVEs by Software Version",
         "summary": "Look up published CVEs (NVD, OSV) for software versions seen in banners or declared by the owner.",
         "dataSource": {
+            "keyRecommendation": {
+                "basis": "source",
+                "reason": "Known vulnerabilities of the software versions a scan finds. Works without a key; a key "
+                          "makes the lookups much faster.",
+                "plan": "Free.",
+            },
             "website": "https://nvd.nist.gov/",
             "model": "FREE_NOAUTH_LIMITED",
             "references": ["https://nvd.nist.gov/developers/vulnerabilities", "https://google.github.io/osv.dev/api/"],

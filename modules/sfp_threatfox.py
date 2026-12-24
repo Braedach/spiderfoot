@@ -48,6 +48,12 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
         'name': "ThreatFox",
         'summary': "Check if an IP address is malicious according to ThreatFox.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Whether an address appears in reports of current malware campaigns. Finding nothing is "
+                          "good news.",
+                'plan': "Free; the same key serves abuse.ch.",
+            },
             'model': "FREE_AUTH_UNLIMITED",
             'references': [
                 "https://threatfox.abuse.ch/api/",

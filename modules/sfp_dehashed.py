@@ -48,6 +48,12 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
         'summary': "Breach records (email, password, hash, username, phone, address) from the DeHashed API v2. Needs a "
                    "DeHashed search subscription AND API credits; each request uses credits, so a per-scan limit applies.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Breach records with the passwords, user names, phones and addresses in them, where other "
+                          "sources only name the breach.",
+                'plan': "Paid: a subscription, about US$22 a month, plus API credits.",
+            },
             'website': "https://www.dehashed.com/",
             'model': "COMMERCIAL_ONLY",
             'references': [

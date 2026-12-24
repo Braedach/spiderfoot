@@ -47,6 +47,12 @@ class sfp_ipqualityscore(SpiderFootAsyncPlugin):
         "name": "IPQualityScore",
         "summary": "Determine if target is malicious using IPQualityScore API. For phone numbers it also reports the carrier, line type, owner name and linked email addresses where IPQualityScore has them, whether the number is in leaked data, and its prepaid, VoIP and activity flags.",
         "dataSource": {
+            "keyRecommendation": {
+                "basis": "source",
+                "reason": "Fraud and leak flags for phone numbers, e-mail addresses and IP addresses; for phones "
+                          "sometimes the owner's name.",
+                "plan": "Free plan with a small allowance.",
+            },
             "website": "https://www.ipqualityscore.com/",
             "model": "FREE_AUTH_LIMITED",
             "references": [

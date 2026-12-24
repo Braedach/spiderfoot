@@ -47,6 +47,11 @@ class sfp_leakix(SpiderFootAsyncPlugin):
         'name': "LeakIX",
         'summary': "Search LeakIX for host data leaks, open ports, software and geoip.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Exposed databases, configuration files and other leaks on the target's servers.",
+                'plan': "Free: 3,000 requests, results 15 days old, not for commercial use.",
+            },
             'website': "https://leakix.net/",
             'model': "FREE_AUTH_UNLIMITED",
             'references': [

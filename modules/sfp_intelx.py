@@ -50,6 +50,12 @@ class sfp_intelx(SpiderFootAsyncPlugin):
         'name': "IntelligenceX",
         'summary': "Obtain information from IntelligenceX about identified IP addresses, domains, e-mail addresses and phone numbers.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Leak-site and dark-web mentions of the target that no other module found in our test "
+                          "scans.",
+                'plan': "Free account: 50 searches a day. Paid from EUR 3,000 a year.",
+            },
             'website': "https://intelx.io/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

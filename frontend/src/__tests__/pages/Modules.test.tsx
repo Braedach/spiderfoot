@@ -89,3 +89,29 @@ describe('Modules: Need an API Key counts only required keys', () => {
     }
   });
 });
+
+describe('Modules: Recommended', () => {
+  const key = { need: 'required', options: ['api_key'] };
+  const mods = [
+    { name: 'sfp_shodan', descr: 'Shodan lookups', opts: { api_key: '' }, type: { category: 'Search Engines', key },
+      meta: { dataSource: { keyRecommendation: { basis: 'scans', reason: 'Finds open ports.', plan: 'Free account.' } } } },
+    { name: 'sfp_censys', descr: 'Censys lookups', opts: { api_key: '' }, type: { category: 'Search Engines', key },
+      meta: { dataSource: { keyRecommendation: { basis: 'source', reason: 'Another scan.', plan: 'Free: 100 a month.' } } } },
+    { name: 'sfp_onyphe', descr: 'Onyphe lookups', opts: { api_key: '' }, type: { category: 'Search Engines', key },
+      meta: { dataSource: {} } },
+  ];
+
+  it('lists only the recommended modules, with the reason, the cost and what it rests on', async () => {
+    const { dataApi } = await import('../../lib/api');
+    (dataApi.modules as ReturnType<typeof vi.fn>).mockResolvedValue({ items: mods });
+    render(<Modules />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getAllByTestId('recommended-badge')).toHaveLength(2));
+    expect(screen.queryByText('Finds open ports.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Recommended' }));
+    await waitFor(() => expect(screen.queryByText('onyphe')).toBeNull());
+    expect(screen.getByText('Finds open ports.')).toBeTruthy();
+    expect(screen.getByText(/Free account\./)).toBeTruthy();
+    expect(screen.getByText('Proved useful in test scans.')).toBeTruthy();
+    expect(screen.getByText('Recommended for what the source offers.')).toBeTruthy();
+  });
+});

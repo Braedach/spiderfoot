@@ -48,6 +48,12 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         'name': "HaveIBeenPwned",
         'summary': "Check HaveIBeenPwned.com for breaches of the target domain and its e-mail addresses.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Which e-mail addresses were in which data breach. Without a key it only checks the "
+                          "target's own website.",
+                'plan': "Paid: from US$4.39 a month, billed yearly.",
+            },
             'website': "https://haveibeenpwned.com/",
             'model': "COMMERCIAL_ONLY",
             'references': [
