@@ -19,7 +19,7 @@ function SettingsTab({ scanId, scan }: { scanId: string; scan?: Scan }) {
   const scope = scopeValue === 'internal' ? 'Internal' : scopeValue === 'external' ? 'External'
     : 'Not recorded (judged from the target)';
 
-  const globalEntries = Object.entries(scanOptions).filter(([k]) => !k.includes(':') && k !== '_scan_selection' && k !== '_scan_scope');
+  const globalEntries = Object.entries(scanOptions).filter(([k]) => !k.includes(':') && k !== '_scan_selection' && k !== '_scan_scope' && k !== '_expected_minutes');
   const moduleEntries = Object.entries(scanOptions).filter(([k]) => k.includes(':'));
   const moduleGroups = new Map<string, [string, unknown][]>();
   moduleEntries.forEach(([k, v]) => {

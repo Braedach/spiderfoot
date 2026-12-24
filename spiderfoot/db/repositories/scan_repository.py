@@ -108,9 +108,11 @@ class ScanRepository(AbstractRepository):
         *,
         started: float | None = None,
         ended: float | None = None,
-    ) -> None:
-        """Update scan status and optional timestamps."""
-        self.dbh.scanInstanceSet(scan_id, started=started, ended=ended, status=status)
+        unless: tuple[str, ...] = (),
+    ) -> bool:
+        """Update scan status and optional timestamps. False when the scan has a status in ``unless``, which is kept."""
+        kept = {"unless": unless} if unless else {}
+        return self.dbh.scanInstanceSet(scan_id, started=started, ended=ended, status=status, **kept) is not False
 
     def delete_scan(self, scan_id: str) -> bool:
         """Delete a scan and all associated data.

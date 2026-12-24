@@ -143,6 +143,8 @@ def _redis_snapshot(scan_id: str) -> "ProgressSnapshot | None":
         queued_events=int(_f("queued_events")),
         events_per_min=_f("events_per_min"),
         quiet_for_s=_f("quiet_for_s"),
+        expected_minutes=int(_f("expected_minutes")),
+        elapsed_s=_f("elapsed_s"),
     )
 
 

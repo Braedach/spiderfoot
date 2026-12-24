@@ -163,7 +163,10 @@ class ScanService:
 
         # Persist — use centralized DB status mapping
         db_status = state_to_db_status(new_state)
-        self._repo.update_status(scan_id, db_status)
+        # The scan may end between the read above and this write: a finished scan must not turn into a stopped one
+        if not self._repo.update_status(scan_id, db_status, unless=tuple(
+                state_to_db_status(s) for s in (ScanState.COMPLETED, ScanState.FAILED, ScanState.CANCELLED))):
+            raise ScanServiceError(f"Cannot stop scan {scan_id}: it has already ended")
         return db_status
 
     def get_scan_state(self, scan_id: str) -> dict[str, Any]:

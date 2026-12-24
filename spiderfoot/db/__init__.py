@@ -665,7 +665,8 @@ class SpiderFootDb:
     def scanInstanceList(self) -> list:
         """List all scan instances."""
         return self._scan.scanInstanceList()
-    def scanInstanceSet(self, instanceId: str, started: str = None, ended: str = None, status: str = None) -> bool:
+    def scanInstanceSet(self, instanceId: str, started: str = None, ended: str = None, status: str = None,
+                        unless: tuple = ()) -> bool:
         """
         Direct pass-through to the underlying _scan.scanInstanceSet method.
 
@@ -674,14 +675,15 @@ class SpiderFootDb:
             started (int): The timestamp when the scan started.
             ended (int): The timestamp when the scan ended.
             status (str): The status of the scan instance.
+            unless (tuple): Statuses that must not be overwritten.
 
         Returns:
-            bool: True if the update was successful, False otherwise.
+            bool: True if the scan was changed, False otherwise.
 
         Note:
             If additional validation or transformation is needed, implement it here for future maintainability.
         """
-        return self._scan.scanInstanceSet(instanceId, started, ended, status)
+        return self._scan.scanInstanceSet(instanceId, started, ended, status, unless)
     # --- CONFIGURATION MANAGEMENT ---
     def configSet(self, *args, **kwargs) -> None:
         """Save configuration key-value pairs."""

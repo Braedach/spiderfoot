@@ -569,7 +569,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
     ),
     "_searxng_max_queries": "Most searches SpiderFoot sends to SearXNG for one scan target.",
     "_searxng_delay": (
-        "Seconds SpiderFoot waits between searches. How fast the search engines behind SearXNG may really be queried is "
+        "Seconds SpiderFoot waits between searches, counted over all running scans. How fast the search engines behind SearXNG may really be queried is "
         "governed by the SearXNG server (its rate limiter and engine settings); this only caps what SpiderFoot sends."
     ),
     "_searxng_timeout": "Seconds to wait for each SearXNG search.",

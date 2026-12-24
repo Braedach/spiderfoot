@@ -347,8 +347,8 @@ class FileCache(CacheService):
             else:
                 content = json.dumps(value)
 
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(content)
+            from spiderfoot.sflib.helpers import write_whole
+            write_whole(path, content)
 
             self._sets += 1
             return True

@@ -180,6 +180,8 @@ class SpiderFootAsyncPlugin(SpiderFootModernPlugin):
         from ..sflib.async_network import async_fetch_url as _native_fetch
 
         t0 = time.monotonic()
+        if self._stopScanning:
+            return AsyncResult(data=self._stopped_result(url), error="scan stopped", duration=0.0)
         if self._quota_blocked(url):
             from .quota_guard import blocked_result
             return AsyncResult(data=blocked_result(url), error="quota exceeded", duration=0.0)

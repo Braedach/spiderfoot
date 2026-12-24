@@ -72,8 +72,10 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         "batch_size": "Maximum concurrent lookups per batch for this module's own enumeration (independent of the scan-wide _maxthreads)."
     }
 
-    # HTTP answers that mean the site is down or overloaded, not that the account is missing
-    UNAVAILABLE_CODES = ("502", "503", "504")
+    # HTTP answers that mean the site is down, overloaded or limiting requests, not that the account is missing
+    UNAVAILABLE_CODES = ("429", "502", "503", "504")
+    # a site that said "too many requests" is asked once more after this many seconds: another scan may be asking it too
+    LIMITED_WAIT = 20
     # how many unreachable sites one log line names
     LIST_LIMIT = 15
 
@@ -81,6 +83,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
     reportedUsers = list()
     unreachable = set()
     unreachableReported = set()
+    limited = list()
     siteResults = dict()
     sites = list()
     errorState = False
@@ -95,6 +98,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         self.reportedUsers = list()
         self.unreachable = set()
         self.unreachableReported = set()
+        self.limited = list()
         self.errorState = False
         self.distrustedChecked = False
         self.__dataSource__ = "Social Media"
@@ -178,6 +182,8 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             with self.lock:
                 self.unreachable.add(site['name'])
                 self.siteResults[retname] = False
+                if res is not None and str(res.get('code')) == "429":
+                    self.limited.append(site)
             return
 
         if not res.get('content'):
@@ -228,7 +234,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         def processSiteQueue(username: str, queue: list) -> None:
             """Process SiteQueue."""
             try:
-                while True:
+                while not self.checkForStop():
                     site = queue.get(timeout=0.1)
                     try:
                         self.checkSite(username, site)
@@ -291,6 +297,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
                 " the remaining sites for this username (a site may be"
                 " unresponsive).")
 
+        self.askLimitedAgain(username)
         self.reportUnreachable(len(sites))
 
         duration = time.monotonic() - startTime
@@ -299,6 +306,21 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             f'Scan statistics: name={username}, count={len(self.siteResults)}, duration={duration:.2f}, rate={scanRate:.0f}')
 
         return [site for site, found in self.siteResults.items() if found]
+
+    def askLimitedAgain(self, username: str) -> None:
+        """Ask the sites that answered "too many requests" once more, one at a time."""
+        with self.lock:
+            again, self.limited = self.limited, []
+        if not again or not self._pause(self.LIMITED_WAIT):
+            return
+        for site in again:
+            if self.checkForStop():
+                return
+            with self.lock:
+                self.unreachable.discard(site['name'])
+            self.checkSite(username, site)
+        with self.lock:
+            self.limited = []
 
     def reportUnreachable(self, total: int) -> None:
         """Say in the scan log how many sites did not answer, naming each one only the first time."""

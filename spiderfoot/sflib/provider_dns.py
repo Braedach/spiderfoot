@@ -11,6 +11,7 @@ from __future__ import annotations
 import threading
 import time
 
+import dns.exception
 import dns.message
 import dns.nameserver
 import dns.query
@@ -25,12 +26,75 @@ _probe_lock = threading.Lock()
 _probe: tuple[float, bool] | None = None
 
 
+# A server that gave no answer this many times in a row is left alone for a while, so that a provider that is down does
+# not hold up every name for several seconds.
+_SILENT_AFTER = 2
+_SILENT_SECONDS = 300.0
+_silent_lock = threading.Lock()
+_silent: dict[str, tuple[int, float]] = {}      # address -> (failures in a row, not asked again before)
+
+
+def _left_alone(address: str) -> bool:
+    with _silent_lock:
+        failures, until = _silent.get(address, (0, 0.0))
+        if failures < _SILENT_AFTER:
+            return False
+        if time.monotonic() < until:
+            return True
+        _silent[address] = (failures, time.monotonic() + _SILENT_SECONDS)   # one lookup finds out whether it is back
+        return False
+
+
+def _heard(address: str, answered: bool) -> None:
+    with _silent_lock:
+        if answered:
+            _silent.pop(address, None)
+        else:
+            _silent[address] = (_silent.get(address, (0, 0.0))[0] + 1, time.monotonic() + _SILENT_SECONDS)
+
+
+def reset_silent() -> None:
+    """Forget which servers did not answer (a new scan, tests)."""
+    with _silent_lock:
+        _silent.clear()
+
+
+class _ProviderResolver(dns.resolver.Resolver):
+    """Asks a provider's servers one after the other, and skips one that has stopped answering."""
+
+    def resolve(self, qname, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN201
+        """As ``Resolver.resolve``. Raises ``dns.exception.Timeout`` when none of the servers answers."""
+        last: Exception = dns.exception.Timeout()
+        for server in self.nameservers:
+            address = getattr(server, "address", server)
+            if _left_alone(address):
+                continue
+            one = dns.resolver.Resolver(configure=False)
+            one.nameservers = [server]
+            one.port, one.timeout, one.lifetime = self.port, self.timeout, self.timeout
+            try:
+                answer = one.resolve(qname, *args, **kwargs)
+            except dns.exception.Timeout as e:
+                _heard(address, False)
+                last = e
+            except dns.resolver.NoNameservers as e:     # it answered with an error, or refused the connection
+                _heard(address, any(error[4] is not None for error in e.kwargs.get("errors", [])))
+                last = e
+            except Exception:
+                _heard(address, True)
+                raise                                   # an answer: no such name, or no such record
+            else:
+                _heard(address, True)
+                return answer
+        raise last
+
+
 def provider_resolver(servers: list[tuple[str, str | None]], timeout: float = 5.0) -> dns.resolver.Resolver:
     """A resolver that asks only ``servers``: (address, TLS name) pairs; a TLS name means DNS over TLS on port 853.
 
     Nothing is read from resolv.conf, so no search domain is ever appended to the name asked about.
     """
-    res = dns.resolver.Resolver(configure=False)
+    res = _ProviderResolver(configure=False)
     res.nameservers = [dns.nameserver.DoTNameserver(addr, 853, hostname=tls) if tls else addr for addr, tls in servers]
     res.timeout = timeout
     res.lifetime = timeout * max(1, len(servers))

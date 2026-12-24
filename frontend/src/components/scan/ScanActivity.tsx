@@ -40,6 +40,8 @@ export function ScanActivity({ progress }: { progress: ScanProgressSnapshot }) {
   const quiet = progress.quiet_for_s ?? 0;
   const stalled = quiet >= QUIET_WARNING_S && running.length > 0;
   const done = progress.modules_total > 0 ? progress.modules_finished / progress.modules_total : 0;
+  const expected = progress.expected_minutes ?? 0;
+  const elapsed = progress.elapsed_s ?? 0;
   const tail = running.length > 0 && running.length <= TAIL_MAX_MODULES && done >= TAIL_MIN_DONE;
 
   return (
@@ -73,6 +75,12 @@ export function ScanActivity({ progress }: { progress: ScanProgressSnapshot }) {
         <span>{progress.events_per_min > 0 ? `${progress.events_per_min.toLocaleString()} results a minute` : 'no new results in the last few minutes'}</span>
         <span>last result {formatQuiet(quiet)} ago</span>
       </div>
+      {expected > 0 && (
+        <div className="text-xs opacity-80">
+          Running for {formatElapsed(elapsed)}. This profile usually takes about {formatElapsed(expected * 60)}.
+          {elapsed > expected * 60 && ' It is past that, and goes on until every module is done so that no results are lost. You can stop it if you do not want to wait.'}
+        </div>
+      )}
       {tail && (
         <div className="text-xs opacity-80">
           Slow tail: only {running.length === 1 ? 'this module is' : `these ${running.length} modules are`} still working. Everything

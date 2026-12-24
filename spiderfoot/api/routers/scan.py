@@ -278,7 +278,8 @@ def _with_module_option_overrides(sf_config: dict, overrides: dict) -> dict:
 
 # Global options a scan's own start sets (a profile's, the scope guard, stealth). Everything else global (database, Redis,
 # LLM and storage settings) stays as it is now: an old scan must not put back an old infrastructure setting.
-_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check"})
+_RESTORED_GLOBALS = frozenset({"_maxthreads", "_scan_selection", "_scan_scope", "_scope_guard_mode", "_stealth_level", "_cdn_asn_check",
+                               "_expected_minutes"})
 
 _CREDENTIAL_OPT = re.compile(r"(api[_-]?key|apikey|_token$|^token$|_secret|secret$|password|pwd$|_key$)", re.IGNORECASE)
 
@@ -990,6 +991,8 @@ def plan_scan(scan_request: ScanRequest, config, scan_id: str) -> tuple[list[str
                 sf_config = _with_module_option_overrides(sf_config, module_overrides)
             if profile.max_threads:
                 sf_config["_maxthreads"] = int(profile.max_threads)
+            if profile.timeout_minutes:
+                sf_config["_expected_minutes"] = int(profile.timeout_minutes)
             selection = f"Profile: {profile.display_name}"
             log.info(
                 "Using scan profile '%s' (%d modules) for scan %s",
@@ -1720,7 +1723,9 @@ async def stop_scan(
                 _hooks.on_aborted(scan_id, reason="API stop request")
             except Exception as e:
                 log.debug("on_aborted hook failed for scan %s: %s", scan_id, e)
-        return ScanStopResponse(message="Scan stopped successfully", status=new_status)
+        # A running scan stops itself: it shows as ABORTED once its modules and tools have stopped
+        message = "Scan stopped successfully" if new_status == DB_STATUS_ABORTED else "The scan is stopping"
+        return ScanStopResponse(message=message, status=new_status)
     except ScanServiceError as e:
         log.warning("Scan operation conflict: %s", e)
         raise HTTPException(status_code=409, detail="Scan operation conflict") from e

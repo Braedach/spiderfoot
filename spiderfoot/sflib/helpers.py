@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import tempfile
 import time
 import re
 import netaddr
@@ -56,18 +57,22 @@ def cachePut(label: str, data: str) -> None:
     """Write data to the cache file identified by label."""
     pathLabel = hashlib.sha224(label.encode('utf-8')).hexdigest()
     cacheFile = f"{SpiderFootHelpers.cachePath()}/{pathLabel}"
-    with open(cacheFile, "w", encoding="utf-8", errors="ignore") as fp:
-        if isinstance(data, list):
-            for line in data:
-                if isinstance(line, str):
-                    fp.write(line)
-                    fp.write("\n")
-                else:
-                    fp.write(line.decode('utf-8') + '\n')
-        elif isinstance(data, bytes):
-            fp.write(data.decode('utf-8'))
-        else:
-            fp.write(data)
+    if isinstance(data, list):
+        text = "".join((line if isinstance(line, str) else line.decode('utf-8')) + "\n" for line in data)
+    else:
+        text = data.decode('utf-8') if isinstance(data, bytes) else data
+    write_whole(cacheFile, text)
+
+def write_whole(path: str, text: str) -> None:
+    """Write a file in one step, so another scan that reads it at that moment gets the old or the new one, never a part."""
+    handle, part = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".part-")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", errors="ignore") as fp:
+            fp.write(text)
+        os.replace(part, path)
+    except BaseException:
+        os.unlink(part)
+        raise
 
 def cacheGet(label: str, timeoutHrs: int) -> str:
     """Retrieve cached data by label if not expired."""

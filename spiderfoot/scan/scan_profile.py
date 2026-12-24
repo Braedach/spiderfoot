@@ -207,7 +207,7 @@ class ScanProfile:
 
     # Execution settings
     max_threads: int = 0       # 0 = use global default
-    timeout_minutes: int = 0   # 0 = no limit
+    timeout_minutes: int = 0   # expected duration, 0 = not stated. A scan that takes longer says so and goes on
     max_depth: int = 0         # 0 = no limit
 
     # Metadata
@@ -477,7 +477,7 @@ class ProfileManager:
             module_options={"sfp_spider": {"maxpages": 30, "maxlevels": 2}},
             exclude_traits=["keyed", "slow", "invasive", "tool", "tor"],
             max_threads=5,
-            timeout_minutes=30,
+            timeout_minutes=60,
             tags=["quick", "light", "no-api"],
         ))
 

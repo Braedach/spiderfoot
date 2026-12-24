@@ -3,6 +3,22 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: several scans at once, with nothing lost
+
+- **Two scans at the same time no longer make each other's modules fail.** Scans share your API keys, your address, SearXNG and the DNS server. A provider that answers "too many requests" used to switch the module off for the rest of the scan. Now every running scan pauses, the request is made again, and requests to that provider take turns for a while. A quota that is really used up still stops the module, with the reset time in the log.
+- **DNS lookups that get no answer are tried again.** With a slow DNS server, two scans kept sf-dns so busy that lookups timed out, and the modules read that as "this name does not exist": hosts went missing without a word. sf-dns now answers 96 queries at a time (was 32), a lookup is tried twice more, a failure is not remembered as an answer, and names that never got one are listed in the scan log.
+- **Stop works while a scan is starting**, and ends the external tools (nmap, nuclei and the rest) the scan is running. A stopped scan used to go on when it had not finished starting, and a running tool carried on until it was done. After a stop, modules send no more requests.
+- **A module's last results are kept.** A scan could end while a module was still finishing, or between a module taking an event and starting on it.
+- **Cached lists are written in one step**, so a scan cannot read a list another scan is still saving.
+- **A profile's time is now shown as the time it usually takes**, not as a limit. It never was applied, and applying it would lose results. A scan that passes it says so in its log and on the scan page, and goes on. Quick Reconnaissance now says 60 minutes instead of 30; a measured run took 84, partly because of the CleanBrowsing fault below.
+- **CleanBrowsing:** a filter server that does not answer is left alone for five minutes instead of holding up every name, and the log says how many names were not checked. One of its server addresses was wrong. The other DNS-filter modules skip silent servers too.
+- **External accounts are one finding for each user name**, listing every account, instead of one finding for each account (1,280 of 1,302 findings in a test scan). No account is left out.
+- **Common SRV records work again:** the module asked the DNS library in a way it does not support, so every lookup failed and it never found anything.
+- **Account Finder** no longer counts a site that answers "too many requests" as "no account there": it asks again, and lists the site as not checked if that fails too.
+- **VirusTotal's 15-second pause and the pause between web searches count over all scans**, not for each module.
+- The raw DNS module no longer logs an error for a name that does not exist, nor Custom Threat Feed when no feed is set.
+- New page: [what simultaneous scans share](docs/design/simultaneous-scans.md). No new routes, and no change to the stack file.
+
 ## Unreleased: long results kept whole, and look-alike searches that lose no names
 
 - **Results are no longer cut off at 1,024 characters.** The limit was meant for web pages but applied to everything: certificates, WHOIS records, HTTP headers, replies from services such as Shodan, and the list of look-alike names that could not be checked (about 30 of 4,517 names were kept). Now only downloaded web pages are shortened, still to 1,024 characters by default, and every other result is stored whole, up to 1,000,000 characters. A result over that is cut and the scan log says so. Modules always read the full result; only the saved copy was short. Results of earlier scans stay as they are.

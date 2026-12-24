@@ -10,6 +10,11 @@ meta:
     External accounts expand the attack surface and may contain
     sensitive information, API keys, or configurations that could
     be leveraged by threat actors.
+
+    There is one finding for each user name (or email address or
+    phone number) the accounts were found from. It holds every
+    account; an account that only shares a common user name may
+    belong to somebody else.
   risk: INFO
 collections:
   collect:
@@ -17,5 +22,5 @@ collections:
         field: type
         value: ACCOUNT_EXTERNAL_OWNED
 aggregation:
-  field: data
-headline: "External account discovered: {data}"
+  field: source.data
+headline: "External accounts found for {source.data}: {count}"

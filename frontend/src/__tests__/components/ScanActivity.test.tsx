@@ -76,4 +76,14 @@ describe('ScanActivity', () => {
     expect(formatQuiet(600)).toBe('10 minutes');
     expect(formatQuiet(7200)).toBe('2.0 hours');
   });
+
+  it('shows the usual time of the profile, and that a scan past it goes on', () => {
+    const { rerender } = render(<ScanActivity progress={{ ...base, expected_minutes: 60, elapsed_s: 600 }} />);
+    expect(screen.getByText(/This profile usually takes about 1h/)).toBeTruthy();
+    expect(screen.queryByText(/goes on until every module is done/)).toBeNull();
+    rerender(<ScanActivity progress={{ ...base, expected_minutes: 60, elapsed_s: 5040 }} />);
+    expect(screen.getByText(/goes on until every module is done/)).toBeTruthy();
+    rerender(<ScanActivity progress={base} />);
+    expect(screen.queryByText(/usually takes/)).toBeNull();
+  });
 });

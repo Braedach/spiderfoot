@@ -55,11 +55,13 @@ import logging
 import queue
 import time
 import urllib.parse
+from datetime import datetime, timezone
 from typing import Any
 
 from .plugin import SpiderFootPlugin
 from ..config.constants import DEFAULT_TTL_ONE_HOUR
-from . import quota_guard
+from . import quota_guard, shared_rate
+from ..module_type import ReachOut
 from ..scan.scan_state_map import DB_STATUS_FINISHED
 
 
@@ -90,6 +92,12 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
     # 429s in a row before the guard trips (2 for modules that retry once); other quota codes trip at once
     quota_429_strikes: int = 1
     quota_stop_module: bool = True      # False for modules that use several providers: only the host is cut off
+
+    # Scans that run at the same time share a provider's rate limit (docs/design/simultaneous-scans.md). A 429 that does
+    # not name a long wait is waited out and the request made again, before it counts as a used-up quota.
+    RATE_LIMIT_WAITS: tuple = (20, 65)  # seconds before each new try when the provider names none; 65 outlasts a minute
+    rate_limit_wait: bool | None = None  # None: on for a module with an API key or one that asks a single service
+    shared_gap: float = 0.0             # least seconds between two requests to one host, over all running scans
 
     def __init__(self) -> None:
         """Initialize the SpiderFootModernPlugin."""
@@ -254,16 +262,95 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
 
         Returns a dict with keys: content, code, headers, realurl, status
         """
-        t0 = time.monotonic()
         blocked = self._scope_egress_blocked(url)
         if blocked:
             return blocked
-        if self._quota_blocked(url):
-            return quota_guard.blocked_result(url)
-        result = self._fetch_url_unrecorded(url, method, headers, data, timeout, t0, **kwargs)
-        self._record_egress(url, result)
+        result = None
+        tries = 0
+        while True:
+            if self._quota_blocked(url):
+                return quota_guard.blocked_result(url)
+            if not self._wait_for_turn(url):
+                return result or self._stopped_result(url)
+            result = self._fetch_url_unrecorded(url, method, headers, data, timeout, time.monotonic(), **kwargs)
+            self._record_egress(url, result)
+            if not self._ask_again(url, result, tries):
+                break
+            tries += 1
         self._quota_check(url, result)
         return result
+
+    # ------------------------------------------------------------------
+    # Rate limits shared by the scans that are running
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _stopped_result(url: str) -> dict:
+        """What fetch_url returns, without sending anything, once the scan was stopped."""
+        return {"content": None, "code": None, "headers": None, "realurl": url, "status": "scan-stopped"}
+
+    def _shares_rate(self) -> bool:
+        """True when all of this module's requests count towards one provider's limit."""
+        if self.rate_limit_wait is not None:
+            return bool(self.rate_limit_wait)
+        if self._quota_guard_on():
+            return True
+        service = getattr(getattr(self, "module_type", None), "service", None)
+        return getattr(service, "reach_out", None) == ReachOut.ONE
+
+    def _pause(self, seconds: float) -> bool:
+        """Sleep, but not on after the scan is stopped. False when it was stopped."""
+        until = time.monotonic() + seconds
+        while not self._stopScanning:
+            left = until - time.monotonic()
+            if left <= 0:
+                return True
+            time.sleep(min(left, 0.5))
+        return False
+
+    def _wait_for_turn(self, url: str) -> bool:
+        """Wait until this request may be sent. False when the scan was stopped: nothing may be sent any more."""
+        if self._stopScanning:
+            return False
+        if not self._shares_rate():
+            return True
+        host = self._quota_host(url)
+        wait = shared_rate.turn(host, float(self.shared_gap or 0)) if host else 0
+        return self._pause(wait) if wait > 0 else True
+
+    def _ask_again(self, url: str, result: dict | None, tries: int) -> bool:
+        """After an answer: True when it was a short rate limit and the request is to be made again.
+
+        The pause itself is taken by ``_wait_for_turn``, in every running scan. Never raises.
+        """
+        try:
+            code = str((result or {}).get("code") or "")
+            host = self._quota_host(url)
+            gave_up = self.__dict__.setdefault("_rate_gave_up", set())
+            if code != "429":
+                if code:
+                    gave_up.discard(host)
+                return False
+            if not self._shares_rate() or not self.RATE_LIMIT_WAITS:
+                return False
+            reset = quota_guard.reset_from_headers(result)
+            asked = None if reset is None else (reset - datetime.now(timezone.utc)).total_seconds()
+            if asked is not None and asked > quota_guard.SHORT_WAIT_SECONDS:
+                return False                                    # a used-up quota: the guard reports it
+            own_retry = int(self.quota_429_strikes) > 1 or type(self).quotaExhausted is not SpiderFootModernPlugin.quotaExhausted
+            if own_retry or self.rate_limit_wait is False or tries >= len(self.RATE_LIMIT_WAITS) or host in gave_up:
+                if asked is not None:
+                    shared_rate.limited(host, max(1.0, asked))
+                if not own_retry:
+                    gave_up.add(host)       # later requests are not each held up for minutes
+                return False
+            wait = max(1.0, asked) if asked is not None else float(self.RATE_LIMIT_WAITS[tries])
+            shared_rate.limited(host, wait)
+            self.info(f"{host} is limiting requests (HTTP 429); asking again in {wait:.0f} seconds.")
+            return True
+        except Exception as e:
+            self.debug(f"rate limit: {e}")
+            return False
 
     # ------------------------------------------------------------------
     # Quota guard
@@ -617,7 +704,11 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         deciding the scan is finished while a slow module (e.g.
         sfp_accounts checking hundreds of sites) is still working.
         """
-        return self._busy or super().running
+        if self._busy or super().running:
+            return True
+        # An event that was taken from the queue but not marked as busy yet: the scan must not end in between
+        waiting = self.incomingEventQueue
+        return self._enable_metrics and isinstance(waiting, queue.Queue) and waiting.unfinished_tasks > waiting.qsize()
 
     def threadWorker(self) -> None:
         """Override threadWorker to instrument handleEvent with metrics.
@@ -647,10 +738,13 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                     "%s.threadWorker() got FINISHED from incomingEventQueue.",
                     self.__name__,
                 )
+                self._busy = True       # some modules do most of their work here: the scan waits for it
                 try:
                     self.finish()
                 except Exception as e:
                     self.error(f"Module {self.__name__} finish() failed: {e}")
+                finally:
+                    self._busy = False
                 self.incomingEventQueue.task_done()
                 continue
 

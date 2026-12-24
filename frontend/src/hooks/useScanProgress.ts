@@ -46,6 +46,10 @@ export interface ScanProgressSnapshot {
   events_per_min: number;
   /** Seconds since the last result was stored. */
   quiet_for_s: number;
+  /** How long the profile usually takes, in minutes (0 when it does not say). */
+  expected_minutes?: number;
+  /** Seconds the scan has been running. */
+  elapsed_s?: number;
 }
 
 interface UseScanProgressOpts {
@@ -152,6 +156,8 @@ export function useScanProgress(
             queued_events: Number(data.queued_events ?? 0),
             events_per_min: Number(data.events_per_min ?? 0),
             quiet_for_s: Number(data.quiet_for_s ?? 0),
+            expected_minutes: Number(data.expected_minutes ?? 0),
+            elapsed_s: Number(data.elapsed_s ?? 0),
           };
           setProgress(snapshot);
         } catch {

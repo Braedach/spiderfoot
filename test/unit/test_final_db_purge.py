@@ -116,10 +116,12 @@ class FakeRepo:
     def delete_scan(self, scan_id):
         return self._scans.pop(scan_id, None) is not None
 
-    def update_status(self, scan_id, status):
+    def update_status(self, scan_id, status, *, unless=()):
         rec = self._scans.get(scan_id)
-        if rec:
-            rec.status = status
+        if rec is None or rec.status in unless:
+            return False
+        rec.status = status
+        return True
 
     def get_config(self, scan_id):
         return None

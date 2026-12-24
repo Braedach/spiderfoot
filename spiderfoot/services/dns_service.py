@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from spiderfoot.config.constants import DEFAULT_DOH_URL
+from spiderfoot.sflib import dns_retry
 
 try:
     import dns.resolver
@@ -192,18 +193,16 @@ class DnsService:
 
         if HAS_DNSPYTHON and self._resolver:
             try:
-                answers = self._resolver.resolve(hostname, rdtype)
+                answers = dns_retry.ask(hostname, lambda: self._resolver.resolve(hostname, rdtype))
                 results = [str(rdata) for rdata in answers]
             except dns.resolver.NXDOMAIN:
                 self.log.debug("NXDOMAIN: %s", hostname)
             except dns.resolver.NoAnswer:
                 self.log.debug("No %s records: %s", rdtype, hostname)
-            except dns.resolver.NoNameservers:
-                self.log.warning("No nameservers available for %s", hostname)
-            except dns.exception.Timeout:
-                self.log.warning("DNS timeout resolving %s", hostname)
             except Exception as e:
-                self.log.warning("DNS resolve error for %s: %s", hostname, e)
+                # not kept in the cache: it says nothing about the name, and the next module may get an answer
+                self.log.warning("DNS lookup of %s got no answer: %s: %s", hostname, type(e).__name__, e)
+                return []
         else:
             # Fallback to socket
             try:
@@ -271,14 +270,13 @@ class DnsService:
         if HAS_DNSPYTHON and self._resolver:
             try:
                 rev_name = dns.reversename.from_address(ip_address)
-                answers = self._resolver.resolve(rev_name, "PTR")
+                answers = dns_retry.ask(ip_address, lambda: self._resolver.resolve(rev_name, "PTR"))
                 results = [str(rdata).rstrip(".") for rdata in answers]
             except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
                 self.log.debug("No PTR for %s", ip_address)
-            except dns.exception.Timeout:
-                self.log.warning("DNS timeout reverse-resolving %s", ip_address)
             except Exception as e:
-                self.log.warning("Reverse DNS error for %s: %s", ip_address, e)
+                self.log.warning("Reverse lookup of %s got no answer: %s: %s", ip_address, type(e).__name__, e)
+                return []
         else:
             try:
                 hostname, _, _ = socket.gethostbyaddr(ip_address)
@@ -315,7 +313,7 @@ class DnsService:
         results = []
 
         try:
-            answers = self._resolver.resolve(domain, "MX")
+            answers = dns_retry.ask(domain, lambda: self._resolver.resolve(domain, "MX"))
             for rdata in answers:
                 results.append({
                     "priority": rdata.preference,
@@ -325,7 +323,8 @@ class DnsService:
         except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
             pass
         except Exception as e:
-            self.log.warning("MX resolve error for %s: %s", domain, e)
+            self.log.warning("MX lookup of %s got no answer: %s: %s", domain, type(e).__name__, e)
+            return []
 
         self._cache_set(cache_key, results)
         return results
@@ -385,7 +384,7 @@ class DnsService:
         self._query_count += 1
 
         try:
-            answers = self._resolver.resolve(domain, "SOA")
+            answers = dns_retry.ask(domain, lambda: self._resolver.resolve(domain, "SOA"))
             for rdata in answers:
                 result = {
                     "mname": str(rdata.mname).rstrip("."),
