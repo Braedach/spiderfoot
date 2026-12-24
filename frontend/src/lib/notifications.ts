@@ -17,6 +17,7 @@ const FEED_TYPES: Record<string, NotificationType> = {
   'scan.stopped': 'scan_stopped',
   'domain.changed': 'domain_changed',
   'domain.check_failed': 'domain_failed',
+  'mail.moved': 'system',
 };
 
 /** `since`: older events count as read. `read` and `gone`: ids read or dismissed one by one. */

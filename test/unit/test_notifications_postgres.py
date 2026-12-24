@@ -282,6 +282,26 @@ def test_the_mail_servers_of_rc3_are_carried_over(client):
     assert store.get_mail_server() is None              # only once: a removed server does not come back
 
 
+def test_two_working_mail_servers_of_rc3_keep_the_newest_and_switch_the_other_off(client):
+    old = {**SERVER, "private_network": False}
+    lan = {**SERVER, "host": "lan.example.com", "port": 25, "security": "none", "username": ""}
+    first = store.add_destination("Outside", "email", True, {**old, "to": "a@example.com"}, {"password": "pw"})
+    second = store.add_destination("Local", "email", True, {**lan, "private_network": True, "to": "b@example.com"}, {})
+    same = store.add_destination("Same", "email", True, {**lan, "private_network": True, "to": "c@example.com"}, {})
+    with store.cursor() as cur:                         # one rule sends to all, and the older destination delivers last
+        cur.execute("UPDATE tbl_notify_destination SET created = 100, last_ok = 900 WHERE id = %s", (first,))
+        cur.execute("UPDATE tbl_notify_destination SET created = 200, last_ok = 899 WHERE id = %s", (second,))
+        cur.execute("UPDATE tbl_notify_destination SET created = 300 WHERE id = %s", (same,))
+    store._ready.discard("notify")
+    assert store.get_mail_server() == {"settings": lan, "secrets": {}}
+    after = {d["name"]: d for d in store.list_destinations()}
+    assert {n: d["enabled"] for n, d in after.items()} == {"Outside": False, "Local": True, "Same": True}
+    assert SERVER["host"] in after["Outside"]["last_error"] and "lan.example.com" in after["Outside"]["last_error"]
+    assert not after["Local"]["last_error"] and after["Outside"]["settings"] == {"to": "a@example.com"}
+    moved = [e for e in client.get("/notifications/feed").json()["events"] if e["type"] == "mail.moved"]
+    assert len(moved) == 1 and "Outside" in moved[0]["message"] and "Local" not in moved[0]["message"]
+
+
 def test_only_an_administrator_opens_private_addresses(client):
     from types import SimpleNamespace
 

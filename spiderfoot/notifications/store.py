@@ -71,18 +71,40 @@ def ensure_schema(name: str, statements: tuple[str, ...], then: Callable[[Any], 
 
 
 def _move_mail_server(cur: Any) -> None:
-    """In v6.2.1-bd.3-rc.3 each email destination had its own mail server. Keep the one that worked last for all of them."""
-    cur.execute("SELECT id, settings, secrets FROM tbl_notify_destination WHERE kind = 'email' "
-                "ORDER BY last_ok DESC NULLS LAST, created FOR UPDATE")
-    for destination_id, raw, secrets in cur.fetchall():
-        old = json.loads(raw)
-        if "host" not in old:
-            continue
-        server = {k: old[k] for k in ("host", "port", "security", "from", "username")}
-        cur.execute("INSERT INTO tbl_notify_mail (id, settings, secrets) VALUES (1, %s, %s) ON CONFLICT (id) DO NOTHING",
-                    (json.dumps(server), secrets))
+    """In v6.2.1-bd.3-rc.3 each email destination had its own mail server. Keep one, and switch off what used another.
+
+    The one kept is the newest that has delivered a message. A destination that sent through a different server is not
+    moved to the kept one behind anyone's back: it is switched off, and says why.
+    """
+    cur.execute("SELECT id, name, settings, secrets FROM tbl_notify_destination WHERE kind = 'email' "
+                "ORDER BY enabled DESC, last_ok IS NULL, created DESC, last_ok DESC, id FOR UPDATE")
+    rows = [(i, name, json.loads(raw), secrets) for i, name, raw, secrets in cur.fetchall()]
+    rows = [r for r in rows if "host" in r[2]]
+    if not rows:
+        return
+    servers = [{k: old[k] for k in ("host", "port", "security", "from", "username")} for _, _, old, _ in rows]
+    cur.execute("INSERT INTO tbl_notify_mail (id, settings, secrets) VALUES (1, %s, %s) ON CONFLICT (id) DO NOTHING",
+                (json.dumps(servers[0]), rows[0][3]))
+    cur.execute("SELECT settings FROM tbl_notify_mail")
+    kept, stopped = json.loads(cur.fetchone()[0]), []
+    for (destination_id, name, old, _), server in zip(rows, servers):
         cur.execute("UPDATE tbl_notify_destination SET settings = %s, secrets = '' WHERE id = %s",
                     (json.dumps({"to": old["to"]}), destination_id))
+        if server != kept:
+            stopped.append(name)
+            cur.execute("UPDATE tbl_notify_destination SET enabled = FALSE, last_error = %s, last_error_at = %s WHERE id = %s",
+                        (f"Switched off by the update. It sent through {_server_text(server)}, but all email now goes through "
+                         f"{_server_text(kept)}. Send a test, then switch it on", now(), destination_id))
+    if stopped:
+        cur.execute("INSERT INTO tbl_notify_event (id, dedup_key, type, target, title, message, link, created) "
+                    "VALUES (%s, 'mail-server-moved', 'mail.moved', '', %s, %s, '/notifications', %s) ON CONFLICT DO NOTHING",
+                    (new_id(), "Email destinations switched off by the update",
+                     f"There is now one mail server for all email. These used another one: {', '.join(stopped)}. "
+                     "Look at them under Destinations.", now()))
+
+
+def _server_text(server: dict[str, Any]) -> str:
+    return f"{server['host']} port {server['port']} as {server['from']}"
 
 
 @contextmanager
