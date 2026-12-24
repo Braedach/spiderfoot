@@ -224,7 +224,7 @@ def test_a_dead_filter_server_is_skipped_and_the_other_one_used(monkeypatch):
     res, asked = _filter(monkeypatch, dead={"192.0.2.1"})
     for _ in range(5):
         assert [r.address for r in res.resolve("a.example", "A")] == ["192.0.2.9"]
-    assert asked.count("192.0.2.2") == 5
+    assert asked.count("192.0.2.2") == 5 and asked.count("192.0.2.1") <= 2
     first = asked.count("192.0.2.1")
     provider_dns.reset_silent()
     res.resolve("a.example", "A")
@@ -322,6 +322,32 @@ def test_cleanbrowsing_says_which_names_were_not_checked(monkeypatch):
     module.finish()
     module.finish()
     assert module.infos == ["Not checked because CleanBrowsing did not answer: 2 name(s) by the Family filter"]
+
+
+def test_cleanbrowsing_does_not_wait_for_the_same_silent_server_at_every_name(monkeypatch):
+    """Seen in a Passive Only scan: 20 seconds a name for hundreds of names. One filter was silent, and the first server of
+    the two others too."""
+    asked = []
+
+    def query(self, request, *a, **kw):
+        asked.append(self.address)
+        if self.address in ("185.228.168.168", "185.228.169.168", "185.228.168.10", "185.228.168.9"):
+            time.sleep(0.2)
+            raise dns.exception.Timeout()
+        reply = dns.message.make_response(request)
+        reply.answer.append(dns.rrset.from_text(request.question[0].name, 60, "IN", "A", "192.0.2.9"))
+        return dns.message.from_wire(reply.to_wire())
+    monkeypatch.setattr(dns.nameserver.DoTNameserver, "query", query)
+    monkeypatch.setattr("modules.sfp_cleanbrowsing.provider_resolver", lambda servers: provider_dns.provider_resolver(servers, 0.2))
+    module = _module(sfp_cleanbrowsing)
+    module.resolve_host = lambda name: ["192.0.2.9"]
+    start = time.monotonic()
+    for n in range(100):
+        module.handleEvent(_event("INTERNET_NAME", f"host{n}.example"))
+    assert time.monotonic() - start < 5                     # one after the other it was 0.8 seconds a name: 80
+    assert asked.count("185.228.168.10") == asked.count("185.228.168.9") == 1       # the quick server is asked first now
+    assert asked.count("185.228.169.11") == asked.count("185.228.169.9") == 100
+    assert len(module.unanswered["Family"]) == 100 and not module.unanswered["Adult"] and not module.unanswered["Security"]
 
 
 def test_cleanbrowsing_asks_the_provider_s_two_family_servers(monkeypatch):

@@ -80,7 +80,7 @@ Every other module's lookup that gets no answer is tried twice more, after 1 and
 (`spiderfoot/sflib/dns_retry.py`). "This name does not exist" is an answer and is not asked again. Names that never got an
 answer are listed in the scan log when the scan ends, and a failed lookup is not kept in the cache.
 
-The DNS-filter modules (CleanBrowsing, Quad9 and the others) leave a provider's server alone for five minutes once it has
+The DNS-filter modules (CleanBrowsing, Quad9 and the others) leave a provider's server alone for a minute once it has
 been silent twice in a row, and use the provider's other server. CleanBrowsing logs how many names it could not check.
 
 Every ten minutes sf-dns logs its totals. `servfail` counts lookups it could not complete, and `refused` counts lookups

@@ -225,6 +225,9 @@ class SecondChance:
 
     def progress_text(self) -> str:
         """Shown beside the module on the scan page."""
+        host, until = self._limited
+        if until > time.monotonic():
+            return f"{host} limits requests, asked again in {until - time.monotonic():.0f} seconds"
         return f"waiting for {self._failing_host or 'its source'} to answer again" if self._missed and not self._busy else ""
 
     # ------------------------------------------------------------------

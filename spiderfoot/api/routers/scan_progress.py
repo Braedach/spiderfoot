@@ -264,9 +264,8 @@ else:
             return data
 
         # No in-memory tracker (normal — scans run in a separate worker
-        # process) — fall back to Redis. Per-module breakdown isn't
-        # available from Redis, so those lists come back empty rather
-        # than fabricated.
+        # process) — fall back to Redis. Which modules failed or
+        # did not start isn't there: GET /scans/{scan_id}/modules has it.
         snapshot = _redis_snapshot(scan_id)
         if snapshot is None:
             raise HTTPException(
@@ -275,7 +274,7 @@ else:
             )
         data = snapshot.to_dict()
         data["scan_id"] = scan_id
-        data["running_modules"] = []
+        data["running_modules"] = [m.get("name", "") for m in snapshot.running if isinstance(m, dict)]
         data["failed_modules"] = []
         data["pending_modules"] = []
         return data

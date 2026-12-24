@@ -390,6 +390,7 @@ def enrich_running(running: list, results_by_module: dict, now: float) -> list:
     for m in running or []:
         since = m.get("since")
         out.append({"name": m.get("name", ""), "progress": m.get("progress", ""),
+                    "waiting": int(m.get("waiting") or 0), "left_s": m.get("left_s"),
                     "running_for_s": round(max(0.0, now - since), 1) if since else 0.0,
                     "results": int(results_by_module.get(m.get("name", ""), 0))})
     return out

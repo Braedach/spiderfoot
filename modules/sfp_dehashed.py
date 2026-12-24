@@ -68,7 +68,7 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
     }
 
     # Default options
-    # quota guard: DeHashed's 429 is its 20-a-second ceiling, which the module waits out once
+    # quota guard: DeHashed's 429 is its 20-a-second ceiling, which fetch_url waits out
     quota_429_strikes = 2
 
     opts = {
@@ -149,14 +149,8 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
         headers = {"Accept": "application/json", "Content-Type": "application/json",
                    "Dehashed-Api-Key": str(self.opts.get('api_key') or "").strip()}
 
-        res = None
-        for attempt in range(2):
-            res = self.fetch_url(self.API, postData=json.dumps(body), headers=headers, timeout=30,
-                                 useragent=self.opts.get('_useragent', 'SpiderFoot'))
-            if str(res.get('code')) == "429" and attempt == 0:
-                time.sleep(5)                       # 20 requests a second is the documented ceiling
-                continue
-            break
+        res = self.fetch_url(self.API, postData=json.dumps(body), headers=headers, timeout=30,
+                             useragent=self.opts.get('_useragent', 'SpiderFoot')) or {}
         time.sleep(float(self.opts.get('pause', 1) or 0))
 
         code = str(res.get('code'))
@@ -169,6 +163,8 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
             if isinstance(data, dict) and 'balance' in data:
                 self.debug(f"DeHashed credits left: {data.get('balance')}")
             return data if isinstance(data, dict) else None
+        if code == "None" or code == "429":
+            self._requests -= 1                     # not answered, so it cost no credit: it may be asked again
         reason = {
             "400": "DeHashed refused the request (often an API key made before the v2 API: refresh it on the "
                    "Subscriptions page and enter the new one).",

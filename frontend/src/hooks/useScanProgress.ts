@@ -27,6 +27,10 @@ export interface RunningModule {
   running_for_s: number;
   /** Results this module has stored so far. */
   results: number;
+  /** Events it still has to handle. */
+  waiting?: number;
+  /** Roughly how many seconds that takes at its current pace (null when unknown). */
+  left_s?: number | null;
 }
 
 export interface ScanProgressSnapshot {
@@ -151,6 +155,7 @@ export function useScanProgress(
               ? data.running.map((m: Record<string, unknown>) => ({
                 name: String(m.name ?? ''), progress: String(m.progress ?? ''),
                 running_for_s: Number(m.running_for_s ?? 0), results: Number(m.results ?? 0),
+                waiting: Number(m.waiting ?? 0), left_s: m.left_s == null ? null : Number(m.left_s),
               }))
               : [],
             queued_events: Number(data.queued_events ?? 0),

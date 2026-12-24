@@ -17,6 +17,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib.provider_dns import BLOCKED, UNKNOWN, provider_resolver, provider_verdict
@@ -131,7 +132,6 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
 
     def _noteUnanswered(self, which: str, name: str, verdict: str) -> None:
         """Remember a name that a filter gave no answer about; the scan log hears of a silent filter at once."""
-        self.noteSource(f"CleanBrowsing's {which} filter", verdict != UNKNOWN)
         with self._lock:
             names = self.unanswered.setdefault(which, [])
             if name in names:
@@ -185,9 +185,13 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
         if not self.resolve_host(eventData) and not self.resolve_host6(eventData):
             return
 
-        family = self.queryFamilyDNS(eventData) == BLOCKED
-        adult = self.queryAdultDNS(eventData) == BLOCKED
-        security = self.querySecurityDNS(eventData) == BLOCKED
+        # At the same time, so that a slow filter does not add its wait to the others'
+        asks = {"Family": self.queryFamilyDNS, "Adult": self.queryAdultDNS, "Security": self.querySecurityDNS}
+        with ThreadPoolExecutor(len(asks)) as pool:
+            verdicts = dict(zip(asks, pool.map(lambda ask: ask(eventData), asks.values())))
+        for which in sorted(verdicts, key=lambda w: verdicts[w] == UNKNOWN):       # a silent one last: it decides
+            self.noteSource(f"CleanBrowsing's {which} filter", verdicts[which] != UNKNOWN)
+        family, adult, security = (verdicts[which] == BLOCKED for which in asks)
 
         if not (family or adult or security):
             return

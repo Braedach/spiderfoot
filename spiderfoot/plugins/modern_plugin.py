@@ -55,7 +55,7 @@ import logging
 import queue
 import time
 import urllib.parse
-from collections import Counter
+from collections import Counter, deque
 from datetime import datetime, timezone
 from typing import Any
 
@@ -112,6 +112,8 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         self._metrics_imported = False
         self._busy = False
         self._log = None
+        self._took: deque[float] = deque(maxlen=50)     # seconds the last events took
+        self._limited = ("", 0.0)                       # a host that limits requests, and until when we wait for it
         self._start_second_chance()
 
     # ------------------------------------------------------------------
@@ -354,7 +356,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             asked = None if reset is None else (reset - datetime.now(timezone.utc)).total_seconds()
             if asked is not None and asked > quota_guard.SHORT_WAIT_SECONDS:
                 return False                                    # a used-up quota: the guard reports it
-            own_retry = int(self.quota_429_strikes) > 1 or type(self).quotaExhausted is not SpiderFootModernPlugin.quotaExhausted
+            own_retry = type(self).quotaExhausted is not SpiderFootModernPlugin.quotaExhausted
             if own_retry or self.rate_limit_wait is False or tries >= len(self.RATE_LIMIT_WAITS) or host in gave_up:
                 if asked is not None:
                     shared_rate.limited(host, max(1.0, asked))
@@ -363,6 +365,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                 return False
             wait = max(1.0, asked) if asked is not None else float(self.RATE_LIMIT_WAITS[tries])
             shared_rate.limited(host, wait)
+            self._limited = (host, time.monotonic() + wait)
             self.info(f"{host} is limiting requests (HTTP 429); asking again in {wait:.0f} seconds.")
             return True
         except Exception as e:
@@ -752,6 +755,14 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             return True
         return self._enable_metrics and isinstance(waiting, queue.Queue) and waiting.unfinished_tasks > waiting.qsize()
 
+    def work_left(self) -> dict:
+        """For the scan log and the scan page: ``waiting``, the events this module still has to handle, and ``left_s``,
+        roughly how long they take at the pace of the last ones (None when that is not known yet)."""
+        queued = self.incomingEventQueue.qsize() if isinstance(self.incomingEventQueue, queue.Queue) else 0
+        waiting = queued + len(self._missed)
+        took = list(self._took)
+        return {"waiting": waiting, "left_s": round(sum(took) / len(took) * waiting) if waiting and len(took) >= 5 else None}
+
     def threadWorker(self) -> None:
         """Override threadWorker to instrument handleEvent with metrics.
 
@@ -814,6 +825,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             self._begin_event(missed)
             self.handleEvent(sfEvent)
             self._record_module_duration(time.monotonic() - t0)
+            self._took.append(time.monotonic() - t0)
         except Exception as e:
             raised = True
             self._handle_event_exception(e, sfEvent)

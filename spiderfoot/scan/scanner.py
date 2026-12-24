@@ -72,6 +72,41 @@ def get_scan_activity(scan_id: str) -> dict:
 
 from spiderfoot.scan.scan_progress import update_running_since  # noqa: E402  (kept importable from here)
 
+def work_left(module: Any) -> dict:
+    """How many events a module still has to handle and roughly how long that takes, or {}. Never raises."""
+    try:
+        return module.work_left()
+    except Exception:
+        return {}
+
+
+QUIET_AFTER = 300               # seconds without a new result before the scan log says what the scan is doing
+
+
+def quiet_text(running: list[dict], quiet_for: float) -> str:
+    """The scan log's line for a scan that has found nothing new for a while but is still working."""
+    def one(m: dict) -> str:
+        parts = [f"{m['waiting']:,} to go" if m.get("waiting") else "", m.get("progress") or "",
+                 f"about {format_seconds(m['left_s'])} left" if m.get("left_s") else ""]
+        said = ", ".join(p for p in parts if p)
+        return m["name"] + (f" ({said})" if said else "")
+    busy = sorted((m for m in running if not m["name"].startswith("sfp__stor_")),
+                  key=lambda m: (-(m.get("left_s") or 0), -(m.get("waiting") or 0)))
+    if not busy:
+        return ""
+    more = f", and {len(busy) - 8} more" if len(busy) > 8 else ""
+    return (f"No new result for {format_seconds(quiet_for)}, but the scan is still working. Busy: "
+            + ", ".join(one(m) for m in busy[:8]) + more + ".")
+
+
+def format_seconds(seconds: float) -> str:
+    """"40 seconds", "12 minutes", "1 h 10 min"."""
+    minutes = round(seconds / 60)
+    if seconds < 90:
+        return f"{seconds:.0f} seconds"
+    return f"{minutes} minutes" if minutes < 60 else f"{minutes // 60} h {minutes % 60} min"
+
+
 _running_since: dict[str, dict[str, float]] = {}      # scan id -> module name -> when it was first seen running (this run of it)
 
 
@@ -824,12 +859,23 @@ class SpiderFootScanner():
         self.__sf.status(f"This scan is past the {expected} minutes its profile usually takes. It goes on until every "
                          "module is done, so no results are lost; stop it by hand if you do not want to wait.")
 
+    def _noteQuiet(self) -> None:
+        """Say in the scan log, every few minutes, what a scan without new results is still working on."""
+        now = time.monotonic()
+        if now - max(self.__lastResultAt, self.__quietNotedAt) < QUIET_AFTER:
+            return
+        self.__quietNotedAt = now
+        text = quiet_text(get_scan_activity(self.__scanId).get("running", []), now - self.__lastResultAt)
+        if text:
+            self.__sf.status(text)
+
     def waitForThreads(self) -> None:
         """Dispatch events to modules and block until all processing is complete."""
         if not self.eventQueue:
             return
 
         counter = 0
+        self.__lastResultAt = self.__quietNotedAt = time.monotonic()
 
         try:
             for mod in self.__moduleInstances.values():
@@ -846,6 +892,7 @@ class SpiderFootScanner():
                 if log_status:
                     self._stopIfAsked()
                     self._noteExpectedTime()
+                    self._noteQuiet()
                     self._storeOutcomes()
 
                 try:
@@ -870,12 +917,14 @@ class SpiderFootScanner():
                                 if log_status:
                                     self._stopIfAsked()
                                     self._noteExpectedTime()
+                                    self._noteQuiet()
                                 sleep(.01)
                             final_passes -= 1
                     else:
                         sleep(.1)
                     continue
 
+                self.__lastResultAt = time.monotonic()
                 if not isinstance(sfEvent, SpiderFootEvent):
                     raise TypeError(
                         f"sfEvent is {type(sfEvent)}; expected SpiderFootEvent")
@@ -1230,7 +1279,7 @@ class SpiderFootScanner():
                 _running_since.get(self.__scanId, {}), list(modules_running), time.time())
             _scan_activity[self.__scanId] = {
                 "running": [{"name": m.__name__, "progress": module_progress_text(m),
-                             "since": _running_since[self.__scanId].get(m.__name__)}
+                             **work_left(m), "since": _running_since[self.__scanId].get(m.__name__)}
                             for m in self.__moduleInstances.values() if getattr(m, "running", False)],
                 "queued_events": sum(q for _, q in modules_waiting),
             }

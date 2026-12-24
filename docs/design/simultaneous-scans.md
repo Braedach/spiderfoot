@@ -19,7 +19,7 @@ and the rule is: **wait and try again rather than fail, and say so when somethin
 an API key, and keyless ones whose module type says they ask one service (`ReachOut.ONE`). A module that visits many
 different sites is left alone, and so is one that sets `rate_limit_wait = False`.
 
-1. An HTTP 429 that names no wait, or one of up to two minutes, pauses requests to that host **in every running scan**, for
+1. An HTTP 429 that names no wait, or one of up to 15 minutes, pauses requests to that host **in every running scan**, for
    the time named or 20 seconds. The request is then made again, and once more after 65 seconds, which outlasts a
    per-minute limit.
 2. For the next ten minutes, requests to that host take turns with a gap between them: half a second, doubled each time
@@ -41,6 +41,13 @@ VirusTotal's public API uses 15 (4 requests a minute). The state is in Redis (`s
 - Once stopped, a scan's modules send no more HTTP requests through `fetch_url`, take no more events, and the external
   tools the scan started are ended (`spiderfoot/scan/child_processes.py`). The other scan's are not touched.
 - The scan shows *Aborted* when its modules have stopped, after 60 seconds at most.
+
+## A scan that seems to stand still
+
+Slow lookups can go on for a long time without a new result. After five minutes without one, and every five minutes from then
+on, the scan log says which modules are busy, how many events each still has to handle and, when its pace is known, roughly how
+long that takes. The scan page shows the same beside each module, and so does `GET /api/v1/scans/{id}/progress`
+(`waiting`, `left_s`). It is an estimate: new results give modules more to do.
 
 ## Expected time
 

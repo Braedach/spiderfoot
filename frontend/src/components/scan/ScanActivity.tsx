@@ -59,6 +59,11 @@ export function ScanActivity({ progress }: { progress: ScanProgressSnapshot }) {
                 <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                 <span className="font-mono">{friendlyModuleName(m.name)}</span>
                 {m.progress && <span className="opacity-70">: {m.progress}</span>}
+                {!!m.waiting && (
+                  <span className="opacity-70">
+                    {m.waiting.toLocaleString()} to go{m.left_s ? `, about ${formatElapsed(m.left_s)} left` : ''}
+                  </span>
+                )}
                 <span className="opacity-60 text-xs ml-auto whitespace-nowrap">
                   {m.running_for_s > 0 ? `${formatElapsed(m.running_for_s)} · ` : ''}{m.results.toLocaleString()} results
                 </span>
@@ -90,7 +95,7 @@ export function ScanActivity({ progress }: { progress: ScanProgressSnapshot }) {
       {stalled && (
         <div className="text-xs text-amber-300">
           No new results for {formatQuiet(quiet)}. The modules above are still working; a long tail of account checks or slow
-          tools is normal, but if it stays like this for hours check the scan log.
+          tools is normal. The scan log says every few minutes what is left.
         </div>
       )}
     </div>

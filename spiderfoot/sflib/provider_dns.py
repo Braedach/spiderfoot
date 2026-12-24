@@ -27,11 +27,12 @@ _probe: tuple[float, bool] | None = None
 
 
 # A server that gave no answer this many times in a row is left alone for a while, so that a provider that is down does
-# not hold up every name for several seconds.
+# not hold up every name for several seconds. After that, one lookup finds out whether it is back.
 _SILENT_AFTER = 2
-_SILENT_SECONDS = 300.0
+_SILENT_SECONDS = 60.0
 _silent_lock = threading.Lock()
 _silent: dict[str, tuple[int, float]] = {}      # address -> (failures in a row, not asked again before)
+_seconds: dict[str, float] = {}                 # address -> how long its last answer, or its silence, took
 
 
 def _left_alone(address: str) -> bool:
@@ -45,8 +46,9 @@ def _left_alone(address: str) -> bool:
         return False
 
 
-def _heard(address: str, answered: bool) -> None:
+def _heard(address: str, answered: bool, seconds: float) -> None:
     with _silent_lock:
+        _seconds[address] = seconds
         if answered:
             _silent.pop(address, None)
         else:
@@ -57,34 +59,38 @@ def reset_silent() -> None:
     """Forget which servers did not answer (a new scan, tests)."""
     with _silent_lock:
         _silent.clear()
+        _seconds.clear()
 
 
 class _ProviderResolver(dns.resolver.Resolver):
-    """Asks a provider's servers one after the other, and skips one that has stopped answering."""
+    """Asks a provider's servers one after the other, the quickest first, and skips one that has stopped answering."""
 
     def resolve(self, qname, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN201
         """As ``Resolver.resolve``. Raises ``dns.exception.Timeout`` when none of the servers answers."""
         last: Exception = dns.exception.Timeout()
-        for server in self.nameservers:
+        # A server that answers now and then is never skipped, and would cost its full time limit whenever it does not
+        for server in sorted(self.nameservers, key=lambda s: _seconds.get(getattr(s, "address", s), 0.0)):
             address = getattr(server, "address", server)
             if _left_alone(address):
                 continue
             one = dns.resolver.Resolver(configure=False)
             one.nameservers = [server]
             one.port, one.timeout, one.lifetime = self.port, self.timeout, self.timeout
+            start = time.monotonic()
             try:
                 answer = one.resolve(qname, *args, **kwargs)
             except dns.exception.Timeout as e:
-                _heard(address, False)
+                _heard(address, False, time.monotonic() - start)
                 last = e
             except dns.resolver.NoNameservers as e:     # it answered with an error, or refused the connection
-                _heard(address, any(error[4] is not None for error in e.kwargs.get("errors", [])))
+                _heard(address, any(error[4] is not None for error in e.kwargs.get("errors", [])),
+                       self.timeout)
                 last = e
             except Exception:
-                _heard(address, True)
+                _heard(address, True, time.monotonic() - start)
                 raise                                   # an answer: no such name, or no such record
             else:
-                _heard(address, True)
+                _heard(address, True, time.monotonic() - start)
                 return answer
         raise last
 

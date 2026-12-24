@@ -86,13 +86,23 @@ def test_each_refusal_is_one_clear_error_and_stops(code, needle):
 
 def test_rate_limit_is_retried_once():
     m = _mod([(429, {"error": "too many requests"}), (200, {"balance": 5, "entries": [], "total": 0})], api_key=KEY)
-    import modules.sfp_dehashed as mod
-    mod.time.sleep, orig = (lambda s: None), mod.time.sleep
-    try:
-        m.handleEvent(_ev())
-    finally:
-        mod.time.sleep = orig
+    _through_the_shared_rules(m)
+    m.handleEvent(_ev())
     assert len(m.calls) == 2 and not m.errorState
+
+
+def test_a_request_without_an_answer_does_not_use_up_the_scan_s_limit():
+    m = _mod([(429, {"error": "too many requests"})] * 3, api_key=KEY, max_requests=1)
+    m.handleEvent(_ev())
+    assert m._requests == 0
+
+
+def _through_the_shared_rules(m):
+    """Let the module's requests go through fetch_url, with only the sending replaced."""
+    answers = m.fetch_url
+    del m.fetch_url
+    m._fetch_url_unrecorded = lambda url, *a, **kw: {**answers(url), "headers": {}}
+    m.RATE_LIMIT_WAITS = (0.01, 0.01)
 
 
 def test_no_key_means_one_error_and_no_request():

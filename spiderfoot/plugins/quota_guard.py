@@ -17,7 +17,7 @@ from email.utils import parsedate_to_datetime
 
 # A 429 that asks us to wait no longer than this is a short-term rate limit, not a used-up quota: the module may
 # wait and retry as it already does, and the guard leaves it alone.
-SHORT_WAIT_SECONDS = 120
+SHORT_WAIT_SECONDS = 900
 
 # Option names that hold an API credential. A module with one of these set is treated as an API module with a
 # quota cap; keyless modules are left to their own 429 handling.

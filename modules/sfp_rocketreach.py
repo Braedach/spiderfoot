@@ -19,7 +19,6 @@ import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.plugins import quota_guard
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.module_type import (
@@ -66,7 +65,7 @@ class sfp_rocketreach(SpiderFootAsyncPlugin):
         },
     }
 
-    # quota guard (docs/design/quota-guard.md): a 429 with a short Retry-After is waited out once; a used-up
+    # quota guard (docs/design/quota-guard.md): a short limit is waited out by fetch_url; a used-up
     # allowance stops the module for the rest of the scan
     quota_429_strikes = 2
 
@@ -125,18 +124,10 @@ class sfp_rocketreach(SpiderFootAsyncPlugin):
         headers = {"Api-Key": str(self.opts.get("api_key") or "").strip(), "Accept": "application/json"}
         if body is not None:
             headers["Content-Type"] = "application/json"
-        res = None
-        for attempt in range(2):
-            res = self.fetch_url(f"{self.API}/{path}", method=method, headers=headers,
-                                 data=json.dumps(body) if body is not None else None,
-                                 timeout=self.opts.get("_fetchtimeout", 30),
-                                 useragent=self.opts.get("_useragent", "SpiderFoot"))
-            code = str((res or {}).get("code") or "")
-            if code == "429" and not self.errorState and attempt == 0:
-                wait = quota_guard.retry_after_seconds(res)
-                time.sleep(min(max(wait if wait is not None else 2, 1), quota_guard.SHORT_WAIT_SECONDS))
-                continue
-            break
+        res = self.fetch_url(f"{self.API}/{path}", method=method, headers=headers,
+                             data=json.dumps(body) if body is not None else None,
+                             timeout=self.opts.get("_fetchtimeout", 30),
+                             useragent=self.opts.get("_useragent", "SpiderFoot"))
         time.sleep(float(self.opts.get("delay", 1) or 0))
 
         if res is None or self.errorState:
