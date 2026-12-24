@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { useTabAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   dataApi, scanApi, type Module, type ScanCreateRequest, type ScanProfile, type SearchType,
@@ -18,7 +19,8 @@ import { getErrorMessage } from '../lib/errors';
 import { detectTargetType } from '../lib/targetType';
 import { TargetExamples } from '../components/scan/TargetExamples';
 
-type TabKey = 'usecase' | 'profile' | 'data' | 'module';
+const TABS = ['usecase', 'profile', 'data', 'module'] as const;
+type TabKey = typeof TABS[number];
 
 /* By Search Type (was "By Use Case"): what you are searching for. Each search runs the profile built for that kind of target (the server
  * decides which, see GET /api/v1/search-types); "All Modules" is every reliable module. The old Quick Scan, Footprint,
@@ -40,7 +42,7 @@ function firstSentence(text: string): string {
 export default function NewScanPage() {
   useDocumentTitle('New Scan');
   const navigate = useNavigate();
-  const [tab, setTab] = useState<TabKey>('usecase');
+  const [tab, setTab] = useTabAddress(TABS);
   const [target, setTarget] = useState('');
   const [scanName, setScanName] = useState('');
   const [useCase, setUseCase] = useState('all');

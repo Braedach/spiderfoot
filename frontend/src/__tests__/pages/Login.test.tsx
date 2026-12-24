@@ -11,8 +11,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 /* ─── Mocks ─────────────────────────────────────────────── */
 
 const mockNavigate = vi.fn();
+const mockLocation = { state: null as unknown };
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  useLocation: () => mockLocation,
 }));
 
 // Mutable store values that individual tests can override
@@ -38,9 +40,12 @@ vi.mock('../../lib/auth', () => ({
 
 /* ─── Import after mocks ────────────────────────────────── */
 import LoginPage from '../../pages/Login';
+import { readReturnPath, saveReturnPath } from '../../lib/returnPath';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockLocation.state = null;
+  sessionStorage.clear();
   storeFns.login.mockReset();
   storeFns.loginMfa.mockReset();
   storeFns.cancelMfa.mockReset();
@@ -271,6 +276,27 @@ describe('LoginPage', () => {
     storeFns.isAuthenticated = true;
     render(<LoginPage />);
     expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  /* ── Return to the page that was asked for ────────────── */
+
+  it('opens the page that asked for the sign-in, with its tab', async () => {
+    mockLocation.state = { from: { pathname: '/scans/s1', search: '?tab=log' } };
+    storeFns.login.mockResolvedValue('ok');
+    const user = userEvent.setup();
+    render(<LoginPage />);
+    await user.type(screen.getByPlaceholderText('Enter username'), 'admin');
+    await user.type(screen.getByPlaceholderText('Enter password'), 'pass123');
+    await user.click(screen.getByText('Sign In').closest('button')!);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/scans/s1?tab=log', { replace: true }));
+  });
+
+  it('opens the page where the session ended', () => {
+    saveReturnPath('/monitoring');
+    storeFns.isAuthenticated = true;
+    render(<LoginPage />);
+    expect(mockNavigate).toHaveBeenCalledWith('/monitoring', { replace: true });
+    expect(readReturnPath()).toBe('/');
   });
 
   /* ── Footer ───────────────────────────────────────────── */

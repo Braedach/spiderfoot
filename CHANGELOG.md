@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: every page, tab and section has an address
+
+- **What is open is now in the address bar**, so it can be bookmarked or linked to, survives a reload, and the browser's Back button steps through it: the tabs of a scan, a workspace, New Scan, Notifications, Documentation and Settings; the type of finding open in Browse; the open workspace (`/workspaces/<id>`); a Settings section; a module and a guide; and the status filter and page of the scan list. [The list of addresses](docs/guide/addresses.md).
+- **Signing in opens the page you asked for**, not always the Dashboard: after opening a link while signed out, after a session ends, and through single sign-on.
+- Search texts and scan targets are never put in an address. The one address with a domain in it, a watched domain in Monitoring (`/monitoring?domain=...`), is as before, because the links in notifications use it.
+- A workspace that no longer exists says so. No new API routes, and earlier addresses still work.
+
 ## Unreleased: the AI & Search tab is removed
 
 - **Settings > AI & Search is removed.** Its 27 fields (embeddings, reranker, vector search) were saved but never read: the services take these values from the stack file. The features stay. **AI Connections** now shows which embedding model is in use, whether it works, the Qdrant address and whether Qdrant answers. The old address `/settings?tab=ai` opens AI Connections. Values saved there earlier, or in an imported settings file, are ignored. New route: `GET /api/v1/rag/status` (analyst and above); the agents service gains `GET /embedding`.

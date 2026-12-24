@@ -10,6 +10,7 @@
  *
  * Regenerate the SDK:  npm run generate:api
  */
+import { saveReturnPath } from './returnPath';
 import axios from 'axios';
 
 const api = axios.create({
@@ -114,6 +115,7 @@ api.interceptors.response.use(
           } catch { /* ignore storage errors on clear */ }
           // Redirect to login after refresh failure (avoid redirect loops)
           if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+            saveReturnPath(window.location.pathname + window.location.search);
             window.location.href = '/login';
           }
         } finally {

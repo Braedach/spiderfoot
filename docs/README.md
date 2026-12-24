@@ -11,6 +11,7 @@
 | [Accounts and sign-in](guide/accounts.md) | users and roles, two-factor sign-in, single sign-on, access tokens |
 | [Results and the AI report](guide/results.md) | the scan page, exports, the AI report and its providers, search |
 | [Notifications and monitoring](guide/notifications.md) | messages by email, chat, phone or webhook, and watching a domain for changes |
+| [Links to pages](guide/addresses.md) | the address of every page, tab and section |
 | [The REST API](guide/api.md) | scripting SpiderFoot: tokens, starting scans, results, exports, limits |
 | [System health and troubleshooting](guide/troubleshooting.md) | is it healthy, common problems, which log to read |
 
