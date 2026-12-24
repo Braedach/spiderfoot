@@ -24,7 +24,6 @@ import requests
 import OpenSSL
 import cryptography
 import urllib.parse
-import random
 from collections.abc import Callable
 from cryptography.hazmat.backends.openssl import backend
 from .helpers import validIP, validIP6
@@ -557,22 +556,7 @@ def fetchBytes(
         return None
 
 
-# Per-process wildcard cache (Cycle 57)
-_wildcard_cache: dict[str, bool] = {}
-
-
 def checkDnsWildcard(target: str) -> bool:
-    """Check if a domain has a DNS wildcard entry.
-
-    Results are cached per-domain within the process to avoid
-    redundant live DNS queries.
-    """
-    if not target:
-        return False
-    if target in _wildcard_cache:
-        return _wildcard_cache[target]
-    randpool = 'bcdfghjklmnpqrstvwxyz3456789'
-    randhost = ''.join([random.SystemRandom().choice(randpool) for _ in range(10)])
-    result = bool(resolveHost(randhost + "." + target))
-    _wildcard_cache[target] = result
-    return result
+    """True when a domain answers for any name under it, over IPv4 or IPv6. False also when the lookup failed."""
+    from .name_lookup import wildcard_addresses
+    return bool(wildcard_addresses(target))

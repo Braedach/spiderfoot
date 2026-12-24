@@ -103,6 +103,19 @@ def test_a_marked_scan_is_not_indexed_again_even_by_a_new_indexer():
     assert fresh._engine.batches == [] and fresh.overview()["queue"] == []
 
 
+@pytest.mark.parametrize("stored,reason", [(9, "3 of 25 results"), (0, "none of results 1 to 10")])
+def test_a_scan_with_missing_results_is_not_marked_indexed(stored, reason):
+    idx, engine, qd = make()
+    engine.index_events = lambda events: min(stored, len(events)) if len(events) == 10 else len(events) - 1
+    idx.request("S1")
+    assert wait(lambda: idx.status("S1")["status"] == "error")
+    assert reason in idx.status("S1")["error"] and not idx.is_indexed("S1")
+    engine.index_events = len
+    idx.request("S1")
+    assert wait(lambda: idx.status("S1")["status"] == "done")
+    idx.stop()
+
+
 def test_a_failure_is_reported_and_a_new_request_retries():
     idx, engine, _ = make()
     engine.fail = RuntimeError("qdrant down")

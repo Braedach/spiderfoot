@@ -119,7 +119,9 @@ function BrowseTab({ scanId }: { scanId: string }) {
                     <tbody className="divide-y divide-dark-700/30">
                       {uniqueEvents.map((e: { data: string; count: number }, i: number) => (
                         <tr key={i} className="table-row">
-                          <td className="table-cell font-mono text-xs text-dark-200 break-all">{e.data}</td>
+                          <td className="table-cell font-mono text-xs text-dark-200 break-all">
+                            <div className="max-h-60 overflow-y-auto whitespace-pre-wrap">{e.data}</div>
+                          </td>
                           <td className="table-cell text-right tabular-nums text-dark-400">{e.count}</td>
                         </tr>
                       ))}

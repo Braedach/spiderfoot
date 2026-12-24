@@ -20,6 +20,16 @@ says which.
 
 **Export** saves a scan's findings as CSV, Excel, JSON, GEXF (for graph tools such as Gephi) or a STIX 2.1 bundle.
 
+**How much of a result is kept.** Results are stored whole: certificates, WHOIS records, service replies, lists of names.
+Only downloaded web pages are shortened, to the first 1,024 characters ("Database Storage" on the Modules page sets how
+many); what modules find in a page is a result of its own. A single result over 1,000,000 characters is cut, and the Log
+says so. In Browse, the unique view shows a long result in full. Scans made before this change keep what they stored,
+at most 1,024 characters a result.
+
+**Similar Domains - Unconfirmed** lists look-alike names that nobody could vouch for, in one result that no other module
+follows up. Its first line says why: the DNS lookups failed, or the names are under a domain that answers to any name
+(wildcard DNS), so an answer does not show that somebody registered them. Scan a name yourself to look into it.
+
 Settings for all of this are in [`deploy/REFERENCE.md`](../../deploy/REFERENCE.md#ai-report-and-search-indexing).
 
 

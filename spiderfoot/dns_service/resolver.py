@@ -302,7 +302,7 @@ class Resolver:
         self.local = local or LocalUpstream()
         self._cache: OrderedDict = OrderedDict()
         self._lock = threading.Lock()
-        self.stats = {"local": 0, "public": 0, "fallback": 0, "servfail": 0, "cached": 0}
+        self.stats = {"local": 0, "public": 0, "fallback": 0, "servfail": 0, "refused": 0, "cached": 0}
         # what the health name reports: "none" (no DNS server set), "ok", "untested" or "failing: <why>"
         self.upstream_status = "none" if upstream is None else "untested"
 
@@ -401,6 +401,8 @@ class Resolver:
                     self.stats["fallback"] += 1
                     return self._reply(request, local)
             self.stats["public"] += 1
+            if public.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
+                self.stats["refused"] += 1      # the DNS server in Settings answered, with an error (SERVFAIL, REFUSED)
             return self._reply(request, public)
         except Exception as e:
             # no silent fallback to this network's DNS: its answer for a public name may be a rewritten one

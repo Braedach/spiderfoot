@@ -42,6 +42,8 @@ After the update:
   switched off with the reason on the Destinations tab. Note the other server's password first if you may want it back.
 - **Expect different results from the same target.** Correlation rules now run as they were written, and failed lookups no
   longer count as findings. Earlier scans keep their results.
+- **Comparing with a scan from `v6.2.1-bd.3-rc.4` or earlier shows long results as changed, once.** Those scans kept only
+  the first 1,024 characters of a result; new ones keep it whole. Two new scans compare as usual.
 - **Scripts:** `/api/v1/notifications` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and
   `/api/v1/notification-rules`. Schedules are at `/api/v1/schedules` only. The document upload routes (`/enrichment`,
   `/user-input`, `/agents/analyze`) are gone.

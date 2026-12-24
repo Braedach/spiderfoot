@@ -15,13 +15,11 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import random
-import threading
 import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.sflib.dns_override import scan_resolver
+from spiderfoot.sflib.name_lookup import addresses, check_names, wildcard_addresses
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -70,23 +68,20 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
     # Option descriptions
     optdescs = {
         'activeonly': "Only report domains that have content (try to fetch the page)?",
-        "skipwildcards": "Skip TLDs and sub-TLDs that have wildcard DNS.",
-        "batch_size": "Maximum concurrent lookups per batch for this module's own enumeration (independent of the scan-wide _maxthreads)."
+        "skipwildcards": "List names under a TLD or sub-TLD that answers to any name (wildcard DNS) in one 'unconfirmed' result, instead of reporting each as a similar domain.",
+        "batch_size": "Maximum lookups at once. TLD Searcher and DNSTwist together never make more than 32, so that the DNS server keeps up."
     }
 
     # Internal results tracking
     results = None
 
-    # Track TLD search results between threads
-    tldResults = dict()
-    lock = None
+    TOTAL_SECONDS = 900.0       # all lookups for one name
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.__dataSource__ = "DNS"
-        self.lock = threading.Lock()
     # What events is this module interested in for input
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -97,75 +92,54 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
     # produced.
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
-        return ["SIMILARDOMAIN"]
+        return ["SIMILARDOMAIN", "SIMILARDOMAIN_UNCONFIRMED"]
 
-    def tryTld(self, target: str, tld: str) -> None:
-        """TryTld."""
-        resolver = scan_resolver(timeout=1)  # the scan's own DNS: encrypted for a public target (see dns_override)
+    def _search(self, names: dict[str, str], event: SpiderFootEvent) -> None:
+        """Look up every name and report the ones that exist.
 
-        if self.opts['skipwildcards'] and self.sf.checkDnsWildcard(tld):
+        Args:
+            names: each name to try, with the TLD it is under
+            event: the result the search started from
+        """
+        started = time.monotonic()
+        keyword = next(iter(names)).split(".")[0]
+        self.info(f"Looking for {keyword} under {len(names)} TLDs, which can take several minutes")
+        answers = check_names(names, addresses, seconds=self.TOTAL_SECONDS, stop=self.checkForStop,
+                              threads=int(self.opts['batch_size']),
+                              progress=lambda done, total: self.info(f"Looked for {keyword} under {done} of {total} TLDs"))
+        if self.checkForStop():
             return
 
-        try:
-            if not self.resolve_host(target) and not self.resolve_host6(target):
-                with self.lock:
-                    self.tldResults[target] = False
-            else:
-                with self.lock:
-                    self.tldResults[target] = True
-        except Exception as e:
-            with self.lock:
-                self.tldResults[target] = False
+        existing = [name for name, found in answers.items() if found]
+        failed = sorted(name for name, found in answers.items() if found is None)
+        doubtful = []
+        if self.opts['skipwildcards']:
+            tlds = {names[name] for name in existing}
+            wildcards = {tld: wildcard_addresses(tld) for tld in tlds}
+            for name in list(existing):
+                usual = wildcards[names[name]]
+                if usual:
+                    existing.remove(name)
+                    differs = not answers[name] <= usual
+                    doubtful.append(name + (" (its address differs from a made-up name's)" if differs else ""))
 
-    def tryTldWrapper(self, tldList: list, sourceEvent: SpiderFootEvent) -> None:
-        """TryTldWrapper."""
-        self.tldResults = dict()
-        running = True
-        t = []
+        self.info(f"{keyword} under other TLDs: {len(existing)} exist, {len(doubtful)} are doubtful (the TLD answers to "
+                  f"any name), {len(failed)} could not be checked ({time.monotonic() - started:.0f} seconds)")
+        for name in existing:
+            if name not in self.results:
+                self._emitEvent(event, name)
+        if doubtful:
+            self._list_unconfirmed(event, doubtful, f"{len(doubtful)} names for {keyword} under TLDs that answer to any "
+                                   "name. They resolve, but that does not show that anyone registered them")
+        if failed:
+            self._list_unconfirmed(event, failed, f"{len(failed)} names for {keyword} under other TLDs whose DNS lookups "
+                                   "failed. They may or may not exist")
 
-        # Spawn threads for scanning
-        self.info(f"Spawning threads to check TLDs: {tldList}")
-        for i, pair in enumerate(tldList):
-            (domain, tld) = pair
-            tn = 'thread_sfp_tldsearch_' + \
-                str(random.SystemRandom().randint(0, 999999999))
-            t.append(threading.Thread(
-                name=tn, target=self.tryTld, args=(domain, tld,)))
-            # daemon=True: an abandoned-on-timeout thread (see the deadline
-            # below) must never block process shutdown.
-            t[i].daemon = True
-            t[i].start()
-
-        # Block until all threads are finished, bounded by an overall
-        # deadline - a single hung TLD lookup must never be able to block
-        # this forever, which stalls the WHOLE SCAN forever since
-        # handleEvent() won't return until this does, and this module
-        # calls tryTldWrapper() once per batch across the entire ~9,000-
-        # entry TLD list. Confirmed live 2026-11-13: this pattern, shared
-        # by 6 other modules, silently stalled a scan overnight with no
-        # error, no crash, no symptom beyond the scan never finishing.
-        deadline = time.monotonic() + 30
-        while running:
-            found = False
-            for rt in threading.enumerate():
-                if rt.name.startswith("thread_sfp_tldsearch_"):
-                    found = True
-
-            if not found:
-                running = False
-            elif time.monotonic() > deadline:
-                self.error(
-                    "Timed out waiting for TLD lookups - abandoning this"
-                    " batch (a DNS lookup may be unresponsive).")
-                running = False
-
-            time.sleep(0.1)
-
-        for res in self.tldResults:
-            if self.getTarget().matches(res, includeParents=True, includeChildren=True):
-                continue
-            if self.tldResults[res] and res not in self.results:
-                self._emitEvent(sourceEvent, res)
+    def _list_unconfirmed(self, event: SpiderFootEvent, names: list[str], text: str) -> None:
+        """One result for all of the names, of a type that no other module follows up."""
+        self.notifyListeners(SpiderFootEvent(
+            "SIMILARDOMAIN_UNCONFIRMED", f"{text}, and no other module has looked into them:\n" + "\n".join(sorted(names)),
+            self.__name__, event))
 
     # Store the result internally and notify listening modules
     def _emitEvent(self, source: str, result: str) -> None:
@@ -218,7 +192,7 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
         self.results[keyword] = True
 
         # Look through all TLDs for the existence of this target keyword
-        targetList = list()
+        names = {}
         for tld in self.opts['_internettlds']:
             if not isinstance(tld, str):
                 tld = str(tld.strip(), errors='ignore')
@@ -236,16 +210,10 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
 
             tryDomain = keyword + "." + tld
 
-            if self.checkForStop():
-                return
+            if not self.getTarget().matches(tryDomain, includeParents=True, includeChildren=True):
+                names[tryDomain] = tld
 
-            targetList.append([tryDomain, tld])
-            if len(targetList) >= self.opts['batch_size']:
-                self.tryTldWrapper(targetList, event)
-                targetList = list()
-
-        # Scan whatever may be left over.
-        if len(targetList) > 0:
-            self.tryTldWrapper(targetList, event)
+        if names:
+            self._search(names, event)
 
 # End of sfp_tldsearch class
