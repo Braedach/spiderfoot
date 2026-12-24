@@ -1,7 +1,7 @@
 # Test image: the same Python, the same build packages and the same locked dependencies as the production base image
 # (deploy/docker/Dockerfile.base), plus the test-only tools. The source is mounted at run time, not copied, so one image
 # serves every run until deploy/requirements.lock changes. Built and used by scripts/run-tests.sh.
-FROM python:3.12-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc build-essential libxml2-dev libxslt-dev libjpeg-dev \
@@ -13,5 +13,7 @@ ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
 COPY deploy/requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.lock
 # Test-only: a per-test time limit, so one stuck test is named and the run carries on instead of stalling
-RUN pip install --no-cache-dir pytest-timeout==2.4.0
+# The test runner is not in deploy/requirements.lock (production images do not need it, 2026-12-24); the versions
+# are the ones the lock carried until then.
+RUN pip install --no-cache-dir pytest==9.2.0 pytest-asyncio==1.4.1 pytest-timeout==2.4.0
 WORKDIR /w

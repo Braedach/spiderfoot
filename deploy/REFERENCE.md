@@ -94,9 +94,9 @@ tail -n 40 /opt/spiderfoot/spiderfoot-build-rcN.log
 
 The log has a lot of Docker output; the lines that matter start with `[INFO]`, `[OK]`, `[WARN]`, `[ERROR]` or `[scan]`.
 
-Healthy order: `Source at v…-rc.N (<commit>)`, five `<image>: built`, `All 5 images carry revision <commit>`, five
-`[scan] <image>: PASS`, `Scan gate passed for all 5 images`, `Pushed 5 images at …`, `Release: https://github.com/…`,
-`Build and publish complete`. The images exist in the registry only after `Pushed 5 images`.
+Healthy order: `Source at v…-rc.N (<commit>)`, three `<image>: built`, `All 3 images carry revision <commit>`, three
+`[scan] <image>: PASS`, `Scan gate passed for all 3 images`, `Pushed 3 images at …`, `Release: https://github.com/…`,
+`Build and publish complete`. The images exist in the registry only after `Pushed 3 images`.
 
 **4. If the scan gate fails:** nothing is pushed. The per-image reports are in
 `/opt/spiderfoot/.spiderfoot-publish/scan-<tag>/` (`trivy-<image>.json`; the fixable HIGH/CRITICAL findings are the
@@ -191,7 +191,7 @@ required and has no default.
 ./deploy/publish.sh v6.2.1-bd.2 --check   # status only
 ```
 
-Builds the 5 images (`base`, `api`, `scanner`, `active-scanner`, `frontend`),
+Builds the 3 images (`base`, `active-scanner`, `frontend`; sf-api and sf-celery-worker run `base` with their own command since publish.sh 1.4.0),
 verifies each image's revision label equals the commit being shipped, pushes
 `ghcr.io/braedach/spiderfoot-<service>:<tag>`, and creates a GitHub Release
 (a *pre-release* for `-rc`) carrying the pushed image digests.
@@ -513,7 +513,11 @@ cd deploy && uv pip compile requirements.in -o requirements.lock --generate-hash
 ```
 
 Delete the old lock first (otherwise uv keeps its pins). Re-compile the tools
-lock the same way from `requirements-tools.in`. Then `publish.sh` rebuilds and
+lock the same way from `requirements-tools.in` and `requirements-tools-overrides.txt`, adding
+`--no-emit-package <pkg>` for each package `requirements-tools.in` lists as left out (tool dependencies the
+modules never load, such as IPython and Flask). Without those flags they come back.
+
+The test runner (pytest, pytest-asyncio) is not in either lock: `Dockerfile.test` installs it. Then `publish.sh` rebuilds and
 gates; nothing is pushed on a failure.
 
 ## Deploy

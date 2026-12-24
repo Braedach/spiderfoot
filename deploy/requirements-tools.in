@@ -27,3 +27,11 @@ user-scanner==1.5.2.3
 #              pinned to 9.0.43 (2026-11-06) because 9.0.44 (2026-11-20) is inside the cool-down.
 phonsint==0.1.0
 phonenumbers==9.0.43
+#
+# Left out of the lock on purpose (2026-12-24), with `--no-emit-package` (see deploy/REFERENCE.md "Bumping pins"):
+# declared dependencies of these tools that the modules' command lines never load, about 54 MB.
+#   ipython and its stack (jedi, parso, prompt-toolkit, traitlets, stack-data, asttokens, executing, pure-eval,
+#   pexpect, ptyprocess, matplotlib-inline, ipython-pygments-lexers, wcwidth, psutil) and jsonpickle - only pyvis
+#   needs them, and maigret imports pyvis only for --graph; flask, werkzeug, blinker, itsdangerous, click - maigret
+#   --web; reportlab and pillow - user-scanner's PDF report and dnstwist's --phash. Checked: every tool starts, and
+#   maigret writes its JSON report, without them.
