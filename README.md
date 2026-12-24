@@ -39,8 +39,9 @@ particular modules have gone, and much of the interface has been rewritten.
   not exploit.
 - **Secure by default.** Two-factor sign-in, roles enforced on the server, and saved keys and passwords never
   shown again, in the interface or the API.
-- **Reproducible, scanned builds.** Pinned base images, hash-locked Python, and a Trivy and Grype gate that blocks a
-  release on any fixable critical or high finding.
+- **Reproducible, scanned builds.** Three slim images on pinned Debian 13 and Alpine bases, hash-locked Python with
+  only the packages the code uses, and a Trivy and Grype gate that blocks a release on any fixable critical or high
+  finding.
 
 ## Quick start
 

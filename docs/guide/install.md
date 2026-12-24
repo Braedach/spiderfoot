@@ -65,18 +65,22 @@ docker ps --format '{{.Names}} {{.Status}}'
 
 The first start downloads the images and takes a few minutes. You should see **ten** containers marked `healthy`:
 
-| Container | What it does |
-|---|---|
-| `sf-frontend-ui` | the web interface, on port 5001 (the only published port) |
-| `sf-api` | the REST API behind the interface |
-| `sf-celery-worker-active` | runs the scans and the external tools (2 scans at a time). Needs `COMPOSE_PROFILES=scan`, or no scan can run |
-| `sf-celery-worker` | reports, exports and other background work |
-| `sf-dns` | the scan workers' DNS server ([how DNS works](../design/dns.md)) |
-| `sf-agents` | the AI report and search indexing |
-| `sf-postgres` | the database: scans, results, settings, keys |
-| `sf-redis` | the task queue, scan heartbeats and progress |
-| `sf-qdrant` | the search index of scan findings (rebuildable from the database) |
-| `sf-tor` | Tor, used only for `.onion` addresses by the dark-web modules |
+| Container | What it does | Image |
+|---|---|---|
+| `sf-frontend-ui` | the web interface, on port 5001 (the only published port) | `spiderfoot-frontend` |
+| `sf-api` | the REST API behind the interface | `spiderfoot-base` |
+| `sf-celery-worker-active` | runs the scans and the external tools (2 scans at a time). Needs `COMPOSE_PROFILES=scan`, or no scan can run | `spiderfoot-active-scanner` |
+| `sf-celery-worker` | reports, exports and other background work | `spiderfoot-base` |
+| `sf-dns` | the scan workers' DNS server ([how DNS works](../design/dns.md)) | `spiderfoot-base` |
+| `sf-agents` | the AI report and search indexing | `spiderfoot-base` |
+| `sf-postgres` | the database: scans, results, settings, keys | `postgres:15-alpine` |
+| `sf-redis` | the task queue, scan heartbeats and progress | `redis:7-alpine` |
+| `sf-qdrant` | the search index of scan findings (rebuildable from the database) | `qdrant/qdrant` |
+| `sf-tor` | Tor, used only for `.onion` addresses by the dark-web modules | `spiderfoot-base` |
+
+Ten containers, but only three SpiderFoot images: five containers share `spiderfoot-base`, each started with its own
+command from the stack file, so it is downloaded and stored once. What is in each image, and what is left out, is in
+[Building and releasing](../development/building.md#the-images).
 
 `sf-dns` has a fixed address (`10.89.253.53` in `10.89.253.0/24` by default). If that range is already used on your
 network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` together in the settings file before starting.
