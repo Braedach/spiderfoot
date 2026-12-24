@@ -1,7 +1,8 @@
-import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import Layout from './components/Layout';
 import { useAuthStore } from './lib/auth';
+import { clearReturnPath, readReturnPath } from './lib/returnPath';
 import ErrorBoundary from './components/ErrorBoundary';
 
 // Core pages (eagerly loaded — most visited)
@@ -76,11 +77,18 @@ function RequirePermission({ permission, children }: { permission: string; child
 export default function App() {
   const { fetchAuthStatus, fetchCurrentUser, setTokensFromUrl, accessToken } = useAuthStore();
 
+  const navigate = useNavigate();
+
   // On mount: check for SSO tokens in URL, load auth status & current user
   useEffect(() => {
-    setTokensFromUrl();
+    if (setTokensFromUrl()) {
+      // back from an identity provider: open the page that asked for the sign-in
+      navigate(readReturnPath(), { replace: true });
+      clearReturnPath();
+    }
     fetchAuthStatus();
-  }, [setTokensFromUrl, fetchAuthStatus]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the interface loads
+  }, []);
 
   // Fetch current user when access token changes
   useEffect(() => {
@@ -106,7 +114,7 @@ export default function App() {
         <Route path="scans/:scanId" element={<Suspense fallback={<LazyFallback />}><ScanDetailPage /></Suspense>} />
 
         {/* Workspaces — matches CherryPy: /workspaces, /workspacedetails */}
-        <Route path="workspaces" element={<Suspense fallback={<LazyFallback />}><WorkspacesPage /></Suspense>} />
+        <Route path="workspaces/:workspaceId?" element={<Suspense fallback={<LazyFallback />}><WorkspacesPage /></Suspense>} />
 
         {/* Modules — browse & manage all loaded modules */}
         <Route path="modules" element={<Suspense fallback={<LazyFallback />}><ModulesPage /></Suspense>} />

@@ -69,7 +69,8 @@ interface AuthState {
   refreshAccessToken: () => Promise<boolean>;
   fetchCurrentUser: () => Promise<void>;
   fetchAuthStatus: () => Promise<void>;
-  setTokensFromUrl: () => void;
+  /** Takes the tokens an identity provider's sign-in left in the address. True when there were any. */
+  setTokensFromUrl: () => boolean;
   clearError: () => void;
   hasPermission: (permission: string) => boolean;
 }
@@ -349,6 +350,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Clean URL — remove hash fragment immediately
       window.history.replaceState({}, '', window.location.pathname);
     }
+    return !!access;
   },
 
   clearError: () => set({ error: null }),

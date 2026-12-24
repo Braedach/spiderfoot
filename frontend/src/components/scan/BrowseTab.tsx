@@ -3,15 +3,24 @@ import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tansta
 import { scanApi, formatEpoch, type ScanEvent, type EventSummaryDetail } from '../../lib/api';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, List } from 'lucide-react';
 import { SearchInput, EmptyState, TableSkeleton } from '../ui';
+import { useAddress } from '../../hooks/useAddress';
 
 const PAGE_SIZE = 200;
 
 function BrowseTab({ scanId }: { scanId: string }) {
-  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [params, go] = useAddress();
+  const selectedType = params.get('type');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewUnique, setViewUnique] = useState(false);
   const [hideFP, setHideFP] = useState(false);
   const [page, setPage] = useState(1);
+  /* The Back button changes the type too, so the filter and page of the last type are dropped here, not in the click. */
+  const [shownType, setShownType] = useState(selectedType);
+  if (shownType !== selectedType) {
+    setShownType(selectedType);
+    setSearchQuery('');
+    setPage(1);
+  }
   const queryClient = useQueryClient();
 
   const { data: summaryData } = useQuery({
@@ -64,7 +73,7 @@ function BrowseTab({ scanId }: { scanId: string }) {
           {details.sort((a, b) => b.total - a.total).map((d) => (
             <button
               key={d.key}
-              onClick={() => { setSelectedType(d.key); setSearchQuery(''); setPage(1); }}
+              onClick={() => go({ type: d.key })}
               className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-sm transition-colors ${
                 selectedType === d.key
                   ? 'bg-spider-600/10 text-spider-400 border-l-2 border-spider-500'

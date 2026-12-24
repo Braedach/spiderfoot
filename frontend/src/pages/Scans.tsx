@@ -15,6 +15,7 @@ import {
   EmptyState, TableSkeleton, ConfirmDialog, Toast, DropdownMenu, DropdownItem,
   type ToastType,
 } from '../components/ui';
+import { useAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const PAGE_SIZE = 20;
@@ -23,9 +24,12 @@ export default function ScansPage() {
   useDocumentTitle('Scans');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
+  /* The search text stays out of the address: it is often a scan target. */
+  const [params, go] = useAddress();
+  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
+  const statusFilter = SCAN_STATUSES.find((s) => s === params.get('status')) ?? '';
+  const setPage = (n: number) => go({ page: n > 1 ? n : null });
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -187,7 +191,7 @@ export default function ScansPage() {
           <select
             aria-label="Filter by scan status"
             value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+            onChange={(e) => go({ status: e.target.value || null, page: null })}
             className="input-field w-auto min-w-[140px] text-sm"
           >
             <option value="">All Statuses</option>

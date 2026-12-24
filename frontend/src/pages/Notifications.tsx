@@ -18,6 +18,7 @@ import {
 } from '../lib/api';
 import { useAuthStore } from '../lib/auth';
 import { getErrorMessage } from '../lib/errors';
+import { useTabAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { timeAgo } from '../components/NotificationCenter';
 import { CheckRow, FormField } from '../components/FormField';
@@ -26,7 +27,8 @@ import {
 } from '../components/ui';
 
 type Notify = (type: ToastType, message: string) => void;
-type Tab = 'rules' | 'destinations' | 'history';
+const TABS = ['rules', 'destinations', 'history'] as const;
+type Tab = typeof TABS[number];
 
 const KIND_ICONS: Record<string, typeof Hash> = {
   slack: Hash, discord: MessageCircle, teams: Users, ntfy: Smartphone, email: Mail, webhook: Webhook,
@@ -74,7 +76,7 @@ export default function NotificationsPage() {
   useDocumentTitle('Notifications');
   const queryClient = useQueryClient();
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
-  const [tab, setTab] = useState<Tab>('rules');
+  const [tab, setTab] = useTabAddress(TABS);
   const [destination, setDestination] = useState<NotifyDestination | 'new' | null>(null);
   const [rule, setRule] = useState<NotifyRuleBody & { id?: string } | null>(null);
   const canEdit = useAuthStore((s) => !s.authRequired || s.hasPermission('notification:write'));

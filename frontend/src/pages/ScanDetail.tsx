@@ -14,14 +14,16 @@ import {
 } from '../components/scan';
 import { useScanProgress } from '../hooks/useScanProgress';
 import { ScanActivity } from '../components/scan/ScanActivity';
+import { useTabAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
-type DetailTab = 'summary' | 'browse' | 'correlations' | 'graph' | 'geomap' | 'report' | 'iac' | 'settings' | 'log';
+const DETAIL_TABS = ['summary', 'browse', 'correlations', 'graph', 'geomap', 'report', 'iac', 'settings', 'log'] as const;
+type DetailTab = typeof DETAIL_TABS[number];
 
 export default function ScanDetailPage() {
   const { scanId } = useParams<{ scanId: string }>();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<DetailTab>('summary');
+  const [activeTab, setActiveTab] = useTabAddress(DETAIL_TABS);
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
 
   const isRunning = (s?: Scan) => ['RUNNING', 'STARTING'].includes(s?.status?.toUpperCase() ?? '');

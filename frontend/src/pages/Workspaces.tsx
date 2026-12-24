@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { workspaceApi, scanApi, formatEpoch, type Workspace, type WorkspaceTarget, type Scan, type ScanCorrelation } from '../lib/api';
+import { useTabAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useWorkspaceMutations } from '../hooks/useWorkspaceMutations';
 import WorkspaceReportCard from '../components/workspace/WorkspaceReportCard';
@@ -9,9 +10,10 @@ import { workspaceScans } from '../lib/workspaceScans';
 import { Loader2, RefreshCw, Briefcase, Plus, Trash2, Target, Copy, FolderOpen, Clock, Edit2, Radar, Link2, Unlink, Brain, MapPin, BarChart3, Shield, GitBranch } from 'lucide-react';
 import { useState } from 'react';
 import { StatusBadge, Toast, Tabs, ConfirmDialog, ModalShell, InfoNote, type ToastType } from '../components/ui';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
-type WorkspaceTab = 'overview' | 'targets' | 'scans' | 'correlations' | 'geomap' | 'iac' | 'report';
+const WORKSPACE_TABS = ['overview', 'targets', 'scans', 'correlations', 'geomap', 'iac', 'report'] as const;
+type WorkspaceTab = typeof WORKSPACE_TABS[number];
 
 /* Map user-friendly labels to SpiderFoot internal type names */
 const TARGET_TYPES = [
@@ -54,7 +56,14 @@ export default function WorkspacesPage() {
   const [showEdit, setShowEdit] = useState(false);
   const [showImportScans, setShowImportScans] = useState(false);
   const [showLaunch, setShowLaunch] = useState(false);
-  const [selectedWorkspace, setSelectedWorkspace] = useState<string | null>(null);
+  /* The open workspace and tab are in the address: /workspaces/<id>?tab=scans. The tab stays when another is opened. */
+  const { workspaceId } = useParams<{ workspaceId: string }>();
+  const selectedWorkspace = workspaceId ?? null;
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  const setSelectedWorkspace = (id: string | null) => {
+    if (id !== selectedWorkspace) navigate(id ? { pathname: `/workspaces/${encodeURIComponent(id)}`, search } : '/workspaces', { replace: !id });
+  };
   const [createForm, setCreateForm] = useState({ name: '', description: '' });
   const [editForm, setEditForm] = useState({ name: '', description: '' });
   const [targetForm, setTargetForm] = useState({ target: '', target_type: '' });
@@ -62,7 +71,7 @@ export default function WorkspacesPage() {
   const [confirm, setConfirm] = useState<{
     title: string; message: string; action: () => void; danger?: boolean; confirmLabel?: string;
   } | null>(null);
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const [activeTab, setActiveTab] = useTabAddress(WORKSPACE_TABS);
 
   const workspaceTabs = [
     { key: 'overview' as const, label: 'Overview', icon: BarChart3 },
@@ -81,7 +90,7 @@ export default function WorkspacesPage() {
 
   const workspaces: Workspace[] = workspacesData?.items ?? [];
 
-  const { data: workspaceDetail } = useQuery({
+  const { data: workspaceDetail, error: workspaceError } = useQuery({
     queryKey: ['workspace', selectedWorkspace],
     queryFn: ({ signal }) => workspaceApi.get(selectedWorkspace!, signal),
     enabled: !!selectedWorkspace,
@@ -241,7 +250,11 @@ export default function WorkspacesPage() {
 
         {/* Workspace Detail */}
         <div className="lg:col-span-2">
-          {selectedWorkspace ? (
+          {selectedWorkspace && (workspaceError as { response?: { status?: number } } | null)?.response?.status === 404 ? (
+            <div className="card text-center py-8">
+              <p className="text-dark-400">This workspace does not exist. It may have been deleted.</p>
+            </div>
+          ) : selectedWorkspace ? (
             <div className="space-y-6">
               {/* Workspace Header + Actions */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

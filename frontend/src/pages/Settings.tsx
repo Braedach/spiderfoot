@@ -1,4 +1,4 @@
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { MailServerSettings } from '../components/MailServerSettings';
 import { WebSearchTest } from '../components/WebSearchTest';
 import { lazy, Suspense, useState, useMemo, useRef, useCallback } from 'react';
@@ -20,6 +20,7 @@ import {
   Skeleton,
   type ToastType,
 } from '../components/ui';
+import { useAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useAuthStore } from '../lib/auth';
 import { getErrorMessage } from '../lib/errors';
@@ -39,18 +40,18 @@ const TABS: { key: SettingsTab; label: string; icon: typeof SettingsIcon; permis
 export default function SettingsPage() {
   const queryClient = useQueryClient();
   const { authRequired, hasPermission } = useAuthStore();
-  /* The open tab is in the address (?tab=sso), so links and the old page addresses can point at one.
+  /* The open tab and section are in the address (?tab=data&section=database), so links and the old page addresses can point at one.
      A tab the user may not open falls back to System. */
-  const [params, setParams] = useSearchParams();
+  const [params, go] = useAddress();
   const tabs = TABS.filter((t) => !t.permission || !authRequired || hasPermission(t.permission));
   const current = tabs.find((t) => t.key === params.get('tab')) ?? tabs[0];
   const tab = current.key;
-  const setTab = (key: SettingsTab) => setParams(key === 'system' ? {} : { tab: key }, { replace: true });
+  const setTab = (key: SettingsTab) => go({ tab: key === 'system' ? null : key, section: null });
   /* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
   const ownPage = tab === 'users' || tab === 'sso';
   useDocumentTitle(ownPage ? current.label : 'Settings');
   const logFontSize = useLogFontSize();
-  const [selectedSection, setActiveSection] = useState('global:core');
+  const selectedSection = `global:${params.get('section') ?? 'core'}`;
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -277,7 +278,7 @@ export default function SettingsPage() {
             {sections.map((s) => (
               <button
                 key={s.key}
-                onClick={() => setActiveSection(s.key)}
+                onClick={() => go({ section: s.key.slice('global:'.length) })}
                 className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-sm transition-colors ${
                   activeSection === s.key
                     ? 'bg-spider-600/10 text-spider-400 border-l-2 border-spider-500'
