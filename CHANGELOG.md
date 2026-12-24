@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: faults found by testing every scan profile
+
+- **Social Media Discovery finds the profiles a domain links to.** The module that recognises them reads the links on the target's own pages, and the profile had no crawler, so it got nothing. The profile now crawls the target's site lightly: at most 30 pages for each host, 2 levels deep. That is new contact with the target, and the profile's description says so. Scans of a name, username, email address, phone number or IP address crawl nothing, as before (new Web Spider option `domainscansonly`, off everywhere else).
+- **Links to profiles are recognised in the forms sites use today:** x.com, TikTok, Threads, Bluesky, Pinterest, Reddit, Vimeo, Medium, Telegram, Discord and WhatsApp are new, and so are LinkedIn names with a hyphen, YouTube handles and channels, Facebook groups and numbered profiles, and addresses that end in a slash. Share buttons and links to single posts are not profiles. A profile linked in several spellings is one finding.
+
 ## Unreleased: no result lost to a timeout
 
 - **Sources get time to answer.** Most modules gave the service they depend on the general limit for web pages, 5 seconds, and took no answer for "nothing found" or switched themselves off for the rest of the scan. A source now gets at least 30 seconds, and a `.onion` address 60.

@@ -549,8 +549,10 @@ class ProfileManager:
             name="social-media",
             display_name="Social Media Discovery",
             description=(
-                "Discover social media profiles, usernames, and "
-                "public presence across platforms."
+                "Social media profiles, usernames and public presence. For a domain it also crawls the target's own web "
+                "site lightly (at most 30 pages for each host, 2 levels deep), because that is where the links to its "
+                "profiles are. That crawl is the only contact with the target; a scan of a name, email address or "
+                "phone number has none. The more names and accounts it finds, the longer it takes."
             ),
             category=ProfileCategory.SOCIAL,
             include_categories=["Social Media", "Secondary Networks"],
@@ -558,7 +560,11 @@ class ProfileManager:
             # name, and nothing in the profile produced one (19 of 38 modules could never fire; profile audit
             # 2026-12-02). These free modules find the people and addresses of a domain first.
             include_modules=["sfp_dnsresolve", "sfp_whois", "sfp_email", "sfp_emailformat", "sfp_pgp", "sfp_skymem",
-                             "sfp_grep_app", "sfp_keybase", "sfp_arin"],
+                             "sfp_grep_app", "sfp_keybase", "sfp_arin",
+                             # sfp_social reads the links on the target's own pages; without a crawler it got none
+                             # (rc.5 profile tests, 2026-12-24)
+                             "sfp_spider"],
+            module_options={"sfp_spider": {"maxpages": 30, "maxlevels": 2, "domainscansonly": True}},
             # WiFi networks near map coordinates: in the "Secondary Networks" category, but not social media, and nothing
             # here produces coordinates
             exclude_modules=["sfp_wigle"],
