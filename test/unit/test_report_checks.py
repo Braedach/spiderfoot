@@ -10,7 +10,7 @@ import spiderfoot.agents.report_generator as rg
 from spiderfoot.agents import service
 from spiderfoot.agents.base import AgentConfig, token_usage
 from spiderfoot.agents.report_checks import cves_in, mark_foreign_cves, render_facts
-from spiderfoot.agents.report_digest import build_digest, render_digest, summarise_log
+from spiderfoot.agents.report_digest import build_digest, render_appendix, render_digest, summarise_log
 
 
 def row(etype, data, module="sfp_test", hash_=None, src="ROOT"):
@@ -135,3 +135,41 @@ def test_a_breach_check_without_results_is_not_a_breach_check_never_made(outcome
     d = scan([], outcomes=outcomes, switched_on=switched_on)
     assert line in d["breach_checks"][0] and line in render_digest(d)
     assert any("No breach or leak database was consulted" in said for said in d["not_tested"]) is none_consulted
+
+
+def test_a_name_only_the_scanner_s_network_knows_is_marked_wherever_it_is_listed():
+    rows = [row("INTERNET_NAME", "nas.example.com", "sfp_crt", "h1"), row("INTERNET_NAME", "old.example.com", "sfp_crt", "h2"),
+            row("INTERNET_NAME", "www.example.com", "sfp_crt", "h3"),
+            row("INTERNET_NAME_INTERNAL_ONLY", "nas.example.com", "sfp_dnsresolve", "h4", "h1"),
+            row("INTERNAL_IP_ADDRESS", "10.0.0.5", "sfp_dnsresolve", "h5", "h2"),       # a scan from before the new type
+            row("IP_ADDRESS", "203.0.113.4", "sfp_dnsresolve", "h6", "h3")]
+    d = scan(rows)
+    assert set(d["seen_only_inside"]) == {"nas.example.com", "old.example.com"}
+    lines = render_digest(d).splitlines()
+    for name, marked in (("nas", True), ("old", True), ("www", False)):
+        line = next(x for x in lines if x.startswith(f"  - {name}.example.com  (source"))
+        assert ("NOT CONFIRMED FROM OUTSIDE" in line) is marked
+    assert "- nas.example.com: the public DNS has no address for it" in render_facts(d)
+    assert "nas.example.com [sfp_crt] (not confirmed from outside)" in render_appendix(d)
+    assert "never write that it \"might be reachable\"" in rg.SYSTEM_PROMPT
+
+
+def test_an_address_the_public_dns_confirms_is_not_marked():
+    d = scan([row("INTERNET_NAME", "vpn.example.com", "sfp_crt", "h1"),
+              row("INTERNAL_IP_ADDRESS", "10.0.0.5", "sfp_dnsresolve", "h2", "h1"),
+              row("INTERNAL_IP_IN_PUBLIC_DNS", "vpn.example.com resolves to 10.0.0.5", "sfp_dnsresolve", "h3", "h2")])
+    assert d["seen_only_inside"] == {}
+
+
+def test_leak_records_are_counted_by_what_they_matched():
+    rows = [row("DOMAIN_NAME", "example.com", "sfp_x", "dom"), row("IP_ADDRESS", "203.0.113.9", "sfp_dnsresolve", "ip", "dom"),
+            row("CO_HOSTED_SITE", "other.example.net", "sfp_y", "co", "ip")]
+    rows += [row("LEAKSITE_URL", f"https://leaks.example/{n}", "sfp_intelx", f"a{n}", "ip") for n in range(5)]
+    rows += [row("LEAKSITE_URL", f"https://leaks.example/d{n}", "sfp_intelx", f"b{n}", "dom") for n in range(2)]
+    rows += [row("LEAKSITE_CONTENT", "text", "sfp_pastebin", "c", "b1")]        # below a record: what that record matched
+    d = scan(rows)
+    text = ("5 matched 203.0.113.9 (an address, not the name; 1 other site(s) were found on it); "
+            "2 matched example.com (the scan's target)")
+    assert f"LEAKSITE_URL: {text}" in render_digest(d) and f"what they matched: {text}" in render_digest(d)
+    assert d["leaks_by_match"]["LEAKSITE_CONTENT"] == [{"value": "example.com", "note": "the scan's target", "count": 1}]
+    assert "| LEAKSITE_URL | 203.0.113.9 (an address, not the name; 1 other site(s) were found on it) | 5 |" in render_facts(d)

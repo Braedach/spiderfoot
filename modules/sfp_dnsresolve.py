@@ -273,6 +273,7 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
             "IPV6_ADDRESS",
             "INTERNAL_IP_ADDRESS",
             "INTERNAL_IP_IN_PUBLIC_DNS",
+            "INTERNET_NAME_INTERNAL_ONLY",
             "DOMAIN_NAME_PARENT",
             "CO_HOSTED_SITE_DOMAIN",
             "AFFILIATE_DOMAIN_NAME",
@@ -374,6 +375,9 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
 
             if not addrs:
                 return
+
+            if eventName == "INTERNET_NAME" and self._only_known_here(eventData):
+                self.notifyListeners(SpiderFootEvent("INTERNET_NAME_INTERNAL_ONLY", eventData, self.__name__, parentEvent))
 
             addrs.append(eventData)
 
@@ -536,6 +540,14 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
         policy = getattr(self.getTarget(), "scopePolicy", None)
         public = policy.public_answer(str(name).lower()) if policy is not None else None
         return bool(public) and address.lower() in public
+
+    def _only_known_here(self, name: str) -> bool:
+        """True when a name that resolved in this scan has no address in the public DNS (asked, not assumed).
+
+        Not for an Internal scan, where that is what every name is expected to be.
+        """
+        policy = getattr(self.getTarget(), "scopePolicy", None)
+        return policy is not None and not policy.internal and policy.public_answer(str(name).lower()) == frozenset()
 
     # Process a host/IP, parentEvent is the event that represents this entity
     def processHost(self, host: str, parentEvent: SpiderFootEvent, affiliate: bool = None) -> None:

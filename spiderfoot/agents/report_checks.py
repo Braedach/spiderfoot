@@ -90,6 +90,16 @@ def render_facts(d: dict) -> str:
         if len(sourced) > MAX_SOURCED:
             out.append(f"- and {len(sourced) - MAX_SOURCED} more, with their modules in Appendix A.1")
 
+    leaks = d.get("leaks_by_match") or {}
+    if leaks:
+        out += ["", "### What the leak and dark web records matched", "", "| Type | Matched | Records |", "|---|---|---|"]
+        out += [f"| {etype} | {m['value']} ({m['note']}) | {m['count']} |".replace("\n", " ")
+                for etype, found in sorted(leaks.items()) for m in found[:MAX_SOURCED]]
+    inside = d.get("seen_only_inside") or {}
+    if inside:
+        out += ["", "### Names seen only from the scanner's own network, not confirmed from outside", ""]
+        out += [f"- {name}: {why}" for name, why in sorted(inside.items())]
+
     if d["type_counts"]:
         out += ["", "### Results of each type", "", "| Type | Results | Different values |", "|---|---|---|"]
         out += [f"| {etype} | {n} | {distinct} |" for etype, n, distinct in d["type_counts"]]

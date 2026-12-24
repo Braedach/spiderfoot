@@ -15,13 +15,14 @@ from spiderfoot.sflib import SpiderFoot
 TLDS = ["// ===BEGIN ICANN DOMAINS===", "com", "// ===END ICANN DOMAINS==="]
 
 
-def _found(public):
+def _found(public, internal=False):
     opts = {"_internettlds": TLDS, "_useragent": "t", "_fetchtimeout": 5}
     module = sfp_dnsresolve()
     module.__name__ = "sfp_dnsresolve"
     module.setup(SpiderFoot({**opts, "_dnsserver": ""}), opts)
     target = SpiderFootTarget("example.com", "INTERNET_NAME")
-    target.scopePolicy = scope_policy.ScopePolicy(target, "enforce", resolver=lambda n: [], local_resolver=lambda n: [])
+    target.scopePolicy = scope_policy.ScopePolicy(target, "enforce", resolver=lambda n: [], local_resolver=lambda n: [],
+                                                   internal=internal)
     if public != "no resolver":
         target.scopePolicy.set_public_resolver(lambda name: public)
     module.setTarget(target)
@@ -54,3 +55,12 @@ def test_the_two_findings_say_what_was_seen_and_the_report_is_told():
     assert "not confirmed from outside" in seen["description"] and "publicly" not in seen["description"]
     assert confirmed["risk"] == "MEDIUM"
     assert "INTERNAL_IP_IN_PUBLIC_DNS" in SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize("public, internal, marked", [
+    ([], False, True), (["203.0.113.4"], False, False), (None, False, False), ("no resolver", False, False), ([], True, False),
+])
+def test_a_name_the_public_dns_does_not_know_is_marked_and_kept(public, internal, marked):
+    found = _found(public, internal)
+    assert (("INTERNET_NAME_INTERNAL_ONLY", "nas.example.com", "nas.example.com") in found) is marked
+    assert [e for e in found if e[0] == "INTERNAL_IP_ADDRESS"]

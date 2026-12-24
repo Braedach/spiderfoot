@@ -18,6 +18,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Username and phone site checks name the sites that gave no answer** (`sfp_tool_user_scanner`, `sfp_tool_phonsint`), in the log, on the scan page and for the AI. They counted as "no account there".
 - **ipapi.co** asks again after an empty or unreadable answer, which counted as "no data". **TikTok** tells a page that asks for a sign-in or a check from a name nobody has, and asks again. **OnionSearch** asks the dark web engines that did not answer once more at the end of the scan and names those that stay silent.
 - **A private address is called public only when the public DNS gives it.** Addresses that only the scanner's own network knows were reported as "publicly resolvable". The results are kept; the finding now says where it was seen (Low), and the new result type `INTERNAL_IP_IN_PUBLIC_DNS` has a Medium finding of its own.
+- **A name only the scanner's own network can resolve is marked as such.** It counted as resolved like any other, and a report rated the risk High because such hosts "might be reachable". It stays in the results; the new type `INTERNET_NAME_INTERNAL_ONLY` has an informational finding, and the AI report has to say "not confirmed from outside" and may not raise a rating for it.
+- **The AI report counts leak and dark web records by what they matched.** It gave 437 as the number for a domain, of which 425 had matched two addresses the domain shares with other sites.
+- **ipstack, ipapi.com and numverify read the provider's error code.** A used-up month is recorded as a quota, a refused key as that, a passing limit is asked again later, and an error about one address no longer stops ipstack. ipapi.com took every error for "no data".
+- **Shodan** was also asked for the target's domain name as if it were an address and answered "Invalid IP". That request is gone, and an error now names what was asked.
 - **The AI report tells "asked, nothing found" from "not asked"** for breach and leak databases. It said that no breach service was consulted when Hudson Rock had answered with nothing.
 
 ## Unreleased: deleting a scan deletes its report

@@ -24,7 +24,9 @@ results). A partial or stopped module has a reason:
 `answered` is the number of requests that got an answer. It tells "asked, nothing found" from "nothing asked": the report
 lists the breach and leak databases that way, and never says that none was consulted when one answered.
 
-`detail` is the module's last message, with saved credentials removed. A module that asks many sources itself writes in
+`detail` is the module's last message, with saved credentials removed. The APILayer services (ipstack, ipapi.com,
+numverify) give an error code, which tells a refused key from a used-up month and from a passing limit
+(`spiderfoot/plugins/apilayer.py`). A module that asks many sources itself writes in
 `not_checked` which of them gave no answer (and in `not_checked_reason` the code): the web searches with their engines,
 the site checks of user-scanner and phonsint, the DNS filters, and the dark web search engines. A failed request makes a module `partial` only
 when all its requests go to one provider and the answer did not come later in the scan; a module that visits many sites expects some to fail.

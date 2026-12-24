@@ -96,6 +96,9 @@ _DEFAULT_TAXONOMY: dict[str, dict[str, Any]] = {
     "AFFILIATE_DOMAIN_NAME": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "Affiliated domain"},
     "CO_HOSTED_SITE": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "Co-hosted site"},
     "SIMILARDOMAIN": {"cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.LOW, "desc": "Similar domain"},
+    "INTERNET_NAME_INTERNAL_ONLY": {
+        "cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.INFO, "desc": "Name known only on the scanner's own network",
+    },
     "INTERNAL_IP_IN_PUBLIC_DNS": {
         "cat": EventCategory.INFRASTRUCTURE, "risk": RiskLevel.MEDIUM, "desc": "Private address disclosed in public DNS",
     },

@@ -299,6 +299,73 @@ def summarise_log(entries: Iterable[tuple], limit: int = 12) -> list[tuple[int, 
     return out
 
 
+# Records that match a search term, and say nothing about the target when the term was an address it shares
+LEAK_TYPES = frozenset({"LEAKSITE_URL", "LEAKSITE_CONTENT", "DARKNET_MENTION_URL", "DARKNET_MENTION_CONTENT", "API_KEY_LEAK",
+                        "CREDENTIAL_LEAK", "EMAILADDR_COMPROMISED", "PHONE_NUMBER_COMPROMISED", "PASSWORD_COMPROMISED",
+                        "HASH_COMPROMISED", "ACCOUNT_EXTERNAL_OWNED_COMPROMISED"})
+MAX_MATCHED = 30
+
+
+def leaks_by_match(rows: list, by_hash: dict, target: str) -> dict[str, list[dict]]:
+    """For each type of leak record: what the records matched, and how many matched it, most first.
+
+    A record hangs below the result that was searched for, sometimes with a record or raw data in between.
+    """
+    neighbours: dict[str, set[str]] = {}
+    for r in rows:
+        parent = by_hash.get(r[_SRC])
+        if r[_TYPE] == "CO_HOSTED_SITE" and parent is not None:
+            neighbours.setdefault(str(parent[_DATA]), set()).add(str(r[_DATA]))
+    out: dict[str, Counter] = {}
+    for r in rows:
+        if r[_TYPE] not in LEAK_TYPES:
+            continue
+        cur, steps = by_hash.get(r[_SRC]), 0
+        while cur is not None and steps < 8 and (cur[_TYPE] in LEAK_TYPES or str(cur[_TYPE]).startswith("RAW_")):
+            cur, steps = by_hash.get(cur[_SRC]), steps + 1
+        value = target if cur is None or cur[_TYPE] == "ROOT" else str(cur[_DATA])
+        kind = "" if cur is None or cur[_TYPE] == "ROOT" else str(cur[_TYPE])
+        out.setdefault(str(r[_TYPE]), Counter())[(value, kind)] += 1
+    result: dict[str, list[dict]] = {}
+    for etype, found in out.items():
+        for (value, kind), n in found.most_common():
+            note = "the scan's target" if value.lower() == str(target).lower() else kind
+            if kind in ("IP_ADDRESS", "IPV6_ADDRESS", "AFFILIATE_IPADDR", "AFFILIATE_IPV6_ADDRESS"):
+                shared = len(neighbours.get(value, ()))
+                note = f"an address, not the name{f'; {shared} other site(s) were found on it' if shared else ''}"
+            result.setdefault(etype, []).append({"value": _clip(value), "note": note, "count": n})
+    return result
+
+
+def matched_text(matched: list[dict]) -> str:
+    """What the records of one type matched, in one line."""
+    shown = "; ".join(f"{m['count']} matched {m['value']} ({m['note']})" for m in matched[:MAX_MATCHED])
+    rest = matched[MAX_MATCHED:]
+    return shown + (f"; {sum(m['count'] for m in rest)} matched {len(rest)} other values" if rest else "")
+
+
+def seen_only_inside(rows: list, by_hash: dict) -> dict[str, str]:
+    """Names that only the scanner's own network resolved, with the reason: host -> text.
+
+    A scan made before INTERNET_NAME_INTERNAL_ONLY existed still shows the names that led to a private address.
+    """
+    out: dict[str, str] = {}
+    public = {str(r[_DATA]).split(" resolves to ")[0].lower() for r in rows if r[_TYPE] == "INTERNAL_IP_IN_PUBLIC_DNS"}
+    outside = {str(by_hash[r[_SRC]][_DATA]).lower() for r in rows
+               if r[_TYPE] in ("IP_ADDRESS", "IPV6_ADDRESS") and r[_MODULE] == "sfp_dnsresolve" and r[_SRC] in by_hash}
+    for r in rows:
+        parent = by_hash.get(r[_SRC])
+        if r[_TYPE] == "INTERNAL_IP_ADDRESS" and r[_MODULE] == "sfp_dnsresolve" and parent is not None \
+                and parent[_TYPE] in ("INTERNET_NAME", "AFFILIATE_INTERNET_NAME"):
+            name = str(parent[_DATA]).lower()
+            if name not in public | outside:
+                out.setdefault(name, "leads to a private address")
+    for r in rows:
+        if r[_TYPE] == "INTERNET_NAME_INTERNAL_ONLY":
+            out[str(r[_DATA]).lower()] = "the public DNS has no address for it"
+    return out
+
+
 def breach_checks(outcomes: Iterable[dict], gave_results: set[str], switched_on: set[str]) -> list[str]:
     """What the scan asked breach and leak databases: found something, found nothing, no full answer, or not asked.
 
@@ -403,6 +470,7 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
 
     records: list[dict] = []
     by_hash = {r[_HASH]: r for r in all_rows}
+    inside = {} if internal else seen_only_inside(rows, by_hash)
     disposition: Counter[str] = Counter()
 
     def subject_in_scope(r) -> bool:
@@ -542,6 +610,8 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "personal_omitted": dict(personal_omitted.most_common()),
         "limitations": summarise_log(log_entries),
         "not_tested": not_tested(modules_seen, target_type, enabled, bool(outcomes)),
+        "seen_only_inside": inside,
+        "leaks_by_match": leaks_by_match(rows, by_hash, target),
         "breach_checks": breach_checks(outcomes, set(by_module), enabled),
         "quiet": [str(o["module"]) for o in outcomes if o.get("state") == "ran" and o["module"] not in by_module
                   and o.get("answered") == 0],
@@ -638,6 +708,8 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
             *([f"Modules: {counted}"] if (counted := module_counts_text(d["module_counts"])) else []),
             "The target's own (different values, for the attack surface table): "
             + ", ".join(f"{name} {n}" for name, n in d["surface"]),
+            *([f"Leak records by what they matched (rule K): {etype}: {matched_text(found)}"
+               for etype, found in sorted((d.get("leaks_by_match") or {}).items())]),
             "Event counts by type (every type of the scan; a type that is not here has none): "
             + ", ".join(f"{t} {n}" + (f" ({distinct} different)" if distinct != n else "") for t, n, distinct in d["type_counts"]), "",
             f"Events by module (all {len(d['by_module'])} modules that gave results): "
@@ -666,13 +738,22 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
     tail += ["", "── WHAT THIS SCAN DID NOT TEST (state these plainly in the report) ──"]
     tail += [f"  - {line}" for line in d["not_tested"]]
 
+    inside = d.get("seen_only_inside") or {}
+    if inside:
+        tail += ["", f"── SEEN ONLY FROM THE SCANNER'S OWN NETWORK ({len(inside)} names; rule K) ──",
+                 *(f"  - {name}: {why}" for name, why in sorted(inside.items()))]
     findings: list[str] = ["── IN-SCOPE FINDINGS (about the target itself) ──"]
+    matched = d.get("leaks_by_match") or {}
     if not d["findings"]:
         findings.append("(none)")
     for group in d["findings"]:
         findings.append(f"\n[{group['type']}] {group['total']} distinct")
+        if group["type"] in matched:
+            findings.append("  what they matched: " + matched_text(matched[group["type"]]))
         for it in group["shown"]:
             flag = "" if it["verified"] else "  [UNVERIFIED: one heuristic scanner only]"
+            if _host_of(it["data"]) in inside:
+                flag += "  [NOT CONFIRMED FROM OUTSIDE: resolved only on the scanner's own network]"
             findings.append(f"  - {it['data']}  (source: {', '.join(it['modules'])}){flag}")
         if group["total"] > len(group["shown"]):
             if group.get("by_host"):
@@ -774,7 +855,8 @@ def render_appendix(d: dict, max_lines: int = 3000) -> str:
         lines.append(f"### {etype} ({len(items)})")
         for it in items:
             times = f" x{it['count']}" if it["count"] > 1 else ""
-            lines.append(f"- {it['data']}{times} [{', '.join(it['modules'])}]")
+            seen = " (not confirmed from outside)" if _host_of(it["data"]) in (d.get("seen_only_inside") or {}) else ""
+            lines.append(f"- {it['data']}{times} [{', '.join(it['modules'])}]{seen}")
     if d.get("account_scores"):
         lines.append(f"### Accounts by confidence ({len(d['account_scores'])})")
         for a in d["account_scores"]:

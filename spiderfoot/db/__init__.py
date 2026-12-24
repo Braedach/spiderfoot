@@ -275,6 +275,7 @@ class SpiderFootDb:
         ['INTERNAL_IP_ADDRESS', 'IP Address - Internal Network', 0, 'ENTITY'],
         ['INTERNAL_IP_IN_PUBLIC_DNS', 'IP Address - Internal, in Public DNS', 0, 'DATA'],
         ['INTERNET_NAME', 'Internet Name', 0, 'ENTITY'],
+        ['INTERNET_NAME_INTERNAL_ONLY', "Internet Name - Known Only on the Scanner's Network", 0, 'DATA'],
         ['INTERNET_NAME_UNRESOLVED', 'Internet Name - Unresolved', 0, 'ENTITY'],
         ['IP_ADDRESS', 'IP Address', 0, 'ENTITY'],
         ['IPV6_ADDRESS', 'IPv6 Address', 0, 'ENTITY'],

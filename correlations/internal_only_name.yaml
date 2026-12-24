@@ -1,0 +1,22 @@
+id: internal_only_name
+version: "1"
+meta:
+  name: A name is known only on the scanner's own network
+  description: >
+    This host name resolved in the scan, but the public DNS has no
+    address for it: only the DNS server of the scanner's own network
+    answered. It is not confirmed from outside, and nothing here shows
+    that the host can be reached from the internet. Other findings
+    about the same name have to be read with that in mind.
+
+    The name itself may still be public, for example in a certificate
+    log, and tell others what runs inside the network.
+  risk: INFO
+collections:
+  - collect:
+      - method: exact
+        field: type
+        value: INTERNET_NAME_INTERNAL_ONLY
+aggregation:
+  field: data
+headline: "Known only on the scanner's own network: {data}"

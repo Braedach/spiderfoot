@@ -18,6 +18,7 @@ from __future__ import annotations
 from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import apilayer
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
@@ -156,13 +157,11 @@ class sfp_ipstack(SpiderFootAsyncPlugin):
 
         try:
             hostip = json_object(res['content'])
-            if 'success' in hostip and hostip['success'] is False:
-                self.error(
-                    "Invalid ipstack.com API key or usage limits exceeded.")
-                self.errorState = True
-                return
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
+            return
+
+        if apilayer.handle_error(self, hostip, "https://api.ipstack.com/", eventData):
             return
 
         geoinfo = hostip.get('country_name')

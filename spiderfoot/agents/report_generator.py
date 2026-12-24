@@ -360,6 +360,12 @@ K. WHAT WAS ASKED, AND WHERE IT WAS SEEN.
    - A private address (INTERNAL_IP_ADDRESS, or 10., 192.168., 172.16. to 172.31.) was seen from the scanner's own network,
      whose DNS server answers for names the internet does not know. Write "seen from the scanner's own network, not confirmed
      from outside". Say that public DNS discloses it only when an INTERNAL_IP_IN_PUBLIC_DNS result names it.
+   - A name under SEEN ONLY FROM THE SCANNER'S OWN NETWORK, or marked NOT CONFIRMED FROM OUTSIDE, was resolved by that same
+     DNS server and by no public one. Report it with those words. It is no evidence that anything can be reached from the
+     internet: never write that it "might be reachable" or is exposed, and do not raise a rating or the overall risk for it.
+   - Leak and dark web records match a search term. Say what they matched, with the count for each, and never give the total
+     as records about the domain. A record that matched an address is about the address: when other sites share it, the
+     record can belong to any of them.
 """
 SYSTEM_PROMPT = SYSTEM_PROMPT + EVIDENCE_RULES
 

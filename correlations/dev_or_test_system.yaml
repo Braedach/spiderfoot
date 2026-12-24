@@ -7,7 +7,8 @@ meta:
     name was found. This may indicate a system that is exposed
     over the Internet unintentionally, and/or may be less secure
     than other systems. It goes by the name alone, so check what
-    the host is before acting on it.
+    the host is before acting on it. The name may be known only on
+    the scanner's own network: a finding of its own says so.
   risk: MEDIUM
 collections:
   collect:

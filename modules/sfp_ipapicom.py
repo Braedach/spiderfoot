@@ -19,6 +19,7 @@ import json
 import time
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import apilayer
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 from spiderfoot.module_type import (
@@ -120,18 +121,15 @@ class sfp_ipapicom(SpiderFootAsyncPlugin):
                                useragent=self.opts['_useragent'])
         time.sleep(1.5)
 
-        if res['code'] == "429":
-            self.error("You are being rate-limited by IP-API.com.")
-            self.errorState = True
-            return None
         if res['content'] is None:
             self.info(f"No ipapi.com data found for {qry}")
             return None
         try:
-            return json.loads(res['content'])
+            data = json.loads(res['content'])
         except Exception as e:
             self.debug(f"Error processing JSON response: {e}")
             return None
+        return None if apilayer.handle_error(self, data, queryString, qry) else data
 
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:

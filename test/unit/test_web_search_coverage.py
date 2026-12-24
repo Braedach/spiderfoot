@@ -11,7 +11,10 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from modules.sfp_ipapico import sfp_ipapico
+from modules.sfp_ipapicom import sfp_ipapicom
+from modules.sfp_ipstack import sfp_ipstack
 from modules.sfp_isc import sfp_isc
+from modules.sfp_numverify import sfp_numverify
 from modules.sfp_searxng import sfp_searxng
 from modules.sfp_tiktok_osint import sfp_tiktok_osint
 from spiderfoot import SpiderFootEvent, SpiderFootTarget, web_search
@@ -70,7 +73,9 @@ def scan(cls, fetch, *events, scan_id="S1", target=("pat@example.com", "EMAILADD
     module.setTarget(SpiderFootTarget(*target))
     module.setScanId(scan_id)
     module.lines = []
-    module.info = module.error = module.lines.append
+    module.info = module.lines.append
+    log_error = module.error                                        # it is remembered as the reason of the outcome
+    module.error = lambda text: (module.lines.append(text), log_error(text))
     module.sharedThreadPool = MagicMock(countQueuedTasks=lambda _: 0)
     module.incomingEventQueue, module.outgoingEventQueue = queue.Queue(), queue.Queue()
     thread = threading.Thread(target=module.threadWorker, daemon=True)
@@ -172,3 +177,29 @@ def test_tiktok_tells_no_such_name_from_no_answer(monkeypatch):
     assert not module.sent and outcome("sfp_tiktok_osint", module)["state"] == "ran"
     module = scan(sfp_tiktok_osint, lambda url: ok("<html>Please wait...</html>"), ("USERNAME", "patexample"))
     assert not module.sent and outcome("sfp_tiktok_osint", module)["state"] == "partial"
+
+
+def _apilayer_error(code, kind):
+    return ok({"success": False, "error": {"code": code, "type": kind, "info": f"said {kind}"}})
+
+
+@pytest.mark.parametrize("cls, event", [(sfp_ipstack, ("IP_ADDRESS", "192.0.2.1")), (sfp_ipapicom, ("IP_ADDRESS", "192.0.2.1")),
+                                        (sfp_numverify, ("PHONE_NUMBER", "+61491570156"))])
+@pytest.mark.parametrize("code, kind, state, reason", [
+    (101, "invalid_access_key", "stopped", "key-refused"), (104, "usage_limit_reached", "stopped", "quota"),
+    (429, "rate_limit_reached", "partial", "rate-limited"),
+])
+def test_the_error_code_says_whether_the_key_or_a_limit_is_the_reason(cls, event, code, kind, state, reason, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s, wait=threading.Event(): wait.wait(min(s, 0.01)))
+    monkeypatch.setattr("spiderfoot.plugins.apilayer.AGAIN_AFTER", 0.05)
+    module = scan(cls, lambda url: _apilayer_error(code, kind), event, api_key="k" * 32)
+    ended = outcome(cls.__name__, module)
+    assert (ended["state"], ended["reason"]) == (state, reason), module.lines
+
+
+def test_ipstack_goes_on_after_an_error_about_one_address_and_after_a_passing_limit(monkeypatch):
+    monkeypatch.setattr("spiderfoot.plugins.apilayer.AGAIN_AFTER", 0.05)
+    answers = [_apilayer_error(106, "invalid_ip_address"), _apilayer_error(429, "rate_limit_reached")]
+    module = scan(sfp_ipstack, lambda url: answers.pop(0) if answers else ok({"country_name": "Australia"}),
+                  ("IP_ADDRESS", "192.0.2.1"), ("IP_ADDRESS", "192.0.2.2"), api_key="k" * 32)
+    assert module.sent == [("GEOINFO", "Australia")] and not module.errorState
