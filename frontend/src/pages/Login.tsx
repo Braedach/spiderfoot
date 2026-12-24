@@ -1,7 +1,7 @@
 /**
  * SpiderFoot Login Page
  *
- * Supports local username/password, LDAP and OAuth2 SSO.
+ * Supports local username/password, LDAP, OAuth2 and SAML SSO.
  * Displays available SSO providers fetched from the auth status endpoint.
  */
 import { useState, useEffect } from 'react';
@@ -62,8 +62,8 @@ export default function LoginPage() {
   const ldapProviders = ssoProviders.filter(
     (p: SSOProvider) => p.protocol === 'ldap' && p.enabled
   );
-  const oauthProviders = ssoProviders.filter(
-    (p: SSOProvider) => p.protocol === 'oauth2' && p.enabled
+  const redirectProviders = ssoProviders.filter(
+    (p: SSOProvider) => (p.protocol === 'oauth2' || p.protocol === 'saml') && p.enabled
   );
 
   const handleLocalLogin = async (e: React.FormEvent) => {
@@ -108,8 +108,8 @@ export default function LoginPage() {
     }
   };
 
-  const handleOAuthLogin = (provider: SSOProvider) => {
-    window.location.href = `/api/v1/auth/sso/oauth2/login/${provider.id}`;
+  const handleRedirectLogin = (provider: SSOProvider) => {
+    window.location.href = `/api/v1/auth/sso/${provider.protocol}/login/${provider.id}`;
   };
 
   // URL error from SSO callback — sanitize to known error codes only
@@ -120,6 +120,11 @@ export default function LoginPage() {
     temporarily_unavailable: 'Identity provider is temporarily unavailable.',
     unauthorized_client: 'Client is not authorized for this operation.',
     auth_failed: 'Authentication failed. Please try again.',
+    saml_unavailable: 'This sign-in service is not available right now. Sign in with your SpiderFoot password, or ask an administrator.',
+    saml_expired: 'That sign-in took too long or was already used. Please try again.',
+    saml_refused: 'The answer from the sign-in service was not accepted. An administrator can find the reason in the API log.',
+    saml_browser: 'The sign-in ended in another browser or at another address than it started. Open SpiderFoot at its usual address and try again.',
+    saml_account: 'Your account may not sign in here. Please ask an administrator.',
   };
   const rawUrlError = new URLSearchParams(window.location.search).get('error');
   const urlError = rawUrlError ? (SSO_ERROR_MAP[rawUrlError] ?? 'Authentication failed. Please try again.') : null;
@@ -352,7 +357,7 @@ export default function LoginPage() {
           )}
 
           {/* SSO divider */}
-          {oauthProviders.length > 0 && (
+          {redirectProviders.length > 0 && (
             <div className="mt-6">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
@@ -366,10 +371,10 @@ export default function LoginPage() {
               </div>
 
               <div className="mt-4 space-y-2">
-                {oauthProviders.map((p: SSOProvider) => (
+                {redirectProviders.map((p: SSOProvider) => (
                   <button
                     key={p.id}
-                    onClick={() => handleOAuthLogin(p)}
+                    onClick={() => handleRedirectLogin(p)}
                     className="w-full py-2.5 bg-dark-800 hover:bg-dark-700 border border-dark-600 text-foreground font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
                   >
                     <Globe className="h-4 w-4 text-blue-400" />

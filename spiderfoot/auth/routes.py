@@ -8,7 +8,7 @@ Provides endpoints for:
 - User CRUD (admin only)
 - Password management
 - Session management
-- SSO provider CRUD & login flows (OAuth2, LDAP)
+- SSO provider CRUD & login flows (OAuth2, LDAP, SAML)
 - Auth status and configuration
 """
 from __future__ import annotations
@@ -140,7 +140,7 @@ class ChangePasswordRequest(BaseModel):
 class SSOProviderRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     protocol: str = Field(..., pattern="^(oauth2|saml|ldap)$")
-    enabled: bool = True
+    enabled: bool | None = None  # left out: on, except SAML (under development), which starts off
     # OAuth2
     client_id: str = ""
     client_secret: str = ""
@@ -153,8 +153,7 @@ class SSOProviderRequest(BaseModel):
     idp_sso_url: str = ""
     idp_slo_url: str = ""
     idp_certificate: str = ""
-    sp_entity_id: str = ""
-    sp_acs_url: str = ""
+    public_url: str = ""  # the address people open SpiderFoot at; its SAML addresses are made from it
     # LDAP
     ldap_url: str = ""
     ldap_bind_dn: str = ""
@@ -195,8 +194,7 @@ class UpdateSSOProviderRequest(BaseModel):
     idp_sso_url: str | None = None
     idp_slo_url: str | None = None
     idp_certificate: str | None = None
-    sp_entity_id: str | None = None
-    sp_acs_url: str | None = None
+    public_url: str | None = None
     ldap_url: str | None = None
     ldap_bind_dn: str | None = None
     ldap_bind_password: str | None = None
@@ -822,7 +820,7 @@ async def list_sso_providers():
     svc = _get_auth_svc()
     providers = svc.list_sso_providers()
     return {
-        "items": [p.to_dict(include_secrets=False) for p in providers if p.enabled and p.protocol != "saml"],
+        "items": [p.to_dict(include_secrets=False) for p in providers if p.enabled],
     }
 
 
@@ -842,10 +840,11 @@ async def create_sso_provider(
     user: UserContext = Depends(require_permission("config:write")),
 ):
     """Create an SSO provider (admin only)."""
-    if body.protocol == "saml":
-        raise HTTPException(status_code=501, detail=SAML_UNAVAILABLE)
     svc = _get_auth_svc()
-    provider = svc.create_sso_provider(body.model_dump())
+    try:
+        provider = svc.create_sso_provider(body.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return provider.to_dict(include_secrets=True)
 
 
@@ -870,7 +869,10 @@ async def update_sso_provider(
 ):
     """Update an SSO provider (admin only)."""
     svc = _get_auth_svc()
-    provider = svc.update_sso_provider(provider_id, body.model_dump(exclude_unset=True))
+    try:
+        provider = svc.update_sso_provider(provider_id, body.model_dump(exclude_unset=True))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
     return provider.to_dict(include_secrets=True)
@@ -1014,13 +1016,6 @@ async def oauth2_callback(
         return RedirectResponse(url="/login?error=SSO+authentication+failed", status_code=302)
 
 
-SAML_UNAVAILABLE = (
-    "SAML sign-in is not available in this version. Use an OpenID Connect provider (most SAML providers offer it) or LDAP."
-)
+from spiderfoot.auth.saml_routes import router as _saml_router  # noqa: E402  (its handlers use the helpers above)
 
-
-@router.post("/sso/saml/acs/{provider_id}")
-@router.get("/sso/saml/login/{provider_id}")
-async def saml_unavailable(provider_id: str):
-    """SAML sign-in is switched off until it is rebuilt on a maintained SAML library."""
-    raise HTTPException(status_code=501, detail=SAML_UNAVAILABLE)
+router.include_router(_saml_router)

@@ -51,6 +51,7 @@ DEFAULT_TIER_LIMITS: dict[str, tuple] = {
     "storage": (60, 60.0),
     "graphql": (30, 60.0),
     "auth": (10, 60.0),
+    "saml": (60, 60.0),   # one sign-in is several requests, and people behind one proxy share an address
     "default": (60, 60.0),
 }
 
@@ -78,6 +79,7 @@ ROUTE_TIER_MAP: dict[str, str] = {
     "/api/storage": "storage",
     "/api/graphql": "graphql",
     "/api/auth": "auth",
+    "/api/auth/sso/saml": "saml",
     "/api/tasks": "default",
     "/api/notifications": "default",
     "/api/workspaces": "default",

@@ -195,6 +195,8 @@ class SSOProvider:
                 "sp_entity_id": self.sp_entity_id,
                 "sp_acs_url": self.sp_acs_url,
             })
+            if include_secrets:
+                d["idp_certificate"] = self.idp_certificate   # public, but of use to administrators only
         elif self.protocol == "ldap":
             d.update({
                 "ldap_url": self.ldap_url,
