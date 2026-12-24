@@ -107,6 +107,8 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.errorState = False
         self._checked = 0
+        self._not_answered = 0
+        self.not_checked = ""       # for the module's outcome (scan/module_outcomes.py)
         self.__dataSource__ = "Sites' own registration endpoints"
 
     def watchedEvents(self) -> list:
@@ -166,14 +168,18 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
         return cmd
 
     @staticmethod
-    def _parse_report(path: str) -> list[dict]:
-        """The rows of a user-scanner JSON report whose status is Registered."""
+    def _parse_report(path: str) -> tuple[list[dict], list[dict]]:
+        """The rows of a user-scanner JSON report: sites the address is registered on, and sites that gave no clear answer.
+
+        A site left out on purpose ("Skipped": its test would notify the address's owner) is in neither.
+        """
         with open(path, encoding="utf-8") as fh:
             rows = json.load(fh)
         if isinstance(rows, dict):
             rows = rows.get("results") or rows.get("data") or []
-        return [r for r in rows if isinstance(r, dict) and str(r.get("status", "")).lower() == "registered"
-                and r.get("site_name")]
+        rows = [(str(r.get("status", "")).strip().lower(), r) for r in rows if isinstance(r, dict) and r.get("site_name")]
+        return ([r for status, r in rows if status == "registered"],
+                [r for status, r in rows if status not in ("registered", "not registered", "skipped")])
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Check the address and report the sites it is registered on."""
@@ -227,12 +233,20 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
                 self.error(f"user-scanner produced no report for {email} (exit {proc.returncode}): {tail}")
                 return
             try:
-                registered = self._parse_report(output)
+                registered, unchecked = self._parse_report(output)
             except Exception as e:
                 self.error(f"Could not read user-scanner's report for {email}: {type(e).__name__}: {e}")
                 return
 
-        self.info(f"{email} is registered on {len(registered)} site(s).")
+        self.info(f"{email} is registered on {len(registered)} site(s); {len(unchecked)} could not be checked.")
+        if unchecked:
+            # A site that blocks the check is not a site without an account
+            self.info("Not checked, so no conclusion for these sites: "
+                      + "; ".join(f"{r['site_name']} ({' '.join(str(r.get('reason') or 'no reason given').split())[:120]})"
+                                  for r in unchecked))
+            self._not_answered += len(unchecked)
+            self.not_checked = (f"{self._not_answered} site check(s) gave no clear answer, so nothing is known about accounts "
+                                "there. The scan log names the sites.")
         for row in registered:
             if self.checkForStop():
                 return

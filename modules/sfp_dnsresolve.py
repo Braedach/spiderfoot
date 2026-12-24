@@ -272,6 +272,7 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
             "DOMAIN_NAME",
             "IPV6_ADDRESS",
             "INTERNAL_IP_ADDRESS",
+            "INTERNAL_IP_IN_PUBLIC_DNS",
             "DOMAIN_NAME_PARENT",
             "CO_HOSTED_SITE_DOMAIN",
             "AFFILIATE_DOMAIN_NAME",
@@ -527,6 +528,15 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
 
                     offset = data.find(name, start + len(chunkhost))
 
+    def _in_public_dns(self, name: str, address: str) -> bool:
+        """True when the public DNS itself gives this private address for the name.
+
+        The scan's own lookup does not prove that: a name the internet does not know is answered by this network's DNS.
+        """
+        policy = getattr(self.getTarget(), "scopePolicy", None)
+        public = policy.public_answer(str(name).lower()) if policy is not None else None
+        return bool(public) and address.lower() in public
+
     # Process a host/IP, parentEvent is the event that represents this entity
     def processHost(self, host: str, parentEvent: SpiderFootEvent, affiliate: bool = None) -> None:
         """Process Host."""
@@ -611,6 +621,9 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
         if host != parentEvent.data:
             evt = SpiderFootEvent(htype, host, self.__name__, parentEvent)
             self.notifyListeners(evt)
+            if htype == "INTERNAL_IP_ADDRESS" and self._in_public_dns(parentEvent.data, host):
+                self.notifyListeners(SpiderFootEvent("INTERNAL_IP_IN_PUBLIC_DNS", f"{parentEvent.data} resolves to {host}",
+                                                     self.__name__, evt))
         else:
             evt = parentEvent
 

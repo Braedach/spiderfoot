@@ -127,6 +127,7 @@ class DbCore:
         ("IP_ADDRESS", "IPv4 address", 0, "ENTITY"),
         ("IPV6_ADDRESS", "IPv6 address", 0, "ENTITY"),
         ("INTERNAL_IP_ADDRESS", "Internal/private IP address", 0, "ENTITY"),
+        ("INTERNAL_IP_IN_PUBLIC_DNS", "Private IP address in the public DNS", 0, "DATA"),
         ("NETBLOCK_MEMBER", "Netblock membership", 0, "ENTITY"),
         ("NETBLOCK_OWNER", "Netblock owner", 0, "ENTITY"),
         ("NETBLOCKV6_MEMBER", "IPv6 netblock membership", 0, "ENTITY"),

@@ -7,7 +7,7 @@ and the rule is: **wait and try again rather than fail, and say so when somethin
 | Shared | What happens when it runs short |
 |---|---|
 | API keys and the public address, which providers count requests by | Requests take turns, and a short rate limit is waited out (below) |
-| SearXNG | As above. The "seconds between searches" setting counts over all scans |
+| SearXNG | As above. The "seconds between searches" setting counts over all scans, and doubles for a while when a search engine refuses. Engines that refused are asked again later ([second chances](second-chances.md#web-searches)) |
 | sf-dns | Answers 96 queries at a time, room for two scans. A lookup without an answer is tried again ([DNS](dns.md)) |
 | Cached lists in `/home/spiderfoot/cache` | A file is replaced in one step, so a scan never reads one that another scan is half-way through writing |
 | PostgreSQL | A few connections for each scan, of 100 |

@@ -35,6 +35,14 @@ After the update:
 - **Site Search (was Google), PasteBin and Social Media Profile Finder search through your own SearXNG server.** Allow the
   `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > Web Search** and enter the server's
   address. No Google key is needed. Without SearXNG these modules are skipped, and the scan log says so.
+- **Consider giving SearXNG more search engines.** Its current default settings use only DuckDuckGo and Wikipedia for a general
+  search, and `use_default_settings` follows them. When the few engines you have refuse ("too many requests", CAPTCHA), a
+  scan finds little. SpiderFoot now asks them again later and says what was missed, but more engines help more. Under
+  `engines:` in SearXNG's `settings.yml`, try `- name: bing` with `disabled: false`, and the same for `yahoo` and `google`, one at
+  a time. Keep those that work from your address: SearXNG shows the errors of each on `/stats`. Startpage and Mojeek now
+  need a costly proof of work and are switched off by SearXNG itself.
+- **Private addresses are no longer called public without proof.** The finding for a host with a private address is now Low and
+  says it was seen from the scanner's network; a new Medium finding appears when the public DNS gives the address too.
 - **Notifications** are set up on the new Notifications page. Nothing is sent until there is a destination and a rule.
   For email, an administrator first enters the mail server under **Settings > Mail Server**. Coming from
   `v6.2.1-bd.3-rc.3`, the mail server of your email destination is moved there for you; check it and send a test. If

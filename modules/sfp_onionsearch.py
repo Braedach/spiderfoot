@@ -102,6 +102,9 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+        self._answered: set[tuple[str, str]] = set()                # (engine, term) pairs that need no second search
+        self._no_answer: dict[tuple[str, str], None] = {}           # and those still without an answer, in order
+        self.not_checked = ""                                       # for the module's outcome (scan/module_outcomes.py)
         self._engines = self.parse_engines(str(self.opts.get('engines') or ""))
         if not self._engines:
             self.error("No usable search engine is configured (option 'engines'); this module is stopped.")
@@ -206,6 +209,14 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
 
     # ----------------------------------------------------------------------------------------- handling
 
+    def _note_silent(self) -> None:
+        terms: dict[str, list[str]] = {}
+        for name, term in self._no_answer:
+            terms.setdefault(name, []).append(term)
+        self.not_checked = ("" if not terms else "No answer from " + "; ".join(
+            f"{name} (searched for {', '.join(found)})" for name, found in terms.items())
+            + ". The engine may be down, or its address out of date.")
+
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Search every engine for the event's term and report the pages that mention it."""
         if self.errorState or not self._is_target(event):
@@ -225,6 +236,8 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
             for name, template in self._engines:
                 if self.checkForStop():
                     return
+                if (name, term) in self._answered:                  # this event is handled again for the engines that failed
+                    continue
                 if searched and delay:
                     time.sleep(delay)
                 searched += 1
@@ -233,7 +246,13 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
                 content = (res or {}).get('content')
                 if not content:
                     self.info(f"{name}: no answer (it may be down or its address is out of date).")
+                    self._no_answer[(name, term)] = None
+                    self._note_silent()
+                    self.handleLater()
                     continue
+                self._answered.add((name, term))
+                self._no_answer.pop((name, term), None)
+                self._note_silent()
                 links = self.extract_links(content, template)[:per_engine]
                 if not links:
                     self.debug(f"{name}: no result links for {term}")

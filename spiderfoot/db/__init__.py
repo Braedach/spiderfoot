@@ -273,6 +273,7 @@ class SpiderFootDb:
         ['INTERESTING_FILE_HISTORIC', 'Historic Interesting File', 0, 'DESCRIPTOR'],
         ['JUNK_FILE', 'Junk File', 0, 'DESCRIPTOR'],
         ['INTERNAL_IP_ADDRESS', 'IP Address - Internal Network', 0, 'ENTITY'],
+        ['INTERNAL_IP_IN_PUBLIC_DNS', 'IP Address - Internal, in Public DNS', 0, 'DATA'],
         ['INTERNET_NAME', 'Internet Name', 0, 'ENTITY'],
         ['INTERNET_NAME_UNRESOLVED', 'Internet Name - Unresolved', 0, 'ENTITY'],
         ['IP_ADDRESS', 'IP Address', 0, 'ENTITY'],

@@ -18,6 +18,7 @@ from spiderfoot.plugins import quota_guard
 REASONS: dict[str, tuple[str, str]] = {
     "quota": ("Quota used up", "The provider's allowance for the API key ran out. The module works and the key is valid."),
     "rate-limited": ("Rate limited", "The provider kept refusing requests because too many arrived at once. The module works."),
+    "own-limit": ("Limit in Settings reached", "SpiderFoot's own limit was reached, so some of the work was not done."),
     "key-refused": ("Key refused", "The provider did not accept the API key, or the key's plan does not cover the request."),
     "key-or-quota": ("Key refused or quota used up", "The provider refused the requests without saying which of the two it is."),
     "key-missing": ("No key set", "The module needs an API key, and none is saved."),
@@ -105,6 +106,7 @@ def outcome(name: str, module: Any) -> dict:
     failures = int(getattr(module, "_event_failures", 0) or 0)
     requests = Counter(getattr(module, "_request_counts", None) or {})
     total = sum(requests.values())
+    found["answered"] = requests[ANSWERED]      # tells "asked, nothing found" from "nothing asked"
     said, level = getattr(module, "_last_error", ""), "error"
     if not said:
         said, level = getattr(module, "_last_said", ""), "info"
@@ -142,17 +144,21 @@ def outcome(name: str, module: Any) -> dict:
 
     if failures:
         return because("module-error", f"It failed on {failures} result(s) and went on with the others. {said}")
+    said_so = getattr(module, "not_checked", "")        # the module's own account of what it could not check
+    said_so = said_so if isinstance(said_so, str) else ""
+    said_why = getattr(module, "not_checked_reason", "unreachable")
     lost = Counter(getattr(module, "_unchecked", None) or {})
     waiting = len(getattr(module, "_missed", None) or ())
     if lost or waiting:
         reason = lost.most_common(1)[0][0] if lost else getattr(module, "_last_request", "unreachable")
         count = sum(lost.values())
+        if said_so:
+            return because(said_why, said_so + ("" if count else " They are asked again before the scan ends."))
         return because(reason if reason in REASONS else "unreachable",
                        f"{count} result(s) could not be checked, also not when they were asked about again later in the scan."
                        if count else f"{waiting} result(s) are to be asked about again before the scan ends.")
-    said_so = getattr(module, "not_checked", "")
-    if isinstance(said_so, str) and said_so:
-        return because("unreachable", said_so)
+    if said_so:
+        return because(said_why, said_so)
     tools = int(getattr(module, "_tools_stopped", 0) or 0)
     if tools:
         return because("timed-out", f"{tools} run(s) of its tool were stopped at the time limit; what was found until then is kept.")

@@ -164,3 +164,20 @@ class TestOnionSearch(TestModuleBase):
         m.getTarget = lambda: type("T", (), {"targetValue": 'Pat "X" Example'})()
         m.handleEvent(self._event("HUMAN_NAME", 'Pat "X" Example'))
         assert "%22Pat+X+Example%22" in self.urls[0]
+
+    def test_an_engine_without_an_answer_is_asked_again_alone_and_named_when_it_stays_silent(self):
+        from spiderfoot.scan.module_outcomes import outcome
+        engines = f"Quiet = http://{B}.onion/s?q={{q}}\none = {ENGINE}"
+        m = self._module({f"http://{A}.onion/search": _page((f"http://{C}.onion/p", "Pat Example here"))}, engines=engines)
+        event = self._event()
+        m._begin_event()
+        m.handleEvent(event)
+        m._end_event(event)
+        assert len(m._missed) == 1                      # handed over again at the end of the scan
+        ended = outcome("sfp_onionsearch", m)
+        assert ended["reason"] == "unreachable" and ended["detail"].startswith('No answer from Quiet (searched for "Pat Example")')
+        asked = len(self.urls)
+        m.results.clear()
+        m._begin_event(m._missed.popleft())
+        m.handleEvent(event)
+        assert all(B in url for url in self.urls[asked:]) and len(self.urls) > asked

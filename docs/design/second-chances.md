@@ -59,12 +59,29 @@ It asks hundreds of sites, so it has a way of its own. A site that did not answe
 about the next ones until the end of the scan. Then every site that missed a name is asked again about it, with 20 seconds to answer.
 It now runs 40 checks at a time instead of 20: each site still gets one request for each name.
 
+## Web searches
+
+SearXNG answers with what its search engines gave it, also when most of them refused: a thin answer looks like a good one.
+Its reply names the engines that did not take part, and `spiderfoot/web_search.py` acts on that:
+
+1. The results that came are used at once.
+2. The search is made again after 1, 2.5 and 4 minutes, **only for the engines that refused**, and new results are added.
+   SearXNG itself leaves an engine alone for 3 minutes after "too many requests". A CAPTCHA lasts an hour or more, so that is
+   tried once.
+3. Every running scan searches at half the pace for ten minutes, and slower still after each new refusal.
+4. What is still missing is named, engine and search, on the scan page and for the AI. An engine that is broken on the
+   server ("parsing error") is named too, but not asked again.
+
+Modules of one scan share the answers, so the same search is never sent twice. The limit in Settings > Web Search counts
+for each module, and searches it stopped are listed as well.
+
 ## For module authors
 
 - Ask your source with `self.fetch_url()` and everything above is done for you.
 - `visit=True` marks a page of somebody else (a search result, a site of the target).
 - Without `fetch_url`: `noteReply(host, code)` after an HTTP request of your own, `noteSource(name, answered)` for anything
   else, or `handleLater(reason)` to be given the event again.
+- `handleLater(reason, after=60)` when the source is known to need that long.
 - `answeredOtherwise()` when a second source gave the answer.
 - What a module notes in `self.results` while it handles an event is undone when the event is kept for later, so its own
   "already checked" test does not skip it. Name other such dicts in `dedupe_attrs`.

@@ -4,10 +4,11 @@ meta:
   name: A host resolving to unroutable IPs was found
   description: >
     A host that resolves to an IP address on ranges reserved for
-    internal use (10.0.0.0/8, etc.) was found to be publicly
-    resolvable. This might reveal information about the internal
-    infrastructure and workings of the target.
-  risk: MEDIUM
+    internal use (10.0.0.0/8, etc.) was found. This was seen from the
+    scanner's own network and is not confirmed from outside: a name the
+    internet does not know is answered by the scanner's own DNS server.
+    When the public DNS gives the address too, a separate finding says so.
+  risk: LOW
 collections:
   - collect:
       - method: exact

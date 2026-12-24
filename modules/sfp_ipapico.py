@@ -99,16 +99,21 @@ class sfp_ipapico(SpiderFootAsyncPlugin):
                                useragent=self.opts['_useragent'])
         time.sleep(1.5)
 
-        if res['content'] is None:
-            self.info(f"No ipapi.co data found for {qry}")
-            return None
-
+        # It answers every request with JSON, also for an address it knows nothing about: anything else is no answer
         try:
-            return json_object(res['content'])
-        except Exception as e:
-            self.debug(f"Error processing JSON response: {e}")
-
-        return None
+            data = json_object(res['content'])
+        except Exception:
+            data = None
+        if not data:
+            self.info(f"ipapi.co gave an empty or unreadable answer for {qry} (HTTP {res['code'] or 'none'}).")
+            self.handleLater()
+            return None
+        if data.get('error'):
+            self.info(f"ipapi.co: {data.get('reason') or data.get('message') or 'error'} ({qry})")
+            if "limit" in str(data.get('reason') or data.get('message')).lower():
+                self.handleLater("rate-limited")
+            return None
+        return data
 
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:

@@ -352,6 +352,14 @@ J. SOURCES AND CVE NUMBERS.
      another service because it usually has such data, and never say a second source confirms a finding unless two are given.
    - Name only CVE numbers that are in the data you were given. A software version alone is no reason to name one: say that
      the version should be checked against known vulnerabilities. Any other CVE number gets marked "not in this scan".
+
+K. WHAT WAS ASKED, AND WHERE IT WAS SEEN.
+   - The digest's BREACH AND LEAK DATABASES list says which were asked. Keep "asked and answered, nothing found" apart from
+     "not consulted, or no answer": the first is a result to report, the second is a gap. Never write that no breach
+     service was consulted when the list names one that answered.
+   - A private address (INTERNAL_IP_ADDRESS, or 10., 192.168., 172.16. to 172.31.) was seen from the scanner's own network,
+     whose DNS server answers for names the internet does not know. Write "seen from the scanner's own network, not confirmed
+     from outside". Say that public DNS discloses it only when an INTERNAL_IP_IN_PUBLIC_DNS result names it.
 """
 SYSTEM_PROMPT = SYSTEM_PROMPT + EVIDENCE_RULES
 

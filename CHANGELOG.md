@@ -14,6 +14,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The tokens a report used are stored with it.** `total_tokens_used` was always 0.
 - **A cloud provider's name for an address is no longer taken for the target's.** The reverse DNS name of one of the target's addresses was stored as the target's own, whatever its domain, and TLD Searcher then listed look-alikes of the provider. In a domain scan such a name is now an affiliate, still in the results. Censys, FOFA, Intelligence X and Deepinfo did the same with names they returned. TLD Searcher, DNSTwist and Similar Domains start only from the target's own names.
 - **BuiltWith** stopped with an error when it reported a name on a shared address.
+- **Web searches no longer settle for a thin answer.** SearXNG answers with whatever its search engines gave it, also when Google said "too many requests" and DuckDuckGo asked for a CAPTCHA. Those engines are now asked again later in the scan, all running scans search more slowly meanwhile, and the searches and engines that were still missing are named on the scan page and in the AI report. So are searches the limit in Settings stopped. Modules of one scan share their searches, so none is sent twice.
+- **Username and phone site checks name the sites that gave no answer** (`sfp_tool_user_scanner`, `sfp_tool_phonsint`), in the log, on the scan page and for the AI. They counted as "no account there".
+- **ipapi.co** asks again after an empty or unreadable answer, which counted as "no data". **TikTok** tells a page that asks for a sign-in or a check from a name nobody has, and asks again. **OnionSearch** asks the dark web engines that did not answer once more at the end of the scan and names those that stay silent.
+- **A private address is called public only when the public DNS gives it.** Addresses that only the scanner's own network knows were reported as "publicly resolvable". The results are kept; the finding now says where it was seen (Low), and the new result type `INTERNAL_IP_IN_PUBLIC_DNS` has a Medium finding of its own.
+- **The AI report tells "asked, nothing found" from "not asked"** for breach and leak databases. It said that no breach service was consulted when Hudson Rock had answered with nothing.
 
 ## Unreleased: no result lost to a timeout
 

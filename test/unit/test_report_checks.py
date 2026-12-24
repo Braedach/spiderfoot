@@ -117,3 +117,21 @@ def test_the_stored_report_has_its_tokens_and_the_marked_cves(monkeypatch):
     monkeypatch.setattr(service, "_get_report_store", lambda: SimpleNamespace(save=saved.append))
     service._persist_report(service.ReportRequest(scan_id="S1", target="example.com"), result, 5.0)
     assert saved[0]["total_tokens_used"] == 2030 and saved[0]["metadata"]["cves_not_in_scan"] == ["CVE-2020-9999"]
+
+
+def _breach(**outcome):
+    return {"module": "sfp_hudsonrock", "source": "Hudson Rock", "state": "ran", **outcome}
+
+
+@pytest.mark.parametrize("outcomes, switched_on, line, none_consulted", [
+    ([_breach(answered=1)], (), "Asked and answered, nothing found: Hudson Rock (sfp_hudsonrock)", False),
+    ([_breach(answered=0)], (), "no answered request was recorded", True),
+    ([_breach(answered=0, state="partial", reason="unreachable")], (), "Not consulted, or no answer: Hudson Rock", True),
+    ([_breach(answered=0, state="stopped", reason="key-missing")], (), "Not consulted, or no answer: Hudson Rock", True),
+    ([_breach(answered=2, state="partial", reason="rate-limited")], (), "Asked, but not every request was answered", False),
+    ([], ("sfp_hudsonrock",), "did not record whether they were asked: sfp_hudsonrock", False),
+])
+def test_a_breach_check_without_results_is_not_a_breach_check_never_made(outcomes, switched_on, line, none_consulted):
+    d = scan([], outcomes=outcomes, switched_on=switched_on)
+    assert line in d["breach_checks"][0] and line in render_digest(d)
+    assert any("No breach or leak database was consulted" in said for said in d["not_tested"]) is none_consulted

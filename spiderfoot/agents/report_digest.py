@@ -299,15 +299,51 @@ def summarise_log(entries: Iterable[tuple], limit: int = 12) -> list[tuple[int, 
     return out
 
 
-def not_tested(modules_run: set[str], target_type: str) -> list[str]:
-    """Plain statements of what this scan did not test, from the modules that ran."""
+def breach_checks(outcomes: Iterable[dict], gave_results: set[str], switched_on: set[str]) -> list[str]:
+    """What the scan asked breach and leak databases: found something, found nothing, no full answer, or not asked.
+
+    "Nothing found" and "never asked" are opposite results, so each database is in exactly one group.
+    """
+    ended = {str(o["module"]): o for o in outcomes}
+    groups: dict[str, list[str]] = {}
+    for module in sorted(BREACH_MODULES & (set(ended) | switched_on | gave_results)):
+        o = ended.get(module)
+        name = f"{(o or {}).get('source') or module} ({module})"
+        if o and o.get("reason") and not o.get("answered"):
+            kind = "Not consulted, or no answer" + (", but some results are in the scan" if module in gave_results else "")
+        elif o and o.get("reason"):
+            kind = "Asked, but not every request was answered"
+        elif module in gave_results:
+            kind = "Asked, with results"
+        elif not o:
+            kind = "Switched on, no results; this scan did not record whether they were asked"
+        elif o.get("answered"):
+            kind = "Asked and answered, nothing found"
+        elif "answered" in o:
+            kind = "Switched on, but no answered request was recorded, so do not say that they were checked"
+        else:
+            kind = "Finished without results; the scan did not record how many requests were answered"
+        groups.setdefault(kind, []).append(name)
+    return [f"{kind}: {', '.join(names)}" for kind, names in groups.items()]
+
+
+def not_tested(modules_run: set[str], target_type: str, switched_on: set[str] = frozenset(), recorded: bool = False) -> list[str]:
+    """Plain statements of what this scan did not test, from the modules that ran.
+
+    ``recorded`` says that the scan stored how each module ended. Without that, a switched-on module that gave no results
+    may well have asked its source, so the scan cannot be said to have asked nobody.
+    """
     out: list[str] = []
     if target_type not in PERSON_TARGETS and not modules_run & APPLICATION_TEST_MODULES:
         out.append("The application layer was not tested: no injection, cross-site scripting, authentication or "
                    "access-control tests were run. A reachable web application can have flaws this scan cannot see.")
     if target_type in PERSON_TARGETS | {"INTERNET_NAME"} and not modules_run & BREACH_MODULES:
-        out.append("No breach or leak database was consulted (no key saved for such a service), so the absence of "
-                   "leaked-credential findings means nothing.")
+        if switched_on & BREACH_MODULES and not recorded:
+            out.append("Breach or leak databases were switched on and gave no results. This scan did not record whether they "
+                       "were asked: do not write that none was consulted, nor that the target is in no breach.")
+        else:
+            out.append("No breach or leak database was consulted or gave an answer, so the absence of leaked-credential "
+                       "findings means nothing.")
     if target_type in PERSON_TARGETS:
         out.append("Accounts found by matching a username or a name on a site are unconfirmed unless something ties them "
                    "to the target (the same email address or phone number, a matching profile detail). A username on a "
@@ -339,8 +375,10 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         r[_MODULE] == "sfp_haveibeenpwned" and str(r[_DATA]).startswith("Known breach of "))}
 
     outcomes = [dict(o) for o in outcomes]
-    # A module that ran and found nothing did look; one that stopped did not. Have I Been Pwned: as above.
-    modules_seen |= {str(o["module"]) for o in outcomes if o.get("state") == "ran"} - {"sfp_haveibeenpwned"}
+    # A module that ran and found nothing did look, unless it is known that no request was answered; one that stopped did
+    # not. Have I Been Pwned answers its keyless question about the target's own website: that is not a check either.
+    modules_seen |= {str(o["module"]) for o in outcomes if (o.get("state") == "ran" and (
+        o.get("answered", 1) or o["module"] not in BREACH_MODULES)) or (o["module"] in BREACH_MODULES and o.get("answered"))} - {"sfp_haveibeenpwned"}
 
     by_type = Counter(str(r[_TYPE]) for r in rows)
     by_module = Counter(str(r[_MODULE]) for r in rows)
@@ -503,7 +541,10 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "context_inventory": {t: list(v) for t, v in context_full.items()},
         "personal_omitted": dict(personal_omitted.most_common()),
         "limitations": summarise_log(log_entries),
-        "not_tested": not_tested(modules_seen, target_type),
+        "not_tested": not_tested(modules_seen, target_type, enabled, bool(outcomes)),
+        "breach_checks": breach_checks(outcomes, set(by_module), enabled),
+        "quiet": [str(o["module"]) for o in outcomes if o.get("state") == "ran" and o["module"] not in by_module
+                  and o.get("answered") == 0],
         "modules_ran": ran,
         "modules_total": len(outcomes),
         "gaps": gaps,
@@ -616,6 +657,12 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
         tail += [AI_NOTE, *(f"  - {line}" for line in d["gaps"])] if d["gaps"] else ["  (none: every module finished its work)"]
         tail += ["", f"Modules that finished their work ({len(d['modules_ran'])}), whether or not they found anything: "
                      + ", ".join(d["modules_ran"])]
+    if d.get("quiet"):
+        tail += [f"Of these, {len(d['quiet'])} gave no results and no answered web request is recorded for them (nothing in "
+                 "the scan to ask about, or they work without the web); do not say that they checked something and found it "
+                 "clean: " + ", ".join(d["quiet"])]
+    if d.get("breach_checks"):
+        tail += ["", "── BREACH AND LEAK DATABASES (rule K) ──", *(f"  - {line}" for line in d["breach_checks"])]
     tail += ["", "── WHAT THIS SCAN DID NOT TEST (state these plainly in the report) ──"]
     tail += [f"  - {line}" for line in d["not_tested"]]
 
