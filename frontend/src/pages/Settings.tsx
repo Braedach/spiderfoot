@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import { MailServerSettings } from '../components/MailServerSettings';
 import { WebSearchTest } from '../components/WebSearchTest';
 import { useState, useMemo, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +13,7 @@ import {
 import {
   Settings as SettingsIcon, Globe, Upload, Download,
   RotateCcw, Save, Eye, EyeOff, AlertTriangle,
-  Loader2, Database, Sparkles,
+  Loader2, Database, Sparkles, Mail,
 } from 'lucide-react';
 import {
   PageHeader, SearchInput, Toast, ConfirmDialog, EmptyState, Tabs, InfoNote,
@@ -25,7 +27,8 @@ import { LOG_FONT_SIZES, setLogFontSize, useLogFontSize, type LogFontSize } from
 export default function SettingsPage() {
   useDocumentTitle('Settings');
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<SettingsTab>('system');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<SettingsTab>(params.get('tab') === 'mail' ? 'mail' : 'system');
   const logFontSize = useLogFontSize();
   const [selectedSection, setActiveSection] = useState('global:core');
   const [search, setSearch] = useState('');
@@ -200,6 +203,7 @@ export default function SettingsPage() {
           { key: 'system', label: 'System', icon: SettingsIcon },
           { key: 'data', label: 'Data & Storage', icon: Database },
           { key: 'ai', label: 'AI & Search', icon: Sparkles },
+          { key: 'mail', label: 'Mail Server', icon: Mail },
         ]}
         active={tab}
         onChange={setTab}
@@ -215,7 +219,12 @@ export default function SettingsPage() {
         {tab === 'ai' && (
           <p>The embedding, reranking and vector-search settings behind correlation and AI reports. The LLM provider itself (and its API key) is set on AI Connections.</p>
         )}
+        {tab === 'mail' && (
+          <p>The server every email notification goes through. Only an administrator can change it. Import and Export leave it out; Reset removes it.</p>
+        )}
       </InfoNote>
+
+      {tab === 'mail' && <MailServerSettings notify={(type, message) => setToast({ type, message })} />}
 
       {tab === 'system' && (
         <div className="card mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -236,7 +245,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-4">
+      {tab !== 'mail' && <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-4">
         {/* Sidebar */}
         <div className="card p-0 overflow-hidden h-fit lg:sticky lg:top-4">
           <div className="p-3 border-b border-dark-700/50">
@@ -410,7 +419,7 @@ export default function SettingsPage() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* Dialogs */}
       <ConfirmDialog

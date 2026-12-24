@@ -246,6 +246,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A record that marks every version of a product as affected, with no range, is no longer reported for a particular version.
 - The gateway modules have not yet been run against real devices of these vendors.
 
+## Unreleased: The mail server belongs to the administrator
+
+- **The mail server is now a global setting**, under Settings, Mail Server. Only an administrator can change it, and a test message can be sent from there. An email destination names only its recipients. Before, anyone who could edit notifications could send through any mail server.
+- **Email set up in v6.2.1-bd.3-rc.3 is carried over.** Its mail server becomes the global one. If destinations had different servers, the one that delivered most recently is kept for all of them.
+- **Only an administrator can tick "This address is on my own network"** on a destination, or change where such a destination sends.
+- **Mail errors say what to change**: whether the server lacks STARTTLS or sign-in, uses no TLS on that port, or refused the recipients, with the setting to choose instead. A server on your own network without encryption or sign-in works with Security set to None.
+- New routes: `GET`, `PUT` and `DELETE /api/v1/config/mail-server` and `POST /api/v1/config/mail-server/test` (reading needs the analyst role, the rest admin). Guide: [the mail server](docs/guide/notifications.md#the-mail-server).
+
 ## Unreleased: Notifications and monitoring
 
 - **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.

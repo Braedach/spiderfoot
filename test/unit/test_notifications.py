@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -70,10 +71,7 @@ def test_a_secret_left_out_is_kept_and_an_empty_one_is_removed():
     ("ntfy", {"topic": "a/b"}, "Topic"),
     ("webhook", {"url": "https://example.com", "header_name": "Host", "header_value": "x"}, "Extra header"),
     ("webhook", {"url": "https://example.com", "header_name": "X-Key"}, "both"),
-    ("email", {"to": "nobody", "from": "a@example.com", "host": "h"}, "Send to"),
-    ("email", {"to": "a@example.com", "from": "a@example.com, b@example.com", "host": "h"}, "From"),
-    ("email", {"to": "a@example.com", "from": "a@example.com", "host": "h", "port": "x"}, "Port"),
-    ("email", {"to": "a@example.com", "from": "a@example.com", "host": "h", "security": "none", "username": "u"}, "unencrypted"),
+    ("email", {"to": "a@example.com, nobody"}, "Send to"),
 ])
 def test_a_form_that_cannot_work_is_refused(kind, values, says):
     with pytest.raises(d.Invalid, match=says):
@@ -166,36 +164,76 @@ def test_nobody_listening_is_worth_another_try(monkeypatch):
     assert not e.value.permanent
 
 
-def test_email_goes_through_the_checked_address(monkeypatch):
-    sent = {}
+MAIL = {"host": "mail.example.com", "from": "sf@example.com"}
 
-    class Server(d.smtplib.SMTP):
-        def __init__(self, *a, **k):
-            pass
 
-        def __enter__(self):
-            return self
+@pytest.mark.parametrize("values,says", [
+    ({**MAIL, "from": "a@example.com, b@example.com"}, "From"), ({**MAIL, "port": "x"}, "Port"), ({**MAIL, "host": "a b"}, "server name"),
+    ({**MAIL, "security": "none", "username": "u"}, "encrypted"), ({"host": "h"}, "From is needed")])
+def test_a_mail_server_that_cannot_work_is_refused(values, says):
+    with pytest.raises(d.Invalid, match=says):
+        d.clean_mail_server(values)
 
-        def __exit__(self, *a):
-            pass
 
-        def starttls(self, context=None):
-            sent["tls"] = context.check_hostname
+@pytest.fixture()
+def smtp():
+    """A mail server on this machine without encryption or sign-in, as many on a home network are."""
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self):
+            self.wfile.write(b"220 test\r\n")
+            while line := self.rfile.readline():
+                verb = line[:4].upper()
+                server.got.append(line.decode().strip())
+                if verb == b"DATA":
+                    self.wfile.write(b"354 go\r\n")
+                    while (line := self.rfile.readline()) != b".\r\n":
+                        server.got.append(line.decode().strip())
+                    self.wfile.write(b"250 ok\r\n")
+                elif verb == b"QUIT":
+                    self.wfile.write(b"221 bye\r\n")
+                elif verb == b"RCPT" and b"outside" in line:
+                    self.wfile.write(b"554 relay access denied\r\n")
+                else:
+                    self.wfile.write(b"250 ok\r\n")
 
-        def login(self, user, password):
-            sent["login"] = (user, password)
+    server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
+    server.got = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
 
-        def send_message(self, mail):
-            sent["mail"] = mail
-            return {}
 
-    monkeypatch.setattr(d, "pick_address", lambda host, port, private: "192.0.2.1")
-    monkeypatch.setattr(d, "_smtp", lambda cls, address, host, port, **k: sent.update(address=address) or Server())
-    _send("email", {"to": "a@example.com, b@example.com", "from": "sf@example.com", "host": "mail.example.com",
-                    "username": "u", "password": "p"})
-    assert sent["address"] == "192.0.2.1" and sent["tls"] and sent["login"] == ("u", "p")
-    assert sent["mail"]["To"] == "a@example.com, b@example.com" and sent["mail"]["Subject"].startswith("SpiderFoot: ")
-    assert MESSAGE.link in sent["mail"].get_content()
+def _mail(server, to="a@example.com, b@example.com", **values):
+    settings, secrets = d.clean_mail_server({**MAIL, "host": "127.0.0.1", "port": server.server_address[1], **values})
+    d.send_mail({"settings": settings, "secrets": secrets}, to, MESSAGE)
+
+
+def test_mail_through_a_server_without_encryption(smtp):
+    _mail(smtp, security="none")
+    assert "rcpt to:<a@example.com>" in smtp.got and "rcpt to:<b@example.com>" in smtp.got
+    assert "From: sf@example.com" in smtp.got and any(line.startswith("Subject: SpiderFoot: ") for line in smtp.got)
+
+
+@pytest.mark.parametrize("values,to,says", [
+    ({}, "a@example.com", "does not offer STARTTLS on port .* None if"),
+    ({"security": "tls"}, "a@example.com", "does not use TLS"),
+    ({"security": "none"}, "a@outside.example", r"refused the recipients \(554\)")])
+def test_mail_errors_say_what_to_choose(smtp, values, to, says):
+    with pytest.raises(d.SendError, match=says):
+        _mail(smtp, to, **values)
+
+
+def test_a_server_without_sign_in_never_gets_the_password(smtp):
+    settings = {"host": "127.0.0.1", "port": smtp.server_address[1], "security": "none", "from": "a@example.com", "username": "u"}
+    with pytest.raises(d.SendError, match="does not offer sign-in"):
+        d.send_mail({"settings": settings, "secrets": {"password": "pw"}}, "a@example.com", MESSAGE)
+
+
+def test_without_a_mail_server_the_message_waits():
+    with pytest.raises(d.SendError, match="No mail server is set") as e:
+        d.send_mail(None, "a@example.com", MESSAGE)
+    assert not e.value.permanent
 
 
 def test_an_unreadable_secret_says_what_to_do():

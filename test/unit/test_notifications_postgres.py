@@ -27,7 +27,7 @@ def client(monkeypatch):
     from spiderfoot.db import SpiderFootDb
     SpiderFootDb({"__database": os.environ["SF_POSTGRES_DSN"], "__dbtype": "postgresql"}).close()
     with sm._cursor() as cur:
-        cur.execute("TRUNCATE tbl_notify_destination, tbl_notify_rule, tbl_notify_event, tbl_notify_delivery, "
+        cur.execute("TRUNCATE tbl_notify_destination, tbl_notify_rule, tbl_notify_event, tbl_notify_delivery, tbl_notify_mail, "
                     "tbl_monitor_domain, tbl_monitor_host, tbl_monitor_change")
         cur.execute("DELETE FROM tbl_config WHERE scope = 'NOTIFY'")
         cur.execute("DELETE FROM tbl_scan_correlation_results WHERE scan_instance_id LIKE 'nt-%'")
@@ -35,6 +35,7 @@ def client(monkeypatch):
     app = FastAPI()
     app.dependency_overrides[get_api_key] = lambda: "k"
     app.include_router(notifications.router)
+    app.include_router(notifications.mail_router)
     app.include_router(monitor.router)
     return TestClient(app)
 
@@ -241,3 +242,63 @@ def test_scan_results_give_names_to_a_check(client):
     finally:
         with store.cursor() as cur:
             cur.execute("DELETE FROM tbl_scan_results WHERE scan_instance_id = 'nt-5'")
+
+
+# ---- the mail server and private addresses are the administrator's
+
+SERVER = {"host": "smtp.example.com", "port": 587, "security": "starttls", "from": "sf@example.com", "username": "u"}
+
+
+def test_mail_server_is_set_once_for_every_email(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(destinations, "send_mail", lambda server, to, message: sent.append((server, to)))
+    assert client.get("/config/mail-server").json()["set"] is False
+    assert client.get("/notifications/settings").json()["mail_server_set"] is False
+    r = client.put("/config/mail-server", json={"values": {**SERVER, "password": "pw"}})
+    assert r.status_code == 200 and "pw" not in r.text and r.json()["secrets_set"] == ["password"]
+    client.put("/config/mail-server", json={"values": {**SERVER, "from": "new@example.com"}})
+    assert client.post("/config/mail-server/test", json={"to": "x@example.com"}).json() == {"ok": True, "error": ""}
+    d = _destination(client, kind="email", values={"to": "a@example.com"})
+    assert d["values"] == {"to": "a@example.com"}
+    client.post(f"/notifications/destinations/{d['id']}/test")
+    assert [to for _, to in sent] == ["x@example.com", "a@example.com"]
+    assert sent[1][0] == {"settings": {**SERVER, "from": "new@example.com"}, "secrets": {"password": "pw"}}
+    assert client.delete("/config/mail-server").status_code == 204
+    assert store.get_mail_server() is None
+
+
+def test_the_mail_servers_of_rc3_are_carried_over(client):
+    old = {**SERVER, "private_network": False}
+    failing = store.add_destination("Local", "email", True, {**old, "to": "l@example.com", "host": "local.example.com"}, {})
+    working = store.add_destination("Mail", "email", True, {**old, "to": "a@example.com"}, {"password": "pw"})
+    store.note_result(failing, "no")
+    store.note_result(working)
+    store._ready.discard("notify")                      # as after a restart
+    assert store.get_mail_server() == {"settings": SERVER, "secrets": {"password": "pw"}}
+    assert {d["name"]: d["settings"] for d in store.list_destinations()} == {
+        "Local": {"to": "l@example.com"}, "Mail": {"to": "a@example.com"}}
+    store.delete_mail_server()
+    store._ready.discard("notify")
+    assert store.get_mail_server() is None              # only once: a removed server does not come back
+
+
+def test_only_an_administrator_opens_private_addresses(client):
+    from types import SimpleNamespace
+
+    from spiderfoot.auth.rbac import Role
+    role = {"now": Role.ADMIN}
+
+    @client.app.middleware("http")
+    async def _user(request, call_next):
+        request.state.user = SimpleNamespace(role=role["now"])
+        return await call_next(request)
+
+    lan = {"url": "http://192.168.1.20/hook", "private_network": True}
+    d = _destination(client, values=lan)
+    role["now"] = Role.OPERATOR
+    path = f"/notifications/destinations/{d['id']}"
+    assert client.post("/notifications/destinations", json={"name": "x", "kind": "slack", "values": lan}).status_code == 403
+    assert client.patch(path, json={"values": {**lan, "url": "http://192.168.1.1/"}}).status_code == 403
+    assert client.patch(path, json={"name": "New name", "values": {"private_network": True}}).status_code == 200
+    assert client.patch(path, json={"enabled": False}).status_code == 200
+    _destination(client)                                # a public address is the operator's to add

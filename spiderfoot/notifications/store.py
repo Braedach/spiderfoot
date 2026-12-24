@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 import psycopg2
 import psycopg2.extras
@@ -33,6 +33,7 @@ _SCHEMA = (
         destination_id TEXT NOT NULL REFERENCES tbl_notify_destination(id) ON DELETE CASCADE,
         status TEXT NOT NULL DEFAULT 'waiting', attempts INT NOT NULL DEFAULT 0, next_attempt BIGINT NOT NULL,
         error TEXT NOT NULL DEFAULT '', created BIGINT NOT NULL, finished BIGINT, UNIQUE (event_id, destination_id))""",
+    "CREATE TABLE IF NOT EXISTS tbl_notify_mail (id INT PRIMARY KEY CHECK (id = 1), settings TEXT NOT NULL, secrets TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS idx_notify_delivery_waiting ON tbl_notify_delivery (next_attempt) WHERE status = 'waiting'",
 )
 
@@ -51,8 +52,8 @@ def dsn() -> str:
     return value
 
 
-def ensure_schema(name: str, statements: tuple[str, ...]) -> None:
-    """Create a group of tables once per process. The lock keeps the API's workers from creating them at the same moment."""
+def ensure_schema(name: str, statements: tuple[str, ...], then: Callable[[Any], None] | None = None) -> None:
+    """Create a group of tables once per process, and call ``then`` with the cursor. The lock keeps the API's workers from creating them at the same moment."""
     with _ready_lock:
         if name in _ready:
             return
@@ -62,15 +63,32 @@ def ensure_schema(name: str, statements: tuple[str, ...]) -> None:
                 cur.execute("SELECT pg_advisory_xact_lock(hashtext('spiderfoot-notify-schema'))")
                 for statement in statements:
                     cur.execute(statement)
+                if then:
+                    then(cur)
         finally:
             conn.close()
         _ready.add(name)
 
 
+def _move_mail_server(cur: Any) -> None:
+    """In v6.2.1-bd.3-rc.3 each email destination had its own mail server. Keep the one that worked last for all of them."""
+    cur.execute("SELECT id, settings, secrets FROM tbl_notify_destination WHERE kind = 'email' "
+                "ORDER BY last_ok DESC NULLS LAST, created FOR UPDATE")
+    for destination_id, raw, secrets in cur.fetchall():
+        old = json.loads(raw)
+        if "host" not in old:
+            continue
+        server = {k: old[k] for k in ("host", "port", "security", "from", "username")}
+        cur.execute("INSERT INTO tbl_notify_mail (id, settings, secrets) VALUES (1, %s, %s) ON CONFLICT (id) DO NOTHING",
+                    (json.dumps(server), secrets))
+        cur.execute("UPDATE tbl_notify_destination SET settings = %s, secrets = '' WHERE id = %s",
+                    (json.dumps({"to": old["to"]}), destination_id))
+
+
 @contextmanager
 def cursor() -> Iterator[Any]:
     """A cursor on a connection of its own: committed at the end, rolled back on an error."""
-    ensure_schema("notify", _SCHEMA)
+    ensure_schema("notify", _SCHEMA, _move_mail_server)
     conn = psycopg2.connect(dsn(), connect_timeout=5)
     try:
         with conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -101,6 +119,26 @@ def set_setting(opt: str, val: str, only_if_unset: bool = False) -> None:
     with cursor() as cur:
         cur.execute(f"INSERT INTO tbl_config (scope, opt, val) VALUES (%s, %s, %s) ON CONFLICT (scope, opt) {conflict}",
                     (SCOPE, opt, val))
+
+
+def get_mail_server() -> dict[str, Any] | None:
+    """The mail server's ``settings`` and ``secrets`` (None when they cannot be read), or None when none is set."""
+    with cursor() as cur:
+        cur.execute("SELECT settings, secrets FROM tbl_notify_mail")
+        row = cur.fetchone()
+    return {"settings": json.loads(row["settings"]), "secrets": read_secrets(row)} if row else None
+
+
+def set_mail_server(settings: dict[str, Any], secrets: dict[str, str]) -> None:
+    with cursor() as cur:
+        cur.execute("INSERT INTO tbl_notify_mail (id, settings, secrets) VALUES (1, %s, %s) ON CONFLICT (id) "
+                    "DO UPDATE SET settings = EXCLUDED.settings, secrets = EXCLUDED.secrets",
+                    (json.dumps(settings), _encrypt(secrets)))
+
+
+def delete_mail_server() -> None:
+    with cursor() as cur:
+        cur.execute("DELETE FROM tbl_notify_mail")
 
 
 # -------------------------------------------------------------------------------------------------- destinations

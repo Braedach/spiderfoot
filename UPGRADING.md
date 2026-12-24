@@ -31,6 +31,8 @@ After the update:
   `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > Web Search** and enter the server's
   address. No Google key is needed. Without SearXNG these modules are skipped, and the scan log says so.
 - **Notifications** are set up on the new Notifications page. Nothing is sent until there is a destination and a rule.
+  For email, an administrator first enters the mail server under **Settings > Mail Server**. Coming from
+  `v6.2.1-bd.3-rc.3`, the mail server of your email destination is moved there for you; check it and send a test.
 - **Expect different results from the same target.** Correlation rules now run as they were written, and failed lookups no
   longer count as findings. Earlier scans keep their results.
 - **Scripts:** `/api/v1/notifications` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and

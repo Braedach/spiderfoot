@@ -53,17 +53,9 @@ KINDS: dict[str, dict[str, Any]] = {
                  "it, so choose one that is hard to guess."},
         {"key": "token", "label": "Access token", "type": "password", "secret": True,
          "help": "Only if the topic is protected."}, _PRIVATE]},
-    "email": {"label": "Email", "summary": "A message through your mail server", "fields": [
+    "email": {"label": "Email", "summary": "A message to one or more mailboxes", "fields": [
         {"key": "to", "label": "Send to", "type": "text", "required": True, "placeholder": "you@example.com",
-         "help": "Separate several addresses with commas."},
-        {"key": "from", "label": "From", "type": "text", "required": True, "placeholder": "spiderfoot@example.com"},
-        {"key": "host", "label": "Mail server", "type": "text", "required": True, "placeholder": "smtp.example.com"},
-        {"key": "security", "label": "Security", "type": "select", "default": "starttls", "options": [
-            {"value": "starttls", "label": "STARTTLS (usually port 587)"}, {"value": "tls", "label": "TLS (usually port 465)"},
-            {"value": "none", "label": "None (usually port 25)"}]},
-        {"key": "port", "label": "Port", "type": "number", "default": 587, "required": True},
-        {"key": "username", "label": "User name", "type": "text", "help": "Leave empty if the server needs no sign-in."},
-        {"key": "password", "label": "Password", "type": "password", "secret": True}, _PRIVATE]},
+         "help": "Separate several addresses with commas."}]},
     "webhook": {"label": "Webhook", "summary": "JSON to any address, such as Home Assistant or n8n", "fields": [
         _url("URL", "https://example.com/hook", "SpiderFoot sends each message here as a JSON POST."),
         {"key": "signing_secret", "label": "Signing secret", "type": "password", "secret": True,
@@ -72,6 +64,20 @@ KINDS: dict[str, dict[str, Any]] = {
          "help": "For a receiver that asks for a key."},
         {"key": "header_value", "label": "Header value", "type": "password", "secret": True}, _PRIVATE]},
 }
+
+#: The mail server every email goes through. An administrator sets it, under Settings.
+MAIL_FIELDS: list[dict[str, Any]] = [
+    {"key": "host", "label": "Mail server", "type": "text", "required": True, "placeholder": "smtp.example.com"},
+    {"key": "security", "label": "Security", "type": "select", "default": "starttls", "options": [
+        {"value": "starttls", "label": "STARTTLS (usually port 587)"}, {"value": "tls", "label": "TLS (usually port 465)"},
+        {"value": "none", "label": "None (usually port 25)"}],
+     "help": "Choose None only for a server on your own network without encryption."},
+    {"key": "port", "label": "Port", "type": "number", "default": 587, "required": True},
+    {"key": "from", "label": "From", "type": "text", "required": True, "placeholder": "spiderfoot@example.com",
+     "help": "The sender of every message. Many servers accept only an address of their own domain."},
+    {"key": "username", "label": "User name", "type": "text", "help": "Leave empty if the server needs no sign-in."},
+    {"key": "password", "label": "Password", "type": "password", "secret": True},
+]
 
 _ADDRESS = re.compile(r"[^@\s,<>\"]+@[^@\s,<>\"]+\.[^@\s,<>\"]+")
 _HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")
@@ -116,9 +122,45 @@ def clean(kind: str, values: dict[str, Any], saved_secrets: dict[str, str] | Non
     """
     if kind not in KINDS:
         raise Invalid("That kind of destination does not exist")
+    settings, secrets = _read_form(KINDS[kind]["fields"], values, saved_secrets)
+    if kind == "email":
+        check_recipients(settings["to"])
+    if kind == "webhook":
+        name = settings["header_name"]
+        if name and (not _HEADER_NAME.fullmatch(name) or name.lower() in _OWN_HEADERS):
+            raise Invalid("Extra header is not a header that can be set")
+        if bool(name) != bool(secrets.get("header_value")):
+            raise Invalid("Extra header needs both a name and a value")
+        if not secrets.get("header_value", "").isascii():
+            raise Invalid("Header value can only hold plain characters")
+    if kind == "ntfy" and not re.fullmatch(r"[-_A-Za-z0-9]{1,64}", secrets["topic"]):
+        raise Invalid("Topic can hold letters, digits, - and _ (up to 64)")
+    return settings, secrets
+
+
+def clean_mail_server(values: dict[str, Any], saved_secrets: dict[str, str] | None = None) -> tuple[dict, dict]:
+    """The same check for the mail server's form."""
+    settings, secrets = _read_form(MAIL_FIELDS, values, saved_secrets)
+    if not _ADDRESS.fullmatch(settings["from"]):
+        raise Invalid("From is not an email address")
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]+", settings["host"]):
+        raise Invalid("Mail server is not a server name, such as smtp.example.com")
+    if settings["username"] and settings["security"] == "none":
+        raise Invalid("A password is only sent over an encrypted connection: choose STARTTLS or TLS, or leave the user name empty")
+    return settings, secrets
+
+
+def check_recipients(text: str) -> list[str]:
+    addresses = [a.strip() for a in text.split(",") if a.strip()]
+    if not addresses or not all(_ADDRESS.fullmatch(a) for a in addresses):
+        raise Invalid("Send to is not an email address")
+    return addresses
+
+
+def _read_form(fields: list[dict[str, Any]], values: dict[str, Any], saved_secrets: dict[str, str] | None) -> tuple[dict, dict]:
     settings: dict[str, Any] = {}
     secrets: dict[str, str] = {}
-    for f in KINDS[kind]["fields"]:
+    for f in fields:
         key, label, value = f["key"], f["label"], values.get(f["key"])
         if f.get("secret") and value is None:
             value = (saved_secrets or {}).get(key, "")
@@ -142,23 +184,6 @@ def clean(kind: str, values: dict[str, Any], saved_secrets: dict[str, str] | Non
                 secrets[key] = value
         else:
             settings[key] = int(value) if f["type"] == "number" else value
-    if kind == "email":
-        for key, label in (("to", "Send to"), ("from", "From")):
-            addresses = _addresses(settings[key])
-            if not addresses or not all(_ADDRESS.fullmatch(a) for a in addresses) or (key == "from" and len(addresses) > 1):
-                raise Invalid(f"{label} is not an email address")
-        if settings["username"] and settings["security"] == "none" and not settings["private_network"]:
-            raise Invalid("A password would cross the internet unencrypted: choose STARTTLS or TLS")
-    if kind == "webhook":
-        name = settings["header_name"]
-        if name and (not _HEADER_NAME.fullmatch(name) or name.lower() in _OWN_HEADERS):
-            raise Invalid("Extra header is not a header that can be set")
-        if bool(name) != bool(secrets.get("header_value")):
-            raise Invalid("Extra header needs both a name and a value")
-        if not secrets.get("header_value", "").isascii():
-            raise Invalid("Header value can only hold plain characters")
-    if kind == "ntfy" and not re.fullmatch(r"[-_A-Za-z0-9]{1,64}", secrets["topic"]):
-        raise Invalid("Topic can hold letters, digits, - and _ (up to 64)")
     return settings, secrets
 
 
@@ -167,10 +192,6 @@ def describe(kind: str, settings: dict[str, Any], secrets: dict[str, str]) -> st
     if kind == "email":
         return settings["to"]
     return urlsplit(settings.get("server") or secrets.get("url", "")).hostname or ""
-
-
-def _addresses(text: str) -> list[str]:
-    return [a.strip() for a in text.split(",") if a.strip()]
 
 
 def _split_url(url: str, label: str = "The URL"):
@@ -326,55 +347,73 @@ def _webhook(m: Message, settings: dict, secrets: dict) -> None:
     _post(secrets["url"], body, settings["private_network"], headers, secrets.get("signing_secret", ""))
 
 
-def _smtp(cls: type, address: str, host: str, port: int, **kwargs: Any) -> smtplib.SMTP:
-    """An SMTP connection to an address that was checked, while certificates are still checked against the name."""
-    class Pinned(cls):  # type: ignore[misc, valid-type]
-        def _get_socket(self, name: str, p: int, timeout: float):
-            sock = socket.create_connection((address, p), timeout)
-            return self.context.wrap_socket(sock, server_hostname=name) if cls is smtplib.SMTP_SSL else sock
-    return Pinned(host, port, timeout=TIMEOUT, **kwargs)
+def send_mail(server: dict[str, Any] | None, to: str, m: Message) -> None:
+    """Send one message through the mail server. Raises ``SendError`` when it did not arrive.
 
-
-def _email(m: Message, settings: dict, secrets: dict) -> None:
+    An administrator chose the server, so unlike a webhook's address it may be anywhere, a private network included.
+    """
+    if server is None:
+        raise SendError("No mail server is set. An administrator can add one in Settings, under Mail Server")
+    if server["secrets"] is None:
+        raise SendError("The mail server's password can no longer be read. An administrator can enter it again in Settings",
+                        permanent=True)
+    settings = server["settings"]
+    recipients = check_recipients(to)
     mail = EmailMessage()
     mail["Subject"] = f"SpiderFoot: {' '.join(m.title.split())}"
-    mail["From"], mail["To"] = settings["from"], ", ".join(_addresses(settings["to"]))
+    mail["From"], mail["To"] = settings["from"], ", ".join(recipients)
     mail["Date"], mail["Message-ID"] = formatdate(), make_msgid(domain=settings["from"].rsplit("@", 1)[1])
     mail["Auto-Submitted"] = "auto-generated"
     mail.set_content(m.text + (f"\n\nOpen in SpiderFoot: {m.link}" if m.link else "") + "\n")
     host, port, security = settings["host"], settings["port"], settings["security"]
-    address = pick_address(host, port, settings["private_network"])
     context = ssl.create_default_context()
     try:
-        with (_smtp(smtplib.SMTP_SSL, address, host, port, context=context) if security == "tls"
-              else _smtp(smtplib.SMTP, address, host, port)) as server:
+        with (smtplib.SMTP_SSL(host, port, timeout=TIMEOUT, context=context) if security == "tls"
+              else smtplib.SMTP(host, port, timeout=TIMEOUT)) as smtp:
+            smtp.ehlo_or_helo_if_needed()
             if security == "starttls":
-                server.starttls(context=context)
+                if not smtp.has_extn("starttls"):
+                    raise SendError(f"The mail server does not offer STARTTLS on port {port}. Try TLS on port 465, or "
+                                    "None if the server is on your own network", permanent=True)
+                smtp.starttls(context=context)
+                smtp.ehlo()
             if settings["username"]:
-                server.login(settings["username"], secrets.get("password", ""))
-            refused = server.send_message(mail)
+                if not smtp.has_extn("auth"):
+                    raise SendError(f"The mail server does not offer sign-in on port {port}. Leave the user name empty, or "
+                                    "use the port meant for sending mail (usually 587)", permanent=True)
+                smtp.login(settings["username"], server["secrets"].get("password", ""))
+            refused = smtp.send_message(mail)
         if refused:
             raise SendError(f"The mail server refused {len(refused)} of the addresses", permanent=True)
     except smtplib.SMTPAuthenticationError:
         raise SendError("The mail server refused the user name or password", permanent=True) from None
-    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused) as e:
-        codes = [c for c, _ in e.recipients.values()] if isinstance(e, smtplib.SMTPRecipientsRefused) else [e.smtp_code]
-        raise SendError("The mail server refused the sender or the recipients", permanent=min(codes) >= 500) from None
+    except smtplib.SMTPRecipientsRefused as e:
+        codes = [c for c, _ in e.recipients.values()]
+        raise SendError(f"The mail server refused the recipients ({min(codes)}). It may only accept mail for its own domain "
+                        "without a sign-in", permanent=min(codes) >= 500) from None
+    except smtplib.SMTPSenderRefused as e:
+        raise SendError(f"The mail server refused the sender ({e.smtp_code})", permanent=e.smtp_code >= 500) from None
     except smtplib.SMTPNotSupportedError:
-        raise SendError("The mail server does not offer the chosen security or sign-in", permanent=True) from None
+        raise SendError("The mail server does not offer a kind of sign-in that SpiderFoot knows", permanent=True) from None
+    except ssl.SSLCertVerificationError:
+        raise SendError("The mail server's certificate is not trusted, or is for another name") from None
     except ssl.SSLError:
-        raise SendError("The mail server's certificate is not trusted, or the port does not use TLS") from None
+        raise SendError(f"The mail server does not use TLS on port {port}. Try STARTTLS") from None
     except TimeoutError:
         raise SendError(f"The mail server did not answer within {TIMEOUT} seconds") from None
+    except socket.gaierror:
+        raise SendError("The mail server's name could not be found") from None
+    except ConnectionRefusedError:
+        raise SendError(f"The mail server refused the connection on port {port}") from None
     except (OSError, smtplib.SMTPException):
         raise SendError("Could not talk to the mail server") from None
 
 
-_SENDERS = {"slack": _slack, "discord": _discord, "teams": _teams, "ntfy": _ntfy, "email": _email, "webhook": _webhook}
+_SENDERS = {"slack": _slack, "discord": _discord, "teams": _teams, "ntfy": _ntfy, "webhook": _webhook}
 
 
 def send(kind: str, settings: dict[str, Any], secrets: dict[str, str] | None, message: Message) -> None:
-    """Send one message now. Raises ``SendError`` when it did not arrive."""
+    """Send one message now, to any kind but email (``send_mail``). Raises ``SendError`` when it did not arrive."""
     if secrets is None:
         raise SendError("The saved address or password can no longer be read. Edit the destination and enter it again",
                         permanent=True)

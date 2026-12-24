@@ -41,15 +41,18 @@ beforeEach(() => {
       id: 'webhook', label: 'Webhook', summary: 'JSON to any address', fields: [
         { key: 'url', label: 'URL', type: 'url', secret: true, required: true },
         { key: 'secret', label: 'Signing secret', type: 'password', secret: true },
+        { key: 'private_network', label: 'On my own network', type: 'bool' },
       ],
+    }, {
+      id: 'email', label: 'Email', summary: 'A message to a mailbox', fields: [{ key: 'to', label: 'Send to', type: 'text', required: true }],
     }],
     events: [
       { id: 'scan.finished', label: 'A scan finishes', help: '' }, { id: 'scan.failed', label: 'A scan fails', help: '' },
       { id: 'domain.changed', label: 'A watched domain changes', help: '' },
     ],
   });
-  api.settings.mockResolvedValue({ public_url: '' });
-  api.saveSettings.mockResolvedValue({ public_url: '' });
+  api.settings.mockResolvedValue({ public_url: '', mail_server_set: false });
+  api.saveSettings.mockResolvedValue({ public_url: '', mail_server_set: false });
   api.destinations.mockResolvedValue([HOOK]);
   api.rules.mockResolvedValue([RULE]);
   api.testDestination.mockResolvedValue({ ok: true, error: '' });
@@ -130,6 +133,23 @@ describe('NotificationsPage', () => {
     expect(within(row).getByText('The server had a problem (500)')).toBeInTheDocument();
     fireEvent.click(within(row).getByRole('button', { name: /Send again/ }));
     await waitFor(() => expect(api.retryDelivery.mock.calls[0][0]).toBe('x1'));
+  });
+
+  it('asks for the mail server before an email destination', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: /Destinations/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Add destination/ }));
+    fireEvent.click(screen.getByRole('button', { name: /A message to a mailbox/ }));
+    expect(await screen.findByRole('link', { name: 'Set it in Settings' })).toHaveAttribute('href', '/settings?tab=mail');
+    expect(screen.getByRole('button', { name: /Save and test/ })).toBeDisabled();
+  });
+
+  it('leaves private addresses to an administrator', async () => {
+    useAuthStore.setState({ authRequired: true, user: { role: 'operator' } as never });
+    show();
+    fireEvent.click(await screen.findByRole('tab', { name: /Destinations/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit$/ }));
+    expect(screen.getByRole('checkbox', { name: /On my own network/ })).toBeDisabled();
   });
 
   it('is read-only without the permission to change it', async () => {

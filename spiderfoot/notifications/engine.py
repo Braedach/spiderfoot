@@ -180,6 +180,13 @@ def _message(row: dict[str, Any], base_url: str) -> destinations.Message:
                                 text=row["message"], created=row["created"], link=link, data=row["data"])
 
 
+def _send(destination: dict[str, Any], message: destinations.Message) -> None:
+    if destination["kind"] == "email":
+        destinations.send_mail(store.get_mail_server(), destination["settings"]["to"], message)
+    else:
+        destinations.send(destination["kind"], destination["settings"], store.read_secrets(destination), message)
+
+
 def deliver() -> int:
     """Send what is waiting. Returns how many messages arrived."""
     due = store.due_deliveries(_BATCH)
@@ -194,7 +201,7 @@ def deliver() -> int:
             store.finish_delivery(row["id"], "failed", "The destination was switched off")
             continue
         try:
-            destinations.send(target["kind"], target["settings"], store.read_secrets(target), _message(row, base_url))
+            _send(target, _message(row, base_url))
         except Exception as e:
             known = isinstance(e, destinations.SendError)
             why = str(e) if known else f"The message could not be sent ({type(e).__name__})"
@@ -212,20 +219,24 @@ def deliver() -> int:
 
 
 def send_test(destination: dict[str, Any]) -> str:
-    """Send a test message now. Returns "" when it arrived, or what went wrong."""
+    """Send a test message now. Returns "" when it arrived, or what went wrong.
+
+    A destination without an ``id`` is not a saved one: an address to try the mail server with.
+    """
     base_url = store.get_setting("public_url")
     message = destinations.Message(
         id=store.new_id(), type="test", target="", title="Test message", created=store.now(),
         text=f"Messages from SpiderFoot reach \"{destination['name']}\".", link=f"{base_url}/notifications" if base_url else "")
     error = ""
     try:
-        destinations.send(destination["kind"], destination["settings"], store.read_secrets(destination), message)
+        _send(destination, message)
     except destinations.SendError as e:
         error = str(e)
     except Exception as e:
         log.warning("Test message to '%s' failed: %s", destination["name"], type(e).__name__)
         error = f"The message could not be sent ({type(e).__name__})"
-    store.note_result(destination["id"], error)
+    if destination.get("id"):
+        store.note_result(destination["id"], error)
     return error
 
 

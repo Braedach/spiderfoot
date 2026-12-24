@@ -18,11 +18,11 @@ The bell in the sidebar (**Recent alerts**) shows the same events to everyone wh
 | Discord | a channel's webhook URL |
 | Microsoft Teams | the URL of a Teams workflow that posts to a channel or chat |
 | ntfy | a topic on ntfy.sh or your own server; the ntfy app on your phone shows it |
-| Email | your mail server, a sender and the recipients |
+| Email | the recipients. An administrator sets the [mail server](#the-mail-server) once for everyone |
 | Webhook | any address that takes a JSON POST, such as Home Assistant or n8n |
 
-**An address on your own network** is refused unless you tick "This address is on my own network". Addresses inside
-SpiderFoot's own containers are always refused.
+**An address on your own network** is refused unless "This address is on my own network" is ticked, which only
+an administrator can do. Addresses inside SpiderFoot's own containers are always refused.
 
 Webhook addresses, passwords and secrets are stored encrypted with a key made from `SF_JWT_SECRET`, and the API never
 returns them. If that setting changes, the destination says so and you enter them again.
@@ -31,6 +31,21 @@ Messages go straight from the API container to the destination. They do not use 
 
 **Links in messages** use the address your browser had when the first destination was added. Change it under the list of
 destinations if others reach SpiderFoot at another address.
+
+### The mail server
+
+An administrator sets it under **Settings**, **Mail Server**, and sends a test message from there. Every email destination
+uses it, and it is also what sets the sender. It can be on your own network. Export and Import leave it out, and Reset
+removes it.
+
+| Security | Usual port | For |
+|---|---|---|
+| STARTTLS | 587 | most providers, with a user name and password |
+| TLS | 465 | providers that ask for it |
+| None | 25 | a server on your own network that offers neither encryption nor sign-in. Leave the user name empty |
+
+A server without sign-in often accepts mail only for its own domain. If messages land in the spam folder, use a sender
+address whose domain lists the mail server in its SPF record, or signs mail with DKIM.
 
 ### Rules
 
@@ -106,7 +121,8 @@ rest.
 |---|---|---|
 | viewer | see destinations, rules and history | see domains and changes |
 | analyst | the same | also add, pause, check and change domains |
-| operator, admin | also change everything | also stop watching a domain |
+| operator | also change destinations, rules and the address in links | also stop watching a domain |
+| admin | also set the mail server, and allow addresses on your own network | the same |
 
 ## In the API
 

@@ -11,10 +11,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Body, Query
 from pydantic import BaseModel, Field
 from ..dependencies import get_app_config, get_config_repository, optional_auth, get_api_key, get_fresh_config_values, coerce_like
+import asyncio
 import logging
+import os
 from typing import Any
 
 from spiderfoot.auth.rbac import require_permission, require_read_write
+from spiderfoot.notifications.store import delete_mail_server
 from spiderfoot.db.secret_options import SECRET_MASK, drop_masked, hide_password, is_secret_option, mask_config, mask_secrets, restore_masked
 
 # Reading the configuration needs config:read (analyst and above), changing it config:write (administrators). Every
@@ -378,6 +381,8 @@ async def reset_config(api_key: str = Depends(optional_auth)) -> dict[str, Any]:
     """Put every setting back to its factory value. Deletes the saved API keys and module options."""
     try:
         get_app_config().factory_reset()
+        if os.environ.get("SF_POSTGRES_DSN"):
+            await asyncio.to_thread(delete_mail_server)
         return {"success": True, "message": "All settings were reset"}
     except Exception as e:
         log.error("Failed to reset config: %s", e)
