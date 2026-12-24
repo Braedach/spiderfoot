@@ -20,6 +20,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Faster at the end of a scan**: a scan's results are read once for all rules instead of once per rule (about 70 times), and the extra per-result lookups whose answers were thrown away are gone.
 - Writing rules: `collections` may be a list of `- collect:` blocks ([correlations/README.md](correlations/README.md)). No new routes.
 
+## Unreleased: AI provider models brought up to date
+
+- **DeepSeek uses `deepseek-flash` by default.** The old default, `deepseek-chat`, is a name DeepSeek said it would drop on 24 July 2026.
+- **OpenAI uses `gpt-6-luna` by default.** OpenAI shuts down the old default, `gpt-4o-mini`, on 14 January 2027, along with `gpt-4o` and `gpt-4.1`. If you chose one of those yourself under AI Connections, choose another model there.
+- **Answers no longer come back empty because the model used up its limit on reasoning.** DeepSeek and current OpenAI models reason before they answer, and that counts towards the output limit, which SpiderFoot set as low as 256 to 2,048 tokens for some tasks. They now get at least 32,768, and Ollama 8,192. DeepSeek is asked not to reason when it only scores search results.
+- **Current OpenAI models work.** They refuse the old name of the output limit and can refuse a set temperature; SpiderFoot now sends what each model accepts.
+- **Fixed: OpenAI reports and analysis failed when the API base URL was left blank**, as AI Connections suggests. Blank now means OpenAI's own address.
+- **Clearer errors.** An empty answer is reported as an error that says why, instead of being saved as an empty result. A refused request (such as a retired model name) shows the provider's message and is not sent again.
+- Not yet run against live DeepSeek or OpenAI accounts: provider answers are simulated in the tests. No new routes.
+
 ## Unreleased: stop API calls when a quota runs out
 
 - **A module whose API key's quota is used up stops asking for the rest of the scan.** At the first "429 Quota Exceeded" (or the provider's own code for used-up credits), the module logs one error naming the provider and when the quota resets, goes into error state, and every later request to that provider is refused without being sent. Before, a module could keep sending: a VirusTotal sweep of a netblock asked about every address after the daily allowance was gone. Applies to every module with an API key, through the module base class ([Quota guard](docs/design/quota-guard.md)).

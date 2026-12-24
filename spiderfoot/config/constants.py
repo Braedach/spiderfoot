@@ -24,6 +24,7 @@ __all__ = [
     "MAX_BODY_BYTES",
     "DEFAULT_MAX_TOKENS",
     "DEFAULT_OPENAI_BASE_URL",
+    "DEFAULT_OPENAI_MODEL",
     "DEFAULT_OLLAMA_BASE_URL",
     "DEFAULT_VLLM_BASE_URL",
     "DEFAULT_DOH_URL",
@@ -89,6 +90,9 @@ DEFAULT_MAX_TOKENS: Final[int] = 4096
 # ---------------------------------------------------------------------------
 DEFAULT_OPENAI_BASE_URL: Final[str] = "https://api.openai.com/v1"
 """Default base URL for OpenAI-compatible API endpoints."""
+
+DEFAULT_OPENAI_MODEL: Final[str] = "gpt-6-luna"
+"""Default OpenAI chat model (OpenAI's replacement for gpt-4o-mini, which it shuts down on 2027-01-14)."""
 
 DEFAULT_OLLAMA_BASE_URL: Final[str] = "http://localhost:11434"
 """Default base URL for Ollama local inference server."""

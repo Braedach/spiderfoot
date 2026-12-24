@@ -31,7 +31,7 @@ from spiderfoot.ai.llm_client import (
 class TestLLMConfig:
     def test_defaults(self):
         cfg = LLMConfig()
-        assert cfg.model == "gpt-4o-mini"
+        assert cfg.model == "gpt-6-luna"
         assert cfg.temperature == 0.1
         assert cfg.max_tokens == 4096
         assert cfg.provider == LLMProvider.OPENAI
@@ -57,7 +57,7 @@ class TestLLMConfig:
         with patch.dict(os.environ, {}, clear=True):
             cfg = LLMConfig.from_env()
             assert cfg.provider == LLMProvider.OPENAI
-            assert cfg.model == "gpt-4o-mini"
+            assert cfg.model == "gpt-6-luna"
 
     def test_endpoint_openai(self):
         cfg = LLMConfig(provider=LLMProvider.OPENAI)
@@ -275,12 +275,12 @@ class TestRequestBuilding:
         body = client._build_request_body(messages)
         assert body["model"] == "gpt-4"
         assert body["temperature"] == 0.5
-        assert body["max_tokens"] == 1000
+        assert body["max_completion_tokens"] == 1000
         assert body["stream"] is False
         assert body["messages"] == messages
 
     def test_build_request_with_overrides(self):
-        client = LLMClient(LLMConfig(model="default"))
+        client = LLMClient(LLMConfig(model="default", api_base="http://gateway:4000"))
         messages = [{"role": "user", "content": "test"}]
         body = client._build_request_body(
             messages, model="override", temperature=0.9
@@ -302,6 +302,7 @@ class TestRequestBuilding:
 
     def test_build_request_with_penalties(self):
         client = LLMClient(LLMConfig(
+            api_base="http://gateway:4000",
             frequency_penalty=0.5,
             presence_penalty=0.3,
         ))

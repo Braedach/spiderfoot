@@ -432,8 +432,10 @@ How it behaves:
   API, `sf-agents` and both Celery workers all receive that secret (as `SF_JWT_SECRET`) for this reason.
 - **Ollama** needs a network route from `sf-api` and `sf-agents` to the Ollama server; see "Ollama and the LLM network" below.
 - **One model per provider**, chosen from what the provider offers: the page asks the provider for its model list using the stored key (Anthropic's models API, an OpenAI-compatible `/models` endpoint for OpenAI and DeepSeek, Ollama's `/api/tags`), through `GET /api/ai/providers/<id>/models`. The key never reaches the browser. If the provider cannot be reached the page falls back to typing a model name, and a blank model uses the provider's default.
+- **Current default models** (checked 2026-12-24): Anthropic `claude-sonnet-5-5`, OpenAI `gpt-6-luna`, DeepSeek `deepseek-flash`, Ollama `llama3` (use whichever model you have pulled). A model you chose yourself is never changed, so choose again when a provider retires it: OpenAI shuts down `gpt-4o`, `gpt-4o-mini` and `gpt-4.1` on 14 January 2027, and DeepSeek announced the end of `deepseek-chat` and `deepseek-reasoner` for 24 July 2026.
+- **Room to reason.** DeepSeek and current OpenAI models reason before they answer, and the reasoning counts towards the output limit. SpiderFoot allows them at least 32,768 output tokens per request (Ollama 8,192, Claude 8,192), whatever smaller limit the caller asked for. It is a limit, not a target: you pay for the tokens used, which include the reasoning. A reply without any text is reported as an error that gives the reason.
 
-Code: `spiderfoot/ai/llm_settings.py` (storage, encryption, resolution), `spiderfoot/ai/provider_models.py` (model lists), `spiderfoot/api/routers/ai_providers.py`
+Code: `spiderfoot/ai/llm_settings.py` (storage, encryption, resolution), `spiderfoot/ai/openai_chat.py` (what each provider accepts), `spiderfoot/ai/provider_models.py` (model lists), `spiderfoot/api/routers/ai_providers.py`
 (admin-only API), `frontend/src/pages/AIConnections.tsx`.
 
 ### Ollama and the LLM network (read this if you deploy the stack)

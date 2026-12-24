@@ -38,9 +38,11 @@ from typing import Any, Callable
 
 from collections.abc import Generator
 
+from spiderfoot.ai import openai_chat
 from spiderfoot.config.constants import (
     DEFAULT_OLLAMA_BASE_URL,
     DEFAULT_OPENAI_BASE_URL,
+    DEFAULT_OPENAI_MODEL,
     DEFAULT_VLLM_BASE_URL,
 )
 
@@ -68,7 +70,7 @@ class LLMConfig:
     # Connection
     api_base: str = ""
     api_key: str = ""
-    model: str = "gpt-4o-mini"
+    model: str = DEFAULT_OPENAI_MODEL
     provider: LLMProvider = LLMProvider.OPENAI
 
     # Generation parameters
@@ -109,7 +111,7 @@ class LLMConfig:
         config = cls(
             api_base=os.environ.get("SF_LLM_API_BASE", ""),
             api_key=os.environ.get("SF_LLM_API_KEY", ""),
-            model=os.environ.get("SF_LLM_MODEL", "gpt-4o-mini"),
+            model=os.environ.get("SF_LLM_MODEL", DEFAULT_OPENAI_MODEL),
             provider=provider_map.get(provider_str, LLMProvider.OPENAI),
             temperature=float(os.environ.get("SF_LLM_TEMPERATURE", "0.1")),
             max_tokens=int(os.environ.get("SF_LLM_MAX_TOKENS", "4096")),
@@ -608,7 +610,9 @@ class LLMClient:
         if response_format is not None:
             body["response_format"] = response_format
 
-        return body
+        return openai_chat.fit_request(
+            body, self.config.api_base, self.config.provider.value, think=kwargs.get("think", True),
+        )
 
     def _call_with_retry(
         self,
@@ -699,16 +703,13 @@ class LLMClient:
         latency_ms = (time.monotonic() - t0) * 1000
 
         # Parse response
-        content = ""
-        finish_reason = ""
-        choices = resp_data.get("choices", [])
-        if choices:
-            choice = choices[0]
-            message = choice.get("message", {})
-            content = message.get("content", "")
-            finish_reason = choice.get("finish_reason", "")
+        try:
+            content = openai_chat.answer_text(resp_data)
+        except openai_chat.EmptyAnswerError as e:
+            raise LLMError(str(e)) from e
+        finish_reason = resp_data["choices"][0].get("finish_reason") or ""
 
-        usage_data = resp_data.get("usage", {})
+        usage_data = resp_data.get("usage") or {}
         usage = LLMUsage(
             prompt_tokens=usage_data.get("prompt_tokens", 0),
             completion_tokens=usage_data.get("completion_tokens", 0),

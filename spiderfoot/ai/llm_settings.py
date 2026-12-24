@@ -26,6 +26,8 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from spiderfoot.config.constants import DEFAULT_OPENAI_MODEL
+
 log = logging.getLogger("sf.ai.llm_settings")
 
 SCOPE = "LLM"
@@ -40,10 +42,10 @@ PRESETS: dict[str, dict[str, Any]] = {
     "anthropic": {"label": "Anthropic", "provider": "anthropic", "api_base": "",
                   "default_model": "claude-sonnet-5-5", "needs_key": True},
     "openai": {"label": "OpenAI", "provider": "openai", "api_base": "",
-               "default_model": "gpt-4o-mini", "needs_key": True},
+               "default_model": DEFAULT_OPENAI_MODEL, "needs_key": True},
     "deepseek": {"label": "DeepSeek", "provider": "openai",
                  "api_base": "https://api.deepseek.com/v1",
-                 "default_model": "deepseek-chat", "needs_key": True},
+                 "default_model": "deepseek-flash", "needs_key": True},
     "ollama": {"label": "Ollama", "provider": "ollama",
                "api_base": "http://localhost:11434",
                "default_model": "llama3", "needs_key": False},
