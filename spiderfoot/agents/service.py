@@ -590,6 +590,7 @@ def _persist_report(
     if store is None:
         return
     data = result_dict.get("data", {})
+    tokens = data.get("tokens") or {}
     scan_id = result_dict.get("scan_id") or request.scan_id
     title = (
         f"Workspace AI Report: {request.scan_name or data.get('target', request.target)}"
@@ -613,7 +614,7 @@ def _persist_report(
                 "content": data.get("report", ""),
                 "section_type": "full_report",
                 "source_event_count": data.get("events_analysed", 0),
-                "token_count": None,
+                "token_count": tokens.get("written"),
             }],
             "metadata": {
                 "source": "spiderfoot.agents.report_generator",
@@ -622,10 +623,12 @@ def _persist_report(
                 "scan_ids": data.get("scan_ids", []),
                 "target": data.get("target"),
                 "qdrant_available": data.get("qdrant_available"),
+                "tokens": tokens,
+                "cves_not_in_scan": data.get("cves_not_in_scan", []),
                 "workspace_id": request.workspace_id or None,
             },
             "generation_time_ms": elapsed_ms,
-            "total_tokens_used": 0,  # not tracked by this generator yet
+            "total_tokens_used": sum(tokens.values()),      # sent and written, all attempts
             "created_at": time.time(),
         })
     except Exception as exc:

@@ -37,6 +37,7 @@ from collections import Counter, OrderedDict
 from typing import Callable, Iterable
 
 from spiderfoot.agents.hit_scoring import score_accounts, summarise as summarise_scores
+from spiderfoot.agents.report_checks import cves_in, module_counts_text
 from spiderfoot.scan.module_outcomes import AI_NOTE, describe
 
 # Row layout of SpiderFootDb.scanResultEvent(): generated, data, module, hash, type, source_event_hash, confidence,
@@ -92,6 +93,7 @@ HOSTLIKE = frozenset({
 NETBLOCK_TYPES = frozenset({"NETBLOCK_OWNER", "NETBLOCK_MEMBER", "NETBLOCKV6_OWNER", "NETBLOCKV6_MEMBER", "NETBLOCK_WHOIS"})
 MAX_RECORDS = 80                # structured records shown (a name scan alone produces dozens of profile records)
 MAX_RECORD_CHARS = 700
+MAX_OWN_ADDRESSES = 40          # the target's own addresses, numbers and names listed
 PERSONAL_TYPES = frozenset({
     "EMAILADDR", "EMAILADDR_GENERIC", "AFFILIATE_EMAILADDR", "PHONE_NUMBER", "AFFILIATE_PHONE_NUMBER", "HUMAN_NAME",
     "USERNAME",
@@ -246,21 +248,55 @@ def _is_finding_type(etype: str) -> bool:
     return etype in FINDING_TYPES or etype.startswith(FINDING_PREFIXES)
 
 
+# A number that stands on its own and counts something: "65 of 689 account sites", not a part of an address or a date
+_COUNT_BEFORE, _COUNT_AFTER = re.compile(r"(^|[\s(])$"), re.compile(r"^ [a-zA-Z]")
+
+
+def _with_numbers(messages: list[list[str]]) -> str:
+    """One text for messages that differ only in their numbers (each split into text and numbers, alternating).
+
+    A number that is the same everywhere is kept and a count that varies becomes its range; any other becomes ``#``.
+    Masking them all made the model take the number of log lines for the count that the message was about.
+    """
+    out = []
+    for i, part in enumerate(messages[0]):
+        if i % 2 == 0:
+            out.append(part)
+            continue
+        values = {m[i] for m in messages}
+        after = messages[0][i + 1]
+        if len(values) == 1:
+            out.append(part)
+        elif _COUNT_BEFORE.search(messages[0][i - 1]) and _COUNT_AFTER.match(after):
+            numbers = sorted(int(v) for v in values)
+            out.append(f"{numbers[0]} to {numbers[-1]}")
+        else:
+            out.append("#")
+    return "".join(out)
+
+
 def summarise_log(entries: Iterable[tuple], limit: int = 12) -> list[tuple[int, str]]:
-    """Failures from the scan log, most frequent first, with numbers masked so repeats group together.
+    """Failures from the scan log, most frequent first, messages that differ only in their numbers grouped together.
+
+    What is beyond ``limit`` is counted in a last line, never left out in silence.
 
     Args:
         entries: rows ``(generated, component, type, message, ...)`` as returned by ``scanLogs``.
     """
-    counts: Counter[str] = Counter()
+    groups: dict[str, list[list[str]]] = {}
     for row in entries:
         if len(row) < 4 or str(row[2]).upper() not in ("ERROR", "WARNING"):
             continue
-        message = re.sub(r"\d+", "#", " ".join(str(row[3]).split()))[:200]
+        message = " ".join(str(row[3]).split())
         if message.startswith("Full traceback") or not message:
             continue
-        counts[message] += 1
-    return [(n, m) for m, n in counts.most_common(limit)]
+        parts = re.split(r"([0-9]+)", message)
+        groups.setdefault("#".join(parts[::2]), []).append(parts)
+    ranked = sorted(groups.values(), key=len, reverse=True)
+    out = [(len(g), _with_numbers(g)[:240]) for g in ranked[:limit]]
+    if ranked[limit:]:
+        out.append((sum(len(g) for g in ranked[limit:]), f"(other errors and warnings, of {len(ranked) - limit} further kinds: see the scan log)"))
+    return out
 
 
 def not_tested(modules_run: set[str], target_type: str) -> list[str]:
@@ -282,12 +318,14 @@ def not_tested(modules_run: set[str], target_type: str) -> list[str]:
 
 def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iterable[tuple] = (),
                  modules_run: Iterable[str] | None = None, context: dict | None = None,
-                 scan_scope: str | None = None, outcomes: Iterable[dict] = ()) -> dict:
+                 scan_scope: str | None = None, outcomes: Iterable[dict] = (),
+                 switched_on: Iterable[str] = ()) -> dict:
     """Build the digest of one scan from all of its event rows.
 
     ``context`` is what the owner told the scan about the subject (``country``, ``region``); it is kept under another name
     here because a local counter of related-host events is also called ``context`` below. ``outcomes`` is how each module
-    ended (scan/module_outcomes.py); empty for a scan of an older version.
+    ended (scan/module_outcomes.py); empty for a scan of an older version, whose module count is then ``switched_on``, the
+    modules it was started with.
     """
     subject_context = dict(context or {})
     all_rows = [r for r in rows if isinstance(r, (list, tuple)) and len(r) >= 9]
@@ -306,6 +344,12 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
 
     by_type = Counter(str(r[_TYPE]) for r in rows)
     by_module = Counter(str(r[_MODULE]) for r in rows)
+    values: dict[str, set[str]] = {}
+    for r in rows:
+        values.setdefault(str(r[_TYPE]), set()).add(str(r[_DATA]))
+    enabled = {str(o["module"]) for o in outcomes} or {m for m in switched_on if m and not m.startswith("sfp__stor")}
+    gaps = describe(outcomes)
+    ran = [str(o["module"]) for o in outcomes if o.get("state") == "ran"]
 
     findings: "OrderedDict[str, OrderedDict[str, dict]]" = OrderedDict()
     context: Counter[str] = Counter()
@@ -436,13 +480,19 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "target": target, "target_type": target_type,
         "internal": internal,
         "total_events": len(rows),
-        "by_type": by_type.most_common(25),
-        "by_module": by_module.most_common(15),
+        "by_type": by_type.most_common(),
+        "type_counts": [(t, n, len(values[t])) for t, n in by_type.most_common()],
+        "by_module": by_module.most_common(),
+        "module_counts": {"switched_on": len(enabled), "gave_results": len(by_module), "finished": len(ran),
+                          "not_fully_checked": sum(1 for o in outcomes if o.get("reason")), "recorded": bool(outcomes)},
+        "surface": _surface(findings, own_addresses.values()),
+        "cves": sorted(cves_in(str(r[_DATA]) for r in rows)),
         "findings": finding_list,
         "context_counts": dict(context.most_common()),
         "context_examples": {t: list(v)[:MAX_CONTEXT_EXAMPLES] for t, v in context_examples.items()},
         "own_addresses": [{"type": v["type"], "data": v["data"], "modules": sorted(v["modules"])}
-                          for v in list(own_addresses.values())[:40]],
+                          for v in list(own_addresses.values())[:MAX_OWN_ADDRESSES]],
+        "own_addresses_total": len(own_addresses),
         "records": records,
         "accounting": dict(disposition),
         "other_types": {t: [{"data": k, "modules": sorted(m)} for k, m in v.items()] for t, v in other.items()},
@@ -454,10 +504,24 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "personal_omitted": dict(personal_omitted.most_common()),
         "limitations": summarise_log(log_entries),
         "not_tested": not_tested(modules_seen, target_type),
-        "modules_ran": [str(o["module"]) for o in outcomes if o.get("state") == "ran"],
+        "modules_ran": ran,
         "modules_total": len(outcomes),
-        "gaps": describe(outcomes),
+        "gaps": gaps,
     }
+
+
+# What the report's attack surface table counts, from the target's own findings
+_SURFACE = (
+    ("Domain and host names", ("DOMAIN_NAME", "INTERNET_NAME")), ("IP addresses", ("IP_ADDRESS", "IPV6_ADDRESS")),
+    ("Open ports", ("TCP_PORT_OPEN", "UDP_PORT_OPEN")), ("Technologies", ("WEBSERVER_TECHNOLOGY", "SOFTWARE_USED")),
+    ("Service banners", ("WEBSERVER_BANNER", "TCP_PORT_OPEN_BANNER", "UDP_PORT_OPEN_INFO")),
+)
+
+
+def _surface(findings: dict, own: Iterable[dict]) -> list[tuple[str, int]]:
+    """How many different names, addresses, ports and so on belong to the target itself."""
+    counted = [(name, len({value for t in types for value in findings.get(t, ())})) for name, types in _SURFACE]
+    return [*counted, ("Email addresses", len({a["data"].lower() for a in own if a["type"] in ("EMAILADDR", "EMAILADDR_GENERIC")}))]
 
 
 def _unverified(item: dict) -> bool:
@@ -529,8 +593,14 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
             "Subject context given by the owner: " + (", ".join(f"{k}={v}" for k, v in d.get("context", {}).items() if v)
                                                       or "none (no country or place was given, so no account was judged by where it is)"),
             f"Total events in the scan: {d['total_events']}", "",
-            "Event counts by type (exact, whole scan): " + ", ".join(f"{t} {n}" for t, n in d["by_type"]), "",
-            "Events by module (exact): " + ", ".join(f"{m} {n}" for m, n in d["by_module"]), ""]
+            "── EXACT COUNTS (rule I: quote these and no others) ──",
+            *([f"Modules: {counted}"] if (counted := module_counts_text(d["module_counts"])) else []),
+            "The target's own (different values, for the attack surface table): "
+            + ", ".join(f"{name} {n}" for name, n in d["surface"]),
+            "Event counts by type (every type of the scan; a type that is not here has none): "
+            + ", ".join(f"{t} {n}" + (f" ({distinct} different)" if distinct != n else "") for t, n, distinct in d["type_counts"]), "",
+            f"Events by module (all {len(d['by_module'])} modules that gave results): "
+            + ", ".join(f"{m} {n}" for m, n in d["by_module"]), ""]
 
     acc = d.get("accounting") or {}
     tail: list[str] = []
@@ -540,7 +610,7 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
                  "  " + "; ".join(f"{k}: {v}" for k, v in sorted(acc.items(), key=lambda kv: -kv[1]))
                  + f"  (total {sum(acc.values())})"]
     tail += ["", "── COVERAGE AND LIMITATIONS (what went wrong during the scan; include these in the report) ──"]
-    tail += [f"  - {n} x {m}" for n, m in d["limitations"]] or ["  (no errors or warnings were logged)"]
+    tail += [f"  - logged {n} time{'s' if n != 1 else ''}: {m}" for n, m in d["limitations"]] or ["  (no errors or warnings were logged)"]
     if d.get("modules_total"):
         tail += ["", f"── SOURCES NOT FULLY CHECKED ({d['modules_total']} modules were loaded; rule H) ──"]
         tail += [AI_NOTE, *(f"  - {line}" for line in d["gaps"])] if d["gaps"] else ["  (none: every module finished its work)"]
@@ -567,6 +637,8 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
     if d["own_addresses"]:
         own = ["", "── THE TARGET'S OWN CONTACT DATA / ACCOUNTS ──"]
         own += [f"  - [{a['type']}] {a['data']} (source: {', '.join(a['modules'])})" for a in d["own_addresses"]]
+        if d["own_addresses_total"] > len(d["own_addresses"]):
+            own.append(f"  … and {d['own_addresses_total'] - len(d['own_addresses'])} more (in the scan results)")
 
     records: list[str] = []
     if d.get("records"):
@@ -608,9 +680,7 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
     if d.get("other_types"):
         others += ["", "── OTHER EVENT TYPES (exact counts are in the type counts above; examples shown) ──"]
         for etype, items in sorted(d["other_types"].items(), key=lambda kv: -dict(d["by_type"]).get(kv[0], 0)):
-            n = next((c for t, c in d["by_type"] if t == etype), None)
-            total = f"{n} events" if n is not None else "events"
-            others.append(f"  [{etype}] {total}: " + "; ".join(i["data"] for i in items))
+            others.append(f"  [{etype}] {dict(d['by_type'])[etype]} events: " + "; ".join(i["data"] for i in items))
 
     third: list[str] = []
     if d.get("third_party"):
@@ -679,9 +749,6 @@ def render_appendix(d: dict, max_lines: int = 3000) -> str:
     if total > shown:
         out += ["", f"**Note:** {total - shown} of {total} inventory lines were left out of this appendix for length. They "
                     "are all still in the scan results and the export."]
-    if d.get("modules_total"):
-        out += ["", "### A.3 Sources not fully checked (finding nothing from these means nothing)"]
-        out.extend(f"- {line}" for line in d["gaps"]) if d["gaps"] else out.append("(none: every module finished its work)")
     if d.get("personal_omitted"):
         out += ["", "**Withheld on purpose:** personal details of people who are not the target ("
                 + ", ".join(f"{t} {n}" for t, n in d["personal_omitted"].items())

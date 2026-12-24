@@ -30,7 +30,7 @@ when all its requests go to one provider and the answer did not come later in th
   export. CSV has no room for it.
 - The AI report's digest, with the modules that ran. Evidence rule H in `spiderfoot/agents/report_generator.py` tells the
   model that such a source was not checked, that finding nothing there means nothing, and that a quota, a rate limit or a
-  missing key is not a fault of the module. The appendix lists the same sources without a model.
+  missing key is not a fault of the module. The report's Scan facts section, which code writes (`spiderfoot/agents/report_checks.py`), lists the same sources.
 - AI answers to a search over scans (`/rag/correlate`). The agents that judge one result at a time get no list, because they
   draw no conclusions about a whole scan.
 

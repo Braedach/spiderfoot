@@ -6,6 +6,7 @@ from __future__ import annotations
 from unittest.mock import patch, MagicMock
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent
+from spiderfoot import SpiderFootTarget
 from modules.sfp_fofa import sfp_fofa
 import unittest
 from test.unit.utils.test_module_base import TestModuleBase
@@ -49,6 +50,7 @@ class TestModuleFofa(TestModuleBase):
         self.plugin = sfp_fofa()
         self.plugin.setup(self.sf, {'api_email': 'test@example.com', 'api_key': 'key', 'max_age_days': 30})
         self.plugin.notifyListeners = MagicMock()
+        self.plugin.setTarget(SpiderFootTarget('example.com', 'INTERNET_NAME'))
 
     def test_opts(self):
         """Test the module options."""
