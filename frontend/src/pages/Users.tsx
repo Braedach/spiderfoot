@@ -1,12 +1,11 @@
 /**
- * SpiderFoot User Management Page (admin only)
+ * Settings > Users (admin only)
  *
  * Full CRUD for users: list, create, edit role/status, change password, delete.
  * Only accessible to users with user:read permission.
  */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   Users as UsersIcon,
   Plus,
@@ -72,8 +71,7 @@ function formatDate(ts: number): string {
 
 // ── Component ────────────────────────────────────────────
 
-export default function UsersPage() {
-  useDocumentTitle('Users');
+export default function Users() {
   const queryClient = useQueryClient();
   const { user: currentUser, hasPermission } = useAuthStore();
 
@@ -128,10 +126,10 @@ export default function UsersPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
-            <UsersIcon className="h-7 w-7 text-spider-400" />
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <UsersIcon className="h-5 w-5 text-spider-400" />
             User Management
-          </h1>
+          </h2>
           <p className="text-dark-400 text-sm mt-1">
             {total} user{total !== 1 ? 's' : ''} total
           </p>

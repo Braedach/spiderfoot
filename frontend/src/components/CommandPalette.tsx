@@ -40,9 +40,9 @@ const staticItems: PaletteItem[] = [
 ];
 
 const adminItems: PaletteItem[] = [
-  { id: 'users', label: 'Users', icon: Users, href: '/users', section: 'Admin' },
+  { id: 'users', label: 'Users', description: 'Accounts and roles, in Settings', icon: Users, href: '/settings?tab=users', section: 'Admin' },
   { id: 'api-keys', label: 'Access Tokens', icon: Fingerprint, href: '/api-keys', section: 'Admin' },
-  { id: 'sso-settings', label: 'SSO Settings', icon: Lock, href: '/sso-settings', section: 'Admin' },
+  { id: 'sso-settings', label: 'Single Sign-On', description: 'SSO providers, in Settings', icon: Lock, href: '/settings?tab=sso', section: 'Admin' },
 ];
 
 function fuzzyMatch(query: string, text: string): boolean {

@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: administrator pages moved into Settings
+
+- **Users and SSO Settings are now tabs in Settings**, named Users and Single Sign-On. Only administrators see them, and the Administration group is gone from the menu. The old addresses `/users` and `/sso-settings` open the tabs, and the addresses entered at sign-in providers do not change.
+- The open Settings tab is in the page's address (`/settings?tab=...`), so it survives a reload and can be linked to. No new routes.
+
 ## Unreleased: Documentation for the slimmer images
 
 - **Docs say which image each container runs, and why the images are small.** The install guide's container table names each one's image (three SpiderFoot images: five containers share `spiderfoot-base`). "Building and releasing" gains "The images": what each of the three holds, what is deliberately left out of every image and why, and how to keep it that way when adding a package. Troubleshooting covers an upgrade with an old stack file (`spiderfoot-api` "not found"). The README's build bullet is updated.
@@ -36,7 +41,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: SAML sign-in, rebuilt (under development)
 
-- **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **SSO Settings**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
+- **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **Settings > Single Sign-On**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
 - It is rebuilt on the maintained `python3-saml` library. New people become viewers; only a group named in the settings can make someone an administrator, and an existing account is never joined to a SAML sign-in because of its email address.
 - Tested in a browser against Keycloak 26.4 and Authentik 2026.11. Not yet tried against a real Entra or Google Workspace.
 - **A SAML provider saved by an earlier version stays off** until an administrator checks its settings and turns it on. Its settings must be complete before it can be turned on.

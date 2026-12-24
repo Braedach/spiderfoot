@@ -10,13 +10,11 @@ import {
   BookOpen,
   Menu,
   LogOut,
-  Users,
   User,
   Shield,
   Fingerprint,
   UserCog,
   Sparkles,
-  Lock,
   Sun,
   Moon,
   Monitor,
@@ -37,8 +35,6 @@ interface NavItem {
   name: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
-  /** Only shown when the user holds this permission. */
-  permission?: string;
   /** Only shown when signed in. */
   authOnly?: boolean;
 }
@@ -51,7 +47,7 @@ interface NavGroup {
 }
 
 /* Grouped navigation. Order is the order of the workflow: look, investigate,
-   work with what was found, configure, administer. */
+   work with what was found, configure. */
 const NAV_GROUPS: NavGroup[] = [
   {
     id: 'overview',
@@ -90,14 +86,6 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'administration',
-    label: 'Administration',
-    items: [
-      { name: 'Users', to: '/users', icon: Users, permission: 'user:read' },
-      { name: 'SSO Settings', to: '/sso-settings', icon: Lock, permission: 'config:write' },
-    ],
-  },
-  {
     id: 'help',
     label: 'Help',
     items: [{ name: 'Documentation', to: '/documentation', icon: BookOpen }],
@@ -133,7 +121,7 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
   const location = useLocation();
-  const { user, isAuthenticated, logout, hasPermission } = useAuthStore();
+  const { user, isAuthenticated, logout } = useAuthStore();
 
   const toggleGroup = (id: string) => {
     setCollapsed((prev) => {
@@ -144,7 +132,6 @@ export default function Layout() {
   };
 
   const itemVisible = (item: NavItem): boolean => {
-    if (item.permission) return isAuthenticated && hasPermission(item.permission);
     if (item.authOnly) return isAuthenticated;
     return true;
   };
