@@ -17,7 +17,7 @@ import time
 from contextlib import suppress
 from logging.handlers import QueueHandler, QueueListener
 from queue import Empty, Queue
-from threading import Thread
+from threading import Event, Thread
 
 from spiderfoot import SpiderFootDb, SpiderFootHelpers
 from spiderfoot.observability.logging_config import LOG_FORMAT_DEBUG, LOG_FORMAT_TEXT
@@ -29,6 +29,8 @@ class SpiderFootDbLogHandler(logging.Handler):
     This ensures all DB logging is done from a single process and a
     single database handle.
     """
+
+    FLUSH_SECONDS = 3.0     # a line waits at most this long for others to be saved with
 
     def __init__(self, opts: dict) -> None:
         """Initialize the database log handler.
@@ -43,6 +45,8 @@ class SpiderFootDbLogHandler(logging.Handler):
             self.batch_size = 100
         else:
             self.batch_size = 5
+        self.waiting_since = None
+        self.stopped = Event()
         self.shutdown_hook = False
         self.log_file = os.path.join(
             SpiderFootHelpers.logPath(), "spiderfoot.db.log")
@@ -62,7 +66,7 @@ class SpiderFootDbLogHandler(logging.Handler):
             record (logging.LogRecord): Log event record
         """
         if not self.shutdown_hook:
-            atexit.register(self.logBatch)
+            atexit.register(self.stop)
             self.shutdown_hook = True
         scanId = getattr(record, "scanId", None)
         component = getattr(record, "module", None)
@@ -79,7 +83,7 @@ class SpiderFootDbLogHandler(logging.Handler):
                 (scanId, level, record.getMessage(), component, time.time()))
 
     def logBatch(self) -> None:
-        """Log a batch of records to the database."""
+        """Save the waiting records once there are enough of them, or the oldest has waited long enough."""
         # Process all items in queue
         batch_items = []
         while not self.log_queue.empty():
@@ -92,8 +96,14 @@ class SpiderFootDbLogHandler(logging.Handler):
         if batch_items:
             self.batch.extend(batch_items)
 
-        if len(self.batch) >= self.batch_size:
+        if not self.batch:
+            self.waiting_since = None
+            return
+        if self.waiting_since is None:
+            self.waiting_since = time.monotonic()
+        if len(self.batch) >= self.batch_size or time.monotonic() - self.waiting_since >= self.FLUSH_SECONDS:
             self.process_log_batch()
+            self.waiting_since = None
 
     def process_log_batch(self) -> None:
         """Process a batch of log records."""
@@ -146,14 +156,14 @@ class SpiderFootDbLogHandler(logging.Handler):
                     pass
 
     def stop(self) -> None:
-        """Signal the background logging thread to exit cleanly."""
+        """End the background thread and save every record that is still waiting."""
+        self.stopped.set()
+        atexit.unregister(self.stop)
         self.shutdown_hook = True  # prevent new atexit registration
-        # Flush anything remaining before stopping
-        try:
+        with suppress(Exception):
+            self.logging_thread.join(timeout=10)
             self.logBatch()
             self.process_log_batch()
-        except Exception:
-            pass
 
     def filter(self, record: 'logging.LogRecord') -> bool:
         """Filter log records based on log levels.
@@ -179,13 +189,20 @@ class SpiderFootDbLogHandler(logging.Handler):
 
     def process_log_queue(self) -> None:
         """Process log records from the queue."""
-        while True:
-            try:
-                time.sleep(1)  # Add sleep to prevent busy waiting
+        while not self.stopped.wait(1):
+            with suppress(Exception):       # a failed save must not end the thread
                 self.logBatch()
-            except Exception as e:
-                # Log error but continue processing
-                continue
+
+
+class ScanLogListener(QueueListener):
+    """A log listener that also saves the last lines and ends the database handler's thread when it stops."""
+
+    def stop(self) -> None:
+        """Pass on what is in the queue, then save it."""
+        super().stop()
+        for handler in self.handlers:
+            if isinstance(handler, SpiderFootDbLogHandler):
+                handler.stop()
 
 
 def logListenerSetup(loggingQueue: Any, opts: dict = None) -> 'logging.handlers.QueueListener':
@@ -267,7 +284,7 @@ def logListenerSetup(loggingQueue: Any, opts: dict = None) -> 'logging.handlers.
         db_handler.setLevel(logLevel)
         db_handler.setFormatter(log_format)
         handlers.append(db_handler)
-    spiderFootLogListener = QueueListener(loggingQueue, *handlers)
+    spiderFootLogListener = ScanLogListener(loggingQueue, *handlers)
     spiderFootLogListener.start()
     atexit.register(stop_listener, spiderFootLogListener)
     return spiderFootLogListener

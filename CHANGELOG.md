@@ -51,6 +51,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Fixed: names with apostrophes, hyphens, initials or accents were refused.** `John O'Brien`, `Mary-Jane Smith`, `J. R. Example`, `José García` and names in other alphabets were an "Invalid target". A name is now two or more words of letters in any alphabet, and a word may contain an apostrophe or hyphen or end with a full stop. Digits still make it a username (`"Pat Example 2"`), and a lone space is no longer read as a name.
 - **Fixed: phone numbers written with spaces, dashes or brackets could be refused.** The phone check counted those characters towards its 15-character limit, so `+1 (415) 555-2671` was an "Invalid target". It now counts digits: 7 to 15, as E.164 allows. No new routes.
 
+## Unreleased: the scan log keeps up with a quiet scan
+
+- **A scan's Log tab no longer stays empty while the scan is quiet.** Log lines were saved in groups of five (100 with debugging on), so a scan with little to say showed nothing until it was nearly done. A waiting line is now saved after about three seconds.
+- **The last lines of a scan are saved as soon as it ends**, and each scan's log thread now stops with it; the worker kept one thread for every scan it had run.
+- **DNSTwist says what it is doing**: how many look-alike names it checks, and at the end how many exist, how many could not be checked and how long it took.
+- **A domain that DNSTwist cannot finish in five minutes no longer loses its look-alike names.** The run was dropped with only a debug line, so the scan looked clean. It is now an error in the scan's log, and SpiderFoot looks the names up itself for up to five more minutes. Names it still gets no answer for go into the *Similar Domains - Unconfirmed* result.
+- When a SearXNG server answers "too many requests", the message also names a reverse proxy in front of it, or another scan searching at the same time, as possible causes.
+
 ## Unreleased: failed lookups are no longer findings
 
 - **A DNS filter that did not answer no longer marks a host malicious.** Quad9, CleanBrowsing and Comodo Secure DNS block by answering "no such name", and the modules took every failure for a block: a timeout, a server error, or a name that only the local network knows. Now only "no such name" counts, and only when Quad9's unfiltered service does find the name. A host with only an IPv6 address is no longer reported either.
