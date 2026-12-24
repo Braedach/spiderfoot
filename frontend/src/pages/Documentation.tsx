@@ -470,7 +470,11 @@ const GUIDES: Guide[] = [
     sections: [
       {
         title: 'The services',
-        content: `**sf-frontend-ui**: this interface.\n\n**sf-api**: the REST API.\n\n**sf-celery-worker** and **sf-celery-worker-active**: run scans; the active worker holds the tools that need raw network access.\n\n**sf-agents**: writes the AI reports.\n\n**sf-dns**: the DNS server of the scan workers.\n\n**sf-tor**: Tor, for .onion sites.\n\n**sf-postgres**: the database. **sf-redis**: the task queue. **sf-qdrant**: the search index behind AI reports.`,
+        content: `**sf-frontend-ui**: this interface.\n\n**sf-api**: the REST API.\n\n**sf-celery-worker-active**: runs the scans and holds the external tools, including those that need raw network access. **sf-celery-worker**: reports, exports and other background work.\n\n**sf-agents**: writes the AI reports.\n\n**sf-dns**: the DNS server of the scan workers.\n\n**sf-tor**: Tor, for .onion sites.\n\n**sf-postgres**: the database. **sf-redis**: the task queue. **sf-qdrant**: the search index behind AI reports.`,
+      },
+      {
+        title: 'The images',
+        content: `The stack runs three SpiderFoot images, each built and scanned for every release:\n\n**spiderfoot-base**: SpiderFoot itself on Debian 13 (Python 3.12, slim). sf-api, sf-celery-worker, sf-agents, sf-dns and sf-tor all run it, each with its own command, so it is downloaded and stored once.\n\n**spiderfoot-active-scanner**: the same code plus the external tools (nmap, nuclei, httpx, sqlmap and the rest), for sf-celery-worker-active. It leaves out the AI search libraries, which only sf-api and sf-agents use.\n\n**spiderfoot-frontend**: this interface, served by nginx on Alpine.\n\nThe database, task queue and search index use the official PostgreSQL, Redis and Qdrant images. Packages nothing uses are left out of every image, which keeps them smaller and gives fewer vulnerabilities to patch. The full list is in the repository's docs/development/building.md.`,
       },
       {
         title: 'DNS in scans',

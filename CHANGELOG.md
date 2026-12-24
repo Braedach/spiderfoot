@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Documentation for the slimmer images
+
+- **Docs say which image each container runs, and why the images are small.** The install guide's container table names each one's image (three SpiderFoot images: five containers share `spiderfoot-base`). "Building and releasing" gains "The images": what each of the three holds, what is deliberately left out of every image and why, and how to keep it that way when adding a package. Troubleshooting covers an upgrade with an old stack file (`spiderfoot-api` "not found"). The README's build bullet is updated.
+- **In the interface:** Documentation > How it runs gains "The images", and "The services" now says the active worker runs the scans and sf-celery-worker does reports and exports (it said both ran scans).
+- Documentation only: goes with the image cleanup above.
+
 ## Unreleased: Image cleanup
 
 - **Smaller images, nothing a scan uses removed.** Every package below was checked against the code on 2026-12-24 (no import, no command line, no stack setting uses it).
