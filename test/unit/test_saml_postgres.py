@@ -210,8 +210,54 @@ def test_who_may_not_sign_in(browser, admin, svc):
     assert error(sign_in(browser, closed, subject=person())) == "saml_account"
 
 
-def test_a_person_from_the_provider_cannot_give_themselves_a_password(browser, admin, svc):
-    r = sign_in(browser, add(browser, admin, svc), subject=person())
+def test_a_first_openid_sign_in_joins_only_an_account_made_here(browser, admin, svc):
+    def openid():
+        return svc.create_sso_provider({"name": "OpenID", "protocol": "oauth2", "admin_group": "admins"})
+
+    def openid_sign_in(provider, email):
+        return svc.process_oauth2_userinfo(provider, {"sub": person(), "email": email, "groups": ["admins"]})
+
+    first, second, name = openid(), openid(), person()
+    email = f"{name}@example.invalid"
+    assert me(browser, sign_in(browser, add(browser, admin, svc), subject=person(), attributes={"email": [email]}))
+    by_saml = svc.get_user_by_email(email)
+
+    apart = openid_sign_in(first, email)
+    assert apart.id != by_saml.id and apart.role == "admin"
+    assert svc.get_user_by_id(by_saml.id).role == "viewer"
+    assert openid_sign_in(second, email).id not in (by_saml.id, apart.id), "made by another provider"
+
+    local = svc.create_user(f"local-{name}", email, PASSWORD)
+    third = openid()
+    assert openid_sign_in(third, email).id == local.id, "found although others have the same address"
+    assert openid_sign_in(openid(), email).id != local.id, "bound to another provider"
+    svc.delete_sso_provider(third.id)
+    assert openid_sign_in(openid(), email).id == local.id, "its provider is gone"
+
+
+@pytest.mark.parametrize("text", ["x&#10;2026-01-01 ERROR forged", "x&#13;forged", "x&#x2028;forged", "x&#x85;forged"])
+@pytest.mark.parametrize("where", ["issuer", "algorithm"])
+def test_an_answer_cannot_write_its_own_log_line(browser, admin, svc, caplog, capfd, where, text):
+    import base64
+    provider = add(browser, admin, svc)
+    request_id, relay = start(browser, provider)
+    xml = base64.b64decode(idp.answer(provider, request_id)).decode()
+    old = idp.ENTITY if where == "issuer" else idp.RSA_SHA256
+    assert old in xml
+    caplog.clear()
+    assert error(post(browser, provider, base64.b64encode(xml.replace(old, text).encode()).decode(), relay)) == "saml_refused"
+    messages = [r.getMessage() for r in caplog.records if r.name == "spiderfoot.auth.saml"]
+    assert len(messages) == 1 and messages[0].isprintable(), messages
+    assert not [r for r in caplog.records if "forged" in r.getMessage() and not r.getMessage().isprintable()], "any logger"
+    assert not re.search(r"^(forged|2026-01-01 ERROR)", capfd.readouterr().err, re.M), "the XML libraries can print by themselves"
+
+
+def test_a_person_from_the_provider_gets_no_password(browser, admin, svc):
+    provider, who = add(browser, admin, svc), person()
+    r = sign_in(browser, provider, subject=who)
+    account = svc.get_user_by_sso(provider.id, who).id
+    set_by_admin = browser.post(f"/api/v1/auth/users/{account}/password", headers=admin, json={"new_password": PASSWORD})
+    assert set_by_admin.status_code == 400 and "single sign-on" in set_by_admin.json()["detail"]
     headers = {"Authorization": "Bearer " + parse_qs(urlsplit(r.headers["location"]).fragment)["access_token"][0]}
     assert browser.post("/api/v1/auth/password", headers=headers, json={"new_password": PASSWORD}).status_code == 400
 
@@ -313,6 +359,15 @@ def test_a_provider_from_an_older_version_stays_off(browser, admin, svc):
     assert browser.patch(url, headers=admin, json={"default_role": "viewer"}).json()["enabled"] is False
     assert browser.patch(url, headers=admin, json={"enabled": True}).json()["enabled"] is True
 
+    # Its own addresses were entered by hand then
+    conn.cursor().execute("UPDATE tbl_sso_providers SET saml_checked = FALSE, sp_entity_id = 'spiderfoot', "
+                          "sp_acs_url = 'https://sf.example.invalid/saml/acs' WHERE id = %s", (provider.id,))
+    conn.commit()
+    r = browser.patch(url, headers=admin, json={"enabled": True})
+    assert r.status_code == 422 and "address people open SpiderFoot at" in r.json()["detail"]
+    r = browser.patch(url, headers=admin, json={"enabled": True, "public_url": BASE}).json()
+    assert r["enabled"] and r["sp_acs_url"] == provider.sp_acs_url and r["sp_entity_id"] == provider.sp_entity_id
+
 
 def test_settings_are_checked_when_they_are_saved(browser, admin, svc):
     url = "/api/v1/auth/sso/providers"
@@ -331,7 +386,8 @@ def test_settings_are_checked_when_they_are_saved(browser, admin, svc):
 def test_only_administrators_see_or_change_the_settings(browser, admin, svc):
     provider = add(browser, admin, svc)
     public = browser.get("/api/v1/auth/sso/providers").json()["items"]
-    assert "idp_certificate" not in next(p for p in public if p["id"] == provider.id)
+    assert next(p for p in public if p["id"] == provider.id) == \
+        {"id": provider.id, "name": provider.name, "protocol": "saml", "enabled": True}, "only what the sign-in page needs"
     user = me(browser, sign_in(browser, provider, subject=person()))
     assert user["role"] == "viewer"
     r = sign_in(browser, provider, subject=person())

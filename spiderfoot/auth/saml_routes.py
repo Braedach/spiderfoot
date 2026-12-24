@@ -42,6 +42,11 @@ def _back(error: str) -> RedirectResponse:
     return RedirectResponse(url=f"/login?error={error}", status_code=303, headers={"Cache-Control": "no-store"})
 
 
+def _reason(error: Exception) -> str:
+    """The reason for the log, on one line: it can quote the answer, which anyone can send."""
+    return "".join(c if c.isprintable() else "?" for c in str(error)[:300])
+
+
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
@@ -122,7 +127,7 @@ async def saml_acs(
         store.setex(_TICKET + ticket, TICKET_SECONDS, json.dumps(
             {"provider": provider.id, "browser": started["browser"], "identity": asdict(identity)}))
     except saml.SamlError as e:
-        log.warning("SAML answer from provider %s refused: %s", provider.id, e)
+        log.warning("SAML answer from provider %s refused: %s", provider.id, _reason(e))
         return _back("saml_refused")
     except Exception:
         log.exception("SAML answer from provider %s could not be handled", provider.id)
@@ -152,7 +157,7 @@ async def saml_finish(request: Request, ticket: str = ""):
     except HTTPException:
         raise
     except ValueError as e:
-        log.warning("SAML sign-in refused: %s", e)
+        log.warning("SAML sign-in refused: %s", _reason(e))
         return _back("saml_account")
     except Exception:
         log.exception("SAML sign-in could not be finished")

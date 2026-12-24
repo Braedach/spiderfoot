@@ -67,6 +67,8 @@ itself. Setting the account's status to active unlocks it sooner.
 The **SSO Settings** page (administrators only) connects an OpenID Connect, SAML or LDAP provider. SAML is under development
 and has its own page with setup steps for Microsoft Entra, Google Workspace, Authentik and Keycloak: [SAML sign-in](saml.md). Users who sign in that way are created on
 first sign-in. Their role comes from the provider (an attribute or group mapped on that page); without one they are viewers.
+An existing account is joined to a first OpenID Connect sign-in with the same email address only when it was made in
+SpiderFoot and belongs to no other provider.
 OpenID Connect and LDAP have not been tested against a live provider in this project yet.
 
 ## Access tokens

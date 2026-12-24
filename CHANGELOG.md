@@ -15,6 +15,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A SAML provider saved by an earlier version stays off** until an administrator checks its settings and turns it on. Its settings must be complete before it can be turned on.
 - Not included: starting from the service's own app page, signing out of the service, encrypted assertions and signed requests.
 - An SSO provider's protocol can no longer be changed after it is made: add a new provider instead.
+- A first OpenID Connect sign-in joins an existing account by email address only when the account was made in SpiderFoot and belongs to no other provider. Accounts made through SAML have no SpiderFoot password, and nobody can set one.
+- `GET /api/v1/auth/sso/providers`, the sign-in page's list, returns only `id`, `name`, `protocol` and `enabled` of each provider. Administrators read the rest at `/api/v1/auth/sso/providers/all`.
 - New routes, public like the other sign-in routes: `GET /api/v1/auth/sso/saml/login/{provider}`, `POST .../saml/acs/{provider}`, `GET .../saml/finish` and `GET .../saml/metadata/{provider}`. They have their own rate limit tier, `saml` (60 a minute).
 - **Removed:** the unused `/api/v1/sso/...` routes, which kept providers in memory and could not sign anyone in. The routes in use are under `/api/v1/auth/sso/`.
 - New Python packages: `python3-saml`, `isodate` and `xmlsec` (compiled, about 4 MB to download). The database gets one column at start-up; no migration step.

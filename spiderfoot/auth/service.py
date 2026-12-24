@@ -559,6 +559,24 @@ class AuthService:
         conn.commit()
         return self._row_to_user(row) if row else None
 
+    def _account_to_join(self, provider: SSOProvider, email: str) -> User | None:
+        """The account that a first OpenID Connect sign-in with this email address belongs to.
+
+        Either one made here that no other provider in use is bound to, or one this provider is bound to already. An account
+        that another provider made is never joined: that provider, not this one, vouched for its address.
+        """
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT {self._USER_COLS} FROM tbl_users WHERE email = {self._ph()} AND (sso_provider_id = {self._ph()} "
+            "OR (auth_method = 'local' AND sso_provider_id NOT IN (SELECT id FROM tbl_sso_providers))) "
+            "ORDER BY created_at LIMIT 1",
+            (email, provider.id),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        return self._row_to_user(row) if row else None
+
     def list_users(self, limit: int = 100, offset: int = 0) -> list[User]:
         """List all users."""
         # Cap limit to prevent unbounded queries
@@ -658,7 +676,7 @@ class AuthService:
             sso_provider_id=sso_provider_id,
             sso_subject=sso_subject,
         )
-        log.info("Created user: %s (role=%s, method=%s)", username, role, auth_method)
+        log.info("Created user: %r (role=%s, method=%s)", username, role, auth_method)
         return user
 
     def update_user(self, user_id: str, updates: dict[str, Any]) -> User | None:
@@ -1292,8 +1310,12 @@ class AuthService:
             if k in SSOProvider.__dataclass_fields__ and k not in ("id", "protocol", "sp_entity_id", "sp_acs_url")
         })
         extra: dict[str, Any] = {"sp_entity_id": merged.sp_entity_id, "sp_acs_url": merged.sp_acs_url}
-        if changes.get("public_url") or not merged.sp_acs_url:
-            extra = saml.service_urls(changes.get("public_url") or "", provider.id)
+        made_here = merged.sp_acs_url.endswith(f"{saml.ROUTES}/acs/{provider.id}") \
+            and merged.sp_entity_id.endswith(f"{saml.ROUTES}/metadata/{provider.id}")
+        if changes.get("public_url") or not made_here:   # an older version had them entered by hand
+            if not changes.get("public_url"):
+                raise saml.SamlError("Edit the provider and enter the address people open SpiderFoot at")
+            extra = saml.service_urls(changes["public_url"], provider.id)
         saml.check_provider(dataclasses.replace(merged, **extra))
         return {**extra, "saml_checked": True}
 
@@ -1445,7 +1467,7 @@ class AuthService:
             return user
 
         # Find by email, unless the provider says that it has not checked the address
-        user = self.get_user_by_email(email) if email and userinfo.get("email_verified") is not False else None
+        user = self._account_to_join(provider, email) if email and userinfo.get("email_verified") is not False else None
         if user:
             self._require_usable(user)
             # Bind SSO to existing user

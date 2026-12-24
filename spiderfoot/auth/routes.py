@@ -530,6 +530,9 @@ async def admin_change_password(
 ):
     """Change a user's password (admin only)."""
     svc = _get_auth_svc()
+    db_user = svc.get_user_by_id(user_id)
+    if db_user and db_user.auth_method == "saml":
+        raise HTTPException(status_code=400, detail="This person signs in through single sign-on, so there is no password to set")
     try:
         svc.change_password(user_id, body.new_password)
         return {"message": "Password changed"}
@@ -823,7 +826,7 @@ async def list_sso_providers():
     svc = _get_auth_svc()
     providers = svc.list_sso_providers()
     return {
-        "items": [p.to_dict(include_secrets=False) for p in providers if p.enabled],
+        "items": [{"id": p.id, "name": p.name, "protocol": p.protocol, "enabled": True} for p in providers if p.enabled],
     }
 
 
