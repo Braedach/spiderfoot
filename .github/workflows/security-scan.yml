@@ -7,7 +7,6 @@ on:
       - "requirements.txt"
       - "Pipfile"
       - "deploy/docker/Dockerfile.base"
-      - "deploy/docker/Dockerfile.api"
       - "docker-compose*.yml"
 
   pull_request:
@@ -64,10 +63,8 @@ jobs:
 
       - name: Build image for scanning
         run: |
-          docker build -f deploy/docker/Dockerfile.base -t spiderfoot-base:latest .
-          docker build -f deploy/docker/Dockerfile.api \
-            --build-arg BASE_IMAGE=spiderfoot-base:latest \
-            -t spiderfoot:scan-target .
+          # sf-api and the general worker run the base image itself (no separate API image since stack-podman.yml 2.23.0)
+          docker build -f deploy/docker/Dockerfile.base -t spiderfoot:scan-target .
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master

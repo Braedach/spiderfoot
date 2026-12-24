@@ -8,7 +8,6 @@ on:
     paths:
       - "deploy/docker/**"
       - "deploy/requirements.lock"
-      - "deploy/docker/Dockerfile.api"
       - "frontend/**"
       - ".github/workflows/deploy-test.yml"
   pull_request:
@@ -33,18 +32,11 @@ jobs:
         id: meta
         run: echo "version=$(cat VERSION)" >> $GITHUB_OUTPUT
 
+      # sf-api runs the base image with its own command (stack-podman.yml 2.23.0); there is no separate API image.
       - name: Build base image
         run: |
           docker build \
             -f deploy/docker/Dockerfile.base \
-            -t spiderfoot-base:latest \
-            .
-
-      - name: Build API image
-        run: |
-          docker build \
-            -f deploy/docker/Dockerfile.api \
-            --build-arg BASE_IMAGE=spiderfoot-base:latest \
             -t spiderfoot:test \
             .
 
@@ -109,7 +101,9 @@ jobs:
             --network host \
             -e SF_POSTGRES_DSN=postgresql://spiderfoot:testpass@localhost:5432/spiderfoot \
             -e SF_REDIS_URL=redis://localhost:6379/0 \
-            spiderfoot:test
+            -e SF_SERVICE_ROLE=api \
+            spiderfoot:test \
+            python -m spiderfoot.service_runner --service api --port 8001
 
       - name: Wait for API
         run: |

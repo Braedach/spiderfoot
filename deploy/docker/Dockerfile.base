@@ -5,9 +5,10 @@
 #
 # Fork-owned replacement for upstream's docker/Dockerfile.base. The entrypoint
 # (docker-entrypoint.sh) lives beside this file since 6.2.0. Built by
-# deploy/publish.sh with the repository root as the build context. The api,
-# scanner and active-scanner images build FROM this one; sf-agents runs it
-# directly. Revisit if upstream resumes committing (none since 2026-06-02).
+# deploy/publish.sh with the repository root as the build context. The
+# active-scanner image builds FROM this one; sf-api, sf-celery-worker, sf-agents,
+# sf-dns and sf-tor run it directly, each with its own command in the stack file
+# (there are no separate api and scanner images since 2026-12-24). Revisit if upstream resumes committing (none since 2026-06-02).
 #
 # Same layout and behaviour as upstream's. What changed, and why:
 #
