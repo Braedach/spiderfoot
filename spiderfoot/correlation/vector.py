@@ -87,6 +87,16 @@ class VectorCorrelationConfig:
 # Data types
 # ---------------------------------------------------------------------------
 
+# The index holds the start of a result, to find it by; the whole of it is in the database. Results can be a million
+# characters long, and Qdrant refuses a request over 32 MB (100 results are sent at once).
+MAX_INDEXED_CHARS = 1024
+
+
+def _start(text: Any) -> str:
+    text = str(text)
+    return text if len(text) <= MAX_INDEXED_CHARS else text[:MAX_INDEXED_CHARS] + "…"
+
+
 @dataclass
 class OSINTEvent:
     """An OSINT event to be indexed and correlated."""
@@ -106,7 +116,7 @@ class OSINTEvent:
         """Convert to text for embedding."""
         parts = [
             f"type:{self.event_type}",
-            f"data:{self.data}",
+            f"data:{_start(self.data)}",
             f"source:{self.source_module}",
             f"target:{self.scan_target}",
         ]
@@ -120,7 +130,7 @@ class OSINTEvent:
         return {
             "event_id": self.event_id,
             "event_type": self.event_type,
-            "data": self.data,
+            "data": _start(self.data),
             "source_module": self.source_module,
             "scan_id": self.scan_id,
             "scan_target": self.scan_target,

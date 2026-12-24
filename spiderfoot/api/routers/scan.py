@@ -29,6 +29,7 @@ from spiderfoot.sflib.core import SpiderFoot
 
 from ..dependencies import get_app_config, with_fresh_settings, get_api_key, optional_auth, get_scan_service, safe_filename, SafeId
 from ..pagination import PaginationParams, paginate
+from ..utils import excel_row
 from ..schemas import (
     ScanCreateResponse,
     ScanDeleteResponse,
@@ -1815,7 +1816,7 @@ async def export_scan_event_results(
         ws.title = "EventResults"
         ws.append(headings)
         for r in rows:
-            ws.append(r)
+            ws.append(excel_row(r))
         with BytesIO() as f:
             wb.save(f)
             f.seek(0)
@@ -1901,7 +1902,7 @@ async def export_scan_search_results(
         ws.title = "SearchResults"
         ws.append(headings)
         for r in data:
-            ws.append(r)
+            ws.append(excel_row(r))
         with BytesIO() as f:
             wb.save(f)
             f.seek(0)
@@ -2236,9 +2237,9 @@ async def export_scan_correlations(
         ws.append(headings)
         for row in data:
             if isinstance(row, (list, tuple)):
-                ws.append(list(row))
+                ws.append(excel_row(row))
             elif isinstance(row, dict):
-                ws.append([row.get(h.lower().replace(" ", "_"), "") for h in headings])
+                ws.append(excel_row([row.get(h.lower().replace(" ", "_"), "") for h in headings]))
         with BytesIO() as f:
             wb.save(f)
             content = f.getvalue()

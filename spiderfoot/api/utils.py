@@ -8,6 +8,26 @@ import openpyxl
 import string
 from io import BytesIO
 
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+EXCEL_CELL_CHARS = 32767        # the most Excel holds in a cell; openpyxl cuts a longer text without saying so
+
+
+def excel_row(row: list | tuple) -> list:
+    """A row for an Excel sheet. A text too long for a cell ends with a note that it was cut, and control characters, which
+    a sheet can not hold, become "\ufffd"."""
+    return [_excel_text(value) if isinstance(value, str) else value for value in row]
+
+
+def _excel_text(text: str) -> str:
+    text = ILLEGAL_CHARACTERS_RE.sub("\ufffd", text)
+    if len(text) <= EXCEL_CELL_CHARS:
+        return text
+    note = (f"\n[CUT: an Excel cell holds {EXCEL_CELL_CHARS:,} characters and this text has {len(text):,}. "
+            "The CSV and JSON exports hold all of it.]")
+    return text[:EXCEL_CELL_CHARS - len(note)] + note
+
+
 def clean_user_input(input_list: list) -> list:
     """Escape HTML entities in a list of user inputs."""
     ret = []
@@ -43,7 +63,7 @@ def build_excel(data: list, column_names: list, sheet_name_index: int = 0) -> st
             row_nums[sheet_name] += 1
         else:
             sheet = workbook[sheet_name]
-        for col_num, cell_value in enumerate([v for i, v in enumerate(row) if i != sheet_name_index], 1):
+        for col_num, cell_value in enumerate(excel_row([v for i, v in enumerate(row) if i != sheet_name_index]), 1):
             sheet.cell(row=row_nums[sheet_name], column=col_num, value=cell_value)
         row_nums[sheet_name] += 1
     if row_nums:

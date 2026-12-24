@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **TLD Searcher reports the names it could not check.** A failed lookup used to count as "does not exist". They are now listed in one *Similar Domains - Unconfirmed* result.
 - **Names under a domain that answers to any name are marked, not mixed in or dropped.** TLD Searcher lists them in their own *Similar Domains - Unconfirmed* result, and points out any whose address differs from the one a made-up name gets. The wildcard check now also sees IPv6-only wildcards, and no longer remembers a failed check as "no wildcard".
 - TLD Searcher logs its progress about once a minute instead of the full list of names for every batch, and asks far fewer questions: it checks a TLD for wildcard DNS only when a name under it exists.
+- **Excel exports say when a cell was cut.** A cell holds 32,767 characters; a longer result now ends with a note that points to the CSV and JSON exports, which are whole. A control character in a result no longer makes the Excel export fail.
+- **AI search index:** it stores the first 1,024 characters of a result, as before, so that long results do not make Qdrant refuse a batch. A scan with results that could not be stored is no longer marked as indexed.
 - sf-dns counts the lookups that the DNS server in Settings answered with an error ([DNS in scans](docs/design/dns.md)). In Browse, the unique view scrolls inside a long result. No new routes.
 
 ## Unreleased: How to get a key, on the Modules page

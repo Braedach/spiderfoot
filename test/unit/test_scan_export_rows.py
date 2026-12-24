@@ -57,3 +57,19 @@ def test_the_date_is_the_day_the_result_was_found():
     assert rows[1][0] == time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(1796517895))
     in_seconds = (1796517895, *IP[1:])  # as older scans were stored
     assert _export_rows(FakeService(ALL), "S1", [in_seconds], all_events=ALL)[0][0] == rows[1][0]
+
+
+def test_excel_says_when_a_text_does_not_fit_in_a_cell():
+    from io import BytesIO
+
+    import openpyxl
+
+    from spiderfoot.api.utils import excel_row
+    book = openpyxl.Workbook()
+    book.active.append(excel_row(["short", "x" * 32767, "y" * 81317, 0, None, "a\x1b[0m"]))
+    file = BytesIO()
+    book.save(file)
+    cells = [c.value for c in openpyxl.load_workbook(file).active[1]]
+    assert cells[0] == "short" and cells[1] == "x" * 32767 and cells[3:] == [0, None, "a\ufffd[0m"]
+    assert len(cells[2]) == 32767
+    assert "has 81,317. The CSV and JSON exports hold all of it.]" in cells[2][-150:]

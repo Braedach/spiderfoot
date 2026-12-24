@@ -89,6 +89,12 @@ class TestOSINTEvent:
         assert p["event_id"] == "e1"
         assert p["risk"] == 3
 
+    def test_only_the_start_of_a_long_result_is_indexed(self):
+        e = OSINTEvent(event_id="e1", event_type="DOMAIN_WHOIS", data="x" * 1_000_000, source_module="sfp_whois")
+        assert e.to_payload()["data"] == "x" * 1024 + "…"
+        assert len(e.to_text()) < 1200
+        assert len(e.data) == 1_000_000
+
     def test_to_text_with_extra(self):
         e = OSINTEvent(
             event_id="e1", event_type="IP_ADDRESS",

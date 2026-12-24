@@ -36,6 +36,7 @@ class ScanIndexer:
 
     ``load_events(scan_id)`` returns the scan's events, ``engine.index_events(batch)`` embeds and stores a batch, ``qdrant`` holds the
     completion markers (``ensure_collection``, ``upsert``, ``get``) and ``candidates()`` lists scan ids that ought to be indexed.
+    ``index_events`` returns how many it stored: a scan with any missing is an error, not indexed.
     All four are passed in so the logic can be tested without Qdrant, a database or the embedding model.
     """
 
@@ -166,16 +167,22 @@ class ScanIndexer:
             events = self._load_events(scan_id)
             with self._lock:
                 state["total"] = len(events)
+            stored = 0
             for i in range(0, len(events), self._batch):
                 if self._stop.is_set():
                     with self._lock:
                         state["status"] = "queued"                       # picked up again after a restart
                     return
-                self._engine.index_events(events[i:i + self._batch])
+                count = self._engine.index_events(events[i:i + self._batch])
+                if not count:
+                    raise RuntimeError(f"none of results {i + 1} to {min(len(events), i + self._batch)} could be stored")
+                stored += count
                 with self._lock:
                     state["indexed"] = min(len(events), i + self._batch)
                 if self._pause:
                     time.sleep(self._pause)
+            if stored < len(events):                                    # no marker, so a later request tries again
+                raise RuntimeError(f"{len(events) - stored} of {len(events)} results could not be stored")
             self._mark_indexed(scan_id, len(events))
             with self._lock:
                 state.update(status="done", indexed=len(events), ended=time.time())
