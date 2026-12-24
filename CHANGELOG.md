@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Outdated tests corrected
+
+- **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
+
 ## Unreleased: SAML sign-in, rebuilt (under development)
 
 - **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **SSO Settings**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
@@ -14,10 +18,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New routes, public like the other sign-in routes: `GET /api/v1/auth/sso/saml/login/{provider}`, `POST .../saml/acs/{provider}`, `GET .../saml/finish` and `GET .../saml/metadata/{provider}`. They have their own rate limit tier, `saml` (60 a minute).
 - **Removed:** the unused `/api/v1/sso/...` routes, which kept providers in memory and could not sign anyone in. The routes in use are under `/api/v1/auth/sso/`.
 - New Python packages: `python3-saml`, `isodate` and `xmlsec` (compiled, about 4 MB to download). The database gets one column at start-up; no migration step.
-
-## Unreleased: Outdated tests corrected
-
-- **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
 
 ## Unreleased: Correlation rules run as written
 
