@@ -16,7 +16,6 @@ import {
   Fingerprint,
   UserCog,
   Sparkles,
-  Lock,
   Sun,
   Moon,
   Monitor,
@@ -94,7 +93,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Administration',
     items: [
       { name: 'Users', to: '/users', icon: Users, permission: 'user:read' },
-      { name: 'SSO Settings', to: '/sso-settings', icon: Lock, permission: 'config:write' },
     ],
   },
   {

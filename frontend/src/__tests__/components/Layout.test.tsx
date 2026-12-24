@@ -124,19 +124,13 @@ describe('Layout', () => {
     expect(screen.getByText('Users')).toBeInTheDocument();
   });
 
-  it('shows SSO Settings link for admin user', () => {
-    setAdminUser();
-    renderLayout();
-    expect(screen.getByText('SSO Settings')).toBeInTheDocument();
-  });
-
   it('does not show Users link for unauthenticated user', () => {
     renderLayout();
     expect(screen.queryByText('Users')).not.toBeInTheDocument();
   });
 
-  it('does not show SSO Settings for viewer user', () => {
-    setViewerUser();
+  it('has no SSO Settings entry of its own: it is a tab in Settings', () => {
+    setAdminUser();
     renderLayout();
     expect(screen.queryByText('SSO Settings')).not.toBeInTheDocument();
   });

@@ -18,7 +18,6 @@ const WorkspacesPage = lazy(() => import('./pages/Workspaces'));
 const ModulesPage = lazy(() => import('./pages/Modules'));
 const DocumentationPage = lazy(() => import('./pages/Documentation'));
 const UsersPage = lazy(() => import('./pages/Users'));
-const SSOSettingsPage = lazy(() => import('./pages/SSOSettings'));
 const ApiKeysPage = lazy(() => import('./pages/ApiKeys'));
 const AccountPage = lazy(() => import('./pages/Account'));
 const SchedulesPage = lazy(() => import('./pages/Schedules'));
@@ -144,11 +143,11 @@ export default function App() {
         {/* User Management (admin only) */}
         <Route path="users" element={<RequirePermission permission="user:read"><Suspense fallback={<LazyFallback />}><UsersPage /></Suspense></RequirePermission>} />
 
-        {/* SSO Settings (admin only) */}
-        <Route path="sso-settings" element={<RequirePermission permission="system:admin"><Suspense fallback={<LazyFallback />}><SSOSettingsPage /></Suspense></RequirePermission>} />
-
         {/* Access Tokens — SpiderFoot's own REST API auth, not module credentials (admin only) */}
         <Route path="api-keys" element={<RequirePermission permission="system:admin"><Suspense fallback={<LazyFallback />}><ApiKeysPage /></Suspense></RequirePermission>} />
+
+        {/* Moved: a tab in Settings, for administrators */}
+        <Route path="sso-settings" element={<Navigate to="/settings?tab=sso" replace />} />
 
         {/* CherryPy URL redirects for backward compatibility */}
         <Route path="newscan" element={<Navigate to="/scans/new" replace />} />

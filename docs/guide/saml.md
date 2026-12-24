@@ -16,7 +16,7 @@ If your service also offers OpenID Connect, you can use that instead.
 
 You need an administrator account, and SpiderFoot must run with Redis (the standard stack does).
 
-1. Open **SSO Settings > Add Provider** and choose the protocol **SAML 2.0**.
+1. Open **Settings > Single Sign-On > Add Provider** and choose the protocol **SAML 2.0**.
 2. **SpiderFoot address**: the address people open SpiderFoot at, for example `https://spiderfoot.example.com`. It is filled
    in with the address you are using now.
 3. Enter the provider's **entity ID**, **sign-in URL** and **signing certificate** (where to find them is below). If the

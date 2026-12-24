@@ -20,7 +20,7 @@ Before the update:
 - **Saved scan schedules start running.** Until now a schedule never started a scan. An overdue one starts within a minute
   of the update, so delete or disable any you do not want.
 - **SAML sign-in is rebuilt, and off until you turn it on.** If you use it, make sure you can sign in another way first. After
-  the update an administrator checks the provider under **SSO Settings** and turns it on ([SAML sign-in](docs/guide/saml.md),
+  the update an administrator checks the provider under **Settings > Single Sign-On** and turns it on ([SAML sign-in](docs/guide/saml.md),
   under development). In `v6.2.1-bd.3-rc.3` and earlier candidates it is not available at all.
 
 After the update:

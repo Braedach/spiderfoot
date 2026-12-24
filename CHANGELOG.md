@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: administrator pages moved into Settings
+
+- **SSO Settings is now the Single Sign-On tab in Settings.** Only administrators see it. The old address `/sso-settings` opens it, and the addresses entered at sign-in providers do not change.
+- The open Settings tab is in the page's address (`/settings?tab=...`), so it survives a reload and can be linked to. No new routes.
+
 ## Unreleased: How to get a key, on the Modules page
 
 - **The Modules page now shows how to get a module's key.** Every module that takes a key already carried the steps, but no page showed them. They are now under "How to get a key" above the options: open while a key is missing, folded once it is saved.
@@ -15,7 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: SAML sign-in, rebuilt (under development)
 
-- **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **SSO Settings**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
+- **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **Settings > Single Sign-On**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
 - It is rebuilt on the maintained `python3-saml` library. New people become viewers; only a group named in the settings can make someone an administrator, and an existing account is never joined to a SAML sign-in because of its email address.
 - Tested in a browser against Keycloak 26.4 and Authentik 2026.11. Not yet tried against a real Entra or Google Workspace.
 - **A SAML provider saved by an earlier version stays off** until an administrator checks its settings and turns it on. Its settings must be complete before it can be turned on.

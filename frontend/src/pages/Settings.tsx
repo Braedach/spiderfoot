@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { MailServerSettings } from '../components/MailServerSettings';
 import { WebSearchTest } from '../components/WebSearchTest';
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { lazy, Suspense, useState, useMemo, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   configApi,
@@ -13,7 +13,7 @@ import {
 import {
   Settings as SettingsIcon, Globe, Upload, Download,
   RotateCcw, Save, Eye, EyeOff, AlertTriangle,
-  Loader2, Database, Sparkles, Mail,
+  Loader2, Database, Sparkles, Mail, Lock,
 } from 'lucide-react';
 import {
   PageHeader, SearchInput, Toast, ConfirmDialog, EmptyState, Tabs, InfoNote,
@@ -21,14 +21,33 @@ import {
   type ToastType,
 } from '../components/ui';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useAuthStore } from '../lib/auth';
 import { getErrorMessage } from '../lib/errors';
 import { LOG_FONT_SIZES, setLogFontSize, useLogFontSize, type LogFontSize } from '../lib/logFontSize';
 
+const SSOSettings = lazy(() => import('./SSOSettings'));
+
+const TABS: { key: SettingsTab; label: string; icon: typeof SettingsIcon; permission?: string }[] = [
+  { key: 'system', label: 'System', icon: SettingsIcon },
+  { key: 'data', label: 'Data & Storage', icon: Database },
+  { key: 'ai', label: 'AI & Search', icon: Sparkles },
+  { key: 'mail', label: 'Mail Server', icon: Mail },
+  { key: 'sso', label: 'Single Sign-On', icon: Lock, permission: 'config:write' },
+];
+
 export default function SettingsPage() {
-  useDocumentTitle('Settings');
   const queryClient = useQueryClient();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<SettingsTab>(params.get('tab') === 'mail' ? 'mail' : 'system');
+  const { authRequired, hasPermission } = useAuthStore();
+  /* The open tab is in the address (?tab=sso), so links and the old page addresses can point at one.
+     A tab the user may not open falls back to System. */
+  const [params, setParams] = useSearchParams();
+  const tabs = TABS.filter((t) => !t.permission || !authRequired || hasPermission(t.permission));
+  const current = tabs.find((t) => t.key === params.get('tab')) ?? tabs[0];
+  const tab = current.key;
+  const setTab = (key: SettingsTab) => setParams(key === 'system' ? {} : { tab: key }, { replace: true });
+  /* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
+  const ownPage = tab === 'sso';
+  useDocumentTitle(ownPage ? current.label : 'Settings');
   const logFontSize = useLogFontSize();
   const [selectedSection, setActiveSection] = useState('global:core');
   const [search, setSearch] = useState('');
@@ -185,7 +204,7 @@ export default function SettingsPage() {
         onChange={onImportFileChange}
       />
       <PageHeader title="Settings" subtitle="Core platform configuration. Module options and API keys are edited on the Modules page; the LLM provider on AI Connections.">
-        <div className="flex gap-2">
+        {!ownPage && <div className="flex gap-2">
           <button className="btn-secondary text-sm" onClick={handleImport}>
             <Upload className="h-3.5 w-3.5" /> Import
           </button>
@@ -195,21 +214,16 @@ export default function SettingsPage() {
           <button className="btn-ghost text-sm text-red-400" onClick={() => setConfirmReset(true)}>
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
-        </div>
+        </div>}
       </PageHeader>
 
       <Tabs<SettingsTab>
-        tabs={[
-          { key: 'system', label: 'System', icon: SettingsIcon },
-          { key: 'data', label: 'Data & Storage', icon: Database },
-          { key: 'ai', label: 'AI & Search', icon: Sparkles },
-          { key: 'mail', label: 'Mail Server', icon: Mail },
-        ]}
+        tabs={tabs}
         active={tab}
         onChange={setTab}
       />
 
-      <InfoNote className="mt-4">
+      {!ownPage && <InfoNote className="mt-4">
         {tab === 'system' && (
           <p>How the scan engine behaves, how outbound lookups and requests are made, and where the web UI and API listen. The DNS server set under Network &amp; Proxy is used only to look up scan targets and other public names; the stack&apos;s own services are always found through the container network&apos;s built-in DNS.</p>
         )}
@@ -222,7 +236,13 @@ export default function SettingsPage() {
         {tab === 'mail' && (
           <p>The server every email notification goes through. Only an administrator can change it. Import and Export leave it out; Reset removes it.</p>
         )}
-      </InfoNote>
+      </InfoNote>}
+
+      {ownPage && (
+        <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+          {tab === 'sso' && <SSOSettings />}
+        </Suspense>
+      )}
 
       {tab === 'mail' && <MailServerSettings notify={(type, message) => setToast({ type, message })} />}
 
@@ -245,7 +265,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {tab !== 'mail' && <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-4">
+      {tab !== 'mail' && !ownPage && <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-4">
         {/* Sidebar */}
         <div className="card p-0 overflow-hidden h-fit lg:sticky lg:top-4">
           <div className="p-3 border-b border-dark-700/50">

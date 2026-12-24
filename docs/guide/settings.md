@@ -8,12 +8,11 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 | the AI provider, model and key for reports | **AI Connections** |
 | users, passwords and roles | **Users** ([Accounts and sign-in](accounts.md)) |
 | your own two-factor sign-in | **Account** ([Accounts and sign-in](accounts.md#two-factor-sign-in)) |
-| single sign-on | **SSO Settings** ([Accounts](accounts.md#single-sign-on), [SAML](saml.md)) |
 | your own tokens for the REST API | **Access Tokens** |
 | scans that repeat on a schedule | **Schedules** |
 | messages about scans and watched domains | **Notifications** ([Notifications and monitoring](notifications.md)) |
 
-Settings has three tabs. Changes are saved with **Save Changes**; **Export** and **Import** copy the whole configuration
+The page has a tab for each group below. Changes are saved with **Save Changes**; **Export** and **Import** copy the whole configuration
 as a JSON file, and **Reset** returns every option to its default. Reset also deletes the saved API keys and passwords,
 which can not be undone: use Export first if you want the other options back. A change that could not be written to the
 database, or that has a value out of range, is refused with the reason; it is not reported as saved.
@@ -61,6 +60,11 @@ and Vector.dev code is removed (6.2.1); a value saved by an older install is ign
 
 The server that email notifications go through: address, security, port, sender and sign-in, with a test message. Only an
 administrator can change it. [Which security and port to choose](notifications.md#the-mail-server).
+
+## Single Sign-On
+
+The OpenID Connect, SAML and LDAP services people can sign in through. Only administrators see this tab
+([Accounts](accounts.md#single-sign-on), [SAML](saml.md)). Import, Export and Reset do not cover it.
 
 ## AI & Search
 

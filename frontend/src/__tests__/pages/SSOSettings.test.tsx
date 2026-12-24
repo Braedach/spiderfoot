@@ -1,5 +1,5 @@
 /**
- * Smoke tests for SSOSettings page.
+ * Tests for Settings > Single Sign-On.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -18,7 +18,7 @@ vi.mock('../../lib/api', async () => {
 });
 
 import { authApi } from '../../lib/api';
-import SSOSettingsPage from '../../pages/SSOSettings';
+import SSOSettings from '../../pages/SSOSettings';
 
 function createWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -29,17 +29,12 @@ function createWrapper() {
   );
 }
 
-describe('SSOSettingsPage', () => {
+describe('SSOSettings', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('renders page heading', async () => {
-    render(<SSOSettingsPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('SSO Settings')).toBeTruthy();
-  });
-
-  it('sets document title', async () => {
-    render(<SSOSettingsPage />, { wrapper: createWrapper() });
-    expect(document.title).toContain('SSO Settings');
+    render(<SSOSettings />, { wrapper: createWrapper() });
+    expect(screen.getByText('Single Sign-On')).toBeTruthy();
   });
 
   describe('SAML', () => {
@@ -53,7 +48,7 @@ describe('SSOSettingsPage', () => {
     it('is labelled under development, starts off and cannot make everyone an administrator', async () => {
       const create = vi.spyOn(authApi, 'createSsoProvider').mockResolvedValue({});
       vi.spyOn(authApi, 'ssoProviders').mockResolvedValue({ items: [] });
-      render(<SSOSettingsPage />, { wrapper: createWrapper() });
+      render(<SSOSettings />, { wrapper: createWrapper() });
       fireEvent.click(screen.getByText('Add Provider'));
       expect(screen.queryByText('Under development')).toBeNull();
       fireEvent.change(screen.getByLabelText('Protocol'), { target: { value: 'saml' } });
@@ -73,7 +68,7 @@ describe('SSOSettingsPage', () => {
     it('shows the addresses to enter at the provider, and keeps mappings the form does not show', async () => {
       const update = vi.spyOn(authApi, 'updateSsoProvider').mockResolvedValue({});
       vi.spyOn(authApi, 'ssoProviders').mockResolvedValue({ items: [saved] });
-      render(<SSOSettingsPage />, { wrapper: createWrapper() });
+      render(<SSOSettings />, { wrapper: createWrapper() });
       expect(await screen.findByText(saved.sp_acs_url)).toBeTruthy();
       expect(screen.getByText(saved.sp_entity_id)).toBeTruthy();
       expect(screen.getByText('Under development')).toBeTruthy();
