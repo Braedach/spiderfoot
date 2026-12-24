@@ -42,9 +42,10 @@
 # Pinned 2026-10-23. To refresh: re-run the checks in deploy/README.md "Bumping pins".
 #
 # Changelog:
-#   1.2.0 (2026-12-20) - Runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
-#     dropped; bsdmainutils replaced by bsdextrautils, which is what provides hexdump). Base images
-#     re-pinned: python 3.12.16-slim-trixie and debian trixie-slim.
+#   1.2.0 (2026-12-24) - Slimmer: runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
+#     dropped; bsdmainutils replaced by bsdextrautils, which is what provides hexdump); the application venv is copied
+#     without the local-embedding stack (stage 0b, about 150 MB); the Go tools are linked with -s (no symbol table or
+#     debug data). Base images re-pinned: python 3.12.16-slim-trixie and debian trixie-slim.
 #   1.1.1 (2026-12-23) - Go 1.27.3 -> 1.27.5 and the golang.org/x/net floor 0.62.0 -> 0.64.0: the scan gate stopped
 #     v6.2.1-bd.3-rc.1 on CVE-2026-97044, -97048, -97049, -97050 and -97053 (all high) in the Go tools.
 #   1.1.0 (2026-10-24) - nmap/naabu/masscan get cap_net_raw only (was cap_net_raw+cap_net_admin,
@@ -59,6 +60,18 @@ ARG BASE_IMAGE=spiderfoot-base:latest
 # -- Stage 0: name the SpiderFoot base image (venv + application source + entrypoint) --
 FROM ${BASE_IMAGE} AS spiderfoot-base
 
+# -- Stage 0b: the application venv without the local-embedding stack (1.2.0) --------------
+# fastembed and what only it needs (onnxruntime, numpy, tokenizers, huggingface-hub and the rest, about 150 MB)
+# are used by sf-api and sf-agents only. This worker never embeds: it indexes nothing into Qdrant (it has no Qdrant
+# server, so complete_scan_services skips indexing) and no module imports them. If anything here ever asked for an
+# embedding, EmbeddingService falls back to its mock backend (fastembed is imported lazily, in a try/except).
+# Pruned in a build stage, so the files never reach a layer of the final image.
+FROM spiderfoot-base AS app-venv
+USER root
+COPY deploy/docker/prune-venv.py /tmp/prune-venv.py
+RUN /opt/venv/bin/python /tmp/prune-venv.py fastembed onnxruntime numpy tokenizers huggingface-hub hf-xet \
+        py-rust-stemmers mmh3 loguru flatbuffers fsspec filelock protobuf
+
 # -- Stage 1: Python recon tools, hash-locked, in their own venv ---------------
 FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS pytools
 COPY deploy/requirements-tools.lock /tmp/requirements-tools.lock
@@ -71,7 +84,9 @@ RUN python -m venv /opt/venv-tools && \
 FROM golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS go-builder
 RUN apt-get update && apt-get install -y --no-install-recommends libpcap-dev git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-ENV GOBIN=/tools/bin GOTOOLCHAIN=local GOFLAGS="-trimpath -p=2"
+# -ldflags=-s (1.2.0): no symbol table or DWARF debug data in the binaries (current Go linkers treat -s as -s -w), roughly a
+# quarter off each tool. Vulnerability scanners read the module list from the binary's build info, which -s keeps.
+ENV GOBIN=/tools/bin GOTOOLCHAIN=local GOFLAGS="-trimpath -p=2 -ldflags=-s"
 RUN mkdir -p /tools/bin
 COPY deploy/docker/go-build.sh /usr/local/bin/go-build
 
@@ -219,8 +234,8 @@ RUN addgroup --system spiderfoot && \
     adduser --system --ingroup spiderfoot --home /home/spiderfoot \
             --shell /usr/sbin/nologin --gecos "SpiderFoot" spiderfoot
 
-# Application venv, source and entrypoint come from the (pip-free) base; the tools venv from stage 1
-COPY --from=spiderfoot-base /opt/venv                           /opt/venv
+# Application venv (minus the embedding stack, stage 0b), source and entrypoint come from the (pip-free) base; the tools venv from stage 1
+COPY --from=app-venv        /opt/venv                           /opt/venv
 COPY --from=spiderfoot-base /home/spiderfoot                    /home/spiderfoot
 COPY --from=spiderfoot-base /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY --from=pytools         /opt/venv-tools                     /opt/venv-tools

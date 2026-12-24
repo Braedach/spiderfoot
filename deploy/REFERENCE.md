@@ -513,7 +513,11 @@ cd deploy && uv pip compile requirements.in -o requirements.lock --generate-hash
 ```
 
 Delete the old lock first (otherwise uv keeps its pins). Re-compile the tools
-lock the same way from `requirements-tools.in`. Then `publish.sh` rebuilds and
+lock the same way from `requirements-tools.in` and `requirements-tools-overrides.txt`, adding
+`--no-emit-package <pkg>` for each package `requirements-tools.in` lists as left out (tool dependencies the
+modules never load, such as IPython and Flask). Without those flags they come back.
+
+The test runner (pytest, pytest-asyncio) is not in either lock: `Dockerfile.test` installs it. Then `publish.sh` rebuilds and
 gates; nothing is pushed on a failure.
 
 ## Deploy
