@@ -88,8 +88,9 @@ class WebSearch:
             module.errorState = True
             return None
         if code == "429":
-            module.error(f"The SearXNG server at {host} is rate-limiting requests; Web Search stops for this scan. Its rate "
-                         "limiter is configured on the server.")
+            module.error(f"The SearXNG server at {host} is rate-limiting requests; Web Search stops for this scan. The "
+                         "limit can come from SearXNG's own rate limiter or from a reverse proxy in front of it, and another "
+                         "scan searching at the same time counts towards it.")
             module.errorState = True
             return None
         if code != "200":

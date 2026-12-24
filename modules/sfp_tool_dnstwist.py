@@ -78,6 +78,7 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
     results = None
     errorState = False
 
+    RUN_SECONDS = 300               # DNSTwist's own run, for one domain
     RETRY_THREADS = 32
     RETRY_LOOKUP_SECONDS = 5.0      # one lookup
     RETRY_TOTAL_SECONDS = 300.0     # all of them, for one domain
@@ -132,11 +133,26 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
             self.debug(f"Second lookup of {name} failed: {e}")
             return None
 
+    def _names(self, cmd: list[str], domain: str) -> list[str]:
+        """The look-alike names DNSTwist makes up for a domain, without looking any of them up."""
+        try:
+            p = Popen(cmd + ["-f", "list", domain], stdout=PIPE, stderr=PIPE)
+            try:
+                stdout, _ = p.communicate(timeout=60)
+            except TimeoutExpired:
+                p.kill()
+                p.communicate()
+                return []
+        except Exception as e:
+            self.debug(f"DNSTwist could not list its names: {e}")
+            return []
+        names = dict.fromkeys(stdout.decode("utf-8", errors="replace").split()) if p.returncode == 0 else {}
+        return [n for n in names if not self.getTarget().matches(n, includeParents=True)]
+
     def _retry(self, names: list[str]) -> tuple[list[str], list[str]]:
-        """Look up again the names whose lookup failed. Returns the ones that exist and the ones still unknown."""
+        """Look up the names DNSTwist got no answer for. Returns the ones that exist and the ones still unknown."""
         if not names:
             return [], []
-        self.info(f"DNS lookups failed for {len(names)} look-alike names, trying each once more")
         deadline = time.monotonic() + self.RETRY_TOTAL_SECONDS
         with ThreadPoolExecutor(max_workers=self.RETRY_THREADS) as pool:
             answers = list(pool.map(lambda name: self._name_exists(name, deadline), names))
@@ -203,21 +219,36 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
 
             cmd = [self.opts['pythonpath'], exe]
 
+        started = time.monotonic()
+        names = self._names(cmd, eventData)
+        self.info(f"Checking {len(names) or 'the'} look-alike names of {eventData}, which can take several minutes")
+
+        existing, failed = [], []
         try:
             p = Popen(cmd + ["-f", "json", "-r", eventData],
                       stdout=PIPE, stderr=PIPE)
-            stdout, stderr = p.communicate(input=None, timeout=300)
-            if p.returncode == 0:
-                content = stdout
-            else:
+            stdout, stderr = p.communicate(input=None, timeout=self.RUN_SECONDS)
+        except TimeoutExpired:
+            # DNSTwist prints nothing until it is done, so what it had found is gone: look the names up here instead
+            p.kill()
+            p.communicate()
+            if not names:
+                self.error(f"DNSTwist did not finish {eventData} in {self.RUN_SECONDS} seconds: "
+                           "its look-alike names were not checked")
+                return
+            self.error(f"DNSTwist did not finish {eventData} in {self.RUN_SECONDS} seconds: "
+                       f"looking up its {len(names)} names directly instead")
+            failed = names
+        except Exception as e:
+            self.error("Unable to run DNSTwist: " + str(e))
+            return
+        else:
+            if p.returncode != 0:
                 self.error("Unable to read DNSTwist content.")
                 self.debug("Error running DNSTwist: " + stderr.decode('utf-8', errors='replace') + ", " + stdout.decode('utf-8', errors='replace'))
                 return
-
-            # Names that exist become SIMILARDOMAIN events
             try:
-                existing, failed = [], []
-                for r in json.loads(content):
+                for r in json.loads(stdout):
                     # Support different formats from DNStwist versions
                     domain = r.get('domain-name') or r.get('domain')
                     if not domain or self.getTarget().matches(domain, includeParents=True):
@@ -230,26 +261,23 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
                 self.error(
                     "Couldn't parse the JSON output of DNSTwist: " + str(e))
                 return
+            if failed:
+                self.info(f"DNS lookups failed for {len(failed)} look-alike names of {eventData}, trying each once more")
 
-            found_again, unconfirmed = self._retry(list(dict.fromkeys(failed)))
-            for domain in dict.fromkeys(existing + found_again):
-                self.notifyListeners(SpiderFootEvent("SIMILARDOMAIN", domain, self.__name__, event))
+        # Names that exist become SIMILARDOMAIN events
+        found_again, unconfirmed = self._retry(list(dict.fromkeys(failed)))
+        existing = list(dict.fromkeys(existing + found_again))
+        self.info(f"Look-alike names of {eventData}: {len(existing)} exist, {len(unconfirmed)} could not be checked "
+                  f"({time.monotonic() - started:.0f} seconds)")
+        for domain in existing:
+            self.notifyListeners(SpiderFootEvent("SIMILARDOMAIN", domain, self.__name__, event))
 
-            if unconfirmed:
-                # One result for all of them, of a type no other module reads: following up each name would cost
-                # hours of lookups for names that mostly do not exist.
-                text = (f"{len(unconfirmed)} look-alike names of {eventData} whose DNS lookups failed. "
-                        "They may or may not exist, and no other module has looked into them:\n"
-                        + "\n".join(sorted(unconfirmed)))
-                self.notifyListeners(SpiderFootEvent("SIMILARDOMAIN_UNCONFIRMED", text, self.__name__, event))
-        except TimeoutExpired:
-            p.kill()
-            stdout, stderr = p.communicate()
-            self.debug(
-                f"Timed out waiting for DNSTwist to finish on {eventData}")
-            return
-        except Exception as e:
-            self.error("Unable to run DNSTwist: " + str(e))
-            return
+        if unconfirmed:
+            # One result for all of them, of a type no other module reads: following up each name would cost
+            # hours of lookups for names that mostly do not exist.
+            text = (f"{len(unconfirmed)} look-alike names of {eventData} whose DNS lookups failed. "
+                    "They may or may not exist, and no other module has looked into them:\n"
+                    + "\n".join(sorted(unconfirmed)))
+            self.notifyListeners(SpiderFootEvent("SIMILARDOMAIN_UNCONFIRMED", text, self.__name__, event))
 
 # End of sfp_tool_dnstwist class
