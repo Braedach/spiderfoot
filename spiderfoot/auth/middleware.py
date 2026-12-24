@@ -37,6 +37,7 @@ PUBLIC_PATHS = frozenset({
     "/api/v1/auth/refresh",
     "/api/v1/auth/status",
     "/api/v1/auth/sso/providers",
+    "/api/v1/auth/sso/saml/finish",
 })
 
 # Path prefixes that are public
@@ -44,6 +45,8 @@ PUBLIC_PREFIXES = (
     "/health/",
     "/api/v1/auth/sso/callback/",
     "/api/v1/auth/sso/saml/acs/",
+    "/api/v1/auth/sso/saml/login/",
+    "/api/v1/auth/sso/saml/metadata/",
     "/api/v1/auth/sso/oauth2/login/",
     "/static/",
     "/spiderfoot-icon",

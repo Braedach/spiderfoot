@@ -12,6 +12,7 @@ Handles:
 """
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import logging
@@ -19,7 +20,7 @@ import os
 import secrets
 import time
 import uuid
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import jwt
 
@@ -68,6 +69,9 @@ from spiderfoot.auth.models import (
 )
 from spiderfoot.auth import totp
 from spiderfoot.auth.rbac import Role, UserContext, has_permission, parse_role
+
+if TYPE_CHECKING:
+    from spiderfoot.auth.saml import SamlIdentity
 
 log = logging.getLogger("spiderfoot.auth")
 
@@ -273,6 +277,8 @@ class AuthService:
                 "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_secret TEXT NOT NULL DEFAULT ''",
                 "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_last_step BIGINT NOT NULL DEFAULT 0",
                 "ALTER TABLE tbl_users ADD COLUMN IF NOT EXISTS mfa_recovery TEXT NOT NULL DEFAULT '[]'",
+                # SAML providers saved before SAML was rebuilt stay off until an administrator saves or turns them on again.
+                "ALTER TABLE tbl_sso_providers ADD COLUMN IF NOT EXISTS saml_checked BOOLEAN NOT NULL DEFAULT FALSE",
                 """CREATE TABLE IF NOT EXISTS tbl_mfa_challenges (
                     token_hash VARCHAR(64) NOT NULL PRIMARY KEY,
                     user_id VARCHAR(64) NOT NULL REFERENCES tbl_users(id) ON DELETE CASCADE,
@@ -553,6 +559,24 @@ class AuthService:
         conn.commit()
         return self._row_to_user(row) if row else None
 
+    def _account_to_join(self, provider: SSOProvider, email: str) -> User | None:
+        """The account that a first OpenID Connect sign-in with this email address belongs to.
+
+        Either one made here that no other provider in use is bound to, or one this provider is bound to already. An account
+        that another provider made is never joined: that provider, not this one, vouched for its address.
+        """
+        conn = self._get_conn()
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT {self._USER_COLS} FROM tbl_users WHERE email = {self._ph()} AND (sso_provider_id = {self._ph()} "
+            "OR (auth_method = 'local' AND sso_provider_id NOT IN (SELECT id FROM tbl_sso_providers))) "
+            "ORDER BY created_at LIMIT 1",
+            (email, provider.id),
+        )
+        row = cur.fetchone()
+        conn.commit()
+        return self._row_to_user(row) if row else None
+
     def list_users(self, limit: int = 100, offset: int = 0) -> list[User]:
         """List all users."""
         # Cap limit to prevent unbounded queries
@@ -652,7 +676,7 @@ class AuthService:
             sso_provider_id=sso_provider_id,
             sso_subject=sso_subject,
         )
-        log.info("Created user: %s (role=%s, method=%s)", username, role, auth_method)
+        log.info("Created user: %r (role=%s, method=%s)", username, role, auth_method)
         return user
 
     def update_user(self, user_id: str, updates: dict[str, Any]) -> User | None:
@@ -1173,7 +1197,7 @@ class AuthService:
         "ldap_base_dn, ldap_user_filter, ldap_group_filter, ldap_tls, "
         "default_role, allowed_domains, auto_create_users, attribute_mapping, "
         "group_attribute, admin_group, "
-        "created_at, updated_at"
+        "created_at, updated_at, saml_checked"
     )
 
     def _row_to_sso_provider(self, row: tuple) -> SSOProvider:
@@ -1183,7 +1207,8 @@ class AuthService:
         cols = [c.strip() for c in self._SSO_COLS.replace("\n", " ").split(",")]
         m = dict(zip(cols, row))
         return SSOProvider(
-            id=m["id"], name=m["name"], protocol=m["protocol"], enabled=bool(m["enabled"]),
+            id=m["id"], name=m["name"], protocol=m["protocol"],
+            enabled=bool(m["enabled"]) and (m["protocol"] != "saml" or bool(m["saml_checked"])),
             client_id=m["client_id"], client_secret=m["client_secret"],
             authorization_url=m["authorization_url"], token_url=m["token_url"],
             userinfo_url=m["userinfo_url"], jwks_uri=m["jwks_uri"], scopes=m["scopes"],
@@ -1221,10 +1246,18 @@ class AuthService:
         return self._row_to_sso_provider(row) if row else None
 
     def create_sso_provider(self, data: dict[str, Any]) -> SSOProvider:
-        """Create an SSO provider."""
+        """Create an SSO provider.
+
+        Raises:
+            ValueError: If the settings of a SAML provider are not usable.
+        """
         now = time.time()
         provider_id = str(uuid.uuid4())
         data["id"] = provider_id
+        if data.get("enabled") is None:
+            data["enabled"] = data.get("protocol") != "saml"
+        if data.get("protocol") == "saml":
+            data.update(self._checked_saml_settings(SSOProvider(id=provider_id), data))
         data["created_at"] = now
         data["updated_at"] = now
 
@@ -1238,7 +1271,7 @@ class AuthService:
             "ldap_group_filter", "ldap_tls", "default_role", "allowed_domains",
             "auto_create_users", "attribute_mapping",
             "group_attribute", "admin_group",
-            "created_at", "updated_at",
+            "created_at", "updated_at", "saml_checked",
         ]
         defaults = {
             "enabled": True, "client_id": "", "client_secret": "",
@@ -1251,7 +1284,7 @@ class AuthService:
             "ldap_group_filter": "(member={dn})", "ldap_tls": True,
             "default_role": "viewer", "allowed_domains": "",
             "auto_create_users": True, "attribute_mapping": "{}",
-            "group_attribute": "groups", "admin_group": "",
+            "group_attribute": "groups", "admin_group": "", "saml_checked": False,
         }
 
         values = [data.get(c, defaults.get(c, "")) for c in cols]
@@ -1264,6 +1297,27 @@ class AuthService:
         )
         conn.commit()
         return self.get_sso_provider(provider_id)
+
+    @staticmethod
+    def _checked_saml_settings(provider: SSOProvider, changes: dict[str, Any]) -> dict[str, Any]:
+        """The columns a SAML provider gets besides ``changes``, once the settings as a whole are usable.
+
+        SpiderFoot's own SAML addresses are made from the address people open it at, never entered by hand.
+        """
+        from spiderfoot.auth import saml
+        merged = dataclasses.replace(provider, protocol="saml", **{
+            k: v for k, v in changes.items()
+            if k in SSOProvider.__dataclass_fields__ and k not in ("id", "protocol", "sp_entity_id", "sp_acs_url")
+        })
+        extra: dict[str, Any] = {"sp_entity_id": merged.sp_entity_id, "sp_acs_url": merged.sp_acs_url}
+        made_here = merged.sp_acs_url.endswith(f"{saml.ROUTES}/acs/{provider.id}") \
+            and merged.sp_entity_id.endswith(f"{saml.ROUTES}/metadata/{provider.id}")
+        if changes.get("public_url") or not made_here:   # an older version had them entered by hand
+            if not changes.get("public_url"):
+                raise saml.SamlError("Edit the provider and enter the address people open SpiderFoot at")
+            extra = saml.service_urls(changes["public_url"], provider.id)
+        saml.check_provider(dataclasses.replace(merged, **extra))
+        return {**extra, "saml_checked": True}
 
     def update_sso_provider(self, provider_id: str, updates: dict[str, Any]) -> SSOProvider | None:
         """Update an SSO provider.
@@ -1282,8 +1336,20 @@ class AuthService:
             "auto_create_users", "attribute_mapping", "group_attribute", "admin_group",
         }
         valid = {k: v for k, v in updates.items() if k in allowed}
-        if not valid:
+        if not valid and not updates.get("public_url"):
             return self.get_sso_provider(provider_id)
+
+        current = self.get_sso_provider(provider_id)
+        if not current:
+            return None
+        if valid.get("protocol", current.protocol) != current.protocol:
+            raise ValueError("The protocol of a provider cannot change: add a new provider")
+        # Turning a provider off always works, whatever state its settings are in
+        if current.protocol == "saml" and valid != {"enabled": False}:
+            if any(v is None for v in valid.values()):
+                raise ValueError("A field cannot be empty: leave it out to keep its value")
+            valid.update(self._checked_saml_settings(current, {**updates, **valid}))
+            valid.setdefault("enabled", current.enabled)   # an older provider does not come on by being edited
 
         valid["updated_at"] = time.time()
         conn = self._get_conn()
@@ -1401,7 +1467,7 @@ class AuthService:
             return user
 
         # Find by email, unless the provider says that it has not checked the address
-        user = self.get_user_by_email(email) if email and userinfo.get("email_verified") is not False else None
+        user = self._account_to_join(provider, email) if email and userinfo.get("email_verified") is not False else None
         if user:
             self._require_usable(user)
             # Bind SSO to existing user
@@ -1437,6 +1503,49 @@ class AuthService:
             sso_provider_id=provider.id,
             sso_subject=str(subject),
         )
+
+    def process_saml_identity(self, provider: SSOProvider, identity: "SamlIdentity") -> User:
+        """Find or create the account of someone a SAML provider has signed in.
+
+        The account is found by provider and user id only. An existing account with the same email address is left alone:
+        a provider must not be able to take over an account by claiming its address.
+
+        Raises:
+            ValueError: If this person may not sign in here.
+        """
+        from spiderfoot.auth.saml import role_for
+
+        allowed = {d.strip().lower().lstrip("@") for d in provider.allowed_domains.split(",") if d.strip()}
+        if allowed and identity.email.rpartition("@")[2].lower() not in allowed:
+            raise ValueError("The email domain is not allowed")
+
+        role, provider_decides = role_for(provider, identity.groups)
+        user = self.get_user_by_sso(provider.id, identity.subject)
+        if user:
+            self._require_usable(user)
+            if provider_decides and user.role != role:
+                self.update_user(user.id, {"role": role})
+                user.role = role
+            self._record_successful_login(user)
+            return user
+
+        if not provider.auto_create_users:
+            raise ValueError("User not found and auto-creation is disabled")
+
+        username = (identity.email.split("@")[0] or f"saml_{secrets.token_hex(4)}")[:200]
+        if self.get_user_by_username(username):
+            username = f"{username}_{secrets.token_hex(4)}"
+        user = self.create_user(
+            username=username,
+            email=identity.email,
+            role=role,
+            display_name=identity.name or username,
+            auth_method="saml",
+            sso_provider_id=provider.id,
+            sso_subject=identity.subject,
+        )
+        self._record_successful_login(user)
+        return user
 
     def _map_oauth2_groups_to_role(
         self, provider: SSOProvider, userinfo: dict, attr_map: dict
@@ -1885,7 +1994,7 @@ class AuthService:
             "user_count": self.count_users(),
             "sso_providers": [
                 {"id": p.id, "name": p.name, "protocol": p.protocol, "enabled": p.enabled}
-                for p in providers if p.protocol != "saml"
+                for p in providers
             ],
-            "supported_methods": ["local", "ldap", "oauth2"],
+            "supported_methods": ["local", "ldap", "oauth2", "saml"],
         }

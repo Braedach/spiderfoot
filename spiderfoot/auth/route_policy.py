@@ -38,7 +38,7 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (None, r"auth/api-keys/mine$", AUTHENTICATED),
     (frozenset({"POST"}), r"auth/api-keys$", AUTHENTICATED),            # role capped at the creator's own role in the route
     (None, r"auth/api-keys/[^/]+(/revoke)?$", AUTHENTICATED),           # ownership checked in the route (PATCH has its own)
-    (None, r"auth/sso/(providers|oauth2/login/[^/]+|callback/[^/]+|saml/(login|acs)/[^/]+)$", AUTHENTICATED),
+    (None, r"auth/sso/(providers|oauth2/login/[^/]+|callback/[^/]+|saml/(finish|(login|acs|metadata)/[^/]+))$", AUTHENTICATED),
     (frozenset({"POST"}), r"auth/users/[^/]+/mfa/reset$", "user:update"),
     (_READ, r"auth/users(/[^/]+)?$", "user:read"),
     (None, r"auth/users(/.*)?$", "user:update"),
@@ -89,7 +89,7 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     # --- users' groups, tenants, SSO: administration ---
     (_READ, r"(groups|tenants)(/.*)?$", "user:read"),
     (None, r"groups(/.*)?$", "user:update"),
-    (None, r"(tenants|sso|keys|settings|ai)(/.*)?$", "system:admin"),
+    (None, r"(tenants|keys|settings|ai)(/.*)?$", "system:admin"),
     # --- reports and exports ---
     (_READ, r"(reports|report-templates)(/.*)?$", "report:read"),
     (frozenset({"POST"}), r"(stix|sarif)/export$", "report:read"),

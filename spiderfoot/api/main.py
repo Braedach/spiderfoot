@@ -19,7 +19,7 @@ from .routers import (
     ai_scan_config,
     data_retention, scan_comparison,
     report_templates, tag_group, notifications,
-    frontend_data, sso, ai_providers, websearch, target_check, api_key_transfer,
+    frontend_data, ai_providers, websearch, target_check, api_key_transfer,
 )
 from spiderfoot import __version__
 
@@ -217,7 +217,6 @@ _VERSIONED_ROUTERS = [
     (notifications.router,    "/api", ["notifications"]),
     (notifications.mail_router, "/api", ["configuration"]),
     (frontend_data.router,   "/api", ["frontend-data"]),
-    (sso.router,             "/api", ["sso"]),
     (websocket.router,        "/ws",  ["websockets"]),
 ]
 

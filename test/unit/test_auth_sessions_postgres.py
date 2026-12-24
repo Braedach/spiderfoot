@@ -200,13 +200,6 @@ def test_single_sign_on_needs_an_identity(svc):
     assert made.id != user.id
 
 
-def test_saml_is_switched_off(svc, client):
-    _, headers = sign_in(client, account(svc, "admin"))
-    assert client.post("/api/v1/auth/sso/saml/acs/x", data={"SAMLResponse": "x"}).status_code == 501
-    r = client.post("/api/v1/auth/sso/providers", headers=headers, json={"name": "x", "protocol": "saml"})
-    assert r.status_code == 501
-
-
 def test_ldap_sign_in_needs_no_session(client):
     r = client.post("/api/v1/auth/ldap/login", json={"provider_id": "none", "username": "a", "password": "b"})
     assert r.status_code == 401 and r.json()["detail"] == "Invalid credentials"
