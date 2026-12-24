@@ -297,6 +297,25 @@ class PostgreSQLBackend:
             self._local.conn.autocommit = False
         return self._local.conn
 
+    def save_for_scans(self, data: dict[str, Any]) -> bool:
+        """Save a report unless every scan it covers was deleted meanwhile. Returns whether it was saved.
+
+        The lock on the scans' rows makes a deletion wait for this, and then delete the report too.
+        """
+        from spiderfoot.scan.scan_leftovers import covered_scans
+        scans = covered_scans(data.get("scan_id"), data.get("workspace_id"), data.get("metadata", {}))
+        conn = self._get_conn()
+        try:
+            if scans:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT guid FROM tbl_scan_instance WHERE guid = ANY (%s) ORDER BY guid FOR KEY SHARE", (list(scans),))
+                    if not cur.fetchall():
+                        return False
+            self.save(data)
+            return True
+        finally:
+            conn.rollback()                     # ends the transaction when nothing was saved; after a save there is none
+
     def save(self, data: dict[str, Any]) -> None:
         """Insert or update a report (upsert)."""
         conn = self._get_conn()
@@ -476,7 +495,8 @@ class ReportStore:
         """Initialize the ReportStore."""
         self.config = config or StoreConfig(backend=StorageBackend.MEMORY)
 
-        # Initialize cache
+        # The cache is for the memory backend only. Several processes share the PostgreSQL one, and deleting a scan deletes
+        # its reports there: a copy kept here would still be served afterwards.
         self._cache = LRUCache(
             max_size=self.config.cache_max_size,
             ttl_seconds=self.config.cache_ttl_seconds,
@@ -505,19 +525,28 @@ class ReportStore:
         """
         report_id = data["report_id"]
         self._backend.save(data)
-        self._cache.put(report_id, data)
+        if self.config.backend != StorageBackend.POSTGRESQL:
+            self._cache.put(report_id, data)
         return report_id
+
+    def save_for_scans(self, data: dict[str, Any]) -> bool:
+        """Save a report unless every scan it covers was deleted while it was written. Returns whether it was saved."""
+        if self.config.backend == StorageBackend.POSTGRESQL:
+            return self._backend.save_for_scans(data)
+        self.save(data)
+        return True
 
     def get(self, report_id: str) -> dict[str, Any] | None:
         """Retrieve a report by ID. Uses cache first."""
         # Check cache
-        cached = self._cache.get(report_id)
+        shared = self.config.backend == StorageBackend.POSTGRESQL
+        cached = None if shared else self._cache.get(report_id)
         if cached is not None:
             return cached
 
         # Fall back to backend
         data = self._backend.get(report_id)
-        if data is not None:
+        if data is not None and not shared:
             self._cache.put(report_id, data)
         return data
 
@@ -537,7 +566,8 @@ class ReportStore:
 
         data.update(updates)
         self._backend.save(data)
-        self._cache.put(report_id, data)
+        if self.config.backend != StorageBackend.POSTGRESQL:
+            self._cache.put(report_id, data)
         return True
 
     def delete(self, report_id: str) -> bool:

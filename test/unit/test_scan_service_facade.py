@@ -200,8 +200,8 @@ class TestScanService:
 
     def test_delete_scan(self):
         svc = _make_svc(_sample_records())
-        assert svc.delete_scan("s1") is True
-        assert svc.get_scan("s1") is None
+        assert svc.delete_scan("s2") is True
+        assert svc.get_scan("s2") is None
 
     def test_delete_scan_not_found(self):
         svc = _make_svc([])
@@ -209,7 +209,7 @@ class TestScanService:
 
     def test_delete_scan_full(self):
         svc = _make_svc(_sample_records())
-        svc.delete_scan_full("s1")
+        svc.delete_scan_full("s2")
         # The FakeDbh's methods are called; no exception = success
 
     def test_stop_scan_running(self):
@@ -314,9 +314,9 @@ class TestScanRouter:
     # --- delete ---
     def test_delete_scan(self):
         client, svc = self._make_client()
-        resp = client.delete("/scans/s1")
+        resp = client.delete("/scans/s2")
         assert resp.status_code == 200
-        assert svc.get_scan("s1") is None
+        assert svc.get_scan("s2") is None
 
     def test_delete_scan_not_found(self):
         client, _ = self._make_client()

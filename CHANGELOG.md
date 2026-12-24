@@ -20,6 +20,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A private address is called public only when the public DNS gives it.** Addresses that only the scanner's own network knows were reported as "publicly resolvable". The results are kept; the finding now says where it was seen (Low), and the new result type `INTERNAL_IP_IN_PUBLIC_DNS` has a Medium finding of its own.
 - **The AI report tells "asked, nothing found" from "not asked"** for breach and leak databases. It said that no breach service was consulted when Hudson Rock had answered with nothing.
 
+## Unreleased: deleting a scan deletes its report
+
+- **Privacy fault fixed: a deleted scan's AI report stayed in the database.** Every way of deleting a scan (one, several at once, the API, GraphQL) now also deletes its AI reports and the notifications about it, in the same transaction, and then its entries in the search index, its "indexed" marker and its agent results. GraphQL used to leave the search entries too. The Scans page also removes the browser's own copy of the report, and the delete prompt says what goes.
+- **Existing leftovers are deleted by the update, for good.** Two minutes after it starts, and once a day after that, the agents service removes reports, scan notifications and search entries whose scans no longer exist, and logs how many of each. **To keep any, back up first** ([UPGRADING.md](UPGRADING.md)). It removes nothing when the database has no scans at all (it may be the wrong database or an unfinished restore), and keeps and counts a report when it cannot tell whether one of its scans still exists.
+- **A workspace report stays while any scan it draws on exists**, the older ones it was only compared with included, so it can still hold details of a deleted scan. Delete it on the workspace's AI Report tab, or with the last of its scans. Workspace reports made before this change do not list every scan they used: one is removed only when no scan is left that is older than the report.
+- A scan deleted while its report is being written, or while it is being indexed, leaves nothing behind either. Reports are no longer served from a copy in the API's memory after they are deleted.
+- **A running scan is stopped before it is deleted.** Deleting one used to remove only its row: the scan went on contacting the target, with nothing on screen to stop it and nowhere to store what it found. Now the scan is stopped, SpiderFoot waits up to two minutes for its modules and tools to end, and only then deletes it. A scan that needs longer stays in the list, stopped, with a message to try again. This holds for one scan, several, the API (which answers 409) and GraphQL. A scan deleted while it waits in the queue does not start, and a scan whose row is gone stops by itself.
+- **Deleting several scans says which could not be deleted**, instead of always reporting success.
+- No new routes, settings or tables.
+
 ## Unreleased: no result lost to a timeout
 
 - **Sources get time to answer.** Most modules gave the service they depend on the general limit for web pages, 5 seconds, and took no answer for "nothing found" or switched themselves off for the rest of the scan. A source now gets at least 30 seconds, and a `.onion` address 60.
