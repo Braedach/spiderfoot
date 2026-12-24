@@ -24,6 +24,9 @@ so every module that makes its requests with `fetch_url` is covered without chan
 
 A new scan starts with the guard cleared.
 
+The scan also records that the quota was the reason, with the reset time, for the scan page and the AI report
+([module outcomes](module-outcomes.md)).
+
 ## When the quota comes back
 
 In this order: the provider's `Retry-After` header (seconds or a date), an `X-RateLimit-Reset` / `RateLimit-Reset`

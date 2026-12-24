@@ -559,8 +559,8 @@ class RAGPipeline:
 
     def query(self, query: str,
               filter_metadata: dict[str, Any] | None = None,
-              template: str | None = None) -> RAGResponse:
-        """Execute the full RAG pipeline."""
+              template: str | None = None, coverage: str = "") -> RAGResponse:
+        """Execute the full RAG pipeline. ``coverage`` says which sources the scans did not fully check, and why."""
         metrics = PipelineMetrics()
         total_start = time.time()
 
@@ -586,6 +586,9 @@ class RAGPipeline:
         # 3. Build context
         t0 = time.time()
         context = self._build_context(query, chunks, template)
+        if coverage:
+            context.user_prompt += f"\n\nCoverage of the scans this evidence comes from:\n{coverage}"
+            context.token_estimate = _estimate_tokens(context.system_prompt + context.user_prompt)
         metrics.context_ms = (time.time() - t0) * 1000
 
         # 4. Generate

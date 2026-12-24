@@ -55,6 +55,7 @@ import logging
 import queue
 import time
 import urllib.parse
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -274,6 +275,7 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
                 return result or self._stopped_result(url)
             result = self._fetch_url_unrecorded(url, method, headers, data, timeout, time.monotonic(), **kwargs)
             self._record_egress(url, result)
+            self._count_request(result)
             if not self._ask_again(url, result, tries):
                 break
             tries += 1
@@ -440,6 +442,27 @@ class SpiderFootModernPlugin(SpiderFootPlugin):
         label = service if str(service).rstrip().lower().endswith("api") else f"{service} API"
         self.error(f"{label} quota exceeded{what}.{extra} {scope}; "
                    f"the quota resets {quota_guard.describe_reset(reset)}.")
+
+    def _count_request(self, result: dict | None) -> None:
+        """Count the answer for the module's outcome (scan/module_outcomes.py). Never raises."""
+        try:
+            from ..scan.module_outcomes import request_kind
+            self._last_request = kind = request_kind(result)
+            counts = self.__dict__.setdefault("_request_counts", Counter())
+            counts[kind] += 1
+        except Exception as e:
+            self.debug(f"request count: {e}")
+
+    def error(self, *args, **kwargs) -> None:
+        """Log an error in the scan log, and remember it as the reason if the module stops."""
+        self._last_error = str(args[0]) if args else ""
+        super().error(*args, **kwargs)
+
+    def info(self, *args, **kwargs) -> None:
+        """Log a line in the scan log, and remember it as the reason if the module stops."""
+        if not getattr(self, "errorState", False):
+            self._last_said = str(args[0]) if args else ""
+        super().info(*args, **kwargs)
 
     def _record_egress(self, url: str, result: dict | None) -> None:
         """Tell the scan's egress health monitor whether this request got an answer. Never raises."""

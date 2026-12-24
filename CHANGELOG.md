@@ -17,7 +17,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Account Finder** no longer counts a site that answers "too many requests" as "no account there": it asks again, and lists the site as not checked if that fails too.
 - **VirusTotal's 15-second pause and the pause between web searches count over all scans**, not for each module.
 - The raw DNS module no longer logs an error for a name that does not exist, nor Custom Threat Feed when no feed is set.
-- New page: [what simultaneous scans share](docs/design/simultaneous-scans.md). No new routes, and no change to the stack file.
+- New page: [what simultaneous scans share](docs/design/simultaneous-scans.md). No change to the stack file.
+
+## Unreleased: the AI and the scan page say why a source was not checked
+
+- **A used-up quota is no longer mistaken for a faulty module, or for "nothing found".** Each scan now records how every module ended and why a source was not fully checked: quota used up (with the time it resets, when the provider says so), rate limited, key refused (or "key refused or quota used up" when the provider does not say which), no key set, service not reachable, timed out, not set up, or an error in the module itself.
+- **The AI report gets that list, and the modules that ran.** It must name the sources in a short section, may not call such a source clean, and may not describe a quota stop as a fault. The appendix, which no model writes, repeats the list. AI answers to a search over scans get it too.
+- **The scan's Summary tab shows "Sources not fully checked"**, grouped by reason, also while the scan runs. The Excel export has a Modules sheet and the JSON export a `modules` list.
+- New route: `GET /api/v1/scans/{id}/modules` (anyone who can read scans). The table `tbl_scan_metadata` gets one more column at start-up. Scans made before this show nothing here. How it works: [module outcomes](docs/design/module-outcomes.md).
 
 ## Unreleased: long results kept whole, and look-alike searches that lose no names
 

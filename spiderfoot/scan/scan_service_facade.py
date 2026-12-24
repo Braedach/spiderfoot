@@ -298,6 +298,10 @@ class ScanService:
         """The modules every scan was started with, by scan ID."""
         return self._metadata_svc.all_modules()
 
+    def get_module_outcomes(self, scan_id: str) -> list[dict[str, Any]]:
+        """How each module of a scan is doing, or ended."""
+        return self._metadata_svc.get_module_outcomes(scan_id)
+
     def get_notes(self, scan_id: str) -> str:
         """Return analyst notes for a scan."""
         return self._metadata_svc.get_notes(scan_id)

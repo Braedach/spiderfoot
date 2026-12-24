@@ -148,6 +148,7 @@ WebSocket at `/ws/scans/{id}?token=<access token or API key>` sends each result 
 | Route | Gives |
 |---|---|
 | `GET /api/v1/scans/{id}/summary` | how many results of each type |
+| `GET /api/v1/scans/{id}/modules` | how each module ended: `state` (ran, partial, stopped) and, when its source was not fully checked, a `reason` such as `quota`, with `resets_at` when known |
 | `GET /api/v1/scans/{id}/events?event_type=IP_ADDRESS` | the results of one type as JSON, or of all types without `event_type`. Add `filter_fp=true` to leave out false positives, `limit` and `offset` for one page at a time, `q` to search in the data, the module and the source, or `correlation_id` for the results behind one correlation. |
 | `GET /api/v1/scans/{id}/events/unique` | each distinct value once, with a count |
 | `GET /api/v1/scans/{id}/correlations` | the correlation findings, with their risk |

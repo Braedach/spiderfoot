@@ -15,6 +15,7 @@ if not os.environ.get("SF_POSTGRES_DSN"):
     pytest.skip("PostgreSQL not available (SF_POSTGRES_DSN not set)", allow_module_level=True)
 
 from spiderfoot import SpiderFootDb, SpiderFootEvent
+from spiderfoot.db.db_core import DbCore
 from spiderfoot.db.repositories.scan_repository import ScanRepository
 from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
 from spiderfoot.scan import scanner as scanner_module
@@ -158,3 +159,23 @@ def test_two_scans_at_once_each_keep_their_own_results(config, db, monkeypatch):
     for scan_id in scans:
         assert status(db, scan_id) == "FINISHED"
         assert len(db.scanResultEvent(scan_id, "RAW_RIR_DATA")) == 2
+
+
+def test_a_scan_stores_how_its_modules_ended(config, db, monkeypatch):
+    monkeypatch.setattr(sfp_stub_tool, "seconds", "0")
+    monkeypatch.setattr(sfp_stub_finish, "setup", lambda self, sf, opts=None: self.error("No API key is set") or setattr(
+        self, "errorState", True))
+    scan_id = new_scan(db)
+    SpiderFootScanner("t", scan_id, "198.51.100.7", "IP_ADDRESS", ["sfp_stub_tool", "sfp_stub_finish"], config)
+    db.scanMetadataSet(scan_id, {"tags": ["kept"]})
+    assert [(o["module"], o["state"], o.get("reason")) for o in db.scanModuleOutcomesGet(scan_id)] == [
+        ("sfp_stub_finish", "stopped", "key-missing"), ("sfp_stub_tool", "ran", None)]
+
+
+def test_a_database_of_an_older_version_gets_the_column(config, db, monkeypatch):
+    monkeypatch.setattr(DbCore, "_schema_ready", set())     # as in a process that has just started
+    with db.dbhLock:
+        db.dbh.execute("ALTER TABLE tbl_scan_metadata DROP COLUMN modules")
+        db.conn.commit()
+    SpiderFootDb(config, init=True).close()
+    assert db.scanModuleOutcomesGet("NONE") == []

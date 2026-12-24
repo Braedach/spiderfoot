@@ -201,6 +201,7 @@ class SpiderFootAsyncPlugin(SpiderFootModernPlugin):
                     module_name=self._module_name,
                 )
                 duration = time.monotonic() - t0
+                self._count_request(result)
                 self._quota_check(url, result)
                 if result is None or result.get("code") is None:
                     return AsyncResult(

@@ -29,7 +29,7 @@ from collections import OrderedDict
 from spiderfoot.sflib import SpiderFoot, dns_retry, provider_dns
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
 from spiderfoot import auth_headers, cdn_ranges
-from spiderfoot.scan import child_processes, egress_health, scope_policy
+from spiderfoot.scan import child_processes, egress_health, module_outcomes, scope_policy
 from spiderfoot.log_redaction import remember_secrets, remember_values
 from spiderfoot.observability.logger import logWorkerSetup
 from spiderfoot import SpiderFootDb
@@ -178,6 +178,8 @@ class SpiderFootScanner():
         self.__scanStartTime = time.time()
         self.__children = frozenset()
         self.__expectedTimeNoted = False
+        self.__outcomes = []
+        self.__outcomesAt = 0.0
 
         if not isinstance(globalOpts, dict):
             raise TypeError(
@@ -796,6 +798,23 @@ class SpiderFootScanner():
         created = sum(r.get('correlations_created', 0) for r in results.values() if isinstance(r, dict))
         self.__sf.status(f"Correlation rules made {created} result(s) for scan {self.__scanId}")
 
+    def _storeOutcomes(self, final: bool = False) -> None:
+        """Keep how each module is doing, for the scan page and the AI. Never raises.
+
+        While the scan runs: every few seconds, when a module's state changed. ``final`` stores it in any case.
+        """
+        if not final and time.monotonic() - self.__outcomesAt < 5:
+            return
+        self.__outcomesAt = time.monotonic()
+        try:
+            now = module_outcomes.collect(self.__moduleInstances, self.__moduleList)
+            brief = [(o["module"], o["state"], o.get("reason")) for o in now]
+            if final or brief != self.__outcomes:
+                self.__dbh.scanModuleOutcomesSet(self.__scanId, now)
+                self.__outcomes = brief
+        except Exception as e:
+            log.warning("Could not store how the modules of scan %s ended: %s", self.__scanId, e)
+
     def _noteExpectedTime(self) -> None:
         """Say once in the scan log that the scan is past its profile's expected time. The scan goes on."""
         expected = int(self.__config.get("_expected_minutes") or 0)
@@ -827,6 +846,7 @@ class SpiderFootScanner():
                 if log_status:
                     self._stopIfAsked()
                     self._noteExpectedTime()
+                    self._storeOutcomes()
 
                 try:
                     sfEvent = self.eventQueue.get_nowait()
@@ -885,6 +905,7 @@ class SpiderFootScanner():
             self._stopModules()
             raise
         finally:
+            self._storeOutcomes(final=True)
             for mod in self.__moduleInstances.values():
                 mod._stopScanning = True
             self.__sharedThreadPool.shutdown(wait=True)

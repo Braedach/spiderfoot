@@ -58,6 +58,7 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (frozenset({"POST"}), r"scans/[^/]+/(results|progress)$", "scan:read"),   # query bodies, they change nothing
     (frozenset({"DELETE"}), r"scans/(bulk/delete|[^/]+(/full)?)$", "scan:delete"),
     (frozenset({"POST"}), r"scans/bulk/delete$", "scan:delete"),
+    (_READ, r"scans/[^/]+/modules$", "scan:read"),
     # --- settings and data that change the whole system ---
     (_READ, r"config/(environment|sources|history|diff|api-keys.*|credentials|export)$", "config:write"),
     (_READ, r"config/(scan-defaults|workspace-defaults|summary)$", "scan:read"),

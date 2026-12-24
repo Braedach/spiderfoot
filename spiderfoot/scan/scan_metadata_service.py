@@ -75,6 +75,11 @@ class ScanMetadataService:
         """The modules every scan was started with, by scan ID."""
         return self._ensure_dbh().scanModulesAll()
 
+    def get_module_outcomes(self, scan_id: str) -> list[dict[str, Any]]:
+        """How each module of a scan is doing, or ended."""
+        dbh = self._ensure_dbh()
+        return dbh.scanModuleOutcomesGet(scan_id) if hasattr(dbh, "scanModuleOutcomesGet") else []
+
     # ------------------------------------------------------------------
     # Notes
     # ------------------------------------------------------------------

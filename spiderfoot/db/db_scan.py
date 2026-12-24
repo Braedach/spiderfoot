@@ -234,6 +234,14 @@ class ScanManager:
         """Replace the notes stored for a scan."""
         self._scanExtraSet(instanceId, "notes", notes)
 
+    def scanModuleOutcomesGet(self, instanceId: str) -> list[dict]:
+        """How each module of a scan ended; [] for a scan of an older version."""
+        return json.loads(self._scanExtraGet(instanceId, "modules") or "[]")
+
+    def scanModuleOutcomesSet(self, instanceId: str, outcomes: list[dict]) -> None:
+        """Store how each module of a scan is doing, or ended."""
+        self._scanExtraSet(instanceId, "modules", json.dumps(outcomes))
+
     def scanModulesAll(self) -> dict[str, list[str]]:
         """The modules every scan was started with, by scan ID."""
         rows = self._transaction(

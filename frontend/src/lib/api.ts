@@ -232,6 +232,21 @@ export interface ScanLogEntry {
   rowid: number;
 }
 
+export interface ModuleOutcome {
+  module: string;
+  name: string;
+  /** The service or list the module asks. */
+  source: string;
+  state: 'ran' | 'partial' | 'stopped';
+  /** A code such as quota or key-missing; absent when the source was fully checked. */
+  reason?: string;
+  reason_title: string;
+  reason_meaning: string;
+  detail?: string;
+  /** ISO time a used-up quota comes back, when the provider said so. */
+  resets_at?: string;
+}
+
 export const scanApi = {
   list: (params?: { page?: number; page_size?: number; sort_by?: string; sort_order?: string }, signal?: AbortSignal) =>
     api.get<PaginatedResponse<Scan>>('/api/v1/scans', { params, signal }).then((r) => r.data),
@@ -296,6 +311,11 @@ export const scanApi = {
 
   logs: (id: string, params?: { limit?: number; offset?: number }, signal?: AbortSignal) =>
     api.get<{ logs: ScanLogEntry[]; total: number }>(`/api/v1/scans/${id}/logs`, { params, signal }).then((r) => r.data),
+
+  /** How each module of the scan ended, and why a source was not fully checked. */
+  modules: (id: string, signal?: AbortSignal) =>
+    api.get<{ modules: ModuleOutcome[]; total: number; not_fully_checked: number }>(`/api/v1/scans/${id}/modules`, { signal })
+      .then((r) => r.data),
 
   timeline: (id: string, limit = 200, signal?: AbortSignal) =>
     api.get(`/api/v1/scans/${id}/timeline`, { params: { limit }, signal }).then((r) => r.data),
