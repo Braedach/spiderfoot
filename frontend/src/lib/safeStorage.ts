@@ -79,6 +79,12 @@ export function safeRemoveItem(key: string): void {
   }
 }
 
+/** Remove this browser's copy of a deleted scan's AI report, and of the job that wrote it. */
+export function forgetScanReport(scanId: string): void {
+  safeRemoveItem(`sf_report_${scanId}`);
+  safeRemoveItem(`sf_report_job_${scanId}`);
+}
+
 // -----------------------------------------------------------------
 // Sensitive storage — prefers sessionStorage (dies on tab close)
 // -----------------------------------------------------------------

@@ -116,3 +116,20 @@ The scan page shows which modules are working now (with their own progress line 
 118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result. **The bar is
 not time remaining**: it is the share of modules that have produced a result, so it sits near its top while slow tools
 finish. There is no estimate of the time left; for an event-driven scan there is no honest one.
+
+## Deleting a scan
+
+Deleting a scan on the Scans page (or through the API) cannot be undone. With it go its results, correlations, settings,
+log, tags and notes, its AI reports, the notifications about it, and its entries in the search index.
+
+What stays:
+
+- **A workspace report**, while at least one of the scans it covers exists. It can still quote the deleted scan; delete it on
+  the workspace's AI Report tab.
+- Files you chose to write or export: downloads, screenshots kept by gowitness (`screenshot_dir`) and JSONL output files.
+- A copy of the report in **another** browser that showed it. The browser you delete the scan in drops its copy.
+- The audit log's record that a scan was deleted, and database backups.
+
+Once a day the sf-agents service removes anything a deleted scan still left behind, for example because the search index
+could not be reached, and logs how many of each kind. It removes nothing while the database holds no scans at all, because
+that may be a wrong database or an unfinished restore.

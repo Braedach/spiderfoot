@@ -108,6 +108,9 @@ number and name are scanned again every month:
   two scans ran different modules, the report says so, because a change may come from that. Older scans are used for
   nothing else.
 
+Deleting a scan keeps the workspace's report while another scan it covers exists, so the report can still quote the deleted
+scan. It goes with the last of them ([Deleting a scan](../guide/results.md#deleting-a-scan)).
+
 The code is `spiderfoot/agents/workspace_digest.py`; the per-target digests are the same as a single scan's report.
 
 ## Not built yet

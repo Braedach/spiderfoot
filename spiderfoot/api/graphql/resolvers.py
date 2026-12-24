@@ -702,6 +702,8 @@ class Mutation:
                 return MutationResult(success=False, message="Scan not found")
 
             dbh.scanInstanceDelete(scan_id)
+            from spiderfoot.scan.scan_leftovers import purge_outside_database
+            purge_outside_database(scan_id)
             try:
                 from spiderfoot.workspace import unlink_scan_from_workspaces
                 from spiderfoot.api.dependencies import get_app_config

@@ -16,8 +16,12 @@ import {
   type ToastType,
 } from '../components/ui';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { forgetScanReport } from '../lib/safeStorage';
 
 const PAGE_SIZE = 20;
+
+/* What goes with a scan, said before it is deleted. */
+const DELETE_NOTE = 'Its results, log and AI report go too. A workspace report stays while another scan it covers exists. This cannot be undone.';
 
 export default function ScansPage() {
   useDocumentTitle('Scans');
@@ -80,7 +84,8 @@ export default function ScansPage() {
   });
   const deleteMut = useMutation({
     mutationFn: (id: string) => scanApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      forgetScanReport(id);
       queryClient.invalidateQueries({ queryKey: ['scans'] });
       queryClient.invalidateQueries({ queryKey: ['scan-stats-all'] });
       setToast({ type: 'success', message: 'Scan deleted' });
@@ -122,7 +127,8 @@ export default function ScansPage() {
   });
   const bulkDeleteMut = useMutation({
     mutationFn: (ids: string[]) => scanApi.bulkDelete(ids),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      (result?.deleted as string[] | undefined)?.forEach(forgetScanReport);
       queryClient.invalidateQueries({ queryKey: ['scans'] });
       setSelected(new Set());
       setToast({ type: 'success', message: 'Bulk delete complete' });
@@ -215,7 +221,7 @@ export default function ScansPage() {
               className="btn-danger text-xs"
               onClick={() => setConfirm({
                 title: 'Delete Selected Scans',
-                message: `Permanently delete ${selected.size} scan(s)? This cannot be undone.`,
+                message: `Permanently delete ${selected.size} scan(s)? ${DELETE_NOTE}`,
                 action: () => { bulkDeleteMut.mutate([...selected]); setConfirm(null); },
                 danger: true,
               })}
@@ -316,7 +322,7 @@ export default function ScansPage() {
                         <button
                           onClick={() => setConfirm({
                             title: 'Delete Scan',
-                            message: `Delete "${scan.name || scan.target}"? This cannot be undone.`,
+                            message: `Delete "${scan.name || scan.target}"? ${DELETE_NOTE}`,
                             action: () => { deleteMut.mutate(scan.scan_id); setConfirm(null); },
                             danger: true,
                           })}
@@ -361,7 +367,7 @@ export default function ScansPage() {
                             danger
                             onClick={() => setConfirm({
                               title: 'Delete Scan',
-                              message: `Delete "${scan.name || scan.target}"? This cannot be undone.`,
+                              message: `Delete "${scan.name || scan.target}"? ${DELETE_NOTE}`,
                               action: () => { deleteMut.mutate(scan.scan_id); setConfirm(null); },
                               danger: true,
                             })}

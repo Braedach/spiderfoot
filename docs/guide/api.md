@@ -173,7 +173,8 @@ means everything).
 
 ### Clean up
 
-`DELETE /api/v1/scans/{id}` deletes a scan and its results. There is no undo. `POST /api/v1/scans/{id}/clear`
+`DELETE /api/v1/scans/{id}` deletes a scan with its results, log, AI reports, notifications and
+search entries ([what goes and what stays](results.md#deleting-a-scan)). There is no undo. `POST /api/v1/scans/{id}/clear`
 deletes the results and keeps the scan. `POST /api/v1/scans/{id}/archive` only marks a scan as archived in its metadata: it
 stays in the list.
 

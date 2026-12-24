@@ -156,6 +156,11 @@ class Filter:
         return {"key": key, "match": {"value": value}}
 
     @staticmethod
+    def match_any(key: str, values: list[Any]) -> dict[str, Any]:
+        """Create a condition that is met when the payload has one of the values."""
+        return {"key": key, "match": {"any": values}}
+
+    @staticmethod
     def range(key: str, gte: float | None = None, lte: float | None = None) -> dict[str, Any]:
         """Create a range filter condition."""
         r: dict[str, Any] = {"key": key, "range": {}}
@@ -226,6 +231,10 @@ class VectorStoreBackend:
         """Delete all points matching a payload filter (no known IDs needed)."""
         raise NotImplementedError
 
+    def payload_values(self, collection: str, key: str, except_for: set[str]) -> set[str]:
+        """The distinct values of a payload field, without the ones in ``except_for``. Raises when they cannot be read."""
+        raise NotImplementedError
+
     def search(self, collection: str, query_vector: list[float],
                limit: int = 10, score_threshold: float = 0.0,
                filter_: Filter | None = None) -> SearchResult:
@@ -269,6 +278,8 @@ def _matches_filter(payload: dict[str, Any], filter_: Filter) -> bool:
     def _check_condition(cond: dict[str, Any]) -> bool:
         key = cond.get("key", "")
         if "match" in cond:
+            if "any" in cond["match"]:
+                return payload.get(key) in cond["match"]["any"]
             return payload.get(key) == cond["match"].get("value")
         if "range" in cond:
             val = payload.get(key)
@@ -383,6 +394,12 @@ class MemoryVectorBackend(VectorStoreBackend):
             for i in matching:
                 del store[i]
             return True
+
+    def payload_values(self, collection: str, key: str, except_for: set[str]) -> set[str]:
+        """The distinct values of a payload field, without the ones in ``except_for``."""
+        with self._lock:
+            points = list(self._points.get(collection, {}).values())
+        return {str(p.payload[key]) for p in points if p.payload.get(key)} - except_for
 
     def search(self, collection: str, query_vector: list[float],
                limit: int = 10, score_threshold: float = 0.0,
@@ -601,6 +618,24 @@ class HttpVectorBackend(VectorStoreBackend):
         )
         return resp.get("status") == "ok"
 
+    def payload_values(self, collection: str, key: str, except_for: set[str]) -> set[str]:
+        """The distinct values of a payload field, without the ones in ``except_for``. Raises when they cannot be read.
+
+        Only that field is fetched, and only from points outside ``except_for``.
+        """
+        body: dict[str, Any] = {"limit": 10_000, "with_payload": [key], "with_vector": False,
+                                "filter": Filter(must_not=[Filter.match_any(key, sorted(except_for))]).to_dict()}
+        values: set[str] = set()
+        while True:
+            resp = self._request("POST", f"/collections/{collection}/points/scroll", body)
+            if resp.get("status") != "ok":
+                raise RuntimeError(f"Qdrant could not list {collection}: {resp.get('error', resp.get('status'))}")
+            result = resp["result"]
+            values.update(str(p["payload"][key]) for p in result["points"] if (p.get("payload") or {}).get(key))
+            body["offset"] = result.get("next_page_offset")
+            if body["offset"] is None:
+                return values
+
     def search(self, collection: str, query_vector: list[float],
                limit: int = 10, score_threshold: float = 0.0,
                filter_: Filter | None = None) -> SearchResult:
@@ -733,6 +768,11 @@ class QdrantClient:
             return name
         return f"{self._prefix}{name}"
 
+    @property
+    def prefix(self) -> str:
+        """What the name of every collection of this stack starts with."""
+        return self._prefix
+
     # Collections
     def ensure_collection(self, name: str, vector_size: int,
                           distance: DistanceMetric = DistanceMetric.COSINE) -> bool:
@@ -802,6 +842,10 @@ class QdrantClient:
     def delete_by_filter(self, collection: str, filter_: Filter) -> bool:
         """Delete all points matching a payload filter (no known IDs needed)."""
         return self._backend.delete_by_filter(self._cname(collection), filter_)
+
+    def payload_values(self, collection: str, key: str, except_for: set[str]) -> set[str]:
+        """The distinct values of a payload field, without the ones in ``except_for``. Raises when they cannot be read."""
+        return self._backend.payload_values(self._cname(collection), key, except_for)
 
     # Search
     def search(self, collection: str, query_vector: list[float],

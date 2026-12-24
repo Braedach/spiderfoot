@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: deleting a scan deletes its report
+
+- **Privacy fault fixed: a deleted scan's AI report stayed in the database.** Every way of deleting a scan (one, several at once, the API, GraphQL) now also deletes its AI reports and the notifications about it, in the same transaction, and then its entries in the search index, its "indexed" marker and its agent results. GraphQL used to leave the search entries too. The Scans page also removes the browser's own copy of the report, and the delete prompt says what goes.
+- **Existing leftovers are deleted by the update, for good.** Two minutes after it starts, and once a day after that, the agents service removes reports, scan notifications and search entries whose scans no longer exist, and logs how many of each. **To keep any, back up first** ([UPGRADING.md](UPGRADING.md)). It removes nothing when the database has no scans at all (it may be the wrong database or an unfinished restore), and keeps and counts a report that does not say which scans it covers.
+- **A workspace report covers several scans and stays while one of them exists**, so it can still hold details of a deleted scan. Delete it on the workspace's AI Report tab, or with the last scan it covers.
+- A scan deleted while its report is being written, or while it is being indexed, leaves nothing behind either. Reports are no longer served from a copy in the API's memory after they are deleted.
+- No new routes, settings or tables.
+
 ## Unreleased: long results kept whole, and look-alike searches that lose no names
 
 - **Results are no longer cut off at 1,024 characters.** The limit was meant for web pages but applied to everything: certificates, WHOIS records, HTTP headers, replies from services such as Shodan, and the list of look-alike names that could not be checked (about 30 of 4,517 names were kept). Now only downloaded web pages are shortened, still to 1,024 characters by default, and every other result is stored whole, up to 1,000,000 characters. A result over that is cut and the scan log says so. Modules always read the full result; only the saved copy was short. Results of earlier scans stay as they are.

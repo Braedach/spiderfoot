@@ -386,7 +386,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Reading the results',
-        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **Scan Settings** and **Log**.\n\nRead the **Log** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer) and "nothing found" are different things, and the log says which.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.`,
+        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **Scan Settings** and **Log**.\n\nRead the **Log** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer) and "nothing found" are different things, and the log says which.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.\n\n**Deleting a scan** deletes its results, log, AI report, notifications and search entries, and cannot be undone. A workspace report stays while another scan it covers exists.`,
       },
       {
         title: 'The AI report',
