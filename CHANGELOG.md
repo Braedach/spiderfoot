@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the AI & Search tab is removed
+
+- **Settings > AI & Search is removed.** Its 27 fields (embeddings, reranker, vector search) were saved but never read: the services take these values from the stack file. The features stay. **AI Connections** now shows which embedding model is in use, whether it works, the Qdrant address and whether Qdrant answers. The old address `/settings?tab=ai` opens AI Connections. Values saved there earlier, or in an imported settings file, are ignored. New route: `GET /api/v1/rag/status` (analyst and above); the agents service gains `GET /embedding`.
+- **A search index that cannot work says so.** If the local embedding model was missing or did not support the model named, SpiderFoot used placeholder vectors with only a log line, so searches returned unrelated findings. Now the search answers 503 with the reason, and the scan is not marked as indexed. The same goes for a remote provider that fails or returns too few vectors.
+- **GraphQL `semanticSearch` returned unrelated findings.** It always searched with placeholder vectors, whatever the stack was set to. It now uses the model the findings were indexed with.
+- **Removed choices that no longer work:** `sentence_transformer` and `cross_encoder` (not installed since the switch to fastembed) and `huggingface` (Hugging Face closed the address it used). A stack file that still names one gets an error. `cohere` and `jina` now use their own default model when none is set.
+- The Settings guide explains the choices, what applies when Ollama is the AI provider, and [how to change the embedding model](docs/guide/settings.md#changing-the-embedding-model). The stack files change in comments only.
+
 ## Unreleased: long results kept whole, and look-alike searches that lose no names
 
 - **Results are no longer cut off at 1,024 characters.** The limit was meant for web pages but applied to everything: certificates, WHOIS records, HTTP headers, replies from services such as Shodan, and the list of look-alike names that could not be checked (about 30 of 4,517 names were kept). Now only downloaded web pages are shortened, still to 1,024 characters by default, and every other result is stored whole, up to 1,000,000 characters. A result over that is cut and the scan log says so. Modules always read the full result; only the saved copy was short. Results of earlier scans stay as they are.

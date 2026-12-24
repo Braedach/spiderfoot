@@ -358,6 +358,29 @@ export interface WebSearchTestResult {
   unresponsive?: string[];
 }
 
+export interface EmbeddingInUse {
+  provider: string | null;
+  model: string | null;
+  dimensions: number | null;
+  /** Host the text is sent to; null when it stays in the container. */
+  sends_to: string | null;
+  ok: boolean;
+  message: string | null;
+}
+
+export interface SearchStatus {
+  search: EmbeddingInUse;
+  /** Null when the AI service did not answer. */
+  indexing: EmbeddingInUse | null;
+  same_model: boolean | null;
+  vector_store: { url: string | null; reachable: boolean; findings: number | null; dimensions: number | null; message: string | null };
+}
+
+export const ragApi = {
+  /** The embedding model and vector store in use, and whether they work. They are set in the stack file. */
+  status: (signal?: AbortSignal) => api.get<SearchStatus>('/api/v1/rag/status', { signal }).then((r) => r.data),
+};
+
 export const webSearchApi = {
   /** Test a SearXNG address (the saved one when none is given). The answer is a verdict, never the server's response. */
   test: (url?: string, signal?: AbortSignal) =>

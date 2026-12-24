@@ -9,6 +9,7 @@ Endpoints
 POST /rag/index        — index OSINT events into vector store
 POST /rag/correlate    — run vector correlation query
 POST /rag/multidim     — run multi-dimensional analysis
+GET  /rag/status       — the embedding model and vector store in use, and whether they work
 GET  /rag/stats        — engine statistics
 DELETE /rag/collection — reset vector collection
 POST /rag/search       — raw semantic search
@@ -30,6 +31,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ..dependencies import optional_auth, get_api_key
+from spiderfoot.services.embedding_service import EmbeddingUnavailable, describe_embedding
 
 log = logging.getLogger("spiderfoot.api.rag_correlation")
 
@@ -80,7 +82,7 @@ class CorrelateRequest(BaseModel):
     top_k: int = Field(20, ge=1, le=200, description="Max results")
     threshold: float = Field(0.5, ge=0.0, le=1.0,
                              description="Minimum similarity threshold")
-    use_reranker: bool = Field(True, description="Apply cross-encoder reranking")
+    use_reranker: bool = Field(True, description="Rerank the matches")
     use_rag: bool = Field(True, description="Generate RAG analysis")
 
 
@@ -377,6 +379,8 @@ async def index_events(req: IndexRequest,
 
     try:
         engine.index_events(osint_events)
+    except EmbeddingUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         log.error("Indexing failed: %s", exc)
         raise HTTPException(status_code=500,
@@ -412,6 +416,8 @@ async def correlate(req: CorrelateRequest,
             scan_id=req.scan_id,
             event_type=None,
         )
+    except EmbeddingUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         log.error("Correlation failed: %s", exc)
         raise HTTPException(status_code=500,
@@ -641,6 +647,8 @@ async def semantic_search(req: SearchRequest, request: Request,
             ]
     except HTTPException:
         raise
+    except EmbeddingUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         log.error("Semantic search failed: %s", exc)
         raise HTTPException(status_code=500,
@@ -652,6 +660,85 @@ async def semantic_search(req: SearchRequest, request: Request,
         total=len(hits),
         hits=hits,
         elapsed_ms=round(elapsed, 2),
+    )
+
+
+class EmbeddingInUse(BaseModel):
+    """The embedding model one service uses."""
+
+    provider: str | None = None
+    model: str | None = None
+    dimensions: int | None = None
+    sends_to: str | None = Field(None, description="Host the text is sent to; null when it stays in the container")
+    ok: bool
+    message: str | None = None
+
+
+class VectorStoreInUse(BaseModel):
+    """The vector store the API searches."""
+
+    url: str | None = Field(None, description="Null when no Qdrant server is configured")
+    reachable: bool
+    findings: int | None = None
+    dimensions: int | None = None
+    message: str | None = None
+
+
+class SearchStatusResponse(BaseModel):
+    """What indexing and searching really use. It is set in the stack file."""
+
+    search: EmbeddingInUse
+    indexing: EmbeddingInUse | None = Field(None, description="As the AI service reports it; null when it did not answer")
+    same_model: bool | None = None
+    vector_store: VectorStoreInUse
+
+
+def _agents_embedding(headers: dict[str, str]) -> dict | None:
+    """What the AI service indexes with, tried there. None when it does not answer (or is older than this route)."""
+    base = os.environ.get("SF_AGENTS_URL", "http://sf-agents:8100").rstrip("/")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{base}/embedding", headers=headers), timeout=15) as response:
+            data = json.load(response)
+        return data if isinstance(data, dict) and "ok" in data else None
+    except Exception as exc:
+        log.warning("Could not ask the AI service which embedding model it uses: %s", exc)
+        return None
+
+
+def _vector_store_in_use(expected: int | None) -> VectorStoreInUse:
+    from dataclasses import replace
+    from spiderfoot.ai.qdrant_client import QdrantClient, QdrantConfig
+
+    client = QdrantClient(replace(QdrantConfig.from_env(), timeout=3.0))
+    if client.url is None:
+        return VectorStoreInUse(reachable=False, message="No Qdrant server is configured (SF_QDRANT_BACKEND is not 'http'), so searches find nothing.")
+    if not client.ping():
+        return VectorStoreInUse(url=client.url, reachable=False, message="Qdrant did not answer at this address.")
+    if not client.collection_exists("osint_events"):
+        return VectorStoreInUse(url=client.url, reachable=True, findings=0, message="Nothing is indexed yet.")
+    info = client.collection_stats("osint_events")
+    size = info.get("vector_dimensions") or None
+    message = None
+    if size and expected and size != expected:
+        message = (f"The index holds vectors of {size} numbers, but the embedding model is set to {expected}. "
+                   "Searches fail until the index is emptied and the scans are indexed again.")
+    return VectorStoreInUse(url=client.url, reachable=True, findings=info.get("point_count", 0), dimensions=size, message=message)
+
+
+@router.get("/rag/status", response_model=SearchStatusResponse,
+            summary="The embedding model and vector store in use, and whether they work")
+async def search_status(request: Request, _auth: str = optional_auth_dep) -> SearchStatusResponse:
+    """The embedding model and vector store in force, whether each works, and where text is sent. Changes nothing."""
+    search = await asyncio.to_thread(describe_embedding)
+    indexing = await asyncio.to_thread(_agents_embedding, _agents_headers(request))
+    same = None
+    if indexing and indexing.get("provider") and search["provider"]:
+        same = all(indexing.get(k) == search[k] for k in ("provider", "model", "dimensions"))
+    return SearchStatusResponse(
+        search=EmbeddingInUse(**search),
+        indexing=EmbeddingInUse(**{k: indexing.get(k) for k in EmbeddingInUse.model_fields}) if indexing else None,
+        same_model=same,
+        vector_store=await asyncio.to_thread(_vector_store_in_use, search["dimensions"]),
     )
 
 
@@ -677,8 +764,8 @@ async def stats(_auth: str = optional_auth_dep) -> StatsResponse:
 
     try:
         from spiderfoot.services.embedding_service import get_embedding_service
+        emb_ok = describe_embedding()["ok"]
         emb = get_embedding_service()
-        emb_ok = True
         extra["embedding_cache"] = emb.cache_stats()
     except Exception as e:
         log.debug("Embedding service unavailable for stats: %s", e)
@@ -850,6 +937,8 @@ async def workspace_search(
         ]
     except HTTPException:
         raise
+    except EmbeddingUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         log.error("Workspace search failed: %s", exc)
         raise HTTPException(status_code=500,
