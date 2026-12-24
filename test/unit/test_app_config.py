@@ -784,3 +784,10 @@ class TestEdgeCases:
         assert len(cfg._extra) == 100
         for k, v in extras.items():
             assert cfg._extra[k] == v
+
+
+def test_search_index_options_are_not_settings_because_nothing_would_read_them(monkeypatch):
+    monkeypatch.setenv("SF_EMBEDDING_PROVIDER", "fastembed")
+    cfg = AppConfig()
+    cfg.apply_env_overrides()
+    assert not [k for k in cfg.to_dict() if k.startswith(("_embedding_", "_reranker_", "_qdrant_", "_vcorr_"))]

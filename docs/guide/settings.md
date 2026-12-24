@@ -73,13 +73,43 @@ The OpenID Connect, SAML and LDAP services people can sign in through. Only admi
 
 ## AI & Search
 
-These options tune the search index behind the AI report and the correlation of related findings. The defaults are
-sensible; most installs never change them.
+Shows what the search index is really using, whether each part works, and where text is sent. There is nothing to edit: the
+services read these values from the stack file when they start, and indexing and searching must agree. The defaults suit most
+installs.
 
-| Group | What it does |
+| Part | What it does | Used by |
+|---|---|---|
+| **Embeddings** | turns each finding into numbers so findings with a similar meaning can be found | searching a scan, and the ranked matches in the AI report |
+| **Vector search** | Qdrant (`sf-qdrant`), which stores those numbers and finds the closest | the same |
+| **Reranker** | sorts the closest matches again | only the API's `POST /api/v1/rag/correlate` |
+
+The Qdrant address, such as `http://qdrant:6333`, is a name on the stack's own network. It does not open in a browser.
+
+**Embedding choices** (`SF_EMBEDDING_PROVIDER`):
+
+| Value | What it means |
 |---|---|
-| **Embeddings (RAG)** | turns each finding into numbers so related findings can be found by meaning. The default, `fastembed`, runs on your own CPU, so finding text never leaves the stack. The `openai` and `huggingface` providers send every finding's text to that company. Changing the model means older scans must be indexed again |
-| **Reranker (RAG)** | scores the closest matches again and keeps the best few for the AI. The default, `llm`, uses the AI Connections provider, so finding text goes to that provider (the same one that writes your reports) |
-| **Vector Search** | the Qdrant search index (`sf-qdrant`) and the vector correlation thresholds. |
+| `fastembed` (default) | runs on your own CPU, no key, no cost. Finding text stays in the stack; the model file is downloaded once |
+| `openai` | needs a key and is paid by use. Every finding's text, and every search, is sent to OpenAI |
+| `ollama` | a model on your own Ollama server. Indexing depends on that server being up |
+| `litellm` | your own LiteLLM gateway. Text goes wherever the gateway sends it |
+
+`sentence_transformer` and `huggingface` are removed: the first was no longer installed, and Hugging Face closed the address the
+second used. A provider that cannot work is now an error on this page and in the search, never placeholder results.
+
+**Reranker choices** (`SF_RERANKER_PROVIDER`): `llm` (default) asks the active AI Connections provider, so the matches being ranked
+are sent to it. `cohere` and `jina` send them to that company and need a key. `ollama` and `litellm` ask your own server. The local
+`cross_encoder` is removed: it was no longer installed.
+
+### Changing the embedding model
+
+Vectors from different models cannot be compared, so the whole index has to be made again. Scan results are not touched.
+
+1. In the stack file, set the same `SF_EMBEDDING_PROVIDER`, `SF_EMBEDDING_MODEL` and `SF_EMBEDDING_DIMENSIONS` on every service that
+   has them (plus `SF_EMBEDDING_API_KEY` or `SF_EMBEDDING_API_BASE` if the provider needs one). The dimensions must be the model's own
+   (384 for the default, 1536 for OpenAI's `text-embedding-3-small`). Redeploy.
+2. Empty the index: `DELETE /api/v1/rag/collection?collection=osint_events`, then the same with `collection=index_state` (the
+   list of indexed scans).
+3. Restart `sf-agents`. It indexes the scans of the last 14 days again by itself; an older scan is indexed when it is first searched.
 
 The AI provider itself is chosen on **AI Connections**, not here. More: [Results and the AI report](results.md).

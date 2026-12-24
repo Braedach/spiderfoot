@@ -3,16 +3,14 @@
 Provides a unified interface for generating dense vector embeddings
 from text, supporting multiple embedding backends:
 
-* **fastembed** — local models via Qdrant's ``fastembed`` (onnxruntime-backed;
-  default as of 2026-09-12 - no torch, ~67MB vs. torch's 1GB+)
-* **SentenceTransformer** — local models via ``sentence-transformers``, kept
-  as a fallback path only; not in requirements.txt any more (see the
-  backend's own docstring for why)
+* **fastembed** — the default: a local model on the CPU, via Qdrant's ``fastembed``
 * **OpenAI** — ``text-embedding-3-small/large`` via API
-* **HuggingFace API** — inference endpoints
 * **LiteLLM** — unified gateway routing to any configured provider
 * **Ollama** — local models via Ollama's embedding endpoints
-* **Mock** — deterministic embeddings for testing
+* **Mock** — placeholder vectors for tests, only when asked for by name
+
+A provider that cannot work raises :class:`EmbeddingUnavailable`. It never answers with mock vectors: those look like real
+ones, so searches would return unrelated findings with nothing to show that anything was wrong.
 
 Features:
 
@@ -63,12 +61,22 @@ def _embedding_threads() -> int:
 class EmbeddingProvider(Enum):
     """Enumeration of supported embedding backends."""
     MOCK = "mock"
-    SENTENCE_TRANSFORMER = "sentence_transformer"
     FASTEMBED = "fastembed"
     OPENAI = "openai"
-    HUGGINGFACE = "huggingface"
     LITELLM = "litellm"
     OLLAMA = "ollama"
+
+
+class EmbeddingUnavailable(RuntimeError):
+    """The embedding provider cannot produce real vectors. The message says why, in words fit for the Settings page."""
+
+
+def _provider_from_env(value: str) -> EmbeddingProvider:
+    try:
+        return EmbeddingProvider(value.strip().lower())
+    except ValueError:
+        offered = ", ".join(p.value for p in EmbeddingProvider if p is not EmbeddingProvider.MOCK)
+        raise EmbeddingUnavailable(f"SF_EMBEDDING_PROVIDER is '{value}', which this version does not have. Use one of: {offered}.") from None
 
 
 @dataclass
@@ -93,7 +101,7 @@ class EmbeddingConfig:
         import os
         e = env or os.environ
         return cls(
-            provider=EmbeddingProvider(e.get("SF_EMBEDDING_PROVIDER", "fastembed")),
+            provider=_provider_from_env(e.get("SF_EMBEDDING_PROVIDER", "fastembed")),
             model_name=e.get("SF_EMBEDDING_MODEL", "all-MiniLM-L6-v2"),
             dimensions=int(e.get("SF_EMBEDDING_DIMENSIONS", "384")),
             api_key=e.get("SF_EMBEDDING_API_KEY", ""),
@@ -204,74 +212,7 @@ class MockEmbeddingBackend(EmbeddingBackend):
 
 
 # ---------------------------------------------------------------------------
-# SentenceTransformer (local)
-# ---------------------------------------------------------------------------
-
-class SentenceTransformerBackend(EmbeddingBackend):
-    """Local embedding via sentence-transformers library.
-
-    Not the default as of 2026-09-12 - sentence-transformers unconditionally
-    depends on torch (confirmed via PyPI's own metadata: torch>=2.2 has no
-    `extra ==` condition, so it installs regardless of which backend you
-    ask for), which pulls in the CUDA build by default and is ~1GB+ even
-    with the CPU-only wheel pinned. See FastEmbedBackend below, which does
-    the same job with no torch anywhere in its dependency tree. Neither
-    sentence-transformers nor torch are in requirements.txt any more, so
-    this backend's import will fail and gracefully fall back to mock -
-    kept rather than deleted as a safety net for anyone who still sets
-    SF_EMBEDDING_PROVIDER=sentence_transformer and adds the dependency
-    back themselves, not because it's the recommended path.
-    """
-
-    def __init__(self, model_name: str = "all-MiniLM-L6-v2",
-                 dims: int = 384) -> None:
-        """Initialize SentenceTransformer backend."""
-        self._model_name = model_name
-        self._dims = dims
-        self._model = None
-        self._lock = threading.Lock()
-
-    def _get_model(self) -> Any:
-        if self._model is None:
-            with self._lock:
-                if self._model is None:
-                    try:
-                        from sentence_transformers import SentenceTransformer
-                        self._model = SentenceTransformer(self._model_name)
-                        self._dims = self._model.get_sentence_embedding_dimension()
-                    except ImportError:
-                        log.error("sentence-transformers not installed, "
-                                  "falling back to mock")
-                        self._model = "UNAVAILABLE"
-        return self._model
-
-    def embed(self, texts: list[str]) -> EmbeddingResult:
-        """Embed texts using the local SentenceTransformer model."""
-        start = time.time()
-        model = self._get_model()
-        if model == "UNAVAILABLE":
-            return MockEmbeddingBackend(self._dims).embed(texts)
-
-        embeddings = model.encode(texts, normalize_embeddings=True)
-        vectors = [emb.tolist() for emb in embeddings]
-        elapsed = (time.time() - start) * 1000
-        return EmbeddingResult(
-            vectors=vectors, model=self._model_name,
-            dimensions=self._dims, elapsed_ms=elapsed,
-            token_count=sum(len(t.split()) for t in texts),
-        )
-
-    def dimensions(self) -> int:
-        """Return the embedding dimensionality."""
-        return self._dims
-
-    def model_name(self) -> str:
-        """Return the model name."""
-        return self._model_name
-
-
-# ---------------------------------------------------------------------------
-# fastembed (local, default) - same job as SentenceTransformerBackend above,
+# fastembed (local, default) - the job sentence-transformers used to do, with
 # no torch anywhere in its dependency tree. Confirmed empirically
 # (2026-09-12): onnxruntime alone is ~67MB vs. torch's ~1GB+ even CPU-only.
 # ---------------------------------------------------------------------------
@@ -319,27 +260,21 @@ class FastEmbedBackend(EmbeddingBackend):
                         # An explicit thread count: left unset, onnxruntime pins its threads to CPUs the
                         # container may not have and logs "pthread_setaffinity_np failed" on every start.
                         self._model = TextEmbedding(model_name=self._model_name, threads=_embedding_threads())
-                    except ImportError:
-                        log.error("fastembed not installed, falling back to mock")
-                        self._model = "UNAVAILABLE"
-                    except ValueError as e:
-                        # Unrecognised model name (not in fastembed's
-                        # registry, and not one of our known aliases above)
-                        log.error(
-                            "fastembed does not support model '%s' (requested "
-                            "as '%s'): %s - falling back to mock",
-                            self._model_name, self._requested_name, e,
-                        )
-                        self._model = "UNAVAILABLE"
+                    except ImportError as e:
+                        raise EmbeddingUnavailable("The local embedding library (fastembed) is not installed in this container.") from e
+                    except Exception as e:
+                        if isinstance(e, ValueError) and "not supported" in str(e):
+                            raise EmbeddingUnavailable(f"fastembed does not have the model '{self._requested_name}' (SF_EMBEDDING_MODEL).") from e
+                        # Usually the first start, with no way to download the model file (fastembed raises a ValueError for that too)
+                        log.error("Could not load the embedding model %s: %s", self._model_name, e)
+                        raise EmbeddingUnavailable(f"The local embedding model '{self._requested_name}' could not be loaded "
+                                                   "(it is downloaded once, on first use).") from e
         return self._model
 
     def embed(self, texts: list[str]) -> EmbeddingResult:
         """Embed texts using the local fastembed model."""
         start = time.time()
         model = self._get_model()
-        if model == "UNAVAILABLE":
-            return MockEmbeddingBackend(self._dims).embed(texts)
-
         embeddings = list(model.embed(texts))
         vectors = [emb.tolist() for emb in embeddings]
         if vectors:
@@ -400,7 +335,7 @@ class OpenAIEmbeddingBackend(EmbeddingBackend):
                 data = json.loads(resp.read().decode())
         except (urllib.error.URLError, json.JSONDecodeError, OSError) as e:
             log.error("OpenAI embedding failed: %s", e)
-            return EmbeddingResult(vectors=[], model=self._model)
+            raise EmbeddingUnavailable(f"OpenAI did not return embeddings ({type(e).__name__}).") from e
 
         vectors = [item["embedding"] for item in data.get("data", [])]
         usage = data.get("usage", {})
@@ -413,62 +348,6 @@ class OpenAIEmbeddingBackend(EmbeddingBackend):
             vectors=vectors, model=self._model,
             dimensions=self._dims, elapsed_ms=elapsed,
             token_count=usage.get("total_tokens", 0),
-        )
-
-    def dimensions(self) -> int:
-        """Return the embedding dimensionality."""
-        return self._dims
-
-    def model_name(self) -> str:
-        """Return the model name."""
-        return self._model
-
-
-# ---------------------------------------------------------------------------
-# HuggingFace Inference API
-# ---------------------------------------------------------------------------
-
-class HuggingFaceEmbeddingBackend(EmbeddingBackend):
-    """HuggingFace Inference API backend."""
-
-    def __init__(self, model: str = "sentence-transformers/all-MiniLM-L6-v2",
-                 api_key: str = "", dims: int = 384,
-                 timeout: float = 30.0) -> None:
-        """Initialize the HuggingFace embedding backend."""
-        self._model = model
-        self._api_key = api_key
-        self._dims = dims
-        self._timeout = timeout
-
-    def embed(self, texts: list[str]) -> EmbeddingResult:
-        """Embed texts using the HuggingFace Inference API."""
-        import urllib.error
-        import urllib.request
-        start = time.time()
-
-        url = f"https://api-inference.huggingface.co/pipeline/feature-extraction/{self._model}"
-        body = json.dumps({"inputs": texts}).encode()
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self._api_key}",
-        }
-        req = urllib.request.Request(url, data=body, headers=headers)
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                vectors = json.loads(resp.read().decode())
-        except (urllib.error.URLError, json.JSONDecodeError, OSError) as e:
-            log.error("HuggingFace embedding failed: %s", e)
-            return EmbeddingResult(vectors=[], model=self._model)
-
-        elapsed = (time.time() - start) * 1000
-
-        if vectors and isinstance(vectors[0], list):
-            self._dims = len(vectors[0])
-
-        return EmbeddingResult(
-            vectors=vectors, model=self._model,
-            dimensions=self._dims, elapsed_ms=elapsed,
-            token_count=sum(len(t.split()) for t in texts),
         )
 
     def dimensions(self) -> int:
@@ -522,7 +401,7 @@ class LiteLLMEmbeddingBackend(EmbeddingBackend):
                 data = json.loads(resp.read().decode())
         except (urllib.error.URLError, json.JSONDecodeError, OSError) as e:
             log.error("LiteLLM embedding failed: %s", e)
-            return EmbeddingResult(vectors=[], model=self._model)
+            raise EmbeddingUnavailable(f"LiteLLM did not return embeddings ({type(e).__name__}).") from e
 
         vectors = [item["embedding"] for item in data.get("data", [])]
         usage = data.get("usage", {})
@@ -628,6 +507,7 @@ class OllamaEmbeddingBackend(EmbeddingBackend):
                     vectors.append(embedding)
             except (urllib.error.URLError, json.JSONDecodeError, OSError) as e:
                 log.error("Ollama native embedding failed for text: %s", e)
+                raise EmbeddingUnavailable(f"Ollama did not return embeddings ({type(e).__name__}).") from e
         return vectors
 
     def dimensions(self) -> int:
@@ -744,18 +624,12 @@ class EmbeddingService:
         cfg = self._config
         if cfg.provider == EmbeddingProvider.MOCK:
             return MockEmbeddingBackend(cfg.dimensions)
-        elif cfg.provider == EmbeddingProvider.SENTENCE_TRANSFORMER:
-            return SentenceTransformerBackend(cfg.model_name, cfg.dimensions)
         elif cfg.provider == EmbeddingProvider.FASTEMBED:
             return FastEmbedBackend(cfg.model_name, cfg.dimensions)
         elif cfg.provider == EmbeddingProvider.OPENAI:
             return OpenAIEmbeddingBackend(
                 cfg.model_name, cfg.api_key, cfg.api_base,
                 cfg.dimensions, cfg.timeout,
-            )
-        elif cfg.provider == EmbeddingProvider.HUGGINGFACE:
-            return HuggingFaceEmbeddingBackend(
-                cfg.model_name, cfg.api_key, cfg.dimensions, cfg.timeout,
             )
         elif cfg.provider == EmbeddingProvider.LITELLM:
             return LiteLLMEmbeddingBackend(
@@ -806,6 +680,9 @@ class EmbeddingService:
             for batch_start in range(0, len(uncached_texts), batch_size):
                 batch = uncached_texts[batch_start:batch_start + batch_size]
                 embed_result = self._backend.embed(batch)
+                if len(embed_result.vectors) != len(batch):     # a gap would give findings each other's vectors
+                    raise EmbeddingUnavailable(f"{self._config.provider.value} returned {len(embed_result.vectors)} "
+                                               f"embeddings for {len(batch)} texts.")
                 for vec in embed_result.vectors:
                     if self._config.normalize:
                         vec = _normalize(vec)
@@ -876,3 +753,49 @@ def get_embedding_service(**kwargs: Any) -> EmbeddingService:
                 config = EmbeddingConfig(**kwargs) if kwargs else EmbeddingConfig.from_env()
                 _instance = EmbeddingService(config)
     return _instance
+
+
+# ---------------------------------------------------------------------------
+# What is running (Settings > AI & Search)
+# ---------------------------------------------------------------------------
+
+def describe_embedding(try_it: bool = False) -> dict[str, Any]:
+    """The provider this service really uses, and whether it works.
+
+    ``try_it`` embeds one word with the local model, which loads it. Without it (the API, which should not load a model for
+    a page view) only the installation is checked. A remote provider is never called: that could cost money.
+    """
+    import importlib.util
+    from urllib.parse import urlsplit
+
+    try:
+        cfg = EmbeddingConfig.from_env()
+    except (EmbeddingUnavailable, ValueError) as e:
+        return {"provider": None, "model": None, "dimensions": None, "sends_to": None, "ok": False, "message": str(e)}
+
+    out: dict[str, Any] = {"provider": cfg.provider.value, "model": cfg.model_name, "dimensions": cfg.dimensions,
+                           "sends_to": None, "ok": True, "message": None}
+
+    def problem(text: str) -> dict[str, Any]:
+        return {**out, "ok": False, "message": text}
+
+    if cfg.provider is EmbeddingProvider.MOCK:
+        return problem("Placeholder vectors for tests are in use, so searches return unrelated findings.")
+    if cfg.provider is not EmbeddingProvider.FASTEMBED:
+        base = getattr(get_embedding_service()._backend, "_api_base", "")
+        out["sends_to"] = urlsplit(base).hostname or base
+        if cfg.provider is EmbeddingProvider.OPENAI and not cfg.api_key:
+            return problem("OpenAI needs a key (SF_EMBEDDING_API_KEY).")
+        out["message"] = "Not tested from this page, because a test would send a request to it."
+        return out
+    if not try_it:
+        if importlib.util.find_spec("fastembed") is None:
+            return problem("The local embedding library (fastembed) is not installed in this container.")
+        return out
+    try:
+        size = len(get_embedding_service().embed_text("test"))
+    except EmbeddingUnavailable as e:
+        return problem(str(e))
+    if size != cfg.dimensions:
+        return problem(f"The model makes vectors of {size} numbers, but SF_EMBEDDING_DIMENSIONS is {cfg.dimensions}.")
+    return out

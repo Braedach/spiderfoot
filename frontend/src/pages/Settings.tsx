@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { MailServerSettings } from '../components/MailServerSettings';
+import { SearchEngineSettings } from '../components/SearchEngineSettings';
 import { WebSearchTest } from '../components/WebSearchTest';
 import { lazy, Suspense, useState, useMemo, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ export default function SettingsPage() {
   const tab = current.key;
   const setTab = (key: SettingsTab) => setParams(key === 'system' ? {} : { tab: key }, { replace: true });
   /* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
-  const ownPage = tab === 'users' || tab === 'sso';
+  const ownPage = tab === 'users' || tab === 'sso' || tab === 'ai';
   useDocumentTitle(ownPage ? current.label : 'Settings');
   const logFontSize = useLogFontSize();
   const [selectedSection, setActiveSection] = useState('global:core');
@@ -232,13 +233,12 @@ export default function SettingsPage() {
         {tab === 'data' && (
           <p>Where scan results, cache, queues and files are stored. These point at the database and Redis services the stack runs; change them only if you move those services.</p>
         )}
-        {tab === 'ai' && (
-          <p>The embedding, reranking and vector-search settings behind correlation and AI reports. The LLM provider itself (and its API key) is set on AI Connections.</p>
-        )}
         {tab === 'mail' && (
           <p>The server every email notification goes through. Only an administrator can change it. Import and Export leave it out; Reset removes it.</p>
         )}
       </InfoNote>}
+
+      {tab === 'ai' && <SearchEngineSettings />}
 
       {ownPage && (
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>
