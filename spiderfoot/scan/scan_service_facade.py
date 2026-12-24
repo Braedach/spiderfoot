@@ -23,15 +23,36 @@ from .scan_state import (
     ScanState,
     ScanStateMachine,
 )
-from .scan_state_map import db_status_to_state, state_to_db_status
+from .liveness import is_alive
+from .scan_state_map import (
+    DB_STATUS_ABORT_REQUESTED,
+    DB_STATUS_ABORTED,
+    DB_STATUS_ERROR_FAILED,
+    DB_STATUS_FINISHED,
+    DB_STATUS_RUNNING,
+    DB_STATUS_STARTED,
+    DB_STATUS_STARTING,
+    db_status_to_state,
+    state_to_db_status,
+)
 from .scan_leftovers import purge_outside_database
 from .scan_metadata_service import ScanMetadataService
 
 log = logging.getLogger("spiderfoot.scan_service_facade")
 
+_ENDED = (DB_STATUS_FINISHED, DB_STATUS_ABORTED, DB_STATUS_ERROR_FAILED)
+_WORKING = ("INITIALIZING", DB_STATUS_STARTING, DB_STATUS_STARTED, DB_STATUS_RUNNING, DB_STATUS_ABORT_REQUESTED, "ABORTING")
+
 
 class ScanServiceError(Exception):
     """Raised when a scan operation fails."""
+
+
+class ScanNotEnded(ScanServiceError):
+    """The scan was told to stop and has not ended yet, so it cannot be deleted now."""
+
+    MESSAGE = ("The scan was stopped but is still finishing a last step, so it is not deleted yet. "
+               "Delete it again in a few minutes.")
 
 
 class ScanService:
@@ -75,8 +96,42 @@ class ScanService:
         with self._lock:
             self._machines[scan_id] = sm
 
+    DELETE_WAIT = 120       # seconds a scan gets to end before it can be deleted; a dead one's heartbeat lasts 90
+
+    def end_scans(self, scan_ids: list[str]) -> set[str]:
+        """Stop the scans that are still going and wait until they have ended. Returns the ones that have not.
+
+        A scan deleted while it runs would go on contacting its target, with nowhere to store what it finds.
+        """
+        for scan_id in scan_ids:
+            record = self._repo.get_scan(scan_id)
+            if record is None or record.status in (*_ENDED, DB_STATUS_ABORT_REQUESTED):
+                continue
+            try:
+                self.stop_scan(scan_id)
+            except ScanServiceError as e:
+                log.debug("Not stopped before its deletion: %s", e)         # it ended at this moment
+        deadline = time.monotonic() + self.DELETE_WAIT
+        going = set(scan_ids)
+        while True:
+            going = {s for s in going if self._still_going(s)}
+            if not going or time.monotonic() > deadline:
+                return going
+            time.sleep(0.5)
+
+    def _still_going(self, scan_id: str) -> bool:
+        """Whether a process works on the scan. Its status alone does not say: a scan stopped while it starts is ABORTED
+        at once, and a FINISHED one may still be working out its correlations."""
+        alive = is_alive(scan_id)
+        if alive is not None:
+            return alive
+        record = self._repo.get_scan(scan_id)
+        return record is not None and record.status in _WORKING
+
     def delete_scan(self, scan_id: str) -> bool:
-        """Delete a scan instance."""
+        """Delete a scan; one that is still going is stopped first. Raises ScanNotEnded when it does not end in time."""
+        if self.end_scans([scan_id]):
+            raise ScanNotEnded()
         result = self._repo.delete_scan(scan_id)
         with self._lock:
             self._machines.pop(scan_id, None)
@@ -84,7 +139,9 @@ class ScanService:
         return result
 
     def delete_scan_full(self, scan_id: str) -> None:
-        """Delete a scan and ALL related data (results, config, logs)."""
+        """Delete a scan and ALL related data (results, config, logs). Stops it first, as ``delete_scan`` does."""
+        if self.end_scans([scan_id]):
+            raise ScanNotEnded()
         dbh = self._ensure_dbh()
         dbh.scanResultDelete(scan_id)
         dbh.scanConfigDelete(scan_id)

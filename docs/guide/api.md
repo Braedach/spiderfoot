@@ -175,7 +175,10 @@ means everything).
 ### Clean up
 
 `DELETE /api/v1/scans/{id}` deletes a scan with its results, log, AI reports, notifications and
-search entries ([what goes and what stays](results.md#deleting-a-scan)). There is no undo. `POST /api/v1/scans/{id}/clear`
+search entries ([what goes and what stays](results.md#deleting-a-scan)). There is no undo. A scan that is still
+running is stopped first, so the answer can take up to two minutes; `409` means that it is stopped but has not ended yet and
+was not deleted, so send the request again later. `POST /api/v1/scans/bulk/delete` does the same for a list of scans and
+puts the ones it could not delete under `errors`. `POST /api/v1/scans/{id}/clear`
 deletes the results and keeps the scan. `POST /api/v1/scans/{id}/archive` only marks a scan as archived in its metadata: it
 stays in the list.
 

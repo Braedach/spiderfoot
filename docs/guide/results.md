@@ -126,6 +126,9 @@ finish. There is no estimate of the time left; for an event-driven scan there is
 Deleting a scan on the Scans page (or through the API) cannot be undone. With it go its results, correlations, settings,
 log, tags and notes, its AI reports, the notifications about it, and its entries in the search index.
 
+A scan that is still running is stopped first, and deleted once its modules and tools have ended. That can take up to two
+minutes. If it needs longer, the scan stays in the list, stopped, and a message says so: delete it again a little later.
+
 What stays:
 
 - **A workspace report**, while at least one of the scans it draws on exists, including an older one it was only

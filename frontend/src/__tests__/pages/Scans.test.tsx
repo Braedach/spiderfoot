@@ -3,6 +3,7 @@
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { AxiosError } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -73,7 +74,7 @@ describe('Scans', () => {
 
   it('deleting several drops only the copies of the scans that were deleted', async () => {
     vi.mocked(scanApi.list).mockResolvedValue({ items: twoScans, total: 2, pages: 1 } as never);
-    vi.mocked(scanApi.bulkDelete).mockResolvedValue({ deleted: ['S1'], errors: [{ scan_id: 'S2' }] });
+    vi.mocked(scanApi.bulkDelete).mockResolvedValue({ deleted: ['S1'], errors: [{ scan_id: 'S2', error: 'Still finishing' }] });
     ['sf_report_S1', 'sf_report_S2'].forEach((k) => localStorage.setItem(k, 'x'));
     render(<Scans />, { wrapper: createWrapper() });
     await screen.findAllByText('Scan S1');
@@ -83,5 +84,24 @@ describe('Scans', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(localStorage.getItem('sf_report_S1')).toBeNull());
     expect(localStorage.getItem('sf_report_S2')).toBe('x');
+    expect(await screen.findByText(/1 deleted, 1 not deleted. Still finishing/)).toBeTruthy();
+  });
+
+  it.each([['RUNNING', true], ['STARTING', true], ['ABORT-REQUESTED', true], ['FINISHED', false]])(
+    'the prompt for a scan that is %s says it is stopped first: %s', async (status, said) => {
+      vi.mocked(scanApi.list).mockResolvedValue({ items: [{ ...twoScans[0], status }], total: 1, pages: 1 } as never);
+      render(<Scans />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByTitle('Delete scan'));
+      expect(!!screen.queryByText(/still running. It is stopped first/)).toBe(said);
+    });
+
+  it('says why a scan was not deleted', async () => {
+    vi.mocked(scanApi.list).mockResolvedValue({ items: twoScans, total: 2, pages: 1 } as never);
+    vi.mocked(scanApi.delete).mockRejectedValue(
+      new AxiosError('Request failed', '409', undefined, undefined, { status: 409, data: { detail: 'Delete it again in a few minutes.' } } as never));
+    render(<Scans />, { wrapper: createWrapper() });
+    fireEvent.click((await screen.findAllByTitle('Delete scan'))[0]);
+    fireEvent.click(within(screen.getByText(/AI report go too/).closest('div')!.parentElement!).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/Delete it again in a few minutes/)).toBeTruthy();
   });
 });

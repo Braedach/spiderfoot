@@ -283,6 +283,8 @@ class ScanManager:
         with self.dbhLock:
             for attempt in range(3):
                 try:
+                    # Nothing can be stored for the scan from here on: a late log line would make the deletion fail
+                    self.dbh.execute(f"SELECT 1 FROM tbl_scan_instance WHERE guid = {ph} FOR UPDATE", qvars)
                     self.dbh.execute(qry_corr_events, qvars)
                     self.dbh.execute(qry_corr, qvars)
                     self.dbh.execute(qry_config, qvars)

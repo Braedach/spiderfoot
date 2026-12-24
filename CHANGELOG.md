@@ -9,6 +9,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Existing leftovers are deleted by the update, for good.** Two minutes after it starts, and once a day after that, the agents service removes reports, scan notifications and search entries whose scans no longer exist, and logs how many of each. **To keep any, back up first** ([UPGRADING.md](UPGRADING.md)). It removes nothing when the database has no scans at all (it may be the wrong database or an unfinished restore), and keeps and counts a report when it cannot tell whether one of its scans still exists.
 - **A workspace report stays while any scan it draws on exists**, the older ones it was only compared with included, so it can still hold details of a deleted scan. Delete it on the workspace's AI Report tab, or with the last of its scans. Workspace reports made before this change do not list every scan they used: one is removed only when no scan is left that is older than the report.
 - A scan deleted while its report is being written, or while it is being indexed, leaves nothing behind either. Reports are no longer served from a copy in the API's memory after they are deleted.
+- **A running scan is stopped before it is deleted.** Deleting one used to remove only its row: the scan went on contacting the target, with nothing on screen to stop it and nowhere to store what it found. Now the scan is stopped, SpiderFoot waits up to two minutes for its modules and tools to end, and only then deletes it. A scan that needs longer stays in the list, stopped, with a message to try again. This holds for one scan, several, the API (which answers 409) and GraphQL. A scan deleted while it waits in the queue does not start, and a scan whose row is gone stops by itself.
+- **Deleting several scans says which could not be deleted**, instead of always reporting success.
 - No new routes, settings or tables.
 
 ## Unreleased: no result lost to a timeout
@@ -585,7 +587,6 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
 - **Documented:** [Results](docs/guide/results.md#infrastructure-as-code) and the in-app Documentation page now say what
   IaC produces, and that the diagram exists only on a workspace's IaC Map tab; a single scan's IaC tab has the file
   list and the checks, with no map.
-
 ## Unreleased (6.2.1): Test key sent no key in a header
 
 - **The Test key button now sends the key for modules that authenticate with a header.** The test builds a throwaway
