@@ -1,6 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { MailServerSettings } from '../components/MailServerSettings';
-import { SearchEngineSettings } from '../components/SearchEngineSettings';
 import { WebSearchTest } from '../components/WebSearchTest';
 import { lazy, Suspense, useState, useMemo, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +13,7 @@ import {
 import {
   Settings as SettingsIcon, Globe, Upload, Download,
   RotateCcw, Save, Eye, EyeOff, AlertTriangle,
-  Loader2, Database, Sparkles, Mail, Lock, Users as UsersIcon,
+  Loader2, Database, Mail, Lock, Users as UsersIcon,
 } from 'lucide-react';
 import {
   PageHeader, SearchInput, Toast, ConfirmDialog, EmptyState, Tabs, InfoNote,
@@ -32,7 +31,6 @@ const SSOSettings = lazy(() => import('./SSOSettings'));
 const TABS: { key: SettingsTab; label: string; icon: typeof SettingsIcon; permission?: string }[] = [
   { key: 'system', label: 'System', icon: SettingsIcon },
   { key: 'data', label: 'Data & Storage', icon: Database },
-  { key: 'ai', label: 'AI & Search', icon: Sparkles },
   { key: 'mail', label: 'Mail Server', icon: Mail },
   { key: 'users', label: 'Users', icon: UsersIcon, permission: 'user:read' },
   { key: 'sso', label: 'Single Sign-On', icon: Lock, permission: 'config:write' },
@@ -49,7 +47,7 @@ export default function SettingsPage() {
   const tab = current.key;
   const setTab = (key: SettingsTab) => setParams(key === 'system' ? {} : { tab: key }, { replace: true });
   /* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
-  const ownPage = tab === 'users' || tab === 'sso' || tab === 'ai';
+  const ownPage = tab === 'users' || tab === 'sso';
   useDocumentTitle(ownPage ? current.label : 'Settings');
   const logFontSize = useLogFontSize();
   const [selectedSection, setActiveSection] = useState('global:core');
@@ -196,6 +194,9 @@ export default function SettingsPage() {
     setShowPasswords(next);
   };
 
+  /* The AI & Search tab is gone (nothing read its options); what the search index uses is shown on AI Connections. */
+  if (params.get('tab') === 'ai') return <Navigate to="/ai-connections" replace />;
+
   return (
     <div className="space-y-6">
       {/* Hidden file input for config import (ref-based to avoid orphan DOM nodes) */}
@@ -237,8 +238,6 @@ export default function SettingsPage() {
           <p>The server every email notification goes through. Only an administrator can change it. Import and Export leave it out; Reset removes it.</p>
         )}
       </InfoNote>}
-
-      {tab === 'ai' && <SearchEngineSettings />}
 
       {ownPage && (
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>

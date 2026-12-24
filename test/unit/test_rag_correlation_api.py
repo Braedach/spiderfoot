@@ -346,32 +346,31 @@ class TestScanSearchOnDemand:
 
 
 # ---------------------------------------------------------------------------
-# Settings > AI & Search: what is really in use
+# Search index status, shown on AI Connections
 # ---------------------------------------------------------------------------
 
 LOCAL = {"provider": "fastembed", "model": "all-MiniLM-L6-v2", "dimensions": 384, "sends_to": None, "ok": True, "message": None}
 
 
-class TestSettingsInUse:
+class TestSearchStatus:
     @pytest.fixture(autouse=True)
     def _env(self, monkeypatch):
         import os
         for name in list(os.environ):
-            if name.startswith(("SF_QDRANT_", "SF_RERANKER_", "SF_VECTOR_")):
+            if name.startswith(("SF_QDRANT_",)):
                 monkeypatch.delenv(name)
         monkeypatch.setattr(rag_mod, "describe_embedding", lambda *_a: dict(LOCAL))
-        monkeypatch.setattr("spiderfoot.ai.llm_settings.resolve", lambda: None)
-        self.agents = {**LOCAL, "auto_index": True, "recent_days": 14}
+        self.agents = dict(LOCAL)
         monkeypatch.setattr(rag_mod, "_agents_embedding", lambda _h: self.agents)
 
     def _get(self):
-        resp = client.get(f"{API}/settings")
+        resp = client.get(f"{API}/status")
         assert resp.status_code == 200, resp.text
         return resp.json()
 
     def test_same_model_on_both_sides(self):
         body = self._get()
-        assert body["same_model"] is True and body["recent_days"] == 14 and body["indexing"]["ok"] is True
+        assert body["same_model"] is True and body["indexing"]["ok"] is True
 
     def test_a_different_model_on_each_side_is_reported(self):
         self.agents["model"] = "other"
@@ -380,7 +379,7 @@ class TestSettingsInUse:
     def test_an_ai_service_that_does_not_answer_is_unknown_not_fine(self):
         self.agents = None
         body = self._get()
-        assert body["indexing"] is None and body["same_model"] is None and body["auto_index"] is None
+        assert body["indexing"] is None and body["same_model"] is None
 
     def test_without_a_qdrant_server_the_store_is_a_problem(self):
         store = self._get()["vector_store"]
@@ -411,20 +410,6 @@ class TestSettingsInUse:
         self._qdrant(monkeypatch, {"/collections": {"result": {}}})
         store = self._get()["vector_store"]
         assert store["reachable"] is True and store["findings"] == 0
-
-    def test_the_reranker_names_the_provider_that_gets_the_text(self, monkeypatch):
-        assert "keep the order" in self._get()["reranker"]["message"]
-        from spiderfoot.ai.llm_settings import EffectiveLLM
-        monkeypatch.setattr("spiderfoot.ai.llm_settings.resolve", lambda: EffectiveLLM(
-            provider="openai", model="deepseek-flash", api_key="secret-key", api_base="https://api.deepseek.com/v1", source="gui", preset="deepseek"))
-        body = self._get()
-        assert body["reranker"]["sends_to"] == "api.deepseek.com" and body["reranker"]["model"] == "deepseek-flash"
-        assert "secret-key" not in str(body)
-
-    def test_a_reranker_that_is_gone_is_named(self, monkeypatch):
-        monkeypatch.setenv("SF_RERANKER_PROVIDER", "cross_encoder")
-        reranker = self._get()["reranker"]
-        assert reranker["ok"] is False and "cross_encoder" in reranker["message"]
 
 
 def test_a_search_says_why_it_cannot_embed():

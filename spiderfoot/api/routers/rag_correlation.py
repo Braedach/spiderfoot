@@ -9,7 +9,7 @@ Endpoints
 POST /rag/index        — index OSINT events into vector store
 POST /rag/correlate    — run vector correlation query
 POST /rag/multidim     — run multi-dimensional analysis
-GET  /rag/settings     — what indexing, search and correlation really use
+GET  /rag/status       — the embedding model and vector store in use, and whether they work
 GET  /rag/stats        — engine statistics
 DELETE /rag/collection — reset vector collection
 POST /rag/search       — raw semantic search
@@ -684,30 +684,13 @@ class VectorStoreInUse(BaseModel):
     message: str | None = None
 
 
-class RerankerInUse(BaseModel):
-    """The reranker behind POST /rag/correlate. Search and the AI report do not rerank."""
-
-    provider: str | None = None
-    model: str | None = None
-    sends_to: str | None = None
-    top_k: int | None = None
-    ok: bool
-    message: str | None = None
-
-
-class SearchSettingsResponse(BaseModel):
-    """What indexing, search and correlation really use. Read only: it is set in the stack file."""
+class SearchStatusResponse(BaseModel):
+    """What indexing and searching really use. It is set in the stack file."""
 
     search: EmbeddingInUse
     indexing: EmbeddingInUse | None = Field(None, description="As the AI service reports it; null when it did not answer")
     same_model: bool | None = None
-    auto_index: bool | None = None
-    recent_days: int | None = None
     vector_store: VectorStoreInUse
-    reranker: RerankerInUse
-    correlation_enabled: bool
-    similarity_threshold: float
-    cross_scan_threshold: float
 
 
 def _agents_embedding(headers: dict[str, str]) -> dict | None:
@@ -742,57 +725,20 @@ def _vector_store_in_use(expected: int | None) -> VectorStoreInUse:
     return VectorStoreInUse(url=client.url, reachable=True, findings=info.get("point_count", 0), dimensions=size, message=message)
 
 
-def _reranker_in_use() -> RerankerInUse:
-    from urllib.parse import urlsplit
-    from spiderfoot.ai import llm_settings
-    from spiderfoot.services.reranker_service import RerankerConfig, RerankerProvider, RerankerService
-
-    try:
-        cfg = RerankerConfig.from_env()
-    except ValueError:
-        return RerankerInUse(ok=False, message=f"SF_RERANKER_PROVIDER is '{os.environ.get('SF_RERANKER_PROVIDER')}', which this version does not have.")
-    top_k = int(os.environ.get("SF_RERANKER_TOP_K", "10"))
-    out = RerankerInUse(provider=cfg.provider.value, model=cfg.model_name or None, top_k=top_k, ok=True)
-    if cfg.provider is RerankerProvider.MOCK:
-        return out.model_copy(update={"ok": False, "message": "The test reranker is in use: it only counts words in common."})
-    if cfg.provider is RerankerProvider.LLM:
-        llm = llm_settings.resolve()
-        if llm is None or llm.provider == "mock" or (not llm.api_key and llm.provider != "ollama"):
-            return out.model_copy(update={"message": "No AI provider is active on AI Connections, so matches keep the order the search gave them."})
-        return out.model_copy(update={"model": cfg.model_name or llm.model, "sends_to": urlsplit(llm.api_base or "").hostname or llm.preset})
-    if cfg.provider in (RerankerProvider.COHERE, RerankerProvider.JINA):
-        out = out.model_copy(update={"model": RerankerService(cfg)._backend.model_name(),
-                                     "sends_to": "api.cohere.ai" if cfg.provider is RerankerProvider.COHERE else "api.jina.ai"})
-        if not cfg.api_key:
-            return out.model_copy(update={"ok": False, "message": "It needs a key (SF_RERANKER_API_KEY)."})
-        return out
-    backend = RerankerService(cfg)._backend
-    return out.model_copy(update={"model": backend.model_name(), "sends_to": urlsplit(getattr(backend, "_api_base", "")).hostname})
-
-
-@router.get("/rag/settings", response_model=SearchSettingsResponse,
-            summary="What indexing, search and correlation really use")
-async def settings_in_use(request: Request, _auth: str = optional_auth_dep) -> SearchSettingsResponse:
-    """The embedding model, vector store and reranker in force, whether each works, and where text is sent. Changes nothing."""
-    from spiderfoot.correlation.vector import VectorCorrelationConfig
-
+@router.get("/rag/status", response_model=SearchStatusResponse,
+            summary="The embedding model and vector store in use, and whether they work")
+async def search_status(request: Request, _auth: str = optional_auth_dep) -> SearchStatusResponse:
+    """The embedding model and vector store in force, whether each works, and where text is sent. Changes nothing."""
     search = await asyncio.to_thread(describe_embedding)
     indexing = await asyncio.to_thread(_agents_embedding, _agents_headers(request))
     same = None
     if indexing and indexing.get("provider") and search["provider"]:
         same = all(indexing.get(k) == search[k] for k in ("provider", "model", "dimensions"))
-    correlation = VectorCorrelationConfig.from_env()
-    return SearchSettingsResponse(
+    return SearchStatusResponse(
         search=EmbeddingInUse(**search),
         indexing=EmbeddingInUse(**{k: indexing.get(k) for k in EmbeddingInUse.model_fields}) if indexing else None,
         same_model=same,
-        auto_index=(indexing or {}).get("auto_index"),
-        recent_days=(indexing or {}).get("recent_days"),
         vector_store=await asyncio.to_thread(_vector_store_in_use, search["dimensions"]),
-        reranker=await asyncio.to_thread(_reranker_in_use),
-        correlation_enabled=correlation.enabled,
-        similarity_threshold=correlation.similarity_threshold,
-        cross_scan_threshold=correlation.cross_scan_threshold,
     )
 
 

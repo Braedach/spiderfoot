@@ -68,7 +68,7 @@ class EmbeddingProvider(Enum):
 
 
 class EmbeddingUnavailable(RuntimeError):
-    """The embedding provider cannot produce real vectors. The message says why, in words fit for the Settings page."""
+    """The embedding provider cannot produce real vectors. The message says why, in words fit for the interface."""
 
 
 def _provider_from_env(value: str) -> EmbeddingProvider:
@@ -756,7 +756,7 @@ def get_embedding_service(**kwargs: Any) -> EmbeddingService:
 
 
 # ---------------------------------------------------------------------------
-# What is running (Settings > AI & Search)
+# What is running (shown on AI Connections)
 # ---------------------------------------------------------------------------
 
 def describe_embedding(try_it: bool = False) -> dict[str, Any]:

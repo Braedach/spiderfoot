@@ -66,7 +66,7 @@ export interface GlobalKeyMeta {
   description: string;
 }
 
-export type SettingsTab = 'system' | 'data' | 'ai' | 'mail' | 'users' | 'sso';
+export type SettingsTab = 'system' | 'data' | 'mail' | 'users' | 'sso';
 
 interface GroupMeta {
   /** Which Settings tab the group appears under. */
@@ -79,14 +79,14 @@ interface GroupMeta {
 }
 
 export const GLOBAL_GROUPS: Record<string, GroupMeta> = {
-  ai: { tab: 'ai', label: 'AI Provider', description: 'The LLM used for report generation and RAG analysis (Anthropic, OpenAI, Ollama, or a local/mock provider).', order: 0, hideFromSettingsSidebar: true },
+  ai: { tab: 'system', label: 'AI Provider', description: 'The LLM used for report generation and RAG analysis (Anthropic, OpenAI, Ollama, or a local/mock provider).', order: 0, hideFromSettingsSidebar: true },
   network: { tab: 'system', label: 'Network & Proxy', description: 'DNS (used for scan targets and public names only; stack services use the container network DNS), SOCKS proxy, and outbound HTTP request behaviour.', order: 4 },
   tor: { tab: 'system', label: 'Tor', description: 'Used only to reach .onion addresses, which the dark-web modules fetch. Ordinary sites never go through Tor, whatever the proxy above is set to. The defaults point at the sf-tor service that ships with the deploy stack; the dashboard (System health) shows whether it is working.', order: 4.5 },
   websearch: { tab: 'system', label: 'Web Search', description: 'Lets the person, email and phone searches look for mentions on the web through YOUR OWN SearXNG server. Off, with no address, by default: nothing is sent until you enter one. How fast the search engines behind SearXNG may be queried is decided by the SearXNG server (its own rate limiter and engine settings); the two limits here only cap what SpiderFoot sends. The server must answer JSON (enable the json format in its settings.yml).', order: 4.6 },
   database: { tab: 'data', label: 'Database', description: 'PostgreSQL connection used for scan data storage.', order: 5 },
   cache_queue: { tab: 'data', label: 'Cache & Queue', description: 'Redis-backed caching, the event bus, and background worker concurrency.', order: 6 },
   // Options for services this stack does not run (MinIO, Elasticsearch, Vector.dev), and for the search index, which the
-  // stack file sets (the AI & Search tab shows it). These keep values saved by an older install out of Settings.
+  // stack file sets (AI Connections shows what is in use). These keep values saved by an older install out of Settings.
   unused: { tab: 'system', label: 'Not used', description: 'Options for services this stack does not run.', order: 98, hideFromSettingsSidebar: true },
   web_api: { tab: 'system', label: 'Web & API', description: 'Listener host/port and logging for the web UI and REST API.', order: 9 },
   core: { tab: 'system', label: 'Core', description: 'General scan engine behaviour.', order: 10 },

@@ -436,13 +436,9 @@ async def index_overview():
 
 @app.get("/embedding", dependencies=[Depends(require_permission("report:read"))])
 async def embedding_in_use():
-    """The embedding model findings are indexed with, tried once, and the background indexing settings (Settings > AI & Search)."""
+    """The embedding model findings are indexed with, tried once (shown on AI Connections)."""
     from spiderfoot.services.embedding_service import describe_embedding
-    return {
-        **await asyncio.to_thread(describe_embedding, True),
-        "auto_index": os.environ.get("SF_INDEX_AUTO", "true").lower() not in ("0", "false", "no", "off"),
-        "recent_days": _positive_int_env("SF_INDEX_RECENT_DAYS", 14),
-    }
+    return await asyncio.to_thread(describe_embedding, True)
 
 
 # ── Reports as background jobs, so the page can show real progress ─────────────────────────────────────────────

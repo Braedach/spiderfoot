@@ -368,23 +368,17 @@ export interface EmbeddingInUse {
   message: string | null;
 }
 
-export interface SearchSettings {
+export interface SearchStatus {
   search: EmbeddingInUse;
   /** Null when the AI service did not answer. */
   indexing: EmbeddingInUse | null;
   same_model: boolean | null;
-  auto_index: boolean | null;
-  recent_days: number | null;
   vector_store: { url: string | null; reachable: boolean; findings: number | null; dimensions: number | null; message: string | null };
-  reranker: { provider: string | null; model: string | null; sends_to: string | null; top_k: number | null; ok: boolean; message: string | null };
-  correlation_enabled: boolean;
-  similarity_threshold: number;
-  cross_scan_threshold: number;
 }
 
 export const ragApi = {
-  /** What indexing, search and correlation really use. Read only: it is set in the stack file. */
-  settings: (signal?: AbortSignal) => api.get<SearchSettings>('/api/v1/rag/settings', { signal }).then((r) => r.data),
+  /** The embedding model and vector store in use, and whether they work. They are set in the stack file. */
+  status: (signal?: AbortSignal) => api.get<SearchStatus>('/api/v1/rag/status', { signal }).then((r) => r.data),
 };
 
 export const webSearchApi = {

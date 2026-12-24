@@ -109,8 +109,8 @@ for scans that finished in the last 14 days. Searching a scan that is not indexe
 - Embeddings are made locally (`fastembed`, a small model downloaded once into the shared cache folder; no key needed).
   Nothing leaves the stack for indexing. Indexing and searching must use the same embedding model, so
   [changing it](settings.md#changing-the-embedding-model) means indexing earlier scans again.
-- If the model cannot be loaded, searching answers `503` with the reason and the scan is not marked as indexed. **Settings > AI &
-  Search** shows what is in use and whether it works.
+- If the model cannot be loaded, searching answers `503` with the reason and the scan is not marked as indexed. **AI
+  Connections** shows what is in use and whether it works.
 
 ## Scan progress
 

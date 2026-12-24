@@ -48,7 +48,7 @@ MATRIX = [
     ("GET", "/api/v1/auth/users", Role.ADMIN),
     ("POST", "/api/v1/auth/users", Role.ADMIN),
     ("GET", "/api/v1/config", Role.ANALYST),
-    ("GET", "/api/v1/rag/settings", Role.ANALYST),
+    ("GET", "/api/v1/rag/status", Role.ANALYST),
     ("PUT", "/api/v1/config", Role.ADMIN),
     ("PATCH", "/api/v1/config/scan-defaults", Role.ADMIN),
     ("POST", "/api/v1/config/import", Role.ADMIN),
