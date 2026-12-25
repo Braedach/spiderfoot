@@ -649,10 +649,10 @@ def _validate_token_limits(body) -> None:
             raise HTTPException(status_code=422, detail=f"Endpoint pattern '{pat}' must start with /, for example /api/v1/scans/*")
 
 
-def _refuse_token_as_creator(ctx: UserContext) -> None:
-    """A token that makes tokens could shed its own limits (endpoints, modules, rate): tokens come from a signed-in session."""
+def _require_signed_in_session(ctx: UserContext) -> None:
+    """Making and changing access tokens takes a signed-in session, so a token's limits hold. Revoking does not."""
     if ctx.api_key_id:
-        raise HTTPException(status_code=403, detail="An access token cannot create access tokens; sign in to make one")
+        raise HTTPException(status_code=403, detail="An access token cannot create or change access tokens; sign in to do that")
 
 
 @router.post("/api-keys", status_code=201)
@@ -663,7 +663,7 @@ async def create_api_key(
     """Create an API key for the current user (admin only)."""
     if not ctx.user_id:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    _refuse_token_as_creator(ctx)
+    _require_signed_in_session(ctx)
 
     svc = _get_auth_svc()
     _validate_token_limits(body)
@@ -707,7 +707,7 @@ async def create_api_key_for_user(
     user: UserContext = Depends(require_permission("user:create")),
 ):
     """Create an API key for another user (admin only)."""
-    _refuse_token_as_creator(user)
+    _require_signed_in_session(user)
     svc = _get_auth_svc()
     _validate_token_limits(body)
     expires_at = 0.0
@@ -762,6 +762,7 @@ async def update_api_key(
     user: UserContext = Depends(require_permission("user:update")),
 ):
     """Update an API key (admin only)."""
+    _require_signed_in_session(user)
     svc = _get_auth_svc()
     updates = body.model_dump(exclude_none=True)
     try:

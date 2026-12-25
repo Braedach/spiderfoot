@@ -83,4 +83,4 @@ further, and the server enforces each limit on every request: **allowed endpoint
 with `Retry-After`; counted per API process) and **allowed modules** (a scan the token starts may use only those modules;
 `POST /scans` with a module outside the list answers `403`, and the routes that start a scan from a stored list, such as
 rerun, clone and schedules, are refused for it). A token never acts above its owner's role (demote the owner and the token
-drops too), and a token cannot make other tokens. How to use a token: [The REST API](api.md).
+drops too), and a token cannot make or change tokens: that takes a signed-in administrator. How to use a token: [The REST API](api.md).

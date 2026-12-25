@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased: AI Connections and Access Tokens in Settings
 
 - **AI Connections and Access Tokens are tabs in Settings**, next to Users and Single Sign-On, for administrators only. Their entries in the side menu are gone. The old addresses `/ai-connections` and `/api-keys` open the tabs (`/settings?tab=ai`, `/settings?tab=tokens`).
-- **Only administrators make access tokens, and the server enforces it.** The page was for administrators already, but `POST /api/v1/auth/api-keys` let any signed-in user make a token with their own role. It now needs `user:create`. An access token can not make tokens for another user either. **Tokens that exist keep working**, whoever owns them.
+- **Only administrators make access tokens, and the server enforces it.** The API now follows the same rule as the page (`user:create`). Making or changing a token takes a signed-in administrator; an access token can not do either. **Tokens that exist keep working**, whoever owns them.
 - **Everyone sees their own access tokens on the Account page**, and can revoke or delete them there. The menu showed Access Tokens to every role, but the link took anyone but an administrator to the dashboard.
 - The AI provider routes were administrator-only already. Starting a scan and making an AI report need the same roles as before.
 

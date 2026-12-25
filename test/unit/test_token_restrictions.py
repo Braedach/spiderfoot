@@ -116,10 +116,12 @@ def test_scan_create_module_limit():
     assert _apply_token_module_limit(session, ["sfp_shodan"], explicit=True) == ["sfp_shodan"]      # a signed-in session: no limit
 
 
-def test_a_token_cannot_create_tokens(api, monkeypatch):
+def test_a_token_cannot_create_or_change_tokens(api, monkeypatch):
     h = _tok(monkeypatch, role=Role.ADMIN)
     for path in ("/api/v1/auth/api-keys", "/api/v1/auth/api-keys/for-user/u2"):
         assert api.post(path, json={"name": "x"}, headers=h).status_code == 403, path
+    r = api.patch("/api/v1/auth/api-keys/k1", json={"rate_limit": 0}, headers=h)
+    assert r.status_code == 403 and "sign in" in r.json()["detail"]
 
 
 def test_unrestricted_token_is_unchanged(api, monkeypatch):
