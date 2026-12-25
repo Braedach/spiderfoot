@@ -129,9 +129,15 @@ def outcome(name: str, module: Any) -> dict:
         return because("quota", f"The provider answered {answered} request(s) before that." if answered
                        else "No request was answered in this scan.")
 
+    said_so = getattr(module, "not_checked", "")        # the module's own account of what it could not check
+    said_so = said_so if isinstance(said_so, str) else ""
+    said_why = getattr(module, "not_checked_reason", "unreachable")
+
     if stopped:
         if failures and failures >= int(getattr(module, "MAX_EVENT_FAILURES", 1) or 1):
             return because("module-error", said)
+        if said_so:
+            return because(said_why, said_so)
         reason = _from_message(said)
         keys = _key_options(module)
         if not total and keys and not any(keys):
@@ -145,13 +151,11 @@ def outcome(name: str, module: Any) -> dict:
             return because(last if last != "key-refused" or any(keys) else "stopped", said)
         if _NOTHING_BACK.search(said):
             return because("unreachable", said)
-        return because("not-set-up" if level == "info" else "stopped", said)
+        # After a request was answered, the last line in the log is about something else, not about a missing setting
+        return because("not-set-up" if level == "info" and not total else "stopped", said)
 
     if failures:
         return because("module-error", f"It failed on {failures} result(s) and went on with the others. {said}")
-    said_so = getattr(module, "not_checked", "")        # the module's own account of what it could not check
-    said_so = said_so if isinstance(said_so, str) else ""
-    said_why = getattr(module, "not_checked_reason", "unreachable")
     lost = Counter(getattr(module, "_unchecked", None) or {})
     waiting = len(getattr(module, "_missed", None) or ())
     if lost or waiting:
@@ -163,10 +167,12 @@ def outcome(name: str, module: Any) -> dict:
                        f"{count} result(s) could not be checked, also not when they were asked about again later in the scan."
                        + (f' The provider said: "{module._refusal_text}"' if getattr(module, "_refusal_text", "") else "")
                        if count else f"{waiting} result(s) are to be asked about again before the scan ends.")
-    if said_so:
-        return because(said_why, said_so)
     tools = int(getattr(module, "_tools_stopped", 0) or 0)
     broken, worked = int(getattr(module, "_tool_failures", 0) or 0), int(getattr(module, "_tool_runs", 0) or 0)
+    if said_so:
+        more = [f"{broken} run(s) of its tool failed."] if broken else []
+        more += [f"{tools} run(s) of its tool were stopped at the time limit."] if tools else []
+        return because(said_why, " ".join([said_so, *more]))
     if broken:
         return because("tool-failed", f"{broken} of {broken + worked + tools} run(s) of its tool failed. "
                        + getattr(module, "_tool_said", ""), "partial" if worked or tools else "stopped")

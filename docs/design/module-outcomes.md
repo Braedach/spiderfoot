@@ -36,6 +36,11 @@ when all its requests go to one provider and the answer did not come later in th
 Tool modules count their runs with `toolFailed` (exit code and output), `noteToolRun` (a module that judges the run itself)
 and `toolStopped` (time limit), all in the module base classes. A target that does not answer is not a failed tool.
 
+A module that knows what it could not check calls `noteGap(kind, text, reason)`, one sentence with the numbers for each kind
+of gap. A later call with the same kind replaces the sentence, and an empty text takes it away once the gap is closed. It
+fills `not_checked`, also for a module that stopped. crt.sh, testssl.sh, sslcert, katana, nikto, gowitness, TLD Searcher and
+Interesting File Finder use it, and so does the limit on targets of the tool modules (`pastTargetLimit`).
+
 ## Where it goes
 
 - Stored in `tbl_scan_metadata.modules`, every few seconds while the scan runs (when a state changes) and once at its end.

@@ -706,12 +706,37 @@ class SpiderFootPlugin:
         self._targets_used = getattr(self, "_targets_used", 0) + 1
         if not limit or self._targets_used <= limit:
             return False
+        self.noteGap("limit", f"{self._targets_used - limit} target(s) were not given to {tool}: its limit of {limit} "
+                     f"({option}) was reached.", "own-limit")
         if self._targets_used == limit + 1:
             self.error(f"{tool} reached its limit of {limit} targets ({option}). {target} and any later target are "
                        f"not checked. Raise {option} in this module's settings to cover more.")
         else:
             self.debug(f"{tool}: not checking {target}, the limit of {limit} targets is reached")
         return True
+
+    def noteGap(self, kind: str, text: str, reason: str = "unreachable") -> None:  # noqa: N802
+        """Say what this module could not check, for its outcome (scan/module_outcomes.py): the scan page and the AI report.
+
+        Args:
+            kind: which gap this is. A later call with the same kind replaces the text, and an empty text takes it away.
+            text: one sentence with the numbers, complete in itself.
+            reason: a reason code of the module outcomes.
+        """
+        gaps = self.__dict__.setdefault("_gaps", {})
+        gaps.pop(kind, None)
+        if text:
+            gaps[kind] = (text, reason)
+        # SpiderFoot's own limit is the least telling reason, so another one goes first
+        found = sorted(gaps.values(), key=lambda gap: gap[1] == "own-limit")
+        self.not_checked = " ".join(said for said, _ in found)
+        self.not_checked_reason = found[0][1] if found else "unreachable"
+
+    @staticmethod
+    def someOf(items: Any, most: int = 5) -> str:  # noqa: N802
+        """The first few of a list, for a sentence: ``a, b, c and 12 more``."""
+        items = [str(item) for item in items]
+        return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
 
     def waitingEvents(self, limit: int) -> list:
         """Take up to `limit` more events that are already waiting for this module, without blocking.

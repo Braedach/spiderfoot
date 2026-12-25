@@ -155,7 +155,7 @@ def test_sslcert_asks_again_after_a_timeout_only():
     assert list(m._no_answer) == [("slow.example.org", 443)]
     m.sf.safeSSLSocket.side_effect = None
     m.sf.parseCert.return_value = {"text": "cert", "issued": "CN=x"}
-    with patch("modules.sfp_sslcert.answering", side_effect=lambda places: list(places)), \
+    with patch("modules.sfp_sslcert.port_states", side_effect=lambda places: dict.fromkeys(places, "open")), \
             patch("modules.sfp_sslcert.SpiderFootHelpers.sslDerToPem", return_value="pem"):
         m.finish()
     assert ("TCP_PORT_OPEN", "slow.example.org:443") in m.sent and ("SSL_CERTIFICATE_RAW", "cert") in m.sent

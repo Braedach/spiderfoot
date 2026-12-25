@@ -138,6 +138,35 @@ def test_a_complaint_slows_every_later_request_and_a_second_one_slows_them_more(
     assert round(second - first, 1) == 1.0
 
 
+def _paces_over_time(monkeypatch, host):
+    """The gap between two requests to ``host`` 1, 9 and 11 minutes after a refusal, with a request every second."""
+    now = [time.time()]
+    monkeypatch.setattr(shared_rate.time, "time", lambda: now[0])
+    shared_rate.limited(host, 1, 1.0, 1.0)
+    gaps = {}
+    for second in range(1, 11 * 60 + 1):
+        now[0] += 1
+        wait = shared_rate.turn(host)
+        if second in (60, 540, 660):
+            gaps[second // 60] = round(shared_rate.turn(host) - wait, 1)
+    return gaps
+
+
+def test_the_slower_pace_ends_ten_minutes_after_the_last_refusal(monkeypatch):
+    """Each request used to renew it, so a tool that never stopped asking stayed at one request a second for good."""
+    assert _paces_over_time(monkeypatch, "busy.example") == {1: 1.0, 9: 1.0, 11: 0.0}
+    shared_rate.limited("busy.example", 1, 0.25, 1.0)
+    first, second = shared_rate.turn("busy.example"), shared_rate.turn("busy.example")
+    assert round(second - first, 2) == 0.25             # and the next refusal starts again at the first gap
+
+
+@pytest.mark.skipif(not os.environ.get("SF_TEST_REDIS_URL"), reason="needs a Redis server (SF_TEST_REDIS_URL)")
+def test_the_slower_pace_ends_in_redis_too(monkeypatch):
+    monkeypatch.setenv("SF_REDIS_URL", os.environ["SF_TEST_REDIS_URL"])
+    host = f"slow-{os.getpid()}-{time.time()}.example"
+    assert _paces_over_time(monkeypatch, host) == {1: 1.0, 9: 1.0, 11: 0.0}
+
+
 @pytest.mark.skipif(not os.environ.get("SF_TEST_REDIS_URL"), reason="needs a Redis server (SF_TEST_REDIS_URL)")
 def test_two_processes_share_the_turns(monkeypatch):
     monkeypatch.undo()

@@ -95,6 +95,7 @@ class sfp_mnemonic(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.cohostcount = 0
         self.errorState = False
+        self._limited = False
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -159,9 +160,12 @@ class sfp_mnemonic(SpiderFootAsyncPlugin):
             return None
 
         if response_code == 402:
-            self.debug(
-                "Error retrieving search results: Resource limit exceeded")
-            self.errorState = True
+            # It says the same for its limit a minute and its limit a day, and it was seen to answer again within half an
+            # hour. So the event is asked about again later, and counted as rate limited when that does not help.
+            if not self._limited:
+                self.info("Mnemonic refused a request: resource limit exceeded. It is asked again later in this scan.")
+            self._limited = True
+            self.handleLater("rate-limited", after=180)
             return None
 
         if response_code != 200:
@@ -217,6 +221,8 @@ class sfp_mnemonic(SpiderFootAsyncPlugin):
             data = self.query(eventData, limit=per_page, offset=position)
 
             if data is None:
+                if self.answerMissing():
+                    return
                 self.info(f"No passive DNS data found for {eventData}")
                 break
 

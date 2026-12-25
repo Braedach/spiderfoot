@@ -30,6 +30,10 @@ from urllib.parse import urlsplit
 # this share of the baseline's (dynamic pages carry timestamps, a reflected path and the like), or its first 4 KB are identical
 LENGTH_TOLERANCE = 0.03
 MIN_TOLERANCE_BYTES = 32
+# "Too many requests" and "try later" say nothing about the path. Taken for an answer, a refused baseline made every other
+# refused path look like the catch-all page, and the finding about it was dropped.
+REFUSED = ("429", "503")
+BASELINE_TRIES = 3
 
 
 def origin_of(url: str) -> str | None:
@@ -53,7 +57,7 @@ def fingerprint(response: dict | None) -> tuple[str, str, int, str] | None:
     if not response:
         return None
     code = str(response.get("code") or "")
-    if not code:
+    if not code or code in REFUSED:
         return None
     content = response.get("content")
     body = content if isinstance(content, (bytes, str)) else ""
@@ -92,6 +96,7 @@ class CatchAllBaseline:
     def __init__(self, fetch: Callable[[str], dict | None]) -> None:
         self._fetch = fetch
         self._cache: dict[tuple[str, str], tuple[str, str, int, str] | None] = {}
+        self._tries: dict[tuple[str, str], int] = {}
         self._lock = threading.Lock()
 
     def baseline(self, origin: str, extension: str = "") -> tuple[str, str, int, str] | None:
@@ -105,7 +110,9 @@ class CatchAllBaseline:
         except Exception:
             result = None
         with self._lock:
-            self._cache[key] = result
+            self._tries[key] = self._tries.get(key, 0) + 1
+            if result is not None or self._tries[key] >= BASELINE_TRIES:
+                self._cache[key] = result
         return result
 
     def is_catch_all(self, url: str, response: dict | None = None) -> bool:

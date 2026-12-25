@@ -3,6 +3,20 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: no needless slow pace, and no gap that the report leaves out
+
+Faults found in the test scans of 6.3.0, release candidate 1.
+
+- **The slow pace after a refusal ends.** When a site answers "too many requests", SpiderFoot asks it more slowly for ten minutes. Each new request renewed those ten minutes, so checking about 2,000 nikto finds on one site stayed at one a second for over 30 minutes. The ten minutes now count from the last refusal. Every find is still checked.
+- **nikto finds with more than one reference are read correctly.** The line was split at the comma between the references. The path was lost, the check for sites that answer every address with a page was skipped, and false finds were stored as real. A CVE that nikto names only among the references is now part of the find, so the find is stored as a CVE.
+- **A find is no longer dropped because the check itself was refused.** While a site refused requests, all its answers looked alike, as on a site that answers everything with the same page.
+- **katana crawls a site that refused pages once more, slowly,** at the end of the scan, for 15 minutes at most. katana shows only the first of its refused pages when their text is the same, so links were lost without a word. Pages that stay refused are counted in the scan log and the report.
+- **testssl.sh, the certificate check and Interesting File Finder ask again at the end of the scan** when a server was too busy to answer, and name the servers and files that were never checked.
+- **More gaps are listed under "Sources not fully checked"** and told to the AI: certificates that crt.sh listed but did not deliver, pages gowitness could not open, names TLD Searcher got no answer about, servers nikto did not reach or test, and targets left out by a tool's limit in its settings.
+- **crt.sh's "not found" is no longer believed for a name or certificate it listed or failed on earlier in the scan.** It gives that answer when it is overloaded too, and the scan then recorded a clean run with most certificates missing.
+- **Mnemonic and multiproxy.org are no longer called "Not set up".** Mnemonic's limit counts as a rate limit, and it is asked again later instead of being switched off. An empty list from multiproxy.org is named as such, and is not kept for the next scans.
+- No new settings, routes or database changes.
+
 ## Unreleased: documentation for 6.3.0
 
 - **All documentation is brought up to date with 6.3.0**: the README, the guides, the design notes, the deployment documents, the upgrade guide, the comments at the top of the stack files, and the Documentation page in the app. They say that 6.3.0 is still a release candidate and that 6.2.1 is the newest release.
