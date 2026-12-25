@@ -28,7 +28,7 @@
 | the AI report fails | the AI Connections provider refused the key, ran out of quota, or took more than ten minutes: the report page says which. [Results](results.md#choosing-the-ai-provider) |
 | a script gets **410 Gone** | it uses an older `/api/...` path. Add `v1`: `/api/scans` is now `/api/v1/scans` ([The REST API](api.md#where-it-is)) |
 | a request gets **403** "Permission denied: requires '...'" | the account or token's role lacks that permission (the answer names it). Use an account with the role, or see [Roles](api.md#roles). If the rule locks everyone out, [the emergency switch](accounts.md#users-and-roles) |
-| a token gets **403** naming an endpoint or module list, or **429** | the token's own limits (Access Tokens page): its allowed endpoints, allowed modules, or requests a minute. Make a token with wider limits |
+| a token gets **403** naming an endpoint or module list, or **429** | the token's own limits (**Settings > Access Tokens**): its allowed endpoints, allowed modules, or requests a minute. Make a token with wider limits |
 | AI provider keys or two-factor stopped working after a change to the settings file | `SF_JWT_SECRET_KEY` changed: enter the AI keys again, and have an administrator reset two-factor for each user |
 
 ## Logs worth knowing

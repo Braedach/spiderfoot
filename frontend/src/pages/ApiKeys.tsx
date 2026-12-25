@@ -1,16 +1,15 @@
 /**
- * SpiderFoot Access Token Management Page
+ * SpiderFoot access tokens: Settings > Access Tokens (administrators, all tokens) and, with `own`, the Account page
+ * (every user, their own tokens, nothing to create).
  *
  * Bearer tokens for programmatic access to SpiderFoot's own REST API —
  * distinct from the third-party API keys scan modules need (see the
  * Modules page for those).
- * Create, list, revoke, and delete tokens.
- * Users can manage their own tokens; admins can manage all tokens.
+ * Only administrators create tokens. Everyone sees, revokes and deletes their own.
  * The allowed modules, endpoints and rate limit are enforced by the server on every request the token makes.
  */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
   Fingerprint,
   Plus,
@@ -94,10 +93,8 @@ function expiresLabel(ts: number): string {
 
 // ── Component ────────────────────────────────────────────
 
-export default function ApiKeysPage() {
-  useDocumentTitle('Access Tokens');
-  const { user: currentUser, hasPermission } = useAuthStore();
-  const isAdmin = hasPermission('user:read');
+export default function ApiKeys({ own = false }: { own?: boolean }) {
+  const { user: currentUser } = useAuthStore();
 
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -111,9 +108,9 @@ export default function ApiKeysPage() {
   // ── Data fetching ──────────────────────────────────────
 
   const { data: keys = [], isLoading: loading, error: queryError } = useQuery<ApiKeyRecord[]>({
-    queryKey: ['api-keys', isAdmin],
+    queryKey: ['api-keys', own],
     queryFn: ({ signal }) => {
-      return (isAdmin ? authApi.authApiKeys(signal) : authApi.authApiKeysMine(signal))
+      return (own ? authApi.authApiKeysMine(signal) : authApi.authApiKeys(signal))
         .then(r => r.items || []);
     },
   });
@@ -164,28 +161,32 @@ export default function ApiKeysPage() {
   return (
     <div>
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
-            <Fingerprint className="h-7 w-7 text-spider-400" />
-            Access Tokens
-          </h1>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <Fingerprint className="h-5 w-5 text-spider-400" />
+            {own ? 'Your access tokens' : 'Access Tokens'}
+          </h2>
           <p className="text-dark-400 text-sm mt-1">
-            Bearer tokens for scripts that use the SpiderFoot REST API. A token acts with its owner's role.
-            A scan module&apos;s own third-party API key is set on the Modules page, not here.
+            {own
+              ? 'Tokens that let a script use the SpiderFoot REST API as you. Revoke or delete one you no longer need. Only an administrator can make a new one.'
+              : <>Bearer tokens for scripts that use the SpiderFoot REST API. A token never acts above its owner&apos;s role.
+                A scan module&apos;s own third-party API key is set on the Modules page, not here.</>}
           </p>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-spider-600 hover:bg-spider-500 text-white rounded-lg text-sm font-medium transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          Generate Token
-        </button>
+        {!own && (
+          <button
+            onClick={() => setShowCreate(true)}
+            className="flex flex-shrink-0 items-center gap-2 px-4 py-2 bg-spider-600 hover:bg-spider-500 text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            Generate Token
+          </button>
+        )}
       </div>
 
       {/* Search */}
-      <div className="relative mb-4">
+      {!own && <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-dark-500" />
         <input
           type="text"
@@ -199,7 +200,7 @@ export default function ApiKeysPage() {
             <X className="h-4 w-4" />
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Error */}
       {error && (
@@ -241,7 +242,7 @@ export default function ApiKeysPage() {
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-dark-500">
-                    {search ? 'No tokens match your search' : 'No access tokens yet. Click "Generate Token" to create one.'}
+                    {search ? 'No tokens match your search' : own ? 'You have no access tokens.' : 'No access tokens yet. Click "Generate Token" to create one.'}
                   </td>
                 </tr>
               ) : (

@@ -56,7 +56,7 @@ because it has only the file list and the check results.
 **The checks** parse each file and look for faults: Terraform variables that are used but never declared, Ansible
 playbooks with no `hosts`, tasks with no module, compose files with bad ports. A file marked failed needs a fix before
 you use it. These are drafts: review them, and test them in an isolated lab. The AI review of a bundle (the IaC advisor)
-needs the AI provider set on AI Connections.
+needs the AI provider set under **Settings > AI Connections**.
 
 ## The AI report
 
@@ -91,7 +91,7 @@ common, and what changed since each target's previous scan. See [Workspaces](../
 
 ## Choosing the AI provider
 
-The provider, its key and its model are set on the **AI Connections** page, never in the environment. Only one provider is
+The provider, its key and its model are set under **Settings > AI Connections** (administrators only), never in the environment. Only one provider is
 active at a time and there is no automatic fallback to another.
 
 | Provider | Where the digest goes | Tested here |

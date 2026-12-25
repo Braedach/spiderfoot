@@ -19,6 +19,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The AI report says "not observed" only for what was checked.** It claimed for 17 sites that HTTP was not redirected to HTTPS, which no module had looked at.
 - **The AI report gives a port to a service only when something identified it.** Ports found on names that share an address are marked as such, because a reverse proxy usually answers for all of them.
 
+## Unreleased: AI Connections and Access Tokens in Settings
+
+- **AI Connections and Access Tokens are tabs in Settings**, next to Users and Single Sign-On, for administrators only. Their entries in the side menu are gone. The old addresses `/ai-connections` and `/api-keys` open the tabs (`/settings?tab=ai`, `/settings?tab=tokens`).
+- **Only administrators make access tokens, and the server enforces it.** The API now follows the same rule as the page (`user:create`). Making or changing a token takes a signed-in administrator; an access token can not do either. **Tokens that exist keep working**, whoever owns them.
+- **Everyone sees their own access tokens on the Account page**, and can revoke or delete them there. The menu showed Access Tokens to every role, but the link took anyone but an administrator to the dashboard.
+- The AI provider routes were administrator-only already. Starting a scan and making an AI report need the same roles as before.
+
 ## Unreleased: tools and sources that failed without a word
 
 - **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.

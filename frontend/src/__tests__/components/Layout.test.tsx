@@ -50,14 +50,6 @@ function setAdminUser() {
   });
 }
 
-function setViewerUser() {
-  useAuthStore.setState({
-    user: { id: '2', username: 'viewer', role: 'viewer', email: 'v@b.c', display_name: 'Viewer', auth_method: 'local', status: 'active', created_at: 0, last_login: 0, sso_provider_id: '' },
-    isAuthenticated: true,
-    accessToken: 'tok',
-  });
-}
-
 describe('Layout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -118,23 +110,12 @@ describe('Layout', () => {
 
   /* ─── Administrator pages ───────────────────────────────── */
 
-  it('has no Users or SSO Settings entry of its own: they are tabs in Settings', () => {
+  it('has no Users, SSO, AI Connections or Access Tokens entry of its own: they are tabs in Settings', () => {
     setAdminUser();
     renderLayout();
     expect(screen.queryByText('Users')).not.toBeInTheDocument();
     expect(screen.queryByText('SSO Settings')).not.toBeInTheDocument();
-  });
-
-  /* ─── Access Tokens for authenticated users ─────────────── */
-
-  it('shows Access Tokens link for any authenticated user', () => {
-    setViewerUser();
-    renderLayout();
-    expect(screen.getByText('Access Tokens')).toBeInTheDocument();
-  });
-
-  it('does not show Access Tokens when not authenticated', () => {
-    renderLayout();
+    expect(screen.queryByText('AI Connections')).not.toBeInTheDocument();
     expect(screen.queryByText('Access Tokens')).not.toBeInTheDocument();
   });
 

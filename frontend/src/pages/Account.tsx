@@ -1,5 +1,5 @@
 /**
- * Account security: two-factor authentication (TOTP) for the signed-in user.
+ * Account security: two-factor authentication (TOTP) and access tokens of the signed-in user.
  *
  * Turning it on: a QR code (or the secret, to type) for an authenticator app, then a code from the app to confirm,
  * then ten one-time recovery codes shown once. Turning it off or replacing the recovery codes needs the password
@@ -12,6 +12,8 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { authApi } from '../lib/api';
 import { getErrorMessage } from '../lib/errors';
 import { CopyButton, InfoNote, PageHeader } from '../components/ui';
+import { useAuthStore } from '../lib/auth';
+import ApiKeys from './ApiKeys';
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const text = codes.join('\n');
@@ -70,6 +72,7 @@ function PasswordAndCode({ label, onSubmit, pending, danger }: {
 export default function AccountPage() {
   useDocumentTitle('Account');
   const qc = useQueryClient();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [error, setError] = useState('');
   const [setup, setSetup] = useState<{ secret: string; qr_svg: string } | null>(null);
   const [code, setCode] = useState('');
@@ -108,8 +111,8 @@ export default function AccountPage() {
   });
 
   return (
-    <div className="max-w-3xl">
-      <PageHeader title="Account" subtitle="Sign-in security for your own account." />
+    <div className="max-w-5xl">
+      <PageHeader title="Account" subtitle="Sign-in security and access tokens of your own account." />
       <div className="card p-6 space-y-5">
         <div className="flex items-center gap-3">
           {status?.enabled
@@ -181,6 +184,7 @@ export default function AccountPage() {
           </div>
         )}
       </div>
+      {isAuthenticated && <div className="mt-8"><ApiKeys own /></div>}
     </div>
   );
 }

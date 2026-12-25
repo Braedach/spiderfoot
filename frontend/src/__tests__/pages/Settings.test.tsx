@@ -18,7 +18,9 @@ vi.mock('../../lib/api', async () => {
       importConfig: vi.fn(),
       reload: vi.fn(),
     },
-    authApi: { ...(actual.authApi as object), ssoProviders: vi.fn().mockResolvedValue({ items: [] }), users: vi.fn().mockResolvedValue({ items: [], total: 0 }) },
+    authApi: { ...(actual.authApi as object), ssoProviders: vi.fn().mockResolvedValue({ items: [] }), users: vi.fn().mockResolvedValue({ items: [], total: 0 }), authApiKeys: vi.fn().mockResolvedValue({ items: [] }) },
+    aiProvidersApi: { ...(actual.aiProvidersApi as object), list: vi.fn().mockResolvedValue({ active: '', providers: [] }) },
+    ragApi: { ...(actual.ragApi as object), status: vi.fn().mockRejectedValue(new Error('not in this test')) },
     dataApi: {
       modules: vi.fn().mockResolvedValue([]),
     },
@@ -58,16 +60,11 @@ describe('Settings', () => {
     expect(document.body.innerHTML.length).toBeGreaterThan(100);
   });
 
-  it('has no AI & Search tab, and its old address goes to AI Connections', async () => {
-    signIn('admin');
-    render(<Settings />, { wrapper: createWrapper('/settings?tab=ai') });
-    expect(await screen.findByText('/ai-connections')).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /AI/ })).not.toBeInTheDocument();
-  });
-
   describe.each([
     ['users', 'Users', 'User Management'],
     ['sso', 'Single Sign-On', 'Add Provider'],
+    ['ai', 'AI Connections', 'Active provider'],
+    ['tokens', 'Access Tokens', 'Generate Token'],
   ])('administrator tab %s', (key, label, content) => {
     it('opens from its address, without the configuration buttons', async () => {
       signIn('admin');

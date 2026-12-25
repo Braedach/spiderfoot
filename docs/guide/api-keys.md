@@ -101,7 +101,7 @@ damaged file is refused before anything is changed.
 
 - **Module API keys are stored in the database in plain text.** Anyone who can read the database, or a backup of it,
   can read them. Treat database dumps as secrets ([Install, backing up](install.md#11-back-up)).
-- **AI provider keys** (AI Connections page) are encrypted in the database with `SF_JWT_SECRET_KEY` from the settings
+- **AI provider keys** (**Settings > AI Connections**) are encrypted in the database with `SF_JWT_SECRET_KEY` from the settings
   file. Changing that secret makes them unreadable: enter them again.
 - Keys are never written into scan records, and the scan settings view masks any that older builds stored there.
 - Every page and API answer shows a saved key as `********`; sending that mask back keeps the saved value.

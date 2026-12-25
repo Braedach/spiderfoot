@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { aiProvidersApi, type AIProviderStatus, type AIProvidersResponse } from '../lib/api';
 import { Sparkles, Loader2, Info, Check, Trash2, Save, RefreshCw } from 'lucide-react';
-import { PageHeader, Toast, type ToastType } from '../components/ui';
+import { Toast, type ToastType } from '../components/ui';
 import { SearchIndexStatus } from '../components/SearchIndexStatus';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 // DeepSeek is not its own backend provider type: its API is wire-compatible
 // with OpenAI's, so it is the OpenAI provider with DeepSeek's base URL.
@@ -182,8 +181,8 @@ function ProviderCard({
   );
 }
 
-export default function AIConnectionsPage() {
-  useDocumentTitle('AI Connections');
+/** Settings > AI Connections. */
+export default function AIConnections() {
   const queryClient = useQueryClient();
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
   const notify = (type: ToastType, message: string) => setToast({ type, message });
@@ -198,10 +197,15 @@ export default function AIConnectionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="AI Connections"
-        subtitle="The model behind AI reports and analysis. Keys are entered here only, stored encrypted and never shown again."
-      />
+      <div>
+        <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-spider-400" />
+          AI Connections
+        </h2>
+        <p className="text-dark-400 text-sm mt-1">
+          The model behind AI reports and analysis. Keys are entered here only, stored encrypted and never shown again.
+        </p>
+      </div>
 
       {isLoading && (
         <div className="flex items-center gap-2 text-sm text-dark-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>
@@ -243,7 +247,7 @@ export default function AIConnectionsPage() {
               <li><strong className="text-dark-300">One active provider.</strong> You can save settings for several providers, but all AI reports and analysis use the active one only. Switching takes effect within a few seconds, and requests already running finish on the old provider.</li>
               <li><strong className="text-dark-300">No automatic fallback.</strong> If the active provider fails, the request fails; it is never retried on a different provider. Scan findings (hosts, credentials, vulnerabilities) go only to the provider you chose.</li>
               <li><strong className="text-dark-300">The key is not stored in the server environment.</strong> Provider keys are entered here and nowhere else. Until a provider and key are saved, AI reports and analysis cannot run.</li>
-              <li><strong className="text-dark-300">Keys are write-only.</strong> They are stored encrypted in the database and never displayed again; to change one, enter a new key. Only administrators can view or change this page.</li>
+              <li><strong className="text-dark-300">Keys are write-only.</strong> They are stored encrypted in the database and never displayed again; to change one, enter a new key. Only administrators can view or change this tab.</li>
               <li><strong className="text-dark-300">If the server&apos;s <code>SF_JWT_SECRET_KEY</code> is rotated</strong>, stored keys can no longer be decrypted and show as &quot;No key&quot;; enter them again.</li>
               <li><strong className="text-dark-300">One model per provider, chosen from what it offers.</strong> Once a key is saved, the model list is fetched from the provider (the key never leaves the server). If the list can&apos;t be loaded you can type a model name; leave it blank for the provider&apos;s default.</li>
             </ul>
