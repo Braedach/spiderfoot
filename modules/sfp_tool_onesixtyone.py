@@ -183,13 +183,14 @@ class sfp_tool_onesixtyone(SpiderFootAsyncPlugin):
                 stopped = True
                 self.toolStopped("onesixtyone", target, e)
             except Exception as e:
-                self.error(f"Unable to run onesixtyone: {e}")
+                self.noteToolRun("onesixtyone", target, str(e))
                 continue
 
             if p.returncode != 0 and not stopped:
-                self.error(
-                    f"Unable to read onesixtyone output\nstderr: {stderr}\nstdout: {stdout}")
+                self.noteToolRun("onesixtyone", target, self.exitText(p.returncode, stderr, stdout))
                 continue
+            if not stopped:
+                self.noteToolRun("onesixtyone", target)
 
             if not stdout:
                 self.debug(f"onesixtyone returned no output for {target}")

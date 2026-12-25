@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: tools and sources that failed without a word
+
+- **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.
+- **A command-line tool that can not run is listed under "Sources not fully checked"**, on the scan page, in the exports and in the AI report, as "Tool did not run" with the tool's own message. It counted as "ran, found nothing". This covers every module that runs a tool; subfinder, katana, sslscan, nbtscan and TruffleHog did not even log it. Gobuster, Nuclei and the edge gateway probe also count runs stopped at their time limit.
+- **HackerTarget** answers a used-up day (50 requests for one internet address) with a sentence, which was read as "no hosts". It is now recorded as a quota. Too many requests a second is waited out, other error sentences are asked about again, and the scan log says how many hosts were left out because they no longer resolve to the address.
+- **Maltiverse** took every failed request for "no information". The scan log now gives the reason, and an address it does not know no longer ends the check of the rest of a network block.
+- **"Request refused"** is a new reason for services without a key that turn requests away. They were listed as "Key refused".
+
 ## Unreleased: faults found by testing every scan profile
 
 - **Social Media Discovery finds the profiles a domain links to.** The module that recognises them reads the links on the target's own pages, and the profile had no crawler, so it got nothing. The profile now crawls the target's site lightly: at most 30 pages for each host, 2 levels deep. That is new contact with the target, and the profile's description says so. Scans of a name, username, email address, phone number or IP address crawl nothing, as before (new Web Spider option `domainscansonly`, off everywhere else).

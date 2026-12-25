@@ -298,11 +298,13 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
         try:
             proc = subprocess.run(self.nuclei_cmd(url, tags), capture_output=True, text=True, timeout=limit)
             out = proc.stdout
+            if self.toolFailed("nuclei", proc, url, found=out):
+                return []
         except subprocess.TimeoutExpired as e:
             out = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-            self.error(f"Edge Gateway Probe: nuclei on {url} stopped after {int(limit)} s; keeping what it found.")
+            self.toolStopped("nuclei", url, e)
         except OSError as e:
-            self.error(f"Edge Gateway Probe: nuclei could not run on {url}: {e}")
+            self.noteToolRun("nuclei", url, str(e))
             return []
         findings = []
         for line in (out or "").splitlines():

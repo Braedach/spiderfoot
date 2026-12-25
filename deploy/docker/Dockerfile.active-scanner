@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/docker/Dockerfile.active-scanner
-# Version: 1.2.0
+# Version: 1.2.1
 # Created: 2026-10-23
 #
 # Fork-owned replacement for docker/Dockerfile.active-scanner (upstream's file is left
@@ -42,6 +42,8 @@
 # Pinned 2026-10-23. To refresh: re-run the checks in deploy/README.md "Bumping pins".
 #
 # Changelog:
+#   1.2.1 (2026-12-25) - bind9-dnsutils is back, as `dig`: testssl.sh stops at its start without a DNS tool, so 1.2.0 did no
+#     TLS test. procps (`ps`) is named, not left to another package. The build now starts testssl.sh for real.
 #   1.2.0 (2026-12-24) - Slimmer: runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
 #     dropped; bsdmainutils replaced by bsdextrautils, which is what provides hexdump); the application venv is copied
 #     without the local-embedding stack (stage 0b, about 150 MB); the Go tools are linked with -s (no symbol table or
@@ -215,15 +217,16 @@ LABEL org.opencontainers.image.title="SpiderFoot Active Scanner" \
 
 # apt-get upgrade patches packages already present in this stage's own base
 # layer (e.g. apt itself) - see Dockerfile.base for why this is needed.
-# What each package is for (1.2.0): openssl and bsdextrautils (hexdump) - testssl.sh; nmap, nbtscan,
+# What each package is for (1.2.0): openssl, bsdextrautils (hexdump), bind9-dnsutils (dig) and procps (ps) - testssl.sh,
+# which stops at its start without them (its --version does not, so that is no test); nmap, nbtscan,
 # onesixtyone, whatweb, sslscan - their sfp_tool_* / sfp_nmap modules; libpcap0.8t64 - naabu and masscan;
 # libcap2-bin - setcap/getcap below; chromium - gowitness screenshots; git - the gitleaks and trufflehog
-# modules clone repositories; perl and its libraries - nikto. Dropped in 1.2.0 as unused: dnsutils,
+# modules clone repositories; perl and its libraries - nikto. Dropped in 1.2.0 as unused:
 # libxml2, libxslt1.1, libjpeg62-turbo, zlib1g (see Dockerfile.base 1.2.0) and bsdmainutils, which on
 # trixie only adds cal/ncal/calendar on top of bsdextrautils - bsdextrautils is what supplies hexdump.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     ca-certificates openssl \
-    nmap nbtscan onesixtyone whatweb sslscan bsdextrautils \
+    nmap nbtscan onesixtyone whatweb sslscan bsdextrautils bind9-dnsutils procps \
     libpcap0.8t64 libcap2-bin \
     chromium git \
     perl libnet-ssleay-perl libwhisker2-perl libjson-perl libxml-writer-perl \
@@ -266,6 +269,12 @@ WORKDIR /home/spiderfoot
 # Nikto symlink; all tools executable
 RUN ln -sf /tools/nikto/program/nikto.pl /usr/local/bin/nikto && \
     chmod +x /tools/nikto/program/nikto.pl && chmod +x /tools/bin/*
+
+# testssl.sh looks for the commands it needs only when it is given a target. A closed port must end in "can't connect" (246);
+# a missing command ends in 249 or 244 and fails the build here, not in a scan.
+RUN code=0; /tools/testssl.sh/testssl.sh --warnings batch --connect-timeout 2 --openssl-timeout 2 127.0.0.1:1 </dev/null >/tmp/testssl.out 2>&1 || code=$?; \
+    [ "$code" = 246 ] || { echo "testssl.sh can not run here (exit $code):"; cat /tmp/testssl.out; exit 1; }; \
+    rm -f /tmp/testssl.out
 
 # Raw-socket capability for the network scanners that need it - CAP_NET_RAW and nothing else.
 # (Upstream granted cap_net_admin too, which none of them use; and massdns only opens UDP

@@ -20,11 +20,14 @@ REASONS: dict[str, tuple[str, str]] = {
     "rate-limited": ("Rate limited", "The provider kept refusing requests because too many arrived at once. The module works."),
     "own-limit": ("Limit in Settings reached", "SpiderFoot's own limit was reached, so some of the work was not done."),
     "key-refused": ("Key refused", "The provider did not accept the API key, or the key's plan does not cover the request."),
+    "refused": ("Request refused", "The provider turned the requests away. This module sends no key: the provider may block this "
+                "server's address or automated requests, or may now want an account."),
     "key-or-quota": ("Key refused or quota used up", "The provider refused the requests without saying which of the two it is."),
     "key-missing": ("No key set", "The module needs an API key, and none is saved."),
     "unreachable": ("Service not reachable", "The service did not answer, or gave no usable answer."),
     "timed-out": ("Timed out", "The service or tool did not finish in time."),
     "not-set-up": ("Not set up", "A setting, file or tool the module needs is missing or switched off."),
+    "tool-failed": ("Tool did not run", "A command-line tool the module runs ended with an error, so what it was run on was not tested."),
     "module-error": ("Error in the module", "The module itself failed. This is a fault to look into."),
     "not-started": ("Not started", "The module could not be loaded for this scan, or its service has closed."),
     "stopped": ("Stopped by itself", "The module gave up for the reason in its own message."),
@@ -112,6 +115,8 @@ def outcome(name: str, module: Any) -> dict:
         said, level = getattr(module, "_last_said", ""), "info"
 
     def because(reason: str, detail: str = "", state: str | None = None) -> dict:
+        if reason == "key-refused" and not _key_options(module):
+            reason = "refused"
         found.update(state=state or ("stopped" if stopped else "partial"), reason=reason, detail=_clean(detail))
         return found
 
@@ -160,6 +165,10 @@ def outcome(name: str, module: Any) -> dict:
     if said_so:
         return because(said_why, said_so)
     tools = int(getattr(module, "_tools_stopped", 0) or 0)
+    broken, worked = int(getattr(module, "_tool_failures", 0) or 0), int(getattr(module, "_tool_runs", 0) or 0)
+    if broken:
+        return because("tool-failed", f"{broken} of {broken + worked + tools} run(s) of its tool failed. "
+                       + getattr(module, "_tool_said", ""), "partial" if worked or tools else "stopped")
     if tools:
         return because("timed-out", f"{tools} run(s) of its tool were stopped at the time limit; what was found until then is kept.")
     failed = total - requests[ANSWERED]

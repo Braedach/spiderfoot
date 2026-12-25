@@ -358,11 +358,14 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                             self.errorState = True
                         else:
                             self.debug(f"Nuclei stderr: {(proc.stderr or '')[:500]}")
+                            self.noteToolRun("Nuclei", label)
+                    else:
+                        self.noteToolRun("Nuclei", label)
                 except subprocess.TimeoutExpired as e:
                     partial = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
                     found = self._parse_jsonl(partial)
-                    self.error(f"Nuclei scan ({label}) timed out after {max_duration}s; keeping the {len(found)} "
-                               "finding(s) found before the limit")
+                    self.toolStopped(f"Nuclei ({label})", f"{len(targets)} target(s)", e)
+                    self.info(f"{len(found)} finding(s) from before the limit are kept.")
 
                 for f in found:
                     key = (f.get("template-id", f.get("templateID")), f.get("matched-at", f.get("host")), f.get("matcher-name"))

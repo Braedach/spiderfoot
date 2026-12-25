@@ -236,14 +236,15 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
                 self.toolStopped("Maigret", username, e, again=True)
                 return
             except Exception as e:
-                self.error(f"Maigret could not be run: {e}")
+                self.noteToolRun("Maigret", username, str(e))
                 return
 
             reports = glob.glob(os.path.join(workdir, "report_*_simple.json"))
             if not reports:
                 tail = " ".join((proc.stderr or proc.stdout or "").split())[-200:]
-                self.error(f"Maigret produced no report for '{username}' (exit {proc.returncode}): {tail}")
+                self.noteToolRun("Maigret", username, f"it produced no report (exit code {proc.returncode}): {tail}")
                 return
+            self.noteToolRun("Maigret", username)
             try:
                 accounts = self._parse_report(reports[0])
             except Exception as e:

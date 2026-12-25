@@ -129,6 +129,8 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
                 proc = self.toolStopped("sslscan", data, e)
 
             output = proc.stdout or ""
+            if self.toolFailed("sslscan", proc, data, found=output):
+                return
             if not output:
                 self.debug(f"sslscan: no output for {data}")
                 return

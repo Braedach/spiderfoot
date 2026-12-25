@@ -140,13 +140,13 @@ class sfp_tool_snallygaster(SpiderFootAsyncPlugin):
             self.toolStopped("snallygaster", eventData, e, again=True)
             return
         except Exception as e:
-            self.error(f"Unable to run snallygaster: {e}")
+            self.noteToolRun("snallygaster", eventData, str(e))
             return
 
         if p.returncode != 0:
-            self.error(
-                f"Unable to read snallygaster output\nstderr: {stderr}\nstdout: {stdout}")
+            self.noteToolRun("snallygaster", eventData, self.exitText(p.returncode, stderr, stdout))
             return
+        self.noteToolRun("snallygaster", eventData)
 
         if not stdout:
             self.debug(f"snallygaster returned no output for {eventData}")

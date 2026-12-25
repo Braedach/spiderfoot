@@ -225,13 +225,14 @@ class sfp_tool_user_scanner(SpiderFootAsyncPlugin):
                 self.toolStopped("user-scanner", email, e, again=True)
                 return
             except Exception as e:
-                self.error(f"user-scanner could not be run: {e}")
+                self.noteToolRun("user-scanner", email, str(e))
                 return
 
             if not os.path.isfile(output):
                 tail = " ".join((proc.stderr or proc.stdout or "").split())[-200:]
-                self.error(f"user-scanner produced no report for {email} (exit {proc.returncode}): {tail}")
+                self.noteToolRun("user-scanner", email, f"it produced no report (exit code {proc.returncode}): {tail}")
                 return
+            self.noteToolRun("user-scanner", email)
             try:
                 registered, unchecked = self._parse_report(output)
             except Exception as e:

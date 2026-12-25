@@ -249,13 +249,14 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
                 self.toolStopped("phonsint", number, e, again=True)
                 return
             except Exception as e:
-                self.error(f"phonsint could not be run: {e}")
+                self.noteToolRun("phonsint", number, str(e))
                 return
 
             if not os.path.isfile(output):
                 tail = " ".join((proc.stderr or proc.stdout or "").split())[-200:]
-                self.error(f"phonsint produced no report for {number} (exit {proc.returncode}): {tail}")
+                self.noteToolRun("phonsint", number, f"it produced no report (exit code {proc.returncode}): {tail}")
                 return
+            self.noteToolRun("phonsint", number)
             try:
                 rows = self._parse_report(output)
             except Exception as e:

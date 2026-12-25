@@ -429,9 +429,10 @@ class sfp_nmap(SpiderFootAsyncPlugin):
             )
 
             if proc.returncode != 0 and not proc.stdout:
-                self.error(f"Nmap failed: {proc.stderr[:500]}")
+                self.noteToolRun("Nmap", target, self.exitText(proc.returncode, proc.stderr))
                 return []
 
+            self.noteToolRun("Nmap", target)
             self._host_unfinished = False
             found = self._parse_nmap_xml(proc.stdout)
             if self._host_unfinished:           # nmap itself gave up on a slow host (--host-timeout)
@@ -446,7 +447,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
                 self.info(f"Keeping what nmap had finished of {target}: {len(found)} detail(s).")
             return found
         except Exception as e:
-            self.error(f"Nmap execution failed: {e}")
+            self.noteToolRun("Nmap", target, str(e))
 
         return []
 

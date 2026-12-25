@@ -154,7 +154,7 @@ class TestMaigretModule(TestModuleBase):
         m = self._module(report=None, returncode=2)
         m.handleEvent(self._ev("exampleuser"))
         self.assertIn("produced no report", self.errors[0])
-        self.assertIn("exit 2", self.errors[0])
+        self.assertIn("exit code 2", self.errors[0])
 
     def test_a_timeout_is_reported(self):
         m = self._module(report=REPORT)

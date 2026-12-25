@@ -301,10 +301,13 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("sqlmap", url, e)
             except Exception as e:  # noqa: BLE001 - report and go on with the scan
-                self.error(f"sqlmap error: {e}")
+                self.noteToolRun("sqlmap", url, str(e))
                 return
 
         output = proc.stdout or ""
+        # Its exit code is not 0 for ordinary results too. The line with the start time is there whenever it got to work.
+        if self.toolFailed("sqlmap", proc, url, found="starting @" in output):
+            return
         findings, dbms = self.parse(output)
         confirmed = {(f["place"], f["param"]) for f in findings}
         leads = [x for x in self.parse_leads(output) if (x[0], x[1]) not in confirmed]

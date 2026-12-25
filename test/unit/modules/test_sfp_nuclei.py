@@ -117,7 +117,7 @@ class TestNucleiModule(TestModuleBase):
         findings = m._run_nuclei(["demo.example"])
         self.assertEqual([f["template-id"] for f in findings], ["weak-cipher-suites"])
         self.assertIn("timed out", self.errors[0])
-        self.assertIn("keeping the 1 finding", self.errors[0])
+        self.assertIn("What it had found until then is kept", self.errors[0])
         self.assertFalse(m.errorState)
 
     def test_nonzero_exit_without_a_fatal_line_is_not_an_error(self):

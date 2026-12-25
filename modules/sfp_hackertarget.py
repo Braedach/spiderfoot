@@ -24,6 +24,7 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.quota_guard import lower_headers
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -88,6 +89,11 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
     errorState = False
     cohostcount = 0
 
+    quota_guard = True          # no key, but a hard limit for each day
+    shared_gap = 0.6            # it allows two requests a second
+
+    _USED_UP = re.compile(r"api count exceeded|quota exceeded", re.IGNORECASE)
+
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
@@ -117,125 +123,70 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
             'AFFILIATE_INTERNET_NAME_UNRESOLVED'
         ]
 
+    def quotaExhausted(self, result: dict) -> bool | None:  # noqa: N802
+        """HackerTarget answers 429 both for more than two requests a second and for a used-up day (50 requests for one
+        internet address without a key). Its headers and its text tell the two apart. The text can come with HTTP 200."""
+        if self._USED_UP.search(str(result.get('content') or '')[:300]):
+            return True
+        if str(result.get('code') or '') != '429':
+            return False
+        headers = lower_headers(result)
+        try:
+            return int(headers['x-api-count']) >= int(headers['x-api-quota'])
+        except (KeyError, ValueError):
+            return False
+
+    def _ask(self, query: str, ip: str) -> str | None:
+        """The answer to one query about an address, or None when HackerTarget did not give one (the scan log says so)."""
+        params = urllib.parse.urlencode({'q': ip})
+        res = self.fetch_url(f"https://api.hackertarget.com/{query}/?{params}", useragent=self.opts['_useragent'],
+                             timeout=self.opts['_fetchtimeout'])
+        if self.errorState:
+            return None                             # the quota is used up: already in the scan log
+        code, text = str(res['code'] or ''), res['content']
+        if code != '200' or not isinstance(text, str):
+            say = self.info if self.answerMissing() else self.error         # asked again later: not lost yet
+            say(f"HackerTarget gave no answer about {ip} ({query}): "
+                + (f"HTTP {code}" if code else str(res.get('status') or 'no reply')))
+            return None
+        if text.lstrip().lower().startswith('error'):
+            # A sentence with HTTP 200, which used to count as "nothing found"
+            self.info(f"HackerTarget gave no answer about {ip} ({query}): {' '.join(text.split())[:200]}")
+            self.handleLater()
+            return None
+        return text
+
     def httpHeaders(self, ip: str) -> dict | None:
-        """Retrieve HTTP headers for IP address.
-
-        Args:
-            ip (str): IPv4 address
-
-        Returns:
-            dict: HTTP headers
-        """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.fetch_url(
-            f"https://api.hackertarget.com/httpheaders/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error(
-                f"Unable to fetch HTTP headers for {ip} from HackerTarget.com.")
+        """The HTTP headers HackerTarget gets from an IP address, or None."""
+        text = self._ask('httpheaders', ip)
+        if text is None:
             return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
-            return None
-
-        if not res['content'].startswith('HTTP/'):
+        if not text.startswith('HTTP/'):
             self.debug(f"Found no HTTP headers for {ip}")
             return None
 
         headers = dict()
-
-        for header in res['content'].splitlines():
-            if ': ' not in header:
-                continue
-            k = header.split(': ')[0].lower()
-            v = ': '.join(header.split(': ')[1:])
-            headers[k] = v
-
+        for header in text.splitlines():
+            if ': ' in header:
+                k, v = header.split(': ', 1)
+                headers[k.lower()] = v
         return headers
 
     def zoneTransfer(self, ip: str) -> list | None:
-        """Retrieve DNS zone transfer.
-
-        Args:
-            ip (str): IPv4 address
-
-        Returns:
-            list: DNS zone
-        """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.fetch_url(
-            f"https://api.hackertarget.com/zonetransfer/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error(
-                f"Unable to fetch DNS zone for {ip} from HackerTarget.com.")
+        """The records of a DNS zone transfer, or None."""
+        text = self._ask('zonetransfer', ip)
+        if text is None:
             return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
-            return None
-
-        records = list()
-
-        for record in res['content'].splitlines():
-            if record.strip().startswith(';'):
-                continue
-            if record.strip() == '':
-                continue
-            records.append(record.strip())
-
-        return records
+        return [r.strip() for r in text.splitlines() if r.strip() and not r.strip().startswith(';')]
 
     def reverseIpLookup(self, ip: str) -> list | None:
-        """Reverse lookup hosts on the same IP address.
-
-        Args:
-            ip (str): IPv4 address
-
-        Returns:
-            list: (co)hosts on provided IP addresses
-        """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.fetch_url(
-            f"https://api.hackertarget.com/reverseiplookup/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error("Unable to fetch hackertarget.com content.")
+        """The host names HackerTarget knows on an IP address, or None."""
+        text = self._ask('reverseiplookup', ip)
+        if text is None:
             return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
-            return None
-
-        if "No records" in res['content']:
-            return None
-
-        hosts = res['content'].split('\n')
-
-        self.debug(f"Found {len(hosts)} on {ip}")
-
+        hosts = [h.strip() for h in text.splitlines() if h.strip() and ' ' not in h.strip()]
+        if not hosts:
+            self.info(f"HackerTarget knows no host on {ip}: {' '.join(text.split())[:200] or 'empty answer'}")
         return hosts
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
@@ -355,10 +306,8 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
             if not hosts:
                 continue
 
+            moved = 0
             for h in hosts:
-                if " " in h:
-                    continue
-
                 self.info(f"Found something on same IP: {h}")
 
                 if not self.opts['cohostsamedomain']:
@@ -370,6 +319,7 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
                 if h not in myres and h != ip:
                     if self.opts['verify'] and not self.sf.validateIP(h, ip):
                         self.debug(f"Host {h} no longer resolves to {ip}")
+                        moved += 1
                         continue
 
                     if self.cohostcount < self.opts['maxcohost']:
@@ -389,6 +339,9 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
 
                         myres.append(h.lower())
                         self.cohostcount += 1
+
+            if moved:
+                self.info(f"HackerTarget named {len(hosts)} host(s) on {ip}; {moved} no longer resolve to it and are not reported.")
 
             # For netblocks, we need to create the IP address event so that
             # the threat intel event is more meaningful.

@@ -12,10 +12,12 @@ results). A partial or stopped module has a reason:
 | `rate-limited` | Rate limited | HTTP 429 to the last or to some requests |
 | `own-limit` | Limit in Settings reached | SpiderFoot's own limit, such as the number of web searches for each module |
 | `key-refused` | Key refused | HTTP 401 or 403, or the module's message |
+| `refused` | Request refused | HTTP 401 or 403 to a module that has no key option: a block, or a service that now wants an account |
 | `key-or-quota` | Key refused or quota used up | the module's message names both, because the provider did not say which |
 | `key-missing` | No key set | every key option is empty and nothing was sent, or the module's message |
 | `unreachable` | Service not reachable | no answer or HTTP 5xx, also when it was [asked again later](second-chances.md) |
 | `timed-out` | Timed out | a request or tool that ran out of time |
+| `tool-failed` | Tool did not run | a command-line tool that ended with an error and no results. `stopped` when every run did |
 | `not-set-up` | Not set up | a setting, file or tool is missing, for example Web Search with no server |
 | `module-error` | Error in the module | its code raised an exception. The only one that is a fault of the software |
 | `not-started` | Not started | it could not be loaded, or its service has closed |
@@ -30,6 +32,9 @@ numverify) give an error code, which tells a refused key from a used-up month an
 `not_checked` which of them gave no answer (and in `not_checked_reason` the code): the web searches with their engines,
 the site checks of user-scanner and phonsint, the DNS filters, and the dark web search engines. A failed request makes a module `partial` only
 when all its requests go to one provider and the answer did not come later in the scan; a module that visits many sites expects some to fail.
+
+Tool modules count their runs with `toolFailed` (exit code and output), `noteToolRun` (a module that judges the run itself)
+and `toolStopped` (time limit), all in the module base classes. A target that does not answer is not a failed tool.
 
 ## Where it goes
 

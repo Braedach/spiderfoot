@@ -83,6 +83,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
 
     results = None
     errorState = False
+    _refused = False
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -123,11 +124,17 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
             return None
 
         if res['code'] == "404":
-            self.error("API endpoint not found")
+            self.debug(f"Maltiverse does not know {qry}")
             return None
 
         if res['code'] != "200":
-            self.debug("No information found from Maltiverse for IP Address")
+            # Said in the scan log: "no answer" used to look the same as "nothing known"
+            code = str(res['code'] or '')
+            self._refused = code in ("401", "403")
+            say = self.info if self.answerMissing() else self.error         # asked again later: not lost yet
+            say(f"Maltiverse gave no answer about {qry}: "
+                + (f"HTTP {code}" if code else str(res.get('status') or 'no reply'))
+                + (". It refuses requests without an account from here." if self._refused else ""))
             return None
 
         try:
@@ -196,7 +203,9 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
             data = self.queryIPAddress(addr)
 
             if data is None:
-                break
+                if self._refused or self.answerMissing():
+                    break           # the other addresses of a netblock would go the same way
+                continue
 
             maliciousIP = data.get('ip_addr')
 
