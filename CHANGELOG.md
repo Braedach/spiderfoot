@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: AI Connections and Access Tokens in Settings
+
+- **AI Connections and Access Tokens are tabs in Settings**, next to Users and Single Sign-On, for administrators only. Their entries in the side menu are gone. The old addresses `/ai-connections` and `/api-keys` open the tabs (`/settings?tab=ai`, `/settings?tab=tokens`).
+- **Only administrators make access tokens, and the server enforces it.** The page was for administrators already, but `POST /api/v1/auth/api-keys` let any signed-in user make a token with their own role. It now needs `user:create`. An access token can not make tokens for another user either. **Tokens that exist keep working**, whoever owns them.
+- **Everyone sees their own access tokens on the Account page**, and can revoke or delete them there. The menu showed Access Tokens to every role, but the link took anyone but an administrator to the dashboard.
+- The AI provider routes were administrator-only already. Starting a scan and making an AI report need the same roles as before.
+
 ## Unreleased: tools and sources that failed without a word
 
 - **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.

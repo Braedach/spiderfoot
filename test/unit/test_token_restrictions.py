@@ -118,7 +118,8 @@ def test_scan_create_module_limit():
 
 def test_a_token_cannot_create_tokens(api, monkeypatch):
     h = _tok(monkeypatch, role=Role.ADMIN)
-    assert api.post("/api/v1/auth/api-keys", json={"name": "x"}, headers=h).status_code == 403
+    for path in ("/api/v1/auth/api-keys", "/api/v1/auth/api-keys/for-user/u2"):
+        assert api.post(path, json={"name": "x"}, headers=h).status_code == 403, path
 
 
 def test_unrestricted_token_is_unchanged(api, monkeypatch):

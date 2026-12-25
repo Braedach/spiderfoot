@@ -102,7 +102,7 @@ The dashboard's **System Health** should then show every core service healthy, i
 
 Most modules work without keys; keys add a lot. On the **Modules** page open a module, paste its key, and press
 **Test key** to check the service accepts it. Which keys are worth having: [API keys](api-keys.md). The AI report
-needs an AI provider: choose it on **AI Connections**.
+needs an AI provider: choose it under **Settings > AI Connections**.
 
 ## 9. Run a first scan
 
