@@ -58,7 +58,7 @@ def test_testssl_without_its_dns_tool_is_a_source_that_was_not_checked(tmp_path)
 
 def test_a_server_that_does_not_answer_is_not_a_failed_tool(tmp_path):
     module = scan(sfp_tool_testsslsh, None, IP, target=TARGET, testsslsh_path=tool(tmp_path, "exit 246"))
-    assert end("sfp_tool_testsslsh", module)[:2] == ("ran", None)
+    assert end("sfp_tool_testsslsh", module)[:2] == ("partial", "unreachable")      # its TLS was not tested, though
 
 
 def test_one_failed_run_among_good_ones_is_partial(tmp_path):
