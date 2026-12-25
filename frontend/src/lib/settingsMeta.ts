@@ -66,7 +66,7 @@ export interface GlobalKeyMeta {
   description: string;
 }
 
-export type SettingsTab = 'system' | 'data' | 'mail' | 'users' | 'sso';
+export type SettingsTab = 'system' | 'data' | 'mail' | 'ai' | 'users' | 'sso' | 'tokens';
 
 interface GroupMeta {
   /** Which Settings tab the group appears under. */
@@ -74,7 +74,7 @@ interface GroupMeta {
   label: string;
   description: string;
   order: number;
-  /** Has its own dedicated page (AI Connections) — Settings' sidebar skips it rather than show it twice. */
+  /** Has its own tab (AI Connections) — Settings' sidebar skips it rather than show it twice. */
   hideFromSettingsSidebar?: boolean;
 }
 
@@ -187,7 +187,7 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   __webport: { group: 'web_api', label: 'Web UI Port (legacy)', description: 'Legacy listener port for the web UI.' },
   _apihost: { group: 'web_api', label: 'API Host', description: 'Listener host for the REST API.' },
   _apiport: { group: 'web_api', label: 'API Port', description: 'Listener port for the REST API.' },
-  _apikey: { group: 'web_api', label: 'Platform API Key', description: "SpiderFoot's own REST API key — see Access Tokens for per-user keys." },
+  _apikey: { group: 'web_api', label: 'Platform API Key', description: "SpiderFoot's own REST API key — see the Access Tokens tab for per-user keys." },
   __webaddr_apikey: { group: 'web_api', label: 'Platform API Key (legacy)', description: 'Legacy alias for the platform API key.' },
   __loglevel: { group: 'web_api', label: 'Log Level', description: 'Application log verbosity.' },
   __logfile: { group: 'web_api', label: 'Log File', description: 'Path to the application log file.' },

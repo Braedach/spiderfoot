@@ -31,10 +31,10 @@ interface uses, and they are tested.
 
 ### Access tokens (for scripts)
 
-Make a token on the **Access Tokens** page (administrators only), as described in
+An administrator makes a token under **Settings > Access Tokens**, as described in
 [Accounts and sign-in](accounts.md#access-tokens). It starts with `sf_`, is shown once, and acts with the role you give
-it (never higher than yours). It can expire after a number of days, or never. Revoke it on the same page when it is no
-longer needed.
+it (never higher than yours). It can expire after a number of days, or never. Revoke it there, or on
+your **Account** page, when it is no longer needed.
 
 Send it with every request:
 

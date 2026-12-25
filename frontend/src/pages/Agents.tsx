@@ -165,7 +165,7 @@ export default function AgentsPage() {
         </p>
         <p>
           The counts are kept in memory and start again from zero whenever the agents service restarts. Auto-refresh only
-          re-reads them every 5 seconds. The AI provider and key the agents use are set on AI Connections.
+          re-reads them every 5 seconds. The AI provider and key the agents use are set under Settings, AI Connections.
         </p>
       </InfoNote>
 
