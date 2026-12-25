@@ -64,6 +64,23 @@ def test_refusals_are_recognised(kind, body):
     {"posts": [{"title": "Invalid API key", "text": "quota exceeded"}]}, {"name": "quota exceeded"},
     "<html><head><title>Example shop</title></head><body>Too many requests is an HTTP status</body></html>",
     "# list\n" + "192.0.2.1\n" * 50, {"credits_remaining": 0, "message": "found"},
+    # Results that are about such words
+    "rate-limit-exceeded.example.com\nquota-exceeded.example.net", "invalid-api-key.example.com", "rate-limited.example",
+    "quota-exceeded.example.com\nToo many requests", {"result": "rate-limit-exceeded.example.com"},
+    {"title": "Invalid API key", "author": "pat", "date": "2025-12-01", "url": "https://paste.example/1"},
+    {"title": "Quota exceeded"} | {"id": 7}, {"sha": "abc", "message": "Fix quota exceeded error"},
+    {"name": "limiter", "description": "API rate limit exceeded handler", "stars": 3},
+    {"info": {"name": "x", "description": "Raised when the rate limit is exceeded", "version": "1"}, "releases": {}, "urls": []},
+    {"email": "pat@example.com", "reason": "mailbox over quota", "result": "risky"},
+    {"status": "failed", "reason": "Mailbox quota exceeded"}, {"title": "Access denied", "ip": "192.0.2.1", "server": "nginx"},
+    {"ip": "192.0.2.1", "country": "AU", "asn": "AS1", "message": "Monthly quota exceeded for enrichment"},
+    {"error": "Monthly quota exceeded for enrichment", "country": "AU", "asn": "AS1"},
+    {"error": "rate limit exceeded", "result": "", "records": [{"password": "x"}]},
+    "<html><head><title>too many requests - search results</title></head><body></body></html>",
+    "<html><head><title>Access denied: how to fix an invalid API key</title></head><body></body></html>",
+    # Short answers
+    "[]", "{}", "null", "0", "true", "1", '"ok"', "OK", "n/a", "AS15169", "192.0.2.1", "{broken", {"error": None}, {"error": ""},
+    {"error": 0, "message": ""}, {"valid": False}, {"status": "error", "message": "no records"}, {"score": 0},
 ])
 def test_real_answers_are_not_taken_for_a_refusal(body):
     assert refusal.read(ok(body)) is None
@@ -81,6 +98,35 @@ def test_a_passing_refusal_is_asked_again_and_costs_nothing():
     module = scan(uncached, lambda url: answers.pop() if answers else ok("192.0.2.10\n"), IP, target=TARGET)
     assert end("sfp_greensnow", module)[:2] == ("ran", None)
     assert "MALICIOUS_IPADDR" in [t for t, _ in module.sent]
+
+
+class Pastes(sfp_greensnow):
+    """Fetches documents of one service and reports each."""
+
+    __name__ = "sfp_greensnow"
+
+    def handleEvent(self, event):
+        res = self.fetch_url(f"https://pastes.example/{event.data}", timeout=5)
+        if res["content"]:
+            self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", f"{event.data}: {res['content']}", self.__name__, event))
+
+
+@pytest.mark.parametrize("odd", ["quota exceeded, invalid API key", "too many requests, says the log", "Invalid API key"])
+@pytest.mark.parametrize("many", [False, True])
+def test_documents_about_such_words_cost_no_result_and_stop_nothing(odd, many):
+    """Short documents that no reader can tell from a refusal: they still reach the module, and so does all else."""
+    names = [f"d{n}" for n in range(6)]
+    pages = {name: ok(f"{odd} in document {chr(97 + n)}" if many or n == 2 else f"page {n}") for n, name in enumerate(names)}
+    module = scan(Pastes, lambda url: pages[url.rsplit("/", 1)[1]], *[("IP_ADDRESS", name) for name in names])
+    assert not module.errorState
+    assert sorted(data for _, data in module.sent) == [f"{name}: {pages[name]['content']}" for name in names]
+
+
+def test_one_odd_page_does_not_stop_the_module_however_often_it_is_asked_for():
+    asked = []
+    module = scan(Pastes, lambda url: asked.append(url) or ok("quota exceeded"), ("IP_ADDRESS", "d1"))
+    assert len(asked) > 1 and not module.errorState and end("sfp_greensnow", module)[:2] == ("partial", "quota")
+    assert module.sent == [("RAW_RIR_DATA", "d1: quota exceeded")]
 
 
 def test_a_quota_stops_the_module_when_it_is_said_twice():
@@ -175,7 +221,7 @@ def test_a_domain_is_asked_about_once():
 
 def test_an_answer_is_used_again_by_the_next_scan_with_its_date(monkeypatch):
     kept = {}
-    monkeypatch.setattr(shared_answers, "keep", lambda m, q, text, hours: hours and kept.update({q: (text, 1766600000.0)}))
+    monkeypatch.setattr(shared_answers, "keep", lambda m, q, text, hours: kept.update({q: (text, 1766600000.0)}))
     monkeypatch.setattr(shared_answers, "recall", lambda m, q, hours: kept.get(q) if hours else None)
     assert len(hackertarget(ok("one.example"))[1]) == 1
     module, asked = hackertarget(ok("one.example"))
@@ -183,8 +229,33 @@ def test_an_answer_is_used_again_by_the_next_scan_with_its_date(monkeypatch):
     assert any("2025-12-24 18:13 UTC" in line for line in module.lines)
     assert len(hackertarget(ok("one.example"), reuse_hours=0)[1]) == 1
     kept.clear()
-    hackertarget(ok("busy"))
+    for refused in (ok("busy"), ok(USED_UP), allowance("come back", 21), {**ok("one.example"), "code": "429"}, ok("")):
+        hackertarget(refused)
+        hackertarget(refused, reuse_hours=0)
     assert not kept                                                         # a refusal is never kept
+
+
+def test_a_fresh_lookup_can_be_forced_and_renews_the_kept_answer():
+    stored, hosts = {}, ["old.example"]
+
+    def run(hours):
+        class Kept(sfp_hackertarget):
+            def setup(self, sfc, userOpts=None):
+                sfc.cachePut, sfc.cacheGet = stored.__setitem__, lambda label, hours: stored.get(label)
+                super().setup(sfc, userOpts)
+        Kept.__name__ = "sfp_hackertarget"
+        module = scan(Kept, lambda url: ok(hosts[0]), IP, target=TARGET, verify=False, reuse_hours=hours)
+        return [data for _, data in module.sent]
+
+    assert run(24) == ["old.example"]
+    hosts[0] = "new.example"
+    assert run(24) == ["old.example"] and run(0) == ["new.example"] and run(24) == ["new.example"]
+
+
+def test_a_host_named_after_a_refusal_is_a_host():
+    module, asked = hackertarget(ok("quota-exceeded.example\nrate-limit-reached.example"))
+    assert len(asked) == 1 and end("sfp_hackertarget", module)[0] == "ran"
+    assert [data for _, data in module.sent] == ["quota-exceeded.example", "rate-limit-reached.example"]
 
 
 def test_kept_answers_expire():

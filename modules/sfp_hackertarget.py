@@ -244,7 +244,7 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
         if self._unanswered.pop((query, asked), None) is not None:
             self._name_unanswered()
         self._answers[(query, asked)] = text
-        shared_answers.keep(self, question, text, hours)
+        shared_answers.keep(self, question, text, hours or 24)    # a forced lookup renews what the next scan reads
         return text
 
     def httpHeaders(self, ip: str) -> dict | None:

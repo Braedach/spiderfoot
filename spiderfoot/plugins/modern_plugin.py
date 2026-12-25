@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import time
 import urllib.parse
 from collections import Counter, deque
@@ -146,8 +147,9 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         # Set self.sf and merge user opts (legacy parent setup is a no-op)
         self.sf = sfc
         self._quota_hosts = None            # a new scan starts with every host allowed again
-        self._quota_said = set()            # hosts whose last answer said that the quota is used up
+        self._quota_said = {}               # host -> the words of its last answer about a used-up quota, and the request
         self._refusal_text = ""
+        self._refused_words = {}            # host -> the words of its last refusal in an ordinary answer
         for opt in list(userOpts.keys()):
             self.opts[opt] = userOpts[opt]
 
@@ -301,9 +303,9 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         self._note_blocked()                    # so that a used-up quota does stop the module
         self._quota_check(url, result)
         if said and not self._quota_blocked(url):
-            self._note_refusal(url, host, *said)
+            self._note_refusal(url, host, *said, asked=f"{url} {data or kwargs.get('postData') or ''}")
         elif not self._quota_blocked(url):
-            self.__dict__.setdefault("_quota_said", set()).discard(host)
+            self.__dict__.setdefault("_quota_said", {}).pop(host, None)
             self._note_answer(host, result, self._last_request)
         return result
 
@@ -315,12 +317,16 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             self.debug(f"reading a refusal: {e}")
             return None
 
-    def _note_refusal(self, url: str, host: str, reason: str, text: str) -> None:
+    def _note_refusal(self, url: str, host: str, reason: str, text: str, asked: str = "") -> None:
         """A service refused with HTTP 200: the module will read "nothing found", so the scan has to say what it was.
 
-        A passing limit is asked again later in the scan. A used-up quota stops the module when it is said twice in a row.
+        A passing limit is asked again later in the scan. A used-up quota stops the module when two different
+        requests in a row get the same words: one odd page, however often it is asked for, does not.
         """
-        if reason == "quota" and host in self.__dict__.get("_quota_said", ()) and type(self).quotaExhausted is SpiderFootModernPlugin.quotaExhausted:
+        self.__dict__.setdefault("_refused_words", {})
+        before = self.__dict__.setdefault("_quota_said", {}).get(host)
+        words = re.sub(r"\S*\d\S*", "0", text).lower()        # without counts and request numbers
+        if reason == "quota" and before and before[0] == words and before[1] != asked and type(self).quotaExhausted is SpiderFootModernPlugin.quotaExhausted:
             self.quotaExceeded(url=url, detail=f'It said: "{text}".', reset=quota_guard.calendar_reset(self.quota_reset))
             return
         if self._refusal_text != text:
@@ -329,8 +335,13 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         if reason == "key-refused":
             return                              # asking again does not help
         if reason == "quota":
-            self.__dict__.setdefault("_quota_said", set()).add(host)
+            self._quota_said[host] = before if before and before[0] == words else (words, asked)
         self._note_answer(host, {"code": "429"}, reason)
+        said_before, self._refused_words[host] = self._refused_words.get(host), words
+        if said_before != words:
+            # A service says the same thing each time. Other words may be a document that is about such a limit, and that
+            # must not keep the module's other requests waiting.
+            self._down.pop(host, None)
 
     # ------------------------------------------------------------------
     # Rate limits shared by the scans that are running
