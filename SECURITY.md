@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-The newest release (6.2.1, tag `v6.2.1-bd.2`) is supported. Fixes are made in release candidates of the next build
-and released once tested.
+The newest release (6.2.1, tag `v6.2.1-bd.2`) is supported. Fixes are made in release candidates of the next version, now
+6.3.0 (`v6.3.0-bd.1-rc.N`), and released once tested. A release candidate is a test build: report problems in the newest one
+too, but do not rely on it as a supported version.
 
 ## Reporting a vulnerability
 

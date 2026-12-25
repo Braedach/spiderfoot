@@ -5,7 +5,7 @@ signing in, the common jobs (start a scan, follow it, get the results, export th
 cannot do, and its limits.
 
 The examples use `https://spiderfoot.example.com` for your install and `$SF_TOKEN` for an access token. Every example
-on this page was run against a 6.2.0 install.
+on this page was run against a 6.2.0 install, and every address was checked against the routes of 6.3.0.
 
 ## Where it is
 
@@ -14,7 +14,7 @@ The API is served through the interface's address, under `/api/v1/`. There is no
 | Address | What it is |
 |---|---|
 | `/api/v1/...` | the API. Every route is here. |
-| `/api/v1/...` (without `v1`) | **removed.** These older paths answer `410 Gone`, with the new path in the message and in a `Link` header. A script that used one needs `v1` added, for example `/api/v1/scans` becomes `/api/v1/scans`. |
+| `/api/...` (without `v1`) | **removed.** These older paths answer `410 Gone`, with the new path in the message and in a `Link` header. A script that used one needs `v1` added, for example `/api/scans` becomes `/api/v1/scans`. |
 | `/api/docs` | the interactive reference (Swagger): every route with its fields, and a **Try it out** button |
 | `/api/redoc` | the same reference as one long page |
 | `/api/openapi.json` | the machine-readable description, for generating a client |
@@ -137,8 +137,9 @@ curl -H "Authorization: Bearer $SF_TOKEN" https://spiderfoot.example.com/api/v1/
 ```
 
 The first call returns the scan with its `status` (`STARTING`, `RUNNING`, `FINISHED`, `ABORTED`, or `ERROR-FAILED` when
-it failed) and `result_count`. The second gives the percentage done, the modules still running and an estimate of the
-time left. Poll every few seconds. `/progress/stream` sends the same information as a server-sent event stream, and the
+it failed) and `result_count`. The second gives the percentage done (the share of modules that have given a result) and the
+modules still running, each with the events it has `waiting` and, when its pace is known, roughly how many seconds that takes
+(`left_s`). There is no estimate for the whole scan. Poll every few seconds. `/progress/stream` sends the same information as a server-sent event stream, and the
 WebSocket at `/ws/scans/{id}?token=<access token or API key>` sends each result as it arrives.
 
 `POST /api/v1/scans/{id}/stop` stops a running scan. It answers `409` if the scan has already finished.

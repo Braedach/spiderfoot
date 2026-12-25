@@ -1,5 +1,8 @@
 # Documentation
 
+These pages describe **6.3.0**, which is being tested (`v6.3.0-bd.1-rc.1`, a pre-release). The newest release is 6.2.1: read its
+documentation at the [`v6.2.1-bd.2` tag](https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2/docs).
+
 ## Using it
 
 | | |
@@ -9,6 +12,7 @@
 | [API keys](guide/api-keys.md) | adding and testing keys, which are worth having, how they are stored |
 | [Settings](guide/settings.md) | the Settings page, option by option |
 | [Accounts and sign-in](guide/accounts.md) | users and roles, two-factor sign-in, single sign-on, access tokens |
+| [SAML sign-in](guide/saml.md) | Microsoft Entra, Google Workspace, Authentik and Keycloak (under development) |
 | [Results and the AI report](guide/results.md) | the scan page, exports, the AI report and its providers, search |
 | [Notifications and monitoring](guide/notifications.md) | messages by email, chat, phone or webhook, and watching a domain for changes |
 | [Links to pages](guide/addresses.md) | the address of every page, tab and section |
@@ -33,6 +37,7 @@
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
 | [Quota guard](design/quota-guard.md) | how a module stops when its API key's quota is used up |
 | [Module outcomes](design/module-outcomes.md) | how a scan records which sources were not fully checked, and why |
+| [Scanning your own address](design/scanned-from-inside.md) | what a scan of the address SpiderFoot itself sits behind can and cannot show |
 | [Internal and external testing](design/internal-network-plan.md) | scanning your own network from inside and outside |
 | [Workspaces](design/workspaces.md) | grouping scans into one piece of work, and its API (partly built) |
 

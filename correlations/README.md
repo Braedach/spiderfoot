@@ -71,7 +71,8 @@ headline: "Software version revealed on open port: {data}"
 ```
 
 ### The outcome
-To show this in practice, we can run a simple scan against a target, in this case focusing on performing a port scan:
+To show this in practice, here is a simple scan of a target, in this case a port scan. It was made with the original project's command line, which this
+project no longer has; start scans from New Scan or the API:
 
 ```
 -> # python3.9 ./sf.py -s www.binarypool.com -m sfp_dnsresolve,sfp_portscan_tcp            
@@ -92,9 +93,9 @@ In short, SpiderFoot translates the YAML rules into a combination queries agains
 
 ### The rules
 
-Each rule exists as a YAML file within the `/correlations` folder in the SpiderFoot installation path (plus a `template.yaml` scaffold that is not a rule). There are **102 correlation rules** covering network, infrastructure, identity, vulnerability, data leak, geographic, cryptocurrency, web, social media, and cross-scan workspace analysis:
+Each rule exists as a YAML file within the `/correlations` folder in the SpiderFoot installation path (plus a `template.yaml` scaffold that is not a rule). There are **105 correlation rules** covering network, infrastructure, identity, vulnerability, data leak, geographic, cryptocurrency, web, social media, and cross-scan workspace analysis:
 
-#### Scan-Scope Rules (75 rules)
+#### Scan-Scope Rules (78 rules)
 
 | Risk | Rule | Description |
 |------|------|-------------|
@@ -129,7 +130,7 @@ Each rule exists as a YAML file within the `/correlations` folder in the SpiderF
 | **MEDIUM** | `email_only_from_pasteleak_site` | Email only from paste/leak site |
 | **MEDIUM** | `geo_outlier_hosting` | Infrastructure hosted in unusual country |
 | **MEDIUM** | `hash_compromised` | Compromised hash discovered |
-| **MEDIUM** | `internal_host` | Host resolving to unroutable IPs |
+| **MEDIUM** | `internal_host_public_dns` | Private address disclosed in public DNS |
 | **MEDIUM** | `name_only_from_pasteleak_site` | Human name only from paste/leak site |
 | **MEDIUM** | `phone_number_exposure` | Phone number discovered |
 | **MEDIUM** | `security_headers_missing` | Unusual/missing security headers |
@@ -139,6 +140,7 @@ Each rule exists as a YAML file within the `/correlations` folder in the SpiderF
 | **MEDIUM** | `tiktok_user_correlation` | TikTok user cross-platform correlation |
 | **MEDIUM** | `upload_endpoint_exposed` | Upload endpoint found on website |
 | **MEDIUM** | `vulnerability_mediumlow` | Multiple medium/low vulnerabilities |
+| **LOW** | `internal_host` | Host resolving to unroutable IPs, seen from the scanner's own network |
 | **LOW** | `leak_index_mention` | Leak index records mention the target |
 | **LOW** | `code_file_mention` | Public code files mention the target |
 | **LOW** | `site_defaced_related` | Affiliated or co-hosted site listed as defaced |
@@ -148,7 +150,9 @@ Each rule exists as a YAML file within the `/correlations` folder in the SpiderF
 | **LOW** | `http_errors` | Multiple HTTP errors |
 | **LOW** | `multiple_malicious_affiliate` | Affiliated entity malicious by multiple sources |
 | **LOW** | `multiple_malicious_cohost` | Co-hosted site malicious by multiple sources |
-| **INFO** | `account_external` | External account detected |
+| **INFO** | `account_external` | External accounts, one finding for each user name |
+| **INFO** | `internal_only_name` | Names known only on the scanner's own network |
+| **INFO** | `scanned_from_inside` | Address scanned from inside its own network |
 | **INFO** | `bgp_as_discovered` | BGP autonomous system identified |
 | **INFO** | `cohosted_site_detected` | Multiple sites co-hosted on same infrastructure |
 | **INFO** | `data_from_base64` | Data found in base64-encoded data |

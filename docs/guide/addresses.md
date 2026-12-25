@@ -14,11 +14,15 @@ then sees that page if their role allows it.
 | A module's options and key | `/modules?module=sfp_shodan` |
 | Modules by key | `/modules?show=` `recommended`, `needs_credential`, `key_exists` or `credential_missing` |
 | A module's description | `/documentation?module=sfp_shodan` |
-| Event types, guides | `/documentation?tab=events`, `/documentation?tab=guides&guide=running-a-scan` |
+| Modules by how they work | `/documentation?kind=` `passive`, `active`, `invasive`, `key` or `tool` |
+| Event types, guides | `/documentation?tab=events`, `/documentation?tab=guides&guide=running-a-scan`, and a part of a guide with `&section=the-ai-report` |
 | Notifications, by tab | `/notifications?tab=` `destinations` or `history` |
 | Settings, by tab | `/settings?tab=` `data`, `mail`, `ai`, `users`, `sso` or `tokens` |
 | A Settings section | `/settings?section=network` |
 | A watched domain | `/monitoring?domain=example.com` |
+
+The addresses of pages that moved into Settings still work: `/users`, `/sso-settings`, `/ai-connections` and `/api-keys` open
+their tab.
 
 Without `?tab=` a page opens on its first tab, and so does a name that does not exist.
 

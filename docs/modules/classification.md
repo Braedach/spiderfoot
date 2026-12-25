@@ -5,7 +5,7 @@ it does. Module selection, the profiles, the scope rules, the authorisation chec
 the API and the Modules and Documentation pages all read it. Nothing else in the code classifies modules: there are no
 hand-kept lists of module names.
 
-This page describes the module type as it is in 6.2.0 and how to write a module that meets it.
+This page describes the module type as it is in 6.3.0 and how to write a module that meets it.
 **Writing a module: section 7.**
 
 ## 1. What reads the module type
@@ -21,9 +21,11 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | AI report | `results` marks identifier checks and records about the person searched |
 | Modules and Documentation pages, API | kind, category, reach, service and cost; `/data/module-types` lists the traits in use |
 
-## 2. The modules in 6.2.0
+## 2. The modules in 6.3.0
 
-276 modules: 273 scan modules and 3 storage modules (`sfp__stor_*`).
+276 modules: 273 scan modules and 3 storage modules (`sfp__stor_*`). Two of the scan modules no longer start, because their
+service has closed: BinaryEdge and Coin Blocker Lists ([When a service shuts down](#when-a-service-shuts-down)). 27 modules carry a
+`keyRecommendation` (section 7).
 
 | Field | Count |
 |---|---|

@@ -25,9 +25,9 @@ hard requirement: `sf-agents` had a GPU device in Podman's own CDI syntax, which
 That device was removed in stack-podman 2.13.0, but the file has not been tested with Docker Compose's CLI since, so
 `podman-compose` remains the supported way to run it.
 
-Both stacks run the same 9 services (8, plus the active-scan worker under the `scan` profile): `sf-postgres`,
-`sf-redis`, `sf-qdrant`, `sf-api`, `sf-celery-worker`, `sf-celery-worker-active`, `sf-frontend-ui`, `sf-agents` and
-`sf-tor`. The development stack can also start `sf-juiceshop` (profile `testing`). They only ever **pull** images. They never
+Both stacks run the same 10 services (9, plus the active-scan worker under the `scan` profile): `sf-postgres`,
+`sf-redis`, `sf-qdrant`, `sf-api`, `sf-celery-worker`, `sf-celery-worker-active`, `sf-frontend-ui`, `sf-agents`,
+`sf-dns` and `sf-tor`. The development stack can also start `sf-juiceshop` (profile `testing`). They only ever **pull** images. They never
 build anything. The development stack mirrors production on purpose: what is
 tested there is what runs here.
 
@@ -45,11 +45,11 @@ and has proven itself to be very competant, and is capable of push-back on devel
 |---|---|---|
 | 1. Develop | workstation | branch off `main`, commit, run the unit tests, push the branch, open a PR |
 | 2. Merge | GitHub | merge the PR (merge commit) once the tests pass and the change has been reviewed; delete the branch |
-| 3. Test build | workstation, then build host | on `main`, create an **annotated** tag `v6.2.1-bd.1-rc.N` (`git tag -a`) and push it, then run `publish.sh` on the build host in a **login shell**. Exact commands in "Cutting a build" below |
+| 3. Test build | workstation, then build host | on `main`, create an **annotated** tag `v6.3.0-bd.1-rc.N` (`git tag -a`) and push it, then run `publish.sh` on the build host in a **login shell**. Exact commands in "Cutting a build" below |
 | 4. Soak | test host | paste the stack file from the same tag into the deploy tool if its version changed, set `SPIDERFOOT_TAG`, **redeploy** the stack, then soak and test ("Deploying a build" below). The test host is the development host, or the production host while it is the only deployment in use |
 | 5. Fix forward | workstation | anything the soak shows goes back to step 1 and ships as the next candidate. Write the release notes for each candidate, with a **Breaking change** section when it needs one |
-| 6. Release | build host | tag the commit of the candidate that passed as `v6.2.1-bd.N` (the newest is `v6.2.1-bd.2`), push it, `./deploy/publish.sh v6.2.1-bd.N` |
-| 7. Deploy | production host | set `SPIDERFOOT_TAG=v6.2.1-bd.N` in the stack's environment and redeploy |
+| 6. Release | build host | tag the commit of the candidate that passed as `v6.3.0-bd.N` (the newest release is `v6.2.1-bd.2`), push it, `./deploy/publish.sh v6.3.0-bd.N` |
+| 7. Deploy | production host | set `SPIDERFOOT_TAG=v6.3.0-bd.N` in the stack's environment and redeploy |
 
 Why merge before building: a candidate built from a branch tip is not the code that ends up on `main` once other
 work merges, so the thing that soaked is not the thing that is released. Building from `main` means the tag, the
@@ -58,15 +58,15 @@ live; the unit tests and the review are the gate for that, and `main` is never d
 
 ### Cutting a build, step by step
 
-Every command, in order. The examples use 6.2.1 (newest release `v6.2.1-bd.2`; the first release was 6.2.0, `v6.2.0-bd.1`); the tag's
-version must match `VERSION`. Replace `N` with the next free rc number (`git tag -l 'v6.2.1-bd.1-rc.*' | sort -V | tail -1`).
+Every command, in order. The examples use 6.3.0, the version being tested (its first candidate is `v6.3.0-bd.1-rc.1`; the newest release is `v6.2.1-bd.2`); the tag's
+version must match `VERSION`. Replace `N` with the next free rc number (`git tag -l 'v6.3.0-bd.1-rc.*' | sort -V | tail -1`).
 
 **1. Workstation: tag the commit and push the tag.**
 
 ```bash
 git checkout main && git pull --ff-only          # builds are always cut from main
-git tag -a v6.2.1-bd.1-rc.N -m "rc.N: one line on what changed" HEAD
-git push origin v6.2.1-bd.1-rc.N
+git tag -a v6.3.0-bd.1-rc.N -m "rc.N: one line on what changed" HEAD
+git push origin v6.3.0-bd.1-rc.N
 git ls-remote --tags origin | grep 'rc\.N'           # must list the tag, and a "^{}" line for the commit
 ```
 
@@ -77,7 +77,7 @@ published: a fix gets the next rc number.
 **2. On the build host: start the build in the background.**
 
 ```bash
-cd /opt/spiderfoot/src && nohup ./deploy/publish.sh v6.2.1-bd.1-rc.N > /opt/spiderfoot/spiderfoot-build-rcN.log 2>&1 < /dev/null &
+cd /opt/spiderfoot/src && nohup ./deploy/publish.sh v6.3.0-bd.1-rc.N > /opt/spiderfoot/spiderfoot-build-rcN.log 2>&1 < /dev/null &
 ```
 
 - If you start it over SSH or `docker exec`, use a **login** shell (`bash -lc`): a plain `bash -c` may not have
@@ -115,7 +115,7 @@ not update them. For each deploy:
 
 1. Paste the stack file from the tag you are deploying into the deploy tool (Dockhand), if its version header changed.
 2. Do any host-side step the release notes list (for example `chown -R 1000:1000 /srv/spiderfoot/embeddings-cache`).
-3. Set `SPIDERFOOT_TAG=v6.2.1-bd.1-rc.N` in the stack's environment, and nothing else.
+3. Set `SPIDERFOOT_TAG=v6.3.0-bd.1-rc.N` in the stack's environment, and nothing else.
 4. **Redeploy** the stack (in Dockhand: Redeploy; with compose: `up -d`, or `down` then `up -d`). Do **not** just Stop
    and Start: that restarts the existing stopped containers, which keep their old image and environment, so the new tag
    and stack file are ignored (rc.31 once came up on rc.29 this way). Redeploy recreates any container whose image,
@@ -143,12 +143,13 @@ host (Beszel):
 | Service | Limit | Seen at most (30 days, 8-hour averages) |
 |---|---|---|
 | `sf-celery-worker-active` | 6 GB | about 5 GB, with two scans at once |
-| `sf-api` | 2.5 GB | about 1.9 GB |
+| `sf-api` | 2.5 GB | about 1.9 GB. Since 6.3.0 it needs about 500 MB less once in use: 700 to 750 MB in a test with four workers, about 1,260 MB before |
 | `sf-agents` | 1.5 GB | about 1 GB (a large AI report digest) |
 | `sf-celery-worker` | 512 MB | about 0.3 GB |
 | `sf-postgres` | 512 MB (256 MB until stack-podman.yml 2.19.0) | about 75 MB in 1-minute samples, but a single large query can need several times that for a few seconds |
 | `sf-qdrant` | 256 MB | about 77 MB |
 | `sf-tor` | 128 MB | about 23 MB |
+| `sf-dns` | 128 MB | 23 to 52 MB in a test of 1,000 lookups from 100 threads (it came after these measurements) |
 | `sf-redis`, `sf-frontend-ui` | 64 MB each | 32 MB and 9 MB |
 
 The sum is about 11.6 GB, so size the host for the limits plus whatever else it runs (16 GB is enough for the stack alone). If a container is
@@ -186,7 +187,7 @@ required and has no default.
 ## Build + publish
 
 ```bash
-./deploy/publish.sh v6.2.1-bd.1-rc.N      # test build
+./deploy/publish.sh v6.3.0-bd.1-rc.N      # test build
 ./deploy/publish.sh v6.2.1-bd.2           # release (the newest)
 ./deploy/publish.sh v6.2.1-bd.2 --check   # status only
 ```
@@ -209,7 +210,7 @@ verifies each image's revision label equals the commit being shipped, pushes
 - roughly 30GB free disk and 6GB RAM: `active-scanner` compiles Go and C tools
   from source, and a cache-cold build can take over 20 minutes. `publish.sh` refuses to start with under 12 GB
   free under Docker's root, and removes this project's local images (`spiderfoot-*` and the `ghcr.io/braedach/...`
-  tags of the five services) before a build and again on any exit, so a run that stops at the scan gate or the
+  tags of the project's services) before a build and again on any exit, so a run that stops at the scan gate or the
   push no longer leaves about 4 GB behind. Other projects' images are never touched.
 
 The build token lives in one file, `/etc/spiderfoot/ghcr-token` by default (`GHCR_TOKEN_FILE` changes it; root-only, `chmod 600`, outside every repository
@@ -229,7 +230,7 @@ rotate it.
 
 **One-time GitHub setup:**
 - A brand-new image name is created **private** on GHCR; flip it to Public
-  once in the package settings. The 5 names above already exist.
+  once in the package settings. The 3 names above already exist.
 - `publish.sh` is the only publisher. Upstream's GitHub Actions publish
   workflows (`docker.yml`, `release.yml` and others) were removed in 6.2.1.
 
@@ -427,8 +428,7 @@ How it behaves:
 - **The key is not an environment variable.** This fork's stacks (`stack-podman.yml`, `stack-docker.yml`) no longer
   pass `ANTHROPIC_API_KEY` to any service, the env templates no longer list it and the bootstrap script no longer
   writes it. The provider and its key are entered only in the GUI. Until a provider and key are saved there, AI
-  reports fail with a message pointing at AI Connections. (Upstream's own compose layer under `docker/` keeps its
-  environment-based settings and is not changed by this.)
+  reports fail with a message pointing at AI Connections.
 - **Applied per request.** `sf-agents` and the Celery workers re-read the settings on each request (cached for a few
   seconds), so a change takes effect without a redeploy. Requests already running finish on the old provider.
 - **Keys are write-only and encrypted.** They are stored in `tbl_config` under scope `LLM`, encrypted with Fernet using
@@ -436,7 +436,7 @@ How it behaves:
   `SF_JWT_SECRET_KEY` makes stored keys undecryptable**; they then show as "No key" and must be entered again. The
   API, `sf-agents` and both Celery workers all receive that secret (as `SF_JWT_SECRET`) for this reason.
 - **Ollama** needs a network route from `sf-api` and `sf-agents` to the Ollama server; see "Ollama and the LLM network" below.
-- **One model per provider**, chosen from what the provider offers: the page asks the provider for its model list using the stored key (Anthropic's models API, an OpenAI-compatible `/models` endpoint for OpenAI and DeepSeek, Ollama's `/api/tags`), through `GET /api/ai/providers/<id>/models`. The key never reaches the browser. If the provider cannot be reached the page falls back to typing a model name, and a blank model uses the provider's default.
+- **One model per provider**, chosen from what the provider offers: the page asks the provider for its model list using the stored key (Anthropic's models API, an OpenAI-compatible `/models` endpoint for OpenAI and DeepSeek, Ollama's `/api/tags`), through `GET /api/v1/ai/providers/<id>/models`. The key never reaches the browser. If the provider cannot be reached the page falls back to typing a model name, and a blank model uses the provider's default.
 - **Current default models** (checked 2026-12-24): Anthropic `claude-sonnet-5-5`, OpenAI `gpt-6-luna`, DeepSeek `deepseek-flash`, Ollama `llama3` (use whichever model you have pulled). A model you chose yourself is never changed, so choose again when a provider retires it: OpenAI shuts down `gpt-4o`, `gpt-4o-mini` and `gpt-4.1` on 14 January 2027, and DeepSeek announced the end of `deepseek-chat` and `deepseek-reasoner` for 24 July 2026.
 - **Room to reason.** DeepSeek and current OpenAI models reason before they answer, and the reasoning counts towards the output limit. SpiderFoot allows them at least 32,768 output tokens per request (Ollama 8,192, Claude 8,192), whatever smaller limit the caller asked for. It is a limit, not a target: you pay for the tokens used, which include the reasoning. A reply without any text is reported as an error that gives the reason.
 
@@ -493,6 +493,10 @@ workers need none of these: with no Qdrant server configured they skip indexing.
 
 Each scan is indexed once; a marker stored in Qdrant records that it is complete, so the work survives a restart and is not repeated.
 Indexing a large scan runs at about 45 events a second and uses several CPU cores of `sf-agents` at low priority.
+
+`SF_PUBLIC_ADDRESS` is optional and not in the stack files. In the `environment:` of `sf-celery-worker-active` it tells a scan which public
+address SpiderFoot sits behind, instead of asking Cloudflare once per scan; `off` switches the check off
+([Scanning your own address](../docs/design/scanned-from-inside.md)).
 
 ### AI model
 
@@ -580,7 +584,7 @@ changelog.
 - AI features call Anthropic directly (Claude Sonnet 5.5, see "AI model") (`sf-agents`; the provider and key are set in
   the GUI, see "AI providers"). There is no LLM proxy: the LiteLLM gateway was removed
   after its supply-chain breach, and it had only relayed to Anthropic anyway.
-- This runs about 270 OSINT modules, including active recon tools that make
+- This runs 276 modules, 33 of which drive an external tool, including active recon tools that make
   outbound requests to third parties. Only scan targets you are authorised to
   investigate.
 - `sf-tor` connects to the Tor network from the moment the stack starts (see "Tor" above). It keeps no state on

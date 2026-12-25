@@ -37,8 +37,11 @@ python3 -m pytest -n auto --dist loadfile --durations=5 --cov-report html --cov=
 
 ## Acceptance Tests
 
-The acceptance tests check that the web intereface is working as
-intended and that SpiderFooot is operating correctly as a whole.
+**Not in use.** These tests come from the original project and drive its old web interface, which this project replaced. They are
+not run by CI and are kept for reference only. The interface has its own tests: `cd frontend && npm ci && npm test`.
+
+The acceptance tests check that the web interface is working as
+intended and that SpiderFoot is operating correctly as a whole.
 
 These tests use a headless browser (Firefox by default), and
 must be run with `./test/acceptance` as current working directory.
@@ -57,9 +60,9 @@ To run the tests, start the SpiderFoot web interface on the default port:
 uvicorn sfapi:app --host 127.0.0.1 --port 8001
 ```
 
-Then run robot (override the `BROWSER` variable if necessary):
+Then run robot for the browser you have (`scan-firefox.robot` or `scan-chrome.robot`):
 
 ```
 cd test/acceptance
-robot --variable BROWSER:Firefox --outputdir results scan.robot
+robot --outputdir results scan-firefox.robot
 ```

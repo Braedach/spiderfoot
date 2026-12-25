@@ -7,8 +7,8 @@ before it can, and more.
 
 | Role | Can |
 |---|---|
-| **viewer** | read scans, results, reports, schedules and engine status; see system health and notifications |
-| **analyst** | also start, change and stop scans; make reports; export data; create, change and run schedules; read the configuration and rate limits |
+| **viewer** | read scans, results, reports, schedules and engine status; see system health, notifications and watched domains |
+| **analyst** | also start, change and stop scans; make reports; export data; create, change and run schedules; add and check watched domains; read the configuration and rate limits |
 | **operator** | also delete scans and schedules; manage scan engines; change [notifications](notifications.md) |
 | **admin** | also change the configuration and module keys, change rate limits, manage users, and the system pages |
 

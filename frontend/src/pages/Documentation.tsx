@@ -4,7 +4,7 @@ import { dataApi, Module } from '../lib/api';
 import { useAddress, useTabAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { KIND_TEXT, ModuleKind, REACH_TEXT, moduleKind, moduleSource, moduleTraits } from '../lib/moduleKind';
-import { Search, Cpu, Tag, ChevronRight, ChevronDown, BookOpen, Layers, Shield, ExternalLink, KeyRound, Wrench, Globe, FolderOpen } from 'lucide-react';
+import { Search, Bell, Cpu, Tag, ChevronRight, ChevronDown, BookOpen, Layers, Shield, ExternalLink, KeyRound, Wrench, Globe, FolderOpen } from 'lucide-react';
 import { clsx } from 'clsx';
 
 const KIND_STYLE: Record<ModuleKind, string> = {
@@ -382,7 +382,11 @@ const GUIDES: Guide[] = [
     sections: [
       {
         title: 'Starting a scan',
-        content: `Open **New Scan**. The quickest way is **By Search Type**: say what you are looking up (a domain, an IP address or a range you own, an email address, a phone number in international format, a person's name, or an ASN) and its profile runs.\n\nThe other tabs choose the modules differently: **By Profile** (a saved set of modules and options), **By Required Data** (the kinds of data you want, and the modules that feed them) and **By Module** (exactly the modules you tick).\n\nUnder the target, choose **External** (the default, a target on the internet) or **Internal** (a target on your own network, for example 10.20.30.0/24 or a host name only your network knows). An internal scan uses your network's own DNS and leaves out modules that only work on public targets; an external scan uses the encrypted DNS server from Settings and never contacts a private address. The choice is kept with the scan, shown in Scan Settings, and reused by a rerun.`,
+        content: `Open **New Scan**. The quickest way is **By Search Type**: say what you are looking up (a domain, an IP address or a range you own, an email address, a phone number in international format, a person's name, or an ASN) and its profile runs.\n\nThe other tabs choose the modules differently: **By Profile** (a saved set of modules and options), **By Required Data** (the kinds of data you want, and the modules that feed them) and **By Module** (exactly the modules you tick).\n\nUnder the target, choose **External** (the default, a target on the internet) or **Internal** (a target on your own network, for example 10.20.30.0/24 or a host name only your network knows). An internal scan uses your network's own DNS and leaves out modules that only work on public targets; an external scan uses the encrypted DNS server from Settings and never contacts a private address. The choice is kept with the scan, shown in Scan Settings, and reused by a rerun.\n\nTo repeat a scan by itself, use **Schedules**. Scheduled scans leave out the modules that probe a target like an attacker, because each such scan has to be confirmed when it starts.`,
+      },
+      {
+        title: 'How long a scan takes',
+        content: `Phone, email and name searches usually finish in minutes. A domain can take hours. The time a profile shows is what it usually takes, not a limit: a scan goes on until every module is done.\n\nTwo scans run at a time, and others wait as **Queued**. A source that does not answer or says "too many requests" is asked again later in the scan, so a scan can stay busy for some minutes at its end. Port scans are slow on purpose (at most 40 probes a second to one host), because many firewalls drop what comes faster and an open port then looks closed.\n\nAfter five minutes without a new result, the scan page and the **Log** say which modules are busy and roughly how long each still needs.\n\nBefore an active scan, check that a reverse proxy in front of the target has free disk space and rotates its logs: the scan sends many requests, and the proxy may log each one.`,
       },
       {
         title: 'Authorised profiles',
@@ -390,11 +394,11 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Reading the results',
-        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **Scan Settings** and **Log**.\n\nRead the **Log** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer) and "nothing found" are different things, and the log says which.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.\n\n**Deleting a scan** deletes its results, log, AI report, notifications and search entries, and cannot be undone. A running scan is stopped first, which can take up to two minutes. A workspace report stays while any other scan it uses exists.`,
+        content: `A scan's page has **Summary**, **Browse** (every finding, with the module that found it), **Correlations** (linked findings, highest risk first), **Graph**, **GeoMap**, **AI Report**, **IaC** (drafts that rebuild what was found), **Scan Settings** and **Log**.\n\nRead **Sources not fully checked** on the **Summary** tab before trusting an empty result: "not checked" (a refused key, a used-up quota, a service that did not answer, a tool that did not run) and "nothing found" are different things. The list gives the reason for each source, and the **Log** has the details.\n\nA result marked **not confirmed from outside** was seen only from the scanner's own network, for example when you scan the address SpiderFoot itself sits behind. The internet may see something else.\n\n**Export** saves the findings as CSV, Excel, JSON, GEXF or a STIX 2.1 bundle.\n\n**Deleting a scan** deletes its results, log, AI report, notifications and search entries, and cannot be undone. A running scan is stopped first, which can take up to two minutes. A workspace report stays while any other scan it uses exists.`,
       },
       {
         title: 'The AI report',
-        content: `Press **Generate AI Report** on a scan's AI Report tab. It is written from the scan's stored findings, runs as a background job with its steps shown, and works on any finished scan without rescanning. An administrator chooses the AI provider under **Settings > AI Connections**.`,
+        content: `Press **Generate AI Report** on a scan's AI Report tab. It is written from the scan's stored findings, runs as a background job with its steps shown, and works on any finished scan without rescanning.\n\nIts **Scan facts** section is written by SpiderFoot, not by the AI: the counts, the sources that were not fully checked, and which module reported each open port and vulnerability. Where the AI's text differs, that section is right. A CVE number that is not in the scan is marked, and so is one that is only listed for a product whose version is unknown.\n\nAn administrator chooses the AI provider under **Settings > AI Connections**.`,
       },
     ],
   },
@@ -409,7 +413,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'API keys',
-        content: `A module marked **Needs a key** is left out of a scan until its key is saved. Open **Modules**, expand the module, enter the key, and press **Test key**: it checks the key with the service (using a free status call where there is one, otherwise one harmless lookup, and it says which).\n\nA saved key is never shown again: pages and API answers show \`********\`. Keys are stored in the database as plain text, so treat database backups as secrets.\n\n**Export keys** and **Import keys** on the Modules page move every key to another install in one file.`,
+        content: `The **Recommended** filter on the **Modules** page lists the modules most worth getting a key for, with the reason and the cost. It turns nothing on or off.\n\nA module marked **Needs a key** is left out of a scan until its key is saved. Open **Modules**, expand the module, enter the key, and press **Test key**: it checks the key with the service (using a free status call where there is one, otherwise one harmless lookup, and it says which).\n\nA saved key is never shown again: pages and API answers show \`********\`. Keys are stored in the database as plain text, so treat database backups as secrets.\n\n**Export keys** and **Import keys** on the Modules page move every key to another install in one file.`,
       },
       {
         title: 'External tools',
@@ -445,13 +449,28 @@ const GUIDES: Guide[] = [
     ],
   },
   {
+    title: 'Notifications and monitoring',
+    desc: 'Messages when a scan ends, and watching a domain for changes.',
+    icon: Bell,
+    sections: [
+      {
+        title: 'Getting messages',
+        content: `On **Notifications**, add a destination (Slack, Discord, Microsoft Teams, ntfy, email or a webhook) and press **Save and test**. Then make a rule under **Rules**: which events send a message, for which targets, and where to. Nothing is sent until there is a rule. Operators and administrators can change both.\n\nFor email, an administrator first enters the mail server under **Settings > Mail Server**.\n\n**History** shows what was sent in the last 30 days, and why a message failed. The bell in the sidebar shows the same events with no set-up.`,
+      },
+      {
+        title: 'Watching a domain',
+        content: `**Monitoring** checks a domain every 6 hours to every week and reports hosts that are new, gone, back or moved to another network. It reads public certificate logs (crt.sh), your finished scans of the domain, and DNS. It never contacts the hosts, but it does send the domain's name to crt.sh.\n\nThe first check only notes what is there.`,
+      },
+    ],
+  },
+  {
     title: 'Accounts and security',
     desc: 'Roles, two-factor sign-in, access tokens and the REST API.',
     icon: Shield,
     sections: [
       {
         title: 'Roles',
-        content: `Every user has one role, and each can do everything the one before it can:\n\n**viewer**: read scans, results and reports.\n\n**analyst**: also start and stop scans, make reports and export data.\n\n**operator**: also delete scans and schedules.\n\n**admin**: also change the configuration and module keys, and manage users.\n\nEvery route checks the role on the server (a route with no assigned permission needs admin), and a refused request says which permission it needed. Everyone signed in can read the audit log. Emergency switch: if the rule locks the wrong people out, set SF_RBAC_ENFORCE=false on the API and restart it; every signed-in user can then do what an administrator can until you set it back, so use it only to get back in.`,
+        content: `Every user has one role, and each can do everything the one before it can:\n\n**viewer**: read scans, results and reports.\n\n**analyst**: also start and stop scans, make reports, export data, and change schedules and watched domains.\n\n**operator**: also delete scans and schedules, and change notifications.\n\n**admin**: also change the configuration and module keys, manage users, sign-in providers and the AI provider, and make access tokens.\n\nEvery route checks the role on the server (a route with no assigned permission needs admin), and a refused request says which permission it needed. Everyone signed in can read the audit log. Emergency switch: if the rule locks the wrong people out, set SF_RBAC_ENFORCE=false on the API and restart it; every signed-in user can then do what an administrator can until you set it back, so use it only to get back in.`,
       },
       {
         title: 'Two-factor sign-in',
@@ -463,7 +482,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Using the REST API',
-        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. The older unversioned **/api/...** paths were removed and answer 410 Gone: add \`v1\`. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif).\n\nEvery route checks the role (a refused request answers 403 and names the permission; /api/docs shows it on each route), and each client has a limit per minute for each group of routes (30 for scans, for example). The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
+        content: `Scripts can do what this interface does through the API under **/api/v1/**, at this site's address. The older unversioned **/api/...** paths were removed and answer 410 Gone: add \`v1\`. **/api/docs** lists every route with its fields and a Try it out button; **/api/openapi.json** describes it for generating a client.\n\nA typical script: \`POST /api/v1/scans\` with a name, a target and a profile (from \`GET /api/v1/scan-profiles\`); poll \`GET /api/v1/scans/{id}\` until its status is FINISHED; then \`GET /api/v1/scans/{id}/export?format=json\` (or csv, stix, sarif). \`GET /api/v1/scans/{id}/modules\` says which sources were not fully checked.\n\nEvery route checks the role (a refused request answers 403 and names the permission; /api/docs shows it on each route), and each client has a limit per minute for each group of routes (30 for scans, for example). The full guide, with examples and limits, is **docs/guide/api.md** in the full documentation.`,
       },
     ],
   },
@@ -474,7 +493,7 @@ const GUIDES: Guide[] = [
     sections: [
       {
         title: 'The services',
-        content: `**sf-frontend-ui**: this interface.\n\n**sf-api**: the REST API.\n\n**sf-celery-worker-active**: runs the scans and holds the external tools, including those that need raw network access. **sf-celery-worker**: reports, exports and other background work.\n\n**sf-agents**: writes the AI reports.\n\n**sf-dns**: the DNS server of the scan workers.\n\n**sf-tor**: Tor, for .onion sites.\n\n**sf-postgres**: the database. **sf-redis**: the task queue. **sf-qdrant**: the search index behind AI reports.`,
+        content: `**sf-frontend-ui**: this interface.\n\n**sf-api**: the REST API.\n\n**sf-celery-worker-active**: runs the scans and holds the external tools, including those that need raw network access. **sf-celery-worker**: reports, exports and other background work.\n\n**sf-agents**: writes the AI reports, indexes finished scans for search, and clears what deleted scans left behind.\n\n**sf-dns**: the DNS server of the scan workers.\n\n**sf-tor**: Tor, for .onion sites.\n\n**sf-postgres**: the database. **sf-redis**: the task queue. **sf-qdrant**: the search index of scan findings.`,
       },
       {
         title: 'The images',

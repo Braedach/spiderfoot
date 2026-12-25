@@ -3,6 +3,30 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: documentation for 6.3.0
+
+- **All documentation is brought up to date with 6.3.0**: the README, the guides, the design notes, the deployment documents, the upgrade guide, the comments at the top of the stack files, and the Documentation page in the app. They say that 6.3.0 is still a release candidate and that 6.2.1 is the newest release.
+- **The upgrade guide for 6.3.0 is rewritten** as one list for coming from 6.2.1 or from an earlier candidate: what to do before, which stack file to take, what changes after, how to set `SF_PUBLIC_ADDRESS`, and how to go back.
+- **Corrected:** the REST API guide promised an estimate of the time a scan has left, which the API does not give, and named the removed `/api/...` paths wrongly. The deployment reference counted 9 services (there are 10) and left out sf-dns. The list of correlation rules missed three (there are 105) and gave one the wrong risk. The stack files counted 295 modules (there are 276).
+- **New in the app's Documentation page:** a guide to notifications and monitoring, and how long a scan takes.
+- `deploy/stack-podman.yml` 2.23.2 and `deploy/stack-docker.yml` 2.13.2 differ from 2.23.1 and 2.13.1 in comments only. No redeploy is needed. No new routes.
+
+## 6.3.0, release candidate 1 (`v6.3.0-bd.1-rc.1`)
+
+A pre-release of 25 December 2026, for testing. The newest release is still 6.2.1. **Every section below, down to 6.2.1, is part of it**,
+also where the heading says "Unreleased", and so is what the candidates `v6.2.1-bd.3-rc.2` to `-rc.5` brought (6.3.0 was first
+called `v6.2.1-bd.3`). See [`UPGRADING.md`](UPGRADING.md) before updating: it deletes the AI reports of scans you deleted earlier.
+In short:
+
+- **Scans lose no result without saying so:** sources and tools that fail are asked again, two scans at once do not disturb each other, and what was still not checked is listed with the reason.
+- **Gentler port scans**, newer scan tools and nuclei templates, and tests for server-side request forgery.
+- **Notifications, domain monitoring and schedules that run.**
+- **AI reports** with a Scan facts section that no AI writes, and marks on what is not confirmed.
+- **Deleting a scan deletes its AI report.**
+- **Administrator pages are in Settings**, only administrators make access tokens, and every page has its own address.
+- **Three images instead of five**, and an API service that needs about 500 MB less memory once in use.
+- **SAML sign-in** is rebuilt, off by default and under development.
+
 ## Unreleased: fewer lost results in busy scans, and an AI report that does not overstate
 
 - **Port scans are gentler.** A firewall that limits new connections drops what comes faster, and those ports look closed. naabu sends 40 probes a second (was 1,000), nmap at most 40 to a single host (new option `max_rate`), and ffuf makes 15 requests at a time (was 40) with 10 minutes for each site (was 5). A long port list is still sent as fast as it needs to be. Saved settings equal to the old defaults give way to the new ones.

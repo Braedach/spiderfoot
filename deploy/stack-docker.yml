@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-docker.yml
-# Version: 2.13.1
+# Version: 2.13.2
 # Created: 2026-10-23
-# Updated: 2026-12-06
+# Updated: 2026-12-25
 #
 # Summary:
 #   Purpose:
@@ -13,7 +13,7 @@
 #     here is what runs in production. This file only ever PULLS the published images - it never builds anything.
 #     See deploy/README.md for the build, test and release flow.
 #
-#     A release candidate (an -rc tag cut from main, e.g. v6.2.1-bd.1-rc.8) is normally tested here first, and only
+#     A release candidate (an -rc tag cut from main, e.g. v6.3.0-bd.1-rc.1) is normally tested here first, and only
 #     a tag that has soaked is released and deployed to production.
 #
 #   Services (10, plus sf-juiceshop; all on the internal network spiderfoot-net, only the UI publishes a port):
@@ -43,17 +43,15 @@
 #     (Settings > Network & Proxy) is a separate setting.
 #
 #   Modules:
-#     About 295 modules. 121 need an API key, and 104 of those have a free tier (sign up, generate a key). Keys are
-#     entered on the Modules page. Highest-value free ones: Shodan, VirusTotal, AlienVault OTX, Censys, BinaryEdge,
-#     Hunter.io, AbuseIPDB, IPInfo.io, WhoisXML API, CertSpotter, FullHunt. 28 modules drive an external tool and run
-#     only on sf-celery-worker-active.
+#     276 modules. 101 need an API key, and 86 of those have a free tier (sign up, generate a key). Keys are
+#     entered on the Modules page, where the Recommended filter lists the 27 most worth having (docs/guide/api-keys.md).
+#     33 modules drive an external tool and run only on sf-celery-worker-active.
 #
 #   Images and tags:
 #     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
-#     tagged v<upstream base>-bd.<N> for a release or v<upstream base>-bd.<N>-rc.<M> for a release candidate,
-#     e.g. v6.2.1-bd.1-rc.8. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
-#     REQUIRED and has no default. No non-rc release exists yet. Which candidates were validated live, and which
-#     must not be run (rc.32 and rc.33: database connection leak), is recorded in deploy/REFERENCE.md.
+#     tagged v<version>-bd.<N> for a release (the newest is v6.2.1-bd.2) or v<version>-bd.<N>-rc.<M> for a release
+#     candidate, e.g. v6.3.0-bd.1-rc.1. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
+#     REQUIRED and has no default.
 #     The stack file is not inside the images: a new tag does not update it. Take the file from the tag you deploy.
 #
 #   Usage:
@@ -105,6 +103,8 @@
 #       to investigate, and keep active tools pointed at targets isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.13.2 (2026-12-25) - Mirrors stack-podman.yml 2.23.2. Comment only: the module counts, the example tags and the release status in the header are
+#     corrected for 6.3.0. No redeploy is needed for this change alone.
 #   2.13.1 (2026-12-24) - Mirrors stack-podman.yml 2.23.1. Comment only: the warning about SF_EMBEDDING_* is corrected.
 #   2.13.0 (2026-12-24) - Mirrors stack-podman.yml 2.23.0. sf-api and sf-celery-worker run the spiderfoot-base image with their own command (as sf-agents, sf-dns and
 #     sf-tor already do). The spiderfoot-api and spiderfoot-scanner images held exactly the base image's files plus a start

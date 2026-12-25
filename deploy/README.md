@@ -11,7 +11,7 @@ deploy/
   stack-podman.yml              Podman stack (production, run with podman-compose)
   stack-*.env.example           environment templates, names only, no secrets
   bootstrap-spiderfoot-env.sh   generates the real env file and its secrets, once per deployment
-  docker/                       every Dockerfile (base, api, scanner, active-scanner, frontend) and the entrypoint
+  docker/                       every Dockerfile (base, active-scanner, frontend, test) and the entrypoint
   requirements*.lock            hash-locked Python dependencies
 ```
 
@@ -42,7 +42,7 @@ anything beyond your own machine. Choose the AI provider and key under *Settings
 environment. Podman: use `podman-compose -f deploy/stack-podman.yml` instead (its header lists the extra steps).
 
 **Upgrade:** check out the new tag, change `SPIDERFOOT_TAG`, then `pull` and `up -d`. Do not stop and start: that reuses
-the old containers. Read [`UPGRADING.md`](../UPGRADING.md) first when the release notes say *breaking*.
+the old containers. Back up the database and read [`UPGRADING.md`](../UPGRADING.md) first.
 
 ## 2. Build the images yourself
 
@@ -72,15 +72,15 @@ stack files.
 - **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/spiderfoot/ghcr-token`; root-only, `chmod 600`) or prompted for. Never pass it as an
   argument or commit it. A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<version>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc`
-  never moves `:latest`. The version must match `VERSION` at that commit: the next build is 6.3.0,
-  so its candidates are `v6.3.0-bd.1-rc.N`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
+  never moves `:latest`. The version must match `VERSION` at that commit, now 6.3.0: its first candidate is
+  `v6.3.0-bd.1-rc.1`, and its release will be `v6.3.0-bd.1`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
 
 ```bash
 git checkout main && git pull --ff-only
-git tag -a v6.2.1-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.2.1-bd.1-rc.N
-nohup ./deploy/publish.sh v6.2.1-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
+git tag -a v6.3.0-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.3.0-bd.1-rc.N
+nohup ./deploy/publish.sh v6.3.0-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
 tail -f build-rcN.log                              # healthy run ends: Scan gate passed, Pushed 3 images, Release URL
-./deploy/publish.sh v6.2.1-bd.1-rc.N --check       # status only
+./deploy/publish.sh v6.3.0-bd.1-rc.N --check       # status only
 ```
 
 Run it in a login shell on a dedicated build host. If the gate fails, nothing is pushed: fix the cause in a pull
@@ -93,7 +93,7 @@ to public once.
 2. Tag `main` as a release candidate and build it (section 3).
 3. Deploy the candidate, test it with live scans and watch the database connection count stay flat.
 4. Fixes found go into the next candidate. **A public release takes no new fixes**: it is tagged on the commit of a
-   candidate that passed, as `v<version>-bd.N` (6.2.0 was `v6.2.0-bd.1`; 6.2.1 is at `v6.2.1-bd.2`; a rebuild of the same version takes the
+   candidate that passed, as `v<version>-bd.N` (6.2.0 was `v6.2.0-bd.1`; 6.2.1 is at `v6.2.1-bd.2`; 6.3.0 will be `v6.3.0-bd.1`; a rebuild of the same version takes the
    next `N`), which also moves `:latest`.
 
 ## Housekeeping

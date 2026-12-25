@@ -15,7 +15,7 @@ the full detail (build cache, scan gate, supply-chain policy, pins) is in
 | `spiderfoot-active-scanner` | `deploy/docker/Dockerfile.active-scanner`, the same Debian 13 base | sf-celery-worker-active | the application venv without the local-embedding stack, the tools venv (`deploy/requirements-tools.lock`), the Go and C tools, nuclei templates, wordlists, nmap, nikto, sqlmap, testssl.sh, whatweb, sslscan and chromium (for gowitness) |
 | `spiderfoot-frontend` | `deploy/docker/Dockerfile.frontend`: built on `node:26-alpine`, served by `nginx:1.30-alpine` | sf-frontend-ui | the built interface and nginx |
 
-Until 2026-12-24 there were also `spiderfoot-api` and `spiderfoot-scanner` images. They held exactly the base image's
+Until 6.3.0 there were also `spiderfoot-api` and `spiderfoot-scanner` images. They held exactly the base image's
 files plus a start command, so the stack files now give that command instead. Tags published before then keep them.
 
 ### Keeping them small
@@ -48,8 +48,8 @@ Every image keeps `/var/lib/dpkg/status`, so the scan gate can see what is insta
 | `v<version>-bd.<N>-rc.<M>` | a release candidate: a test build. Never moves `:latest` |
 | `v<version>-bd.<N>` | a release, tagged on the commit of a candidate that passed testing. Moves `:latest` |
 
-The first release was `v6.2.0-bd.1`; the newest is `v6.2.1-bd.2`. The next build is 6.3.0 (`v6.3.0-bd.1`): bump `VERSION` and `frontend/package.json` before
-the first candidate of a new version (`publish.sh` refuses a tag whose version differs from `VERSION`).
+The first release was `v6.2.0-bd.1`; the newest is `v6.2.1-bd.2`. 6.3.0 is being tested: its first candidate is `v6.3.0-bd.1-rc.1`, and its
+release will be `v6.3.0-bd.1`. Bump `VERSION` and `frontend/package.json` before the first candidate of a new version (`publish.sh` refuses a tag whose version differs from `VERSION`).
 
 A published tag is never moved or rebuilt. A build that fails the scan gate pushes nothing; the fix goes into the next
 candidate.

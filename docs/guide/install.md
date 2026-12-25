@@ -17,8 +17,11 @@ published ones: [Building and releasing](../development/building.md).
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git
 cd spiderfoot
-git checkout <tag>          # the release you are installing, from the Releases page
+git checkout <tag>          # the release you are installing, from the Releases page (v6.2.1-bd.2 is the newest)
 ```
+
+A tag that ends in `-rc.N`, such as `v6.3.0-bd.1-rc.1`, is a release candidate: a test build, marked *Pre-release* on the
+Releases page. From here on, follow the guide of the tag you install: `git checkout` gives you that version of it.
 
 The stack file must come from the same release as the images: a new release can add or change services.
 
@@ -101,15 +104,23 @@ The dashboard's **System Health** should then show every core service healthy, i
 ## 8. Add API keys (recommended)
 
 Most modules work without keys; keys add a lot. On the **Modules** page open a module, paste its key, and press
-**Test key** to check the service accepts it. Which keys are worth having: [API keys](api-keys.md). The AI report
+**Test key** to check the service accepts it. The **Recommended** filter on that page lists the keys most worth having;
+[API keys](api-keys.md) says more. The AI report
 needs an AI provider: choose it under **Settings > AI Connections**.
 
 ## 9. Run a first scan
 
 **New Scan**, tab **By Search Type**: type a target you own or are authorised to test (your own domain or address),
 leave **External** selected (choose **Internal** for an address or range on your own network), and press **Launch
-Scan**. If the scan would run an invasive module, tick the authorisation box first. The scan page shows progress; its **Log** tab shows anything a module could not check.
+Scan**. If the scan would run an invasive module, tick the authorisation box first. The scan page shows progress; **Sources not
+fully checked** on its **Summary** tab lists what could not be checked, and why, and the **Log** tab has the details.
 What each search does: [Searches and profiles](searches-and-profiles.md).
+
+Before an active scan of a site behind a reverse proxy of your own, make sure the proxy has free disk space and rotates its
+logs: such a scan sends many requests, and the proxy may log each one.
+
+To be told when a scan ends, set up a destination and a rule on the **Notifications** page
+([Notifications and monitoring](notifications.md)).
 
 ## 10. Upgrade to a newer release
 
@@ -123,7 +134,8 @@ docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/sta
 docker compose --env-file /srv/spiderfoot/stack-spiderfoot-env.env -f deploy/stack-docker.yml up -d
 ```
 
-Use `pull` then `up -d`: stopping and starting reuses the old containers. If the interface shows a blank page
+Use `pull` then `up -d`: stopping and starting reuses the old containers. Let running scans finish and back up the database
+(next step) first: an update can change or clean up data in a way only a backup can undo. If the interface shows a blank page
 afterwards, reload it (the browser kept the previous version).
 
 ## 11. Back up

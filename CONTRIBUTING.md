@@ -42,7 +42,11 @@ such as `sfp_mastodon.py`, as a start. A module must:
 - say in the scan log when it could not check something (no key, a refused key, a used-up quota, a service that did not
   answer), instead of returning nothing quietly: "not checked" must never look like "nothing found";
 - make its requests with `fetch_url`, so the quota guard stops it once its key's quota is used up; set the guard's
-  class settings where the provider needs them ([Quota guard](docs/design/quota-guard.md));
+  class settings where the provider needs them ([Quota guard](docs/design/quota-guard.md)). It also gives the source time to
+  answer, waits out short rate limits and asks again later in the scan
+  ([Second chances](docs/design/second-chances.md#for-module-authors));
+- if it runs a command-line tool, say how each run ended (`toolFailed`, `noteToolRun`, `toolStopped`), so that a tool that did
+  not run is listed as not checked ([Module outcomes](docs/design/module-outcomes.md));
 - if it needs an API key, have a key test (`testApiKey`, using the helpers in `spiderfoot/key_check.py`) that never puts
   the key in its message;
 - if it contacts the target, say so in its type (`contacts`), so the scope guard checks it; mark it `invasive` if it

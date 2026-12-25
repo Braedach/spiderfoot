@@ -8,7 +8,8 @@ An end user wants to find the holes in their own network from both sides:
 
 Both views keep the full intelligence the scanner can gather. Nothing is dropped; things are labelled.
 
-Status in 6.2.0: **internal scans work; the outside vantage point and the comparison are not built yet.**
+Status in 6.3.0: **internal scans work, and a scan of the network's own public address is marked as seen from inside. The outside
+vantage point and the comparison are not built yet.**
 
 ## What works today
 
@@ -34,7 +35,9 @@ Status in 6.2.0: **internal scans work; the outside vantage point and the compar
 
 **What an external scan sees today.** The server sits inside the network. When it probes the network's own public
 address, the traffic loops back through the gateway (hairpin NAT), so an "external" result for your own address is
-really an inside view. Nothing in the report says so yet.
+really an inside view. Since 6.3.0 the scan says so: such results are marked "not confirmed from outside", and the AI
+report may not raise a rating for them ([Scanning your own address](scanned-from-inside.md)). Names and private addresses that only
+your own network's DNS knows are marked too ([DNS](dns.md#a-private-address-in-the-results)).
 
 **IDS/IPS and endpoint protection** will notice internal scans and may block them; the New Scan filtering note
 applies. A reachable device is not authorised just because it is reachable.
@@ -43,7 +46,8 @@ applies. A reachable device is not authorised just because it is reachable.
 
 ### Labelling the view
 
-Every active result records whether it came from inside or outside; private addresses found by an external scan
+Partly built in 6.3.0 (above): the mark covers the network's own public address, and names and private addresses the public DNS
+does not know. The plan goes further. Every active result records whether it came from inside or outside; private addresses found by an external scan
 become a labelled finding ("this public name publishes an internal address") and the starting point of an internal
 scan.
 
@@ -64,7 +68,8 @@ So the external view really is the internet's (owner's decision: both options, e
 - **a remote scanner:** a small cloud server running the active scanner image as a remote worker, giving the true
   external view for every tool. A few dollars a month.
 
-Without either, the report says plainly that active results were gathered from inside the network.
+Without either, the report says plainly that active results were gathered from inside the network. (Today it says so for the
+network's own public address.)
 
 ### The comparison
 
@@ -83,7 +88,7 @@ pair of scans and the comparison will live ([Workspaces](workspaces.md)).
 
 ### Order of work
 
-1. Label the view.
+1. Label the view (partly done).
 2. The larger range, with discovery first, and the internal profile.
 3. The outside vantage point: the proxy first, then the remote scanner, each with its guide (what it sees and misses,
    the cost, securing the remote worker, telling from the report which view a result came from).
