@@ -161,7 +161,8 @@ class sfp_intfiles(SpiderFootAsyncPlugin):
             res = self.fetch_url(url, timeout=int(self.opts.get('verifytimeout', 15)) * patience,
                                  useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=2048)
         except Exception as e:
-            return f"could not be checked ({type(e).__name__})"
+            self.debug(f"{url} could not be checked ({type(e).__name__})")
+            return self.NO_ANSWER
         if not res or not res.get('code') or str(res['code']) in PASSING_CODES:
             return self.NO_ANSWER
         if str(res.get('code')) != "200":
