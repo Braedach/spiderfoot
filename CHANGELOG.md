@@ -20,6 +20,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The AI report says "not observed" only for what was checked.** It claimed for 17 sites that HTTP was not redirected to HTTPS, which no module had looked at.
 - **The AI report gives a port to a service only when something identified it.** Ports found on names that share an address are marked as such, because a reverse proxy usually answers for all of them.
 
+## Unreleased: less memory for the API
+
+- **The API service needs much less memory once it is in use.** Each of its four workers loaded the phone number tables and the Telegram library when it listed the modules, though only a scan uses them. They are now loaded when a scan needs them: with four workers in use about 1,260 MB became 700 to 750 MB in a test.
+
+## Unreleased: Telegram Channel Monitor
+
+- **A scan with this module ends again.** With its API ID, hash and channels filled in, the module never told the scan that it was done, so the scan ran forever. It now reads the newest messages of each channel once and finishes. The setting for the polling interval is gone.
+- **Its messages are stored.** Every message was refused because the module did not say what it came from, and a message was dropped when another channel had one with the same number.
+- **It says that it needs a signed-in Telegram account.** Telegram shows channels only to one, and SpiderFoot has no way to sign in yet. Without the session file the module is listed as "Not set up" under "Sources not fully checked".
+
 ## Unreleased: AI Connections and Access Tokens in Settings
 
 - **AI Connections and Access Tokens are tabs in Settings**, next to Users and Single Sign-On, for administrators only. Their entries in the side menu are gone. The old addresses `/ai-connections` and `/api-keys` open the tabs (`/settings?tab=ai`, `/settings?tab=tokens`).

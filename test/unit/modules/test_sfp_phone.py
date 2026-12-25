@@ -232,7 +232,7 @@ class TestPhoneDescribe(TestModuleBase):
     def test_one_failing_lookup_never_hides_the_others(self):
         from unittest import mock
         m = self._module()
-        with mock.patch("modules.sfp_phone.geocoder.description_for_number", side_effect=RuntimeError("boom")):
+        with mock.patch("phonenumbers.geocoder.description_for_number", side_effect=RuntimeError("boom")):
             m.handleEvent(_Ev("PHONE_NUMBER", MOBILE, "test", _Ev("ROOT", "root", "", None)))
         types = {e.eventType for e in self.events}
         assert "PHONE_NUMBER_TYPE" in types and "RAW_RIR_DATA" in types
