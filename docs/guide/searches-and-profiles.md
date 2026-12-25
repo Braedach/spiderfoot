@@ -89,9 +89,18 @@ profiles without a list being edited.
 | **API-Powered Scan** | Modules that need an API key, and Have I Been Pwned once its key is saved. | none |
 | **External Tools Only** | Every external tool (nmap, nuclei, testssl.sh, whatweb, httpx, subfinder, naabu, katana, nikto and more). | 240 |
 | **Minimal Scan** | DNS resolution and basic web checks: a quick check that scanning works. | 10 |
-| **Web Application Test** (authorised) | Crawls one web application, finds its parameters and hidden paths, and tests them for cross-site scripting, SQL injection (detection only), known vulnerabilities, misconfigurations and weak TLS. | 240 |
+| **Web Application Test** (authorised) | Crawls one web application, finds its parameters and hidden paths, and tests them for cross-site scripting, SQL injection (detection only), server-side request forgery (only where the answer shows it, see [below](#server-side-request-forgery)), known vulnerabilities, misconfigurations and weak TLS. | 240 |
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
+
+## Server-side request forgery
+
+A web application with this flaw (SSRF) can be made to fetch an address the attacker chooses, such as a cloud provider's
+metadata service. The Web Application Test looks for it with nuclei's templates for known products. nuclei runs without
+a callback server, so it finds only flaws where the application's own answer shows the fetched content. A "blind" flaw,
+where the application fetches the address but shows nothing, is not tested: no finding does not mean the application has
+none. Some of the tests ask the application to fetch a public test page (`oast.me`, `interact.sh` and similar, run by
+the makers of nuclei), so a vulnerable application contacts that page.
 
 ## Exposed AI and LLM services
 

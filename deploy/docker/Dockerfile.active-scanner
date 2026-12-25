@@ -205,10 +205,11 @@ RUN set -e; \
     pin() { d="$1"; url="$2"; sha="$3"; mkdir -p "$d"; git -C "$d" init -q; git -C "$d" remote add origin "$url"; \
             git -C "$d" fetch -q --depth 1 origin "$sha"; git -C "$d" checkout -q FETCH_HEAD; \
             test "$(git -C "$d" rev-parse HEAD)" = "$sha"; rm -rf "$d/.git"; }; \
-    pin /tools/nuclei-templates https://github.com/projectdiscovery/nuclei-templates.git f8b8b8dcd70d93826c3767e1829ef8243af9f03b; \
+    pin /tools/nuclei-templates https://github.com/projectdiscovery/nuclei-templates.git e7a2f7f0267cc447568b0463bf398a85685e6793; \
     pin /tools/testssl.sh       https://github.com/testssl/testssl.sh.git               4f17be931a9d60f3f987975aea8221f1a8eaf7aa; \
     pin /tools/nikto            https://github.com/sullo/nikto.git                      d201dac320fc5187eac75e723dd07a716196ec5a; \
     pin /tools/sqlmap           https://github.com/sqlmapproject/sqlmap.git             0e3c13741aecc42dce4536d8a11d832c074d0fb5
+# nuclei-templates is the commit behind v10.5.4 (2026-12-04). A tag can be moved, so the commit is what is pinned.
 # sqlmap 1.10.12 (tag of 2026-12-03; pure Python, its few dependencies are vendored in thirdparty/, nothing to pip install).
 # The detection-only module never uses the OS-takeover payloads, so they are removed: the compiled helper binaries,
 # the web shells and stagers, the UDF libraries and the test suite. Leaving them in produces secret-scanner noise and
