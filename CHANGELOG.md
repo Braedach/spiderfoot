@@ -5,7 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: less memory for the API
 
-- **The API service needs much less memory once it is in use.** Each of its four workers loaded the phone number tables and the Telegram library when it listed the modules, though only a scan uses them. They are now loaded when a scan needs them: with four workers in use about 1,260 MB became 750 MB in a test.
+- **The API service needs much less memory once it is in use.** Each of its four workers loaded the phone number tables and the Telegram library when it listed the modules, though only a scan uses them. They are now loaded when a scan needs them: with four workers in use about 1,260 MB became 700 to 750 MB in a test.
 
 ## Unreleased: tools and sources that failed without a word
 
