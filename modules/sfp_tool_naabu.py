@@ -18,6 +18,7 @@ import time
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
+from spiderfoot.scan_pace import GENTLE_RATE, answering, rate_for
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -58,7 +59,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         "total_budget": 3600,
         "max_targets": 0,
         "ports": "top-100",
-        "rate": 1000,
+        "rate": GENTLE_RATE,
         "retries": 3,
         "scan_type": "s",
         "exclude_ports": "",
@@ -73,7 +74,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         "max_targets": "Most hosts to scan in one scan (0 = every host the scan finds). Leave at 0: a count limit silently drops "
                        "whichever hosts the scan finds last, so a repeat scan checks different ones.",
         "ports": "Ports to scan: 'top-100', 'top-1000', 'full', or custom like '80,443,8080' or '1-1000'.",
-        "rate": "Packets per second rate limit.",
+        "rate": "Packets per second. A firewall that limits new connections drops what comes faster, and those ports look closed. At the default, a long port list is sent as fast as it needs to be done in time.",
         "retries": "Number of retries for port verification.",
         "scan_type": "Scan type: 's' for SYN scan, 'c' for CONNECT scan.",
         "exclude_ports": "Ports to exclude (comma-separated).",
@@ -85,6 +86,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
     _spent = 0.0  # seconds of naabu time used so far this scan (reset in setup)
     _skipped = ()  # hosts not scanned because the limit or budget was spent (a list, set in setup)
     _reported = 0  # how many of _skipped finish() has already put in the log
+    _empty: dict = {}  # hosts without an open port, and the event each came from (its own dict from setup)
     _done = 0  # hosts finished this scan (for the progress line)
     _lock = threading.Lock()  # handleEvent runs in a thread pool: counters and the seen-set need it (replaced in setup)
 
@@ -97,6 +99,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         self._skipped = []
         self._reported = 0
         self._done = 0
+        self._empty = {}
         self._lock = threading.Lock()
 
     def watchedEvents(self):
@@ -133,8 +136,29 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         seen = len(self.results or {})
         return f"{self._done} of {seen} hosts scanned so far" if seen else ""
 
+    def _look_again(self):
+        """Scan hosts that showed no open port once more, slower, when they do accept connections on a web port.
+
+        Now that the rest of the scan is quiet a firewall has no reason to drop probes. Names that share an address are
+        scanned once, and what is found is reported for each of them.
+        """
+        waiting, self._empty = self._empty, {}
+        if self.errorState or self.checkForStop() or not waiting:
+            return
+        shared = {}
+        for host in answering({host: (host, (443, 80)) for host in waiting}):
+            address = host if waiting[host].eventType == "IP_ADDRESS" else next(iter(self.resolve_host(host) or []), host)
+            shared.setdefault(address, []).append(host)
+        for address, hosts in shared.items():
+            budget = float(self.opts["total_budget"] or 0)
+            if self.checkForStop() or (budget and self._spent >= budget):
+                return
+            self.info(f"naabu found no open port on {', '.join(hosts[:10])}, but a web port answers. Scanning once more, slower.")
+            self._scan(address, {host: waiting[host] for host in hosts}, rate=max(1, int(self.opts["rate"]) // 2))
+
     def finish(self):
         """Called by the scanner when the scan wraps up (possibly more than once; the hook is finish, not finished)."""
+        self._look_again()
         with self._lock:
             new = list(self._skipped)[self._reported:]
             self._reported = len(self._skipped)
@@ -158,12 +182,26 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
                 self._skip(data)
                 return
             self._runs += 1
+        if not self._scan(data, {data: event}):
+            self._empty[data] = event
 
+    def _rate(self, rate=0):
+        """The packets per second for a run. A rate somebody chose is kept; the default one gives way to a long port list."""
+        rate = rate or int(self.opts["rate"])
+        if int(self.opts["rate"]) != GENTLE_RATE:
+            return rate
+        return rate_for(rate, self.opts["ports"], self.opts["retries"], float(self.opts["timeout"]))
+
+    def _scan(self, data, sources, rate=0):
+        """Run naabu on one host. ``sources`` has the names its ports are reported for, each with the event it came from.
+
+        Returns False when it ran and found nothing.
+        """
         binary = self._find_binary()
         if not binary:
             self.error("naabu not found. Install: go install github.com/projectdiscovery/naabu/v2/cmd/naabu@latest")
             self.errorState = True
-            return
+            return True
 
         output_path = tempfile.mktemp(suffix=".json")
 
@@ -172,7 +210,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
             "-host", data,
             "-json",
             "-o", output_path,
-            "-rate", str(self.opts["rate"]),
+            "-rate", str(self._rate(rate)),
             "-retries", str(self.opts["retries"]),
             "-warm-up-time", str(self.opts["warm_up_time"]),
             "-silent",
@@ -218,9 +256,9 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("naabu", data, e)
             if self.toolFailed("naabu", proc, data, output_path):
-                return
+                return True
 
-            port_count = 0
+            open_ports = []
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:
                     for line in f:
@@ -231,32 +269,24 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
                             result = json.loads(line)
                         except json.JSONDecodeError:
                             # Plain text format: host:port
-                            if ":" in line:
-                                parts = line.rsplit(":", 1)
-                                if len(parts) == 2 and parts[1].isdigit():
-                                    port_str = f"{parts[0]}:{parts[1]}"
-                                    evt = SpiderFootEvent(
-                                        "TCP_PORT_OPEN", port_str, self.__name__, event
-                                    )
-                                    self.notifyListeners(evt)
-                                    port_count += 1
+                            host, _, port = line.rpartition(":")
+                            if host and port.isdigit():
+                                open_ports.append((host, port))
                             continue
+                        if result.get("port"):
+                            open_ports.append((result.get("host", result.get("ip", data)), result["port"]))
 
-                        host = result.get("host", result.get("ip", data))
-                        port = result.get("port", "")
+            for name, event in sources.items():
+                for host, port in open_ports:
+                    self.notifyListeners(SpiderFootEvent(
+                        "TCP_PORT_OPEN", f"{host if name == data else name}:{port}", self.__name__, event))
 
-                        if port:
-                            port_str = f"{host}:{port}"
-                            evt = SpiderFootEvent(
-                                "TCP_PORT_OPEN", port_str, self.__name__, event
-                            )
-                            self.notifyListeners(evt)
-                            port_count += 1
-
-            self.info(f"naabu found {port_count} open ports on {data}")
+            self.info(f"naabu found {len(open_ports)} open ports on {data}")
+            return bool(open_ports)
 
         except Exception as e:
             self.error(f"naabu error: {e}")
+            return True
         finally:
             with self._lock:
                 self._spent += time.monotonic() - started

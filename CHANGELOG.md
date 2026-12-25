@@ -3,6 +3,30 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: fewer lost results in busy scans, and an AI report that does not overstate
+
+- **Port scans are gentler.** A firewall that limits new connections drops what comes faster, and those ports look closed. naabu sends 40 probes a second (was 1,000), nmap at most 40 to a single host (new option `max_rate`), and ffuf makes 15 requests at a time (was 40) with 10 minutes for each site (was 5). A long port list is still sent as fast as it needs to be. Saved settings equal to the old defaults give way to the new ones.
+- **Hosts that seemed closed get a second look at the end of the scan,** when the other tools are done: by naabu at half the pace when a web port does answer, by the certificate module, by sslscan and by the spider. See `docs/design/gentle-scans.md`.
+- **The spider slows down for a site that answers "too many requests".** It went on at full speed, up to a third or more of its pages were refused, and the refusal was stored as if it were the page. It now waits as long as the site asks (Retry-After, up to a minute) or 5 and 15 seconds, and every module that opens pages leaves up to a second between requests to that address. Pages still refused are read at the end of the scan, with what they link to. Those that stay unread are counted in the scan log and listed as "Rate limited" under "Sources not fully checked". This can add up to about 15 minutes to the end of a scan of a site that keeps refusing.
+- **nikto tries a server again that did not answer its first request.** It gave such a server up at once. The second try is at the end of the scan, with twice the time for each answer. The scan log no longer says "found 0 findings" for a server that was not tested.
+- **dnsx reports a private address as a private address in an External scan.** It called every address public. An External scan did not contact such an address before either, whatever its label, and a test now checks that for every active module.
+- **The "I am authorised" box says more for an Internal scan:** the scan also tests the private addresses that the target's names lead to, and other sites may share them. Only the wording changed.
+- **A scan can no longer end in the instant in which a source is being asked again.** The check for work in progress could miss it, and the result was then listed as not checked. It was seen once in the tests; in a scan it was very unlikely, because the check is made twice.
+- **sslscan finishes on slow servers.** It opens about 90 connections one after the other and waited up to 75 seconds for each, more than its whole limit of 60. It now waits 15 seconds for a connection, skips parts SpiderFoot does not read, and has 3 minutes. A server that accepts connections but says nothing is no longer reported as "every protocol off", and one that can not be reached no longer gives an empty result. The certificate's name is read from the output of sslscan 2 too.
+- **Web tools use https on port 443.** ffuf, gobuster, arjun, dalfox, sqlmap, katana, gowitness, httpx and nuclei could be given `http://host:443/` and spoke plain HTTP to a TLS port. ffuf lost about 95 seconds on each.
+- **The spider finds sites on other TLS ports.** It asked over http first and took the server's "plain HTTP request sent to HTTPS port" page for the site, so an application on port 8443 was not crawled.
+- **arjun tests pages that answer with an error.** arjun 2.2.7 crashes on HTTP 400, 413, 418, 429 and 503; the active scanner image corrects that line. When arjun stops without testing a page, which it reports as success, the page is tried again later and then listed as not checked.
+- **A recognised product is no longer presented as a flaw.** AI & LLM Exposure and Edge Gateway list the flaws attackers use in a product. The finding now says first when the version is unknown, and that the list is not matched against the version. These listings no longer count towards "Multiple MEDIUM or LOW-rated vulnerabilities". The AI report marks such CVE numbers "listed for the product, not confirmed" and is told not to raise a rating for them.
+- **The AI report says "not observed" only for what was checked.** It claimed for 17 sites that HTTP was not redirected to HTTPS, which no module had looked at.
+- **The AI report gives a port to a service only when something identified it.** Ports found on names that share an address are marked as such, because a reverse proxy usually answers for all of them.
+
+## Unreleased: AI Connections and Access Tokens in Settings
+
+- **AI Connections and Access Tokens are tabs in Settings**, next to Users and Single Sign-On, for administrators only. Their entries in the side menu are gone. The old addresses `/ai-connections` and `/api-keys` open the tabs (`/settings?tab=ai`, `/settings?tab=tokens`).
+- **Only administrators make access tokens, and the server enforces it.** The API now follows the same rule as the page (`user:create`). Making or changing a token takes a signed-in administrator; an access token can not do either. **Tokens that exist keep working**, whoever owns them.
+- **Everyone sees their own access tokens on the Account page**, and can revoke or delete them there. The menu showed Access Tokens to every role, but the link took anyone but an administrator to the dashboard.
+- The AI provider routes were administrator-only already. Starting a scan and making an AI report need the same roles as before.
+
 ## Unreleased: tools and sources that failed without a word
 
 - **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.
@@ -15,6 +39,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Maltiverse** took every failed request for "no information". The scan log now gives the reason, and an address it does not know no longer ends the check of the rest of a network block.
 - **A scan of the address the scanner itself sits behind is marked as such.** The router answers such a scan as it answers a device at home, and an AI report rated the risk High for an admin page the internet can not reach. The results are kept. Those that only the scanner itself saw are marked "not confirmed from outside", and may not raise a rating; a port that Shodan or another outside source lists too is rated as usual. To know its public address, the scanner asks Cloudflare once at the start of a scan that connects to its target ([details, and how to switch it off](docs/design/scanned-from-inside.md)).
 - **"Request refused"** is a new reason for services without a key that turn requests away. They were listed as "Key refused".
+
+## Unreleased: newer scan tools
+
+- **The bundled scan tools are up to date**, each at its newest release that is at least 14 days old: httpx 1.13.1, naabu 2.8.0, katana 1.9.0, tlsx 1.5.3, testssl.sh 3.2.5, sqlmap 1.10.12, dalfox 3.3.0, TruffleHog 3.100.1, gowitness 3.2.2, Maigret 0.6.7 and user-scanner 1.5.2.7, plus the Telegram library (Telethon 1.46.0) and the phone number data (phonenumbers 9.0.45, now the same version for the application and the tools). The old and the new versions were run side by side against local test servers, most of them through their SpiderFoot module, and the new ones found everything the old ones did.
+- **Maigret knows about 11,000 sites instead of 5,900**, and dozens of checks that claimed any username were corrected or switched off. Its option `top_sites` is now 510 by default (was 500): newly added popular sites would otherwise have pushed seven sites out of the search. A saved value of exactly 500 is taken for the old default.
+- **dalfox finds two more kinds of cross-site scripting:** text that lands inside a script which runs it, and template expressions on AngularJS and Vue pages. It is not sure of the second kind, so SpiderFoot reports that as a general finding, not a high one.
+- **katana** also follows links given in a page's `Link` header, and no longer garbles links with spaces around them.
+- **naabu's `top-1000` list now matches Nmap's:** ports 5985 and 5986 (Windows remote management) are in, 3007 and 3013 are out. The default list, `top-100`, is unchanged.
+- **testssl.sh** now adds a note to its own report when it is given an address instead of a name. SpiderFoot does not report it as a finding.
+- **Not taken yet:** tlsx 1.5.4, TruffleHog 3.101.0 and phonenumbers 9.0.46 were less than 14 days old, and sslyze 7 is a major version that is tested separately.
 
 ## Unreleased: faults found by testing every scan profile
 

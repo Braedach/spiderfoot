@@ -29,6 +29,8 @@ name is never sent to an outside service**: those deliveries are withheld and co
 **Authorisation.** When the modules about to run include an invasive one (port scanners, web vulnerability tests, SQL
 injection detection), New Scan shows an "I am authorised to test this target" box, on every tab. The scan does not
 start until it is ticked; the server checks this too, and a rerun asks again. The box clears when the target changes.
+For an Internal scan it also says that the private addresses the target's names lead to are tested too, and that other
+sites may share those addresses, for example behind a reverse proxy.
 
 ## Search types
 

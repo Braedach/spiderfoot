@@ -38,7 +38,7 @@ docker ps --format '{{.Names}} {{.Status}}'         # wait for ten containers ma
 ```
 
 Open http://localhost:5001 and log in as `admin` with the password the script printed. Put a reverse proxy in front for
-anything beyond your own machine. Choose the AI provider and key on the *AI Connections* page; no key lives in the
+anything beyond your own machine. Choose the AI provider and key under *Settings > AI Connections*; no key lives in the
 environment. Podman: use `podman-compose -f deploy/stack-podman.yml` instead (its header lists the extra steps).
 
 **Upgrade:** check out the new tag, change `SPIDERFOOT_TAG`, then `pull` and `up -d`. Do not stop and start: that reuses

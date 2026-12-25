@@ -981,9 +981,9 @@ lxml==6.1.3 \
     # via
     #   maigret
     #   snallygaster
-maigret==0.6.6 \
-    --hash=sha256:8a364955d6272ac7a7c719fba59b4218fb23839f343a776ff783ed2c432f21b8 \
-    --hash=sha256:f382e7174d202a8002b2ac3ce3cde7c11900c506399dd6110f57b9256c4181c7
+maigret==0.6.7 \
+    --hash=sha256:70ab6801f401b5de81e4b08e0d406e6762fc456e0be38597723d115e23897ff5 \
+    --hash=sha256:b1c029f70b44ceed2e4dd7cc48412ff7b208230767640011de543bce8037d5ef
     # via -r requirements-tools.in
 markdown-it-py==4.2.0 \
     --hash=sha256:04a21681d6fbb623de53f6f364d352309d4094dd4194040a10fd51833e418d49 \
@@ -1343,9 +1343,9 @@ networkx==2.8.8 \
     # via
     #   maigret
     #   pyvis
-phonenumbers==9.0.43 \
-    --hash=sha256:349bc799f15e010e35bd2c7d28149950ae74479cb1e11fb054ed9a95ecb4b437 \
-    --hash=sha256:d4e508ab800c3e5ce219b14be339deb3d55a0ab81af82fea44749fcabd01e908
+phonenumbers==9.0.45 \
+    --hash=sha256:2bfce602d4256317daedaf54749d09c37dca6013f2d35b6c640b763206f93b80 \
+    --hash=sha256:965de6fdf10f5f6f2278154ad461713204f75e197f9fa8244710c52808a48794
     # via
     #   -r requirements-tools.in
     #   phonsint
@@ -1846,9 +1846,9 @@ urllib3==2.8.0 \
     # via
     #   requests
     #   snallygaster
-user-scanner==1.5.2.3 \
-    --hash=sha256:360fca93c3bc64ed7d04113e69ec7b5d5a3304a992123191a8c68a4ecf2d3def \
-    --hash=sha256:3bcd3c0460ef5f325465fb7df82f60731ed860d96fb86b29e13a10fc17e02229
+user-scanner==1.5.2.7 \
+    --hash=sha256:a873d36c2530856ff731e4afe864913b43bf2f0ee3ae10c4b22266e51076a8f2 \
+    --hash=sha256:b877365431d32c179840ee457ee225cd72b868ba142298a861b435ab45b212dc
     # via -r requirements-tools.in
 wafw00f==2.4.2 \
     --hash=sha256:05e4a49f6de433793ad506e37ae2c6f537c832959ee6e2bbdf573900f22194ae \

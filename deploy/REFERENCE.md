@@ -302,7 +302,7 @@ and checksum-verified; Python tools live in their own hash-locked venv.
   one, raise the floor to the first fixed release (at least 14 days old, or a named
   exception). gowitness is built from a checkout (its `go.mod` has `replace`
   directives); gau is pinned to a commit.
-- **Identity tools** (Python, in the tools venv): `maigret` (username search on about 5,900 sites) and
+- **Identity tools** (Python, in the tools venv): `maigret` (username search on about 11,000 sites) and
   `user-scanner` (email registrations on about 200 sites), added 2026-11-14 with 69 dependencies; the tools venv
   grew from about 60 MB to about 310 MB. Both are pinned exactly (they release every one to two weeks). Their
   modules run them with no update check (maigret `--no-autoupdate`, user-scanner's own settings file), no
@@ -416,7 +416,7 @@ and checksum-verified; Python tools live in their own hash-locked venv.
 
 ### AI providers (AI Connections)
 
-The provider behind AI reports and analysis is set in the GUI, under **AI Connections** (administrators only).
+The provider behind AI reports and analysis is set in the GUI, under **Settings > AI Connections** (administrators only).
 How it behaves:
 
 - **One active provider.** Anthropic, OpenAI, DeepSeek, Ollama and Mock each keep their own key, model and base URL,
@@ -459,7 +459,7 @@ instead: it is a real podman-compose bug, not a style choice).
 **Otherwise you need to add nothing.** With just `stack-podman.yml`, the stack creates its own empty network,
 `spiderfoot-llm-net`, which does no harm if you do not use Ollama. If you run Ollama in a container, either attach that
 container to `spiderfoot-llm-net`, or use `stack-podman.llm-external.yml` + `SF_LLM_NETWORK` to join the network your
-Ollama already uses. Then, in **AI Connections**, set Ollama's API base URL to
+Ollama already uses. Then, in **Settings > AI Connections**, set Ollama's API base URL to
 `http://<ollama container name>:11434`. If Ollama runs on another host, skip all of this and use an address the
 containers can reach.
 

@@ -47,6 +47,10 @@ command line, or before the choice existed) is internal when its target is a pri
 Every lookup goes through sf-dns, whose policy is the same for both scopes ([DNS](dns.md)): the DNS server in Settings
 first, encrypted, and this network's DNS for stack names, private reverse lookups and names the internet does not know.
 A name with both a public and an internal answer therefore resolves to its public answer, in an internal scan too.
+Addresses are judged by their value, not by the type a module reported them as. In an Internal scan dnsx reports a private
+address as `IP_ADDRESS`, because the port scanners listen for that type, so such a scan of a domain also tests the private
+addresses its names lead to. In an External scan it reports `INTERNAL_IP_ADDRESS`.
+
 The guard also asks this network's DNS (what the external tools see), so a name that leads to a private address by
 either route is recognised.
 

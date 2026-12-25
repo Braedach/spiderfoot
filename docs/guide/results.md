@@ -56,7 +56,7 @@ because it has only the file list and the check results.
 **The checks** parse each file and look for faults: Terraform variables that are used but never declared, Ansible
 playbooks with no `hosts`, tasks with no module, compose files with bad ports. A file marked failed needs a fix before
 you use it. These are drafts: review them, and test them in an isolated lab. The AI review of a bundle (the IaC advisor)
-needs the AI provider set on AI Connections.
+needs the AI provider set under **Settings > AI Connections**.
 
 ## The AI report
 
@@ -76,7 +76,8 @@ the database, so it works on any finished scan without rescanning.
   how many gave results, the sources that were not fully checked and why, which module reported each open port,
   vulnerability and listing, and the count of every result type. Where the AI's text differs, this section is right.
 - A CVE number that is not in the scan is marked "(not in this scan)" where the AI wrote it, and named at the top of the
-  report. Other statements of the AI are not checked against the scan, so compare what matters with Scan facts.
+  report. One that the scan only lists for a product it recognised, without knowing that the installed version has the
+  flaw, is marked "(listed for the product, not confirmed)". Other statements of the AI are not checked against the scan, so compare what matters with Scan facts.
 - The tokens a report used, sent and written, are stored with it (`total_tokens_used` in the API). An AI service that does
   not report its usage leaves this at 0.
 - Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.
@@ -90,7 +91,7 @@ common, and what changed since each target's previous scan. See [Workspaces](../
 
 ## Choosing the AI provider
 
-The provider, its key and its model are set on the **AI Connections** page, never in the environment. Only one provider is
+The provider, its key and its model are set under **Settings > AI Connections** (administrators only), never in the environment. Only one provider is
 active at a time and there is no automatic fallback to another.
 
 | Provider | Where the digest goes | Tested here |

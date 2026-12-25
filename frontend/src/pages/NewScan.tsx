@@ -429,6 +429,7 @@ export default function NewScanPage() {
             <strong>I am authorised to test this target.</strong> This scan probes the target for weaknesses (port scans,
             vulnerability, injection and fuzzing tests). Run it only against systems you own or have written permission
             to test.
+            {scope === 'internal' && ' This Internal scan also tests the private addresses that the target\'s names lead to, and other sites may share those addresses, for example behind a reverse proxy.'}
             {invasiveInScan.length > 0 && (
               <span className="block text-xs text-dark-400 mt-1">
                 Invasive modules in this scan ({invasiveInScan.length}): {invasiveInScan.map((n) => n.replace('sfp_', '')).join(', ')}

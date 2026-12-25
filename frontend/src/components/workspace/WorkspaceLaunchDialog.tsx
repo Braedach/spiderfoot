@@ -89,6 +89,7 @@ export default function WorkspaceLaunchDialog({ workspaceId, onClose, onStarted 
           <span>
             <strong>I am authorised to test these targets:</strong> {active.map((t) => t.value).join(', ')}. These scans
             probe them for weaknesses (port scans, web and TLS probes).
+            {scope === 'internal' && ' Internal scans also test the private addresses that the targets\' names lead to, and other sites may share those addresses, for example behind a reverse proxy.'}
           </span>
         </label>
       )}

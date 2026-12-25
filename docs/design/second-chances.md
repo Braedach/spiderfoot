@@ -49,13 +49,17 @@ is after a refused key (401, 403), any other answer, and a used-up quota ([quota
 `toolStopped()` handles a command-line tool that did not finish within its limit:
 
 - **A tool that writes as it goes keeps what it found:** naabu, masscan, nikto, katana, httpx, tlsx, dnsx, massdns, gau,
-  subfinder, sslscan, testssl.sh, dalfox, sqlmap, TruffleHog, nbtscan and onesixtyone. ffuf is told its limit, so it ends by itself and
+  subfinder, testssl.sh, dalfox, sqlmap, TruffleHog, nbtscan and onesixtyone. ffuf is told its limit, so it ends by itself and
   writes its results.
 - **A tool that writes at the very end is run once more** on that target, later in the scan, with twice the time: sslyze,
   arjun, gitleaks, gowitness, snallygaster, WAFW00F, WhatWeb, Maigret, user-scanner, phonsint and nmap (which keeps the
   hosts of a range that were done). At most five targets for each tool.
 
 testssl.sh gets 10 minutes instead of 5.
+
+`toolAgain()` does the same for a tool that ends by itself without having tested the target (arjun, when a page turns it away).
+
+Some targets are better asked again when the whole scan is quiet, in `finish()`: see [gentle scans](gentle-scans.md).
 
 ## Account Finder
 

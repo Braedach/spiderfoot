@@ -289,6 +289,25 @@ class TestScannerGate(TestScannerBase):
         assert not scanner.shouldDispatchToModule(mod, out)
         assert scanner.shouldDispatchToModule(mod, own)
 
+    def test_an_external_scan_never_reaches_a_private_address_whatever_it_is_called(self):
+        """dnsx reported the private address behind a public name as an ordinary IP_ADDRESS."""
+        types = {"192.168.7.7": ("IP_ADDRESS", "INTERNAL_IP_ADDRESS", "AFFILIATE_IPADDR"), "fd00::7": ("IPV6_ADDRESS",),
+                 "192.168.7.7:443": ("TCP_PORT_OPEN",), "https://192.168.7.7/": ("LINKED_URL_INTERNAL",)}
+        for scope, reached in (("external", False), ("", False), ("internal", True)):
+            scanner = self._scanner("example.com", "INTERNET_NAME", "enforce")
+            policy = scanner._SpiderFootScanner__scopePolicy
+            policy.internal = sp.scan_is_internal({"_scan_scope": scope}, "INTERNET_NAME", "example.com")
+            for address, kind in (("192.168.7.7", "IP_ADDRESS"), ("fd00::7", "IPV6_ADDRESS")):
+                policy.target.setAlias(address, kind)               # the target's own name resolves to it
+            for name in sorted(sp.active_modules()):
+                for data, kinds in types.items():
+                    for kind in kinds:
+                        event = SpiderFootEvent(kind, data, "sfp_tool_dnsx", None)
+                        allowed = scanner.shouldDispatchToModule(_FakeModule(name), event)
+                        assert allowed is reached or (reached and kind == "AFFILIATE_IPADDR"), (scope, name, kind, data)
+            for kinds in types:
+                assert policy.egress("sfp_tool_naabu", kinds).allowed is reached
+
     def test_log_mode_blocks_nothing_extra_but_records_it(self):
         scanner = self._scanner(IP, "IP_ADDRESS", "log")
         mod = _FakeModule("sfp_sslcert")

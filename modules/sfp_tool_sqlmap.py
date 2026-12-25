@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.url_targets import endpoint_key
+from spiderfoot.url_targets import endpoint_key, web_url
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -252,7 +252,7 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
     # -- event handling --------------------------------------------------------------------------------------------
 
     def handleEvent(self, event):
-        url = event.data
+        url = web_url(event.data)
         if self.errorState:
             return
         try:

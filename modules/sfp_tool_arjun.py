@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
-from spiderfoot.url_targets import endpoint_key
+from spiderfoot.url_targets import endpoint_key, web_url
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -32,6 +32,18 @@ STATIC_SUFFIXES = (
 NOISE_PARAMS = {"GLOBALS"}
 # The same parameter set reported for this many different paths of one host is a catch-all answer, not a finding.
 REPEAT_LIMIT = 3
+# What arjun 2.2.7 prints when it stops without testing the page, always with exit code 0 or a stack trace. The first is a
+# fault in arjun itself, on a page that answers HTTP 400, 413, 418, 429 or 503 (our image patches it); the second follows
+# when the page gives no answer at all.
+GAVE_UP = {
+    "'dict' object has no attribute 'status_code'": "crashed on a page that answers with an error (a fault in arjun 2.2.7)",
+    "'str' object has no attribute 'status_code'": "got no answer from the page",
+    "Target has a rate limit in place": "was turned away by a request limit",
+    "Target has rate limiting in place": "was refused a connection",
+    "Target is unable to process requests": "was told that the service is not available (HTTP 503)",
+    "Connection timed out, unable to increase": "got no answer in time",
+    "due to errors": "could not test the page",
+}
 
 
 class sfp_tool_arjun(SpiderFootAsyncPlugin):
@@ -124,6 +136,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             return
         if not data.startswith("http"):
             return
+        data = web_url(data)
         if urlsplit(data).path.lower().endswith(STATIC_SUFFIXES):
             return  # scripts, styles, images and documents take no parameters
         # parameter discovery is per endpoint: page.jsp?id=1 and page.jsp?id=2 are the same endpoint
@@ -163,6 +176,16 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.toolTime(self.opts["run_timeout"]),
             )
+            if "doesn't seem to be a webpage" in (proc.stdout or ""):
+                self.debug(f"arjun: {data} is not a page, so it has no parameters to look for")
+                self.noteToolRun("arjun", data)
+                return
+            said = f"{proc.stdout or ''}\n{proc.stderr or ''}"
+            gave_up = next((why for sign, why in GAVE_UP.items() if sign in said), "")
+            if gave_up and not os.path.exists(output_path):
+                if not self.toolAgain("arjun", data, gave_up):
+                    self.noteToolRun("arjun", data, f"it {gave_up}, so the page was not checked for parameters")
+                return
             if self.toolFailed("arjun", proc, data, output_path):
                 return
 

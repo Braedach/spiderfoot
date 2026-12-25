@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -132,7 +133,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             return None
 
     def handleEvent(self, event):
-        data = event.data
+        data = web_url(event.data)
         if self.errorState:
             return
         if data in self.results:

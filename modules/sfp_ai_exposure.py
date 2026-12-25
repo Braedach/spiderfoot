@@ -495,19 +495,21 @@ class sfp_ai_exposure(SpiderFootAsyncPlugin):
         else:
             lines = [f"Possible {fam['label']} at {place}: {evidence}, its default port. Not confirmed: the AI "
                      "Endpoint Probe (invasive) checks it."]
+        # Before the rest: long texts are cut in lists and in the AI report
+        lines.append(f"Version: {version} (CVEs by Software Version matches it against NVD)." if version
+                     else "Version unknown: whether a known flaw applies is not confirmed.")
         lines.append(fam["risk"])
-        if version:
-            lines.append(f"Version: {version} (CVEs by Software Version matches it against NVD).")
         if kev:
             lines.append(f"CISA lists {len(kev)} flaws in {fam['label'].split(' (')[0]} as exploited by attackers"
-                         f"{f', {ransom} of them used by ransomware groups' if ransom else ''}. Newest first:")
+                         f"{f', {ransom} of them used by ransomware groups' if ransom else ''}. This is a list for the "
+                         "product, whatever its version: check yours against it. Newest first:")
             limit = max(int(self.opts.get("max_kev_listed", 15) or 0), 0)
             for v in kev[:limit]:
                 flag = ", ransomware" if str(v.get("knownRansomwareCampaignUse", "")).lower() == "known" else ""
                 lines.append(f" - {v.get('cveID')} (added {v.get('dateAdded')}{flag}): {v.get('vulnerabilityName', '')}")
             if len(kev) > limit:
                 lines.append(f" - and {len(kev) - limit} older ones")
-            lines.append("Update to the fixed release for each, and look for signs of compromise if it was open.")
+            lines.append("If your version is affected, update to the fixed release and look for signs of compromise.")
             lines.append(f"<SFURL>{KEV_PAGE}</SFURL>")
         elif fam["kev"] and self._kev == []:
             lines.append("The list of exploited flaws could not be downloaded for this scan.")
@@ -516,6 +518,7 @@ class sfp_ai_exposure(SpiderFootAsyncPlugin):
         self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", json.dumps({
             "ai_service": fam["label"], "host": host, "port": port, "confirmed": confirmed,
             "evidence": evidence[:200], "version": version, "kev_catalogue": self._kev_version,
+            "flaws_confirmed": False,
             "kev": [v.get("cveID") for v in kev]}), name, event))
 
 # End of sfp_ai_exposure class

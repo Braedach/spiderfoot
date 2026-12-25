@@ -386,7 +386,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Authorised profiles',
-        content: `A scan that would run any invasive module (one that probes the target like an attacker: port scans, vulnerability, injection and fuzzing tests) will not start until you tick **I am authorised to test this target** on New Scan. This applies whichever way the modules were chosen: a search type, a profile, all modules, required data or a hand-picked list. A rerun asks again.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
+        content: `A scan that would run any invasive module (one that probes the target like an attacker: port scans, vulnerability, injection and fuzzing tests) will not start until you tick **I am authorised to test this target** on New Scan. This applies whichever way the modules were chosen: a search type, a profile, all modules, required data or a hand-picked list. A rerun asks again. For an Internal scan the box also says that the private addresses the target's names lead to are tested too, and that other sites may share them, for example behind a reverse proxy.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
       },
       {
         title: 'Reading the results',
@@ -394,7 +394,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'The AI report',
-        content: `Press **Generate AI Report** on a scan's AI Report tab. It is written from the scan's stored findings, runs as a background job with its steps shown, and works on any finished scan without rescanning. Choose the AI provider on the **AI Connections** page.`,
+        content: `Press **Generate AI Report** on a scan's AI Report tab. It is written from the scan's stored findings, runs as a background job with its steps shown, and works on any finished scan without rescanning. An administrator chooses the AI provider under **Settings > AI Connections**.`,
       },
     ],
   },
@@ -459,7 +459,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Access tokens',
-        content: `**Access Tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. A token is shown once and can be revoked at any time. Its allowed endpoints (other addresses answer 403), rate limit (over it, 429) and allowed modules (a scan it starts may use only those) are enforced on every request. A token never acts above its owner's role and cannot make other tokens.`,
+        content: `**Access tokens** are for SpiderFoot's own REST API (send one as \`Authorization: Bearer <token>\`). They are not the third-party keys that modules need; those are on the Modules page. An administrator makes them under **Settings > Access Tokens**; your own are listed on the **Account** page. A token is shown once and can be revoked at any time. Its allowed endpoints (other addresses answer 403), rate limit (over it, 429) and allowed modules (a scan it starts may use only those) are enforced on every request. A token never acts above its owner's role and cannot make or change tokens.`,
       },
       {
         title: 'Using the REST API',

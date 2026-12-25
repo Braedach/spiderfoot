@@ -27,6 +27,7 @@
 |---|---|
 | [How a scan runs](design/scan-flow.md) | events, queues, the scope guard and the scan workers |
 | [Simultaneous scans](design/simultaneous-scans.md) | what scans that run at the same time share, and how nothing is lost |
+| [Gentle scans](design/gentle-scans.md) | how fast active tools go, and the second look at hosts that seemed closed |
 | [Second chances](design/second-chances.md) | what happens when a source or a tool does not answer in time |
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |

@@ -37,7 +37,7 @@ from collections import Counter, OrderedDict
 from typing import Any, Callable, Iterable
 
 from spiderfoot.agents.hit_scoring import score_accounts, summarise as summarise_scores
-from spiderfoot.agents.report_checks import cves_in, inside_lines, module_counts_text, own_address_lines
+from spiderfoot.agents.report_checks import LISTING_MODULES, cves_in, inside_lines, module_counts_text, own_address_lines
 from spiderfoot.scan.module_outcomes import AI_NOTE, describe
 
 # Row layout of SpiderFootDb.scanResultEvent(): generated, data, module, hash, type, source_event_hash, confidence,
@@ -387,6 +387,22 @@ def scanned_from_inside(rows: list) -> tuple[set[str], set[str]]:
     return own, {name for name, addresses in leads.items() if addresses <= own}
 
 
+def shared_addresses(rows: list, by_hash: dict) -> dict[str, int]:
+    """Names that share their address with other names of the scan: name -> how many names lead to that address."""
+    names: dict[str, set[str]] = {}
+    for r in rows:
+        parent = by_hash.get(r[_SRC])
+        if r[_TYPE] in ("IP_ADDRESS", "IPV6_ADDRESS", "INTERNAL_IP_ADDRESS") and parent is not None \
+                and parent[_TYPE] in ("INTERNET_NAME", "DOMAIN_NAME"):
+            names.setdefault(str(r[_DATA]).lower(), set()).add(str(parent[_DATA]).lower())
+    out: dict[str, int] = {}
+    for found in names.values():
+        if len(found) > 1:
+            for name in found:
+                out[name] = max(len(found), out.get(name, 0))
+    return out
+
+
 def seen_by_scanner(r: Any, by_hash: dict, hosts: set[str]) -> bool:
     """True when a result is about one of ``hosts`` and rests on what the scanner itself saw there."""
     direct = target_modules()
@@ -438,6 +454,9 @@ def not_tested(modules_run: set[str], target_type: str, switched_on: set[str] = 
     if target_type not in PERSON_TARGETS and not modules_run & APPLICATION_TEST_MODULES:
         out.append("The application layer was not tested: no injection, cross-site scripting, authentication or "
                    "access-control tests were run. A reachable web application can have flaws this scan cannot see.")
+    if target_type not in PERSON_TARGETS:
+        out.append("Whether plain HTTP is redirected to HTTPS was not checked site by site: no module records it. Say something "
+                   "about a redirect only where a result of a tool does.")
     if target_type in PERSON_TARGETS | {"INTERNET_NAME"} and not modules_run & BREACH_MODULES:
         if switched_on & BREACH_MODULES and not recorded:
             out.append("Breach or leak databases were switched on and gave no results. This scan did not record whether they "
@@ -631,6 +650,9 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
                           "not_fully_checked": sum(1 for o in outcomes if o.get("reason")), "recorded": bool(outcomes)},
         "surface": _surface(findings, own_addresses.values()),
         "cves": sorted(cves_in(str(r[_DATA]) for r in rows)),
+        "cves_listed": sorted(cves_in(str(r[_DATA]) for r in rows if r[_MODULE] in LISTING_MODULES)
+                              - cves_in(str(r[_DATA]) for r in rows if r[_MODULE] not in LISTING_MODULES)),
+        "shared_addresses": shared_addresses(rows, by_hash),
         "findings": finding_list,
         "context_counts": dict(context.most_common()),
         "context_examples": {t: list(v)[:MAX_CONTEXT_EXAMPLES] for t, v in context_examples.items()},
@@ -796,6 +818,11 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
             flag = "" if it["verified"] else "  [UNVERIFIED: one heuristic scanner only]"
             if _host_of(it["data"]) in inside:
                 flag += "  [NOT CONFIRMED FROM OUTSIDE: resolved only on the scanner's own network]"
+            if set(it["modules"]) <= LISTING_MODULES and group["type"].startswith("VULNERABILITY_"):
+                flag += "  [PRODUCT RECOGNISED ONLY: its flaws are not confirmed (rule M)]"
+            sharing = (d.get("shared_addresses") or {}).get(_host_of(it["data"]) or "", 0)
+            if sharing and group["type"].startswith(("TCP_PORT_OPEN", "UDP_PORT_OPEN")):
+                flag += f"  [ADDRESS SHARED BY {sharing} NAMES: the port belongs to the address (rule O)]"
             if it.get("inside"):
                 flag += "  [NOT CONFIRMED FROM OUTSIDE: seen by the scanner from inside this address's own network]"
             findings.append(f"  - {it['data']}  (source: {', '.join(it['modules'])}){flag}")

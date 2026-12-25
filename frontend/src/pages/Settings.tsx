@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router-dom';
 import { MailServerSettings } from '../components/MailServerSettings';
 import { WebSearchTest } from '../components/WebSearchTest';
 import { lazy, Suspense, useState, useMemo, useRef, useCallback } from 'react';
@@ -13,7 +12,7 @@ import {
 import {
   Settings as SettingsIcon, Globe, Upload, Download,
   RotateCcw, Save, Eye, EyeOff, AlertTriangle,
-  Loader2, Database, Mail, Lock, Users as UsersIcon,
+  Loader2, Database, Mail, Lock, Users as UsersIcon, Sparkles, Fingerprint,
 } from 'lucide-react';
 import {
   PageHeader, SearchInput, Toast, ConfirmDialog, EmptyState, Tabs, InfoNote,
@@ -26,6 +25,8 @@ import { useAuthStore } from '../lib/auth';
 import { getErrorMessage } from '../lib/errors';
 import { LOG_FONT_SIZES, setLogFontSize, useLogFontSize, type LogFontSize } from '../lib/logFontSize';
 
+const AIConnections = lazy(() => import('./AIConnections'));
+const ApiKeys = lazy(() => import('./ApiKeys'));
 const Users = lazy(() => import('./Users'));
 const SSOSettings = lazy(() => import('./SSOSettings'));
 
@@ -33,9 +34,14 @@ const TABS: { key: SettingsTab; label: string; icon: typeof SettingsIcon; permis
   { key: 'system', label: 'System', icon: SettingsIcon },
   { key: 'data', label: 'Data & Storage', icon: Database },
   { key: 'mail', label: 'Mail Server', icon: Mail },
+  { key: 'ai', label: 'AI Connections', icon: Sparkles, permission: 'system:admin' },
   { key: 'users', label: 'Users', icon: UsersIcon, permission: 'user:read' },
   { key: 'sso', label: 'Single Sign-On', icon: Lock, permission: 'config:write' },
+  { key: 'tokens', label: 'Access Tokens', icon: Fingerprint, permission: 'user:create' },
 ];
+
+/* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
+const OWN_PAGES: SettingsTab[] = ['ai', 'users', 'sso', 'tokens'];
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
@@ -47,8 +53,7 @@ export default function SettingsPage() {
   const current = tabs.find((t) => t.key === params.get('tab')) ?? tabs[0];
   const tab = current.key;
   const setTab = (key: SettingsTab) => go({ tab: key === 'system' ? null : key, section: null });
-  /* Tabs that are a page of their own, not configuration options: Import, Export and Reset do not cover them. */
-  const ownPage = tab === 'users' || tab === 'sso';
+  const ownPage = OWN_PAGES.includes(tab);
   useDocumentTitle(ownPage ? current.label : 'Settings');
   const logFontSize = useLogFontSize();
   const selectedSection = `global:${params.get('section') ?? 'core'}`;
@@ -195,9 +200,6 @@ export default function SettingsPage() {
     setShowPasswords(next);
   };
 
-  /* The AI & Search tab is gone (nothing read its options); what the search index uses is shown on AI Connections. */
-  if (params.get('tab') === 'ai') return <Navigate to="/ai-connections" replace />;
-
   return (
     <div className="space-y-6">
       {/* Hidden file input for config import (ref-based to avoid orphan DOM nodes) */}
@@ -208,7 +210,7 @@ export default function SettingsPage() {
         className="hidden"
         onChange={onImportFileChange}
       />
-      <PageHeader title="Settings" subtitle="Core platform configuration. Module options and API keys are edited on the Modules page; the LLM provider on AI Connections.">
+      <PageHeader title="Settings" subtitle="Core platform configuration. Module options and API keys are edited on the Modules page.">
         {!ownPage && <div className="flex gap-2">
           <button className="btn-secondary text-sm" onClick={handleImport}>
             <Upload className="h-3.5 w-3.5" /> Import
@@ -242,8 +244,10 @@ export default function SettingsPage() {
 
       {ownPage && (
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+          {tab === 'ai' && <AIConnections />}
           {tab === 'users' && <Users />}
           {tab === 'sso' && <SSOSettings />}
+          {tab === 'tokens' && <ApiKeys />}
         </Suspense>
       )}
 

@@ -1,4 +1,4 @@
-"""sfp_tool_maigret: fixtures have the structure of a real Maigret 0.6.6 "simple" JSON report (captured 2026-11-14)."""
+"""sfp_tool_maigret: fixtures have the structure of a real Maigret 0.6.6 "simple" JSON report (captured 2026-11-14; 0.6.7 writes the same)."""
 from __future__ import annotations
 
 import json
@@ -78,7 +78,7 @@ class TestMaigretModule(TestModuleBase):
         for forbidden in ("--ai", "--web", "--submit", "--self-check", "-a", "--all-sites", "--cookies-jar-file"):
             self.assertNotIn(forbidden, cmd)
         self.assertEqual(cmd[cmd.index("--json") + 1], "simple")
-        self.assertEqual(cmd[cmd.index("--top-sites") + 1], "500")
+        self.assertEqual(cmd[cmd.index("--top-sites") + 1], "510")
         self.assertEqual(cmd[cmd.index("--exclude-tags") + 1], "porn,erotic,webcam,dating")
         self.assertNotIn("--proxy", cmd)
 
