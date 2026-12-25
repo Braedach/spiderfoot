@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 
 import phonenumbers
-from phonenumbers import PhoneNumberFormat, PhoneNumberType, carrier, geocoder, timezone
+from phonenumbers import PhoneNumberFormat, PhoneNumberType
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -149,6 +149,9 @@ class sfp_phone(SpiderFootAsyncPlugin):
 
         Each lookup is independent, so one failing never hides the others.
         """
+        # 150 MB of tables: only a scan that looks up a number needs them, not every process that lists the modules
+        from phonenumbers import carrier, geocoder, timezone
+
         def safe(fn, default):
             try:
                 return fn()

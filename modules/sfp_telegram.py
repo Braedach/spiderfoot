@@ -6,16 +6,22 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 import time
 import threading
+from importlib.util import find_spec
 from spiderfoot.key_check import KeyCheck, NO_TEST
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
 )
 
-try:
-    from telethon import TelegramClient, events
-except ImportError:
-    TelegramClient = None
+
+def _telegram_client(*args):
+    # telethon takes about 100 MB: only a scan that watches channels needs it, not every process that lists the modules
+    from telethon import TelegramClient
+    return TelegramClient(*args)
+
+
+TelegramClient = _telegram_client if find_spec("telethon") else None
+
 
 class sfp_telegram(SpiderFootAsyncPlugin):
     """Monitors specified Telegram channels for new messages and emits events."""

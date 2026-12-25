@@ -3,6 +3,10 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: less memory for the API
+
+- **The API service needs much less memory once it is in use.** Each of its four workers loaded the phone number tables and the Telegram library when it listed the modules, though only a scan uses them. They are now loaded when a scan needs them: with four workers in use about 1,260 MB became 750 MB in a test.
+
 ## Unreleased: tools and sources that failed without a word
 
 - **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.
