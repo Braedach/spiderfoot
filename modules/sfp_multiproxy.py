@@ -109,6 +109,10 @@ class sfp_multiproxy(SpiderFootAsyncPlugin):
         proxy_list = self.retrieveProxyList()
 
         if not proxy_list:
+            if proxy_list is not None:
+                gap = "multiproxy.org answered, but its list holds no addresses, so nothing was compared with it."
+                self.error(gap)
+                self.noteGap("list", gap)
             self.errorState = True
             return False
 
@@ -131,7 +135,7 @@ class sfp_multiproxy(SpiderFootAsyncPlugin):
         """RetrieveProxyList."""
         proxy_list = self.cache_get('multiproxyopenproxies', 24)
 
-        if proxy_list is not None:
+        if proxy_list is not None and self.parseProxyList(proxy_list):
             return self.parseProxyList(proxy_list)
 
         res = self.fetch_url(
@@ -151,9 +155,10 @@ class sfp_multiproxy(SpiderFootAsyncPlugin):
             self.errorState = True
             return None
 
-        self.cache_put("multiproxyopenproxies", res['content'])
-
-        return self.parseProxyList(res['content'])
+        found = self.parseProxyList(res['content'])
+        if found:           # an empty list is asked for again by the next scan
+            self.cache_put("multiproxyopenproxies", res['content'])
+        return found
 
     def parseProxyList(self, proxy_list: str) -> list:
         """Parse plaintext open proxy list.

@@ -8,6 +8,7 @@ Requires: nikto in PATH (apt install nikto).
 
 from __future__ import annotations
 
+import csv
 import os
 import re
 import subprocess
@@ -33,6 +34,30 @@ SHORT_RUN = 90      # seconds a run may take once the soft share is passed
 _ERROR_LINE = re.compile(
     r"^(unable to (connect|ssl-connect|resolve)|no reply from|connection (refused|reset|timed out)|could not (connect|resolve)"
     r"|host (appears|seems) (to be )?(down|unreachable)|name or service not known|network is unreachable|error:)", re.IGNORECASE)
+
+
+_CVE = re.compile(r"CVE-\d{4}-\d+", re.IGNORECASE)
+
+
+def read_row(line: str) -> tuple[str, str, str] | None:
+    """(references, path, description) of one line of nikto's CSV file, or None for a line that is not a finding.
+
+    The seven fields are host, address, port, references, method, path and description. Each is in quotes, and a finding
+    with several references has commas in that field: split at every comma, the method landed in the place of the path,
+    the check for a catch-all page was skipped, and the finding was stored as ``https://hostGET: /path,...``.
+    """
+    line = line.strip()
+    if not line or line.startswith(('"Nikto', '"Host')):
+        return None
+    try:
+        fields = next(csv.reader([line], strict=True))
+    except (csv.Error, StopIteration):
+        fields = []
+    if len(fields) != 7:                # a quote inside a field that nikto did not double
+        fields = line.removeprefix('"').removesuffix('"').split('","', 6)
+    if len(fields) != 7:
+        return None
+    return fields[3].strip(), fields[5].strip(), fields[6].strip()
 
 
 class sfp_tool_nikto(SpiderFootAsyncPlugin):
@@ -215,6 +240,8 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
                        f"{int(self._spent)} s used) is spent. The full list is in the log when the scan ends.")
         else:
             self.info(f"nikto: not testing {target} (limit or time budget spent)")
+        self.noteGap("skipped", f"{len(self._skipped)} web server(s) were not tested, because the limit or the time budget in the "
+                     f"module's settings was spent: {self.someOf(self._skipped)}.", "own-limit")
 
     def progress_text(self):
         """One line for the scan's progress panel."""
@@ -237,6 +264,8 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         if unreached:
             self.error(f"nikto could not connect to {len(unreached)} web server(s), so they were not tested: "
                        + ", ".join(unreached[:50]) + (" ..." if len(unreached) > 50 else ""))
+            self.noteGap("unreached", f"nikto could not connect to {len(self._unreachable)} web server(s), so they were not "
+                         f"tested: {self.someOf(self._unreachable)}.")
         super().finish()
 
     def _try_again(self):
@@ -303,8 +332,6 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             cmd.extend(["-Plugins", self.opts["plugins"]])
         cmd.extend(["-timeout", str(int(self.opts["request_timeout"]) * (2 if last else 1)), "-maxtime", f"{int(maxtime)}s"])
 
-        cve_re = re.compile(r'CVE-\d{4}-\d+', re.IGNORECASE)
-
         started = time.monotonic()
         try:
             try:
@@ -322,34 +349,25 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             dropped = 0
             failures = []
             if os.path.exists(output_path):
-                with open(output_path, "r") as f:
+                with open(output_path, encoding="utf-8", errors="replace") as f:
                     for line in f:
                         if self.checkForStop():
                             return
-                        line = line.strip()
-                        if not line or line.startswith('"Nikto') or line.startswith('"Host'):
+                        row = read_row(line)
+                        if row is None or not row[2]:
                             continue
-
-                        # CSV: "host","ip","port","ref","method","uri","description"
-                        parts = line.replace('"', '').split(',', 6)
-                        if len(parts) < 7:
-                            continue
-
-                        ref = parts[3].strip()
-                        uri = parts[5].strip()
-                        description = parts[6].strip()
-
-                        if not description:
-                            continue
+                        ref, uri, description = row
                         if _ERROR_LINE.match(description):
                             failures.append(description)
                             continue
                         vuln_count += 1
 
-                        # Check for CVE references
-                        cve_matches = cve_re.findall(description)
+                        # nikto names a CVE in the text or only among the references
+                        named = {c.upper() for c in _CVE.findall(description)}
+                        cve_matches = list(dict.fromkeys(c.upper() for c in _CVE.findall(f"{description} {ref}")))
+                        only_in_ref = [c for c in cve_matches if c not in named]
 
-                        finding = f"{target}{uri}: {description}"
+                        finding = f"{target}{uri}: {description}" + (f" ({', '.join(only_in_ref)})" if only_in_ref else "")
 
                         if self.opts["catchall_filter"] and self._is_catch_all_hit(target, uri):
                             dropped += 1

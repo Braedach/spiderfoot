@@ -21,6 +21,11 @@ from spiderfoot import SpiderFootEvent
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
+# The second, slow crawl of the sites that refused part of the first one
+SLOW_RATE = 5               # requests per second at most, because the spider reads refused pages at the same time. katana also
+                            # waits up to 30 seconds after each refusal
+SLOW_SECONDS = 900          # the same as the spider spends on refused pages at the end of a scan
+REFUSED = 429
 
 class sfp_tool_katana(SpiderFootAsyncPlugin):
     """Next-gen web crawling via ProjectDiscovery katana."""
@@ -103,6 +108,16 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         self.seedCount = 0
         self.hostSeeds = set()
         self.spaRuns = 0
+        self._refused = {}          # start address -> (event, domain) of a crawl in which pages were refused
+        self._unread = {}           # pages that were refused in the slow crawl too
+
+    def finish(self):
+        """The scan is quiet now: crawl the sites that refused pages once more, slowly."""
+        again, self._refused = self._refused, {}
+        binary = self._find_binary()
+        if again and binary and not self.errorState and not self.checkForStop():
+            self._crawl_slowly(binary, again)
+        super().finish()
 
     def _is_static_asset(self, url: str) -> bool:
         """True for a URL that points at an image, stylesheet, font or media file: nothing to crawl."""
@@ -216,21 +231,72 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                 pages += 1
         return scripts >= 3 and pages <= 2
 
-    def _crawl(self, binary, target, event, domain, headless=False, spa=False):
-        """Run katana once and emit what it finds. Returns (new endpoint count, every URL it printed)."""
+    def _note_refusal(self, target, event, domain):
+        """A crawl met "too many requests". Which pages it lost can not be told: katana drops an answer whose text it has
+        seen before, so of all refusals with the same text it reports only the first."""
+        if target in self._refused:
+            return
+        self._refused[target] = (event, domain)
+        self.info(f"katana: {target} refused pages (HTTP {REFUSED}), so the links on them are missing. It is crawled again more "
+                  "slowly at the end of the scan.")
+        self.noteGap("refused", f"{len(self._refused)} site(s) refused part of katana's crawl (HTTP {REFUSED}), so links are missing: "
+                     f"{self.someOf(self._refused)}.", "rate-limited")
+
+    def _crawl_slowly(self, binary, again):
+        """One slow crawl from all of the start addresses, so that a page they share is read once. Adds what is new."""
+        self.info(f"katana: crawling {len(again)} site(s) again at {SLOW_RATE} requests a second, because they refused pages before")
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+            f.write("\n".join(again) + "\n")
+        problems = (getattr(self, "_tools_stopped", 0), getattr(self, "_tool_failures", 0))
+        try:
+            count, urls = self._crawl(binary, f.name, None, "", slow=again)
+        finally:
+            os.unlink(f.name)
+        self.info(f"katana's slow crawl found {count} further endpoints")
+        gap = unfinished = ""
+        if self._unread:
+            gap = (f"{len(self._unread)} page(s) refused katana (HTTP {REFUSED}), also in a second, slow crawl, so the links on them are "
+                   f"missing: {self.someOf(self._unread)}.")
+        if not urls or problems != (getattr(self, "_tools_stopped", 0), getattr(self, "_tool_failures", 0)):
+            unfinished = (f"{len(again)} site(s) refused part of katana's crawl (HTTP {REFUSED}), and the second, slow crawl was not finished, so "
+                          f"links may be missing: {self.someOf(again)}.")
+        if gap or unfinished:
+            self.error("katana: " + " ".join(filter(None, (gap, unfinished))))
+        self.noteGap("refused", gap, "rate-limited")
+        if unfinished:
+            self.noteGap("unfinished", unfinished, "rate-limited")
+
+    @staticmethod
+    def _started_from(url, again):
+        """The (event, domain) of the crawl that a page of the slow crawl belongs to: the one on its host with the longest
+        path in common, else any."""
+        host, path = urlparse(url).netloc.lower(), urlparse(url).path
+        here = [start for start in again if urlparse(start).netloc.lower() == host]
+        fitting = [start for start in here if path.startswith(urlparse(start).path.rstrip("/"))]
+        return again[max(fitting, key=len) if fitting else (here or list(again))[0]]
+
+    def _crawl(self, binary, target, event, domain, headless=False, spa=False, slow=None):
+        """Run katana once and emit what it finds. Returns (new endpoint count, every URL it printed).
+
+        ``slow`` is for the second crawl: the start addresses with their events, ``target`` then being a file with them.
+        """
         output_path = tempfile.mktemp(suffix=".jsonl")
         cmd = [
             binary,
             "-u", target,
             "-d", str(2 if spa else self.opts["depth"]),
-            "-c", str(self.opts["concurrent"]),
-            "-p", str(self.opts["parallelism"]),
+            "-c", str(2 if slow else self.opts["concurrent"]),
+            "-p", str(1 if slow else self.opts["parallelism"]),
             "-timeout", str(15 if spa else self.opts["timeout"]),
-            "-rl", str(self.opts["rate_limit"]),
+            "-rl", str(min(SLOW_RATE, int(self.opts["rate_limit"] or SLOW_RATE)) if slow else self.opts["rate_limit"]),
             "-jsonl",
             "-o", output_path,
             "-silent",
         ]
+        if slow:
+            # Report every answer, also one with a text seen before: only then does katana show each refusal, and only then
+            # does it slow down for it. Without the page texts, which are not needed here.
+            cmd.extend(["-disable-unique-filter", "-omit-raw", "-omit-body"])
         if self.opts["js_crawl"]:
             cmd.append("-jc")
         if headless:
@@ -249,15 +315,15 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
             try:
                 proc = subprocess.run(
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                    timeout=int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"],
+                    timeout=SLOW_SECONDS if slow else int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"],
                 )
             except subprocess.TimeoutExpired as e:
-                proc = self.toolStopped("katana", target, e)
-            if self.toolFailed("katana", proc, target, output_path):
-                return
+                proc = self.toolStopped("katana", self.someOf(slow) if slow else target, e)
+            if self.toolFailed("katana", proc, self.someOf(slow) if slow else target, output_path):
+                return count, urls
 
             if os.path.exists(output_path):
-                with open(output_path, "r") as f:
+                with open(output_path, encoding="utf-8", errors="replace") as f:
                     for line in f:
                         line = line.strip()
                         if not line:
@@ -265,6 +331,13 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                         try:
                             result = json.loads(line)
                             url = result.get("request", {}).get("endpoint", "")
+                            if (result.get("response") or {}).get("status_code") == REFUSED:
+                                if slow:
+                                    self._unread[url] = True
+                                else:
+                                    self._note_refusal(target, event, domain)
+                            elif result.get("response"):
+                                self._unread.pop(url, None)
                         except json.JSONDecodeError:
                             url = line if line.startswith("http") else ""
                         if not url:
@@ -274,6 +347,8 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                             continue
                         self.results[url] = True
                         count += 1
+                        if slow:
+                            event, domain = self._started_from(url, slow)
 
                         url_lower = url.lower()
                         if url_lower.endswith(".js") or "/js/" in url_lower:

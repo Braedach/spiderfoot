@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
-from spiderfoot.scan_pace import answering
+from spiderfoot.scan_pace import CLOSED, OPEN, port_states
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -77,6 +77,7 @@ class sfp_sslcert(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self._no_answer = {}
+        self._never = []            # servers that gave no answer at the end of the scan either
 
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
@@ -139,11 +140,19 @@ class sfp_sslcert(SpiderFootAsyncPlugin):
         waiting, self._no_answer = self._no_answer, {}
         if self.errorState or not waiting or self.checkForStop():
             return
-        for place in answering({place: (place[0], (place[1],)) for place in waiting}):
-            if self.checkForStop():
-                return
-            self._check(*place, waiting[place], self.opts['ssltimeout'] * 2)
+        states = port_states(waiting)
+        for place, event in waiting.items():
+            if states[place] == OPEN and not self.checkForStop():
+                self._check(*place, event, self.opts['ssltimeout'] * 2)
+            elif states[place] != CLOSED:           # closed: there is no server, so no certificate either
+                self._no_answer[place] = event
+        self._never.extend(f"{host}:{port}" for host, port in self._no_answer)
         self._no_answer = {}
+        if self._never:
+            gap = (f"{len(self._never)} server(s) did not answer in time or cut the connection, also at the end of the scan, so their "
+                   f"certificate was not read: {self.someOf(self._never, 20)}.")
+            self.error(gap)
+            self.noteGap("connect", gap, "timed-out")
 
     def _check(self, fqdn: str, port: int, event: SpiderFootEvent, timeout: float) -> None:
         """Read the certificate of one server and report what it says."""

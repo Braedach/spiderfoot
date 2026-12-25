@@ -5,9 +5,10 @@ from __future__ import annotations
 import subprocess
 from unittest.mock import MagicMock
 
-from modules.sfp_tool_nikto import sfp_tool_nikto
+from modules.sfp_tool_nikto import read_row, sfp_tool_nikto
 from spiderfoot import SpiderFootEvent
 from spiderfoot.sflib import SpiderFoot
+from spiderfoot.sflib.catchall import CatchAllBaseline
 from test.unit.utils.test_module_base import TestModuleBase
 
 CATCH_ALL = {"code": "200", "content": "<html>" + "x" * 1500 + "</html>", "headers": {"content-type": "text/html"}}
@@ -64,3 +65,56 @@ class TestNiktoCatchAll(TestModuleBase):
 
     def test_the_option_is_documented(self):
         assert set(sfp_tool_nikto.opts) == set(sfp_tool_nikto.optdescs)
+
+
+# ------------------------------------------------------------------------------------------------ the lines of the CSV file
+
+def test_a_finding_with_several_references_keeps_its_path():
+    """The comma between two references moved the method into the place of the path, so the catch-all check was skipped."""
+    row = read_row('"h","203.0.113.10","443","CVE-1999-0001,https://example.com/a","GET","/old,file.exe","A default file, remove it."')
+    assert row == ("CVE-1999-0001,https://example.com/a", "/old,file.exe", "A default file, remove it.")
+
+
+def test_quotes_inside_a_field_are_read_whether_nikto_doubled_them_or_not():
+    assert read_row('"h","a","80","","GET","/x","Says ""hi"", twice"')[2] == 'Says "hi", twice'
+    assert read_row('"h","a","80","","GET","/x?a="b","Says "hi", twice"') == ("", '/x?a="b', 'Says "hi", twice')
+
+
+def test_other_lines_are_no_findings():
+    for line in ("", '"Nikto - v2.6.0/"', '"Host","IP","Port"', '"only","three","fields"'):
+        assert read_row(line) is None
+
+
+class TestReferences(TestNiktoCatchAll):
+    def _found(self, *rows):
+        global ROWS
+        before, ROWS = ROWS, list(rows)
+        try:
+            return self._run()
+        finally:
+            ROWS = before
+
+    def test_a_find_on_a_catch_all_server_is_dropped_with_several_references_too(self):
+        assert self._found('"h","203.0.113.10","443","CVE-1999-0001,MS99-001","GET","/samples/x.exe","A default file."') == []
+
+    def test_a_cve_that_only_the_references_name_is_kept(self):
+        found = self._found('"h","203.0.113.10","443","CVE-1999-0001,MS99-001","GET","/server-status.cfg","A default file."')
+        assert found == ["https://203.0.113.10/server-status.cfg: A default file. (CVE-1999-0001)"]
+
+
+def test_a_refused_check_drops_nothing():
+    """While the server says "too many requests", every path looks alike. That is not a catch-all page."""
+    answers = [{"code": "429", "content": "slow down"}, REAL]
+    base = CatchAllBaseline(lambda url: answers[0])
+    assert not base.is_catch_all("https://203.0.113.10/secret.txt")
+    answers.pop(0)                                          # it answers again: now the comparison works
+    base = CatchAllBaseline(lambda url: CATCH_ALL if "secret" not in url else {"code": "429", "content": "slow down"})
+    assert not base.is_catch_all("https://203.0.113.10/secret.txt")
+
+
+def test_a_refused_baseline_is_asked_again_but_not_for_ever():
+    asked = []
+    base = CatchAllBaseline(lambda url: asked.append(url) or {"code": "429", "content": ""})
+    for _ in range(10):
+        base.baseline("https://203.0.113.10")
+    assert len(asked) == 3

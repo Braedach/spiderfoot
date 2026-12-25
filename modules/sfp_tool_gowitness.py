@@ -82,6 +82,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+        self._unopened = []
 
     def watchedEvents(self):
         return ["LINKED_URL_INTERNAL", "DOMAIN_NAME"]
@@ -200,6 +201,9 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
                 reason = (page or {}).get("failed_reason") or (proc.stderr or "").strip()[-200:]
                 reason = reason or "nothing recorded (the page does not answer, or Chrome did not start)"
                 self.info(f"gowitness could not open {target}: {reason}")
+                self._unopened.append(target)
+                self.noteGap("pages", f"{len(self._unopened)} page(s) could not be opened, so nothing was recorded for them: "
+                             f"{self.someOf(self._unopened)}.")
                 return
 
             summary = {

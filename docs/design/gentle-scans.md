@@ -33,6 +33,12 @@ accepts it is asked again, so a hundred names without a server cost about two mi
 | sslscan | hosts that did not finish, connect or answer in time | twice the time; what the first run had printed is kept when the second gives no more |
 | sslcert | hosts that did not answer in time or cut the connection | twice the time |
 | spider | hosts and ports that gave no page | 20 seconds for a page |
+| testssl.sh | servers it could not connect to | one more run. Addresses of a range that stay silent are not counted: most are not in use |
+| Interesting File Finder | linked files whose check got no answer | twice the time; after three files without an answer the rest of that site is left |
+| katana | sites that refused part of the crawl | one slow crawl, see below |
+
+What still gives no answer is named in the scan log and under "Sources not fully checked". For testssl.sh and sslcert, a host
+that says itself that nothing listens on the port is not a gap.
 
 ## Sites that say "too many requests"
 
@@ -43,6 +49,7 @@ of the target (not for tools, which are separate programs), an HTTP 429 does thi
    60 seconds is not waited for at once. A module waits no more than 5 minutes in all for this in one scan.
 2. From then on 0.25 seconds pass between two requests to that address, doubled with each new refusal, at most 1 second.
    The pace holds for all modules and scans, and for all sites on the same address, because a proxy counts them together.
+   It ends ten minutes after the last refusal, however many requests were made in the meantime.
 3. The **spider** keeps the pages that were still refused. After 5 in a row it leaves the rest of that site alone too. At the
    end of the scan it asks for them slowly, follows their links, and repeats this while pages keep coming, for 15 minutes at
    most. The limits on pages and levels hold over both rounds.
@@ -50,6 +57,13 @@ of the target (not for tools, which are separate programs), an HTTP 429 does thi
    fully checked" as "Rate limited". The text of the refusal is not stored as the content of the page.
 
 A 503 with Retry-After counts as a refusal for the spider too.
+
+**katana** is a separate program, so none of this reaches it. It crawls at up to 150 requests a second and drops an answer whose
+text it has seen before, so of all refused pages with the same text it reports only the first. One HTTP 429 in its output
+therefore means: some pages were refused, and how many is not known. At the end of the scan all such sites are crawled once more
+in one run, with at most 5 requests a second (the spider reads its refused pages at the same time) and `-disable-unique-filter`. katana then reports every refusal, and waits longer
+after each one, up to 30 seconds. The run takes 15 minutes at most. It adds what is new, and the pages that were refused again
+are counted and named.
 
 ## https on TLS ports
 

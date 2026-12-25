@@ -83,6 +83,7 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.__dataSource__ = "DNS"
+        self._tried = self._failed = 0
     # What events is this module interested in for input
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
@@ -133,6 +134,10 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
             self._list_unconfirmed(event, doubtful, f"{len(doubtful)} names for {keyword} under TLDs that answer to any "
                                    "name. They resolve, but that does not show that anyone registered them")
         if failed:
+            self._tried += len(names)
+            self._failed += len(failed)
+            self.noteGap("names", f"{self._failed} of {self._tried} names under other TLDs got no answer from the DNS, also not when "
+                         "asked again, so they may or may not exist. The results list them as unconfirmed.")
             self._list_unconfirmed(event, failed, f"{len(failed)} names for {keyword} under other TLDs whose DNS lookups "
                                    "failed. They may or may not exist")
 

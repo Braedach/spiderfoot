@@ -158,6 +158,8 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         self._quota_said = {}               # host -> the words of its last answer about a used-up quota, and the request
         self._refusal_text = ""
         self._refused_words = {}            # host -> the words of its last refusal in an ordinary answer
+        if self.__dict__.pop("_gaps", None):
+            self.not_checked = ""
         for opt in list(userOpts.keys()):
             self.opts[opt] = userOpts[opt]
 

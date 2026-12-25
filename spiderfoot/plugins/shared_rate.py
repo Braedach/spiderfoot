@@ -15,17 +15,20 @@ from typing import Any
 
 log = logging.getLogger("spiderfoot.shared_rate")
 
-KEEP_SECONDS = 600          # how long a provider's limit is remembered after its last complaint
+KEEP_SECONDS = 600          # how long the slower pace lasts after a provider's last complaint, however many requests follow
 FIRST_GAP = 0.5             # seconds between two requests after the first complaint
 MAX_GAP = 15.0
 
 _KEY = "sf:rate:{host}"
 
 # The time a request may start: after the pause, and after the request before it plus the gap. Reserving it and moving
-# the next start on is one step, so two scans never take the same turn.
+# the next start on is one step, so two scans never take the same turn. 'slow' is when the gap of a complaint ends: the
+# key itself is kept alive by every request, so its expiry can not tell.
 _TURN = """
-local s = redis.call('HMGET', KEYS[1], 'pause', 'next', 'gap')
-local now, gap = tonumber(ARGV[1]), math.max(tonumber(s[3] or 0), tonumber(ARGV[2]))
+local s = redis.call('HMGET', KEYS[1], 'pause', 'next', 'gap', 'slow')
+local now, gap = tonumber(ARGV[1]), tonumber(s[3] or 0)
+if now > tonumber(s[4] or 0) then gap = 0 end
+gap = math.max(gap, tonumber(ARGV[2]))
 if not s[1] and not s[2] and gap == 0 then return '0' end
 local start = math.max(now, tonumber(s[1] or 0), tonumber(s[2] or 0))
 if gap > 0 then
@@ -36,10 +39,12 @@ return tostring(start - now)
 """
 
 _LIMITED = """
-local s = redis.call('HMGET', KEYS[1], 'pause', 'gap')
-local gap = tonumber(s[2] or 0)
+local s = redis.call('HMGET', KEYS[1], 'pause', 'gap', 'slow')
+local now, gap = tonumber(ARGV[5]), tonumber(s[2] or 0)
+if now > tonumber(s[3] or 0) then gap = 0 end
 gap = math.min(tonumber(ARGV[3]), math.max(tonumber(ARGV[2]), gap * 2))
-redis.call('HSET', KEYS[1], 'pause', tostring(math.max(tonumber(s[1] or 0), tonumber(ARGV[1]))), 'gap', tostring(gap))
+redis.call('HSET', KEYS[1], 'pause', tostring(math.max(tonumber(s[1] or 0), tonumber(ARGV[1]))), 'gap', tostring(gap),
+  'slow', tostring(now + tonumber(ARGV[4])))
 redis.call('EXPIRE', KEYS[1], ARGV[4])
 return tostring(gap)
 """
@@ -89,8 +94,9 @@ def turn(host: str, gap: float = 0.0) -> float:
         if state is None:
             if not gap:
                 return 0.0
-            state = _local[host] = {"pause": 0.0, "next": 0.0, "gap": 0.0, "until": 0.0}
-        gap = max(gap, state["gap"])
+            state = _local[host] = {"pause": 0.0, "next": 0.0, "gap": 0.0, "slow": 0.0, "until": 0.0}
+        if now <= state["slow"]:
+            gap = max(gap, state["gap"])
         start = max(now, state["pause"], state["next"])
         state["next"] = start + gap
         state["until"] = max(state["until"], state["next"] + 5)
@@ -104,13 +110,15 @@ def limited(host: str, seconds: float, first_gap: float = FIRST_GAP, max_gap: fl
     ``max_gap`` is the most a gap grows to.
     """
     now = time.time()
-    if _ask_redis(_LIMITED, host, now + seconds, first_gap, max_gap, KEEP_SECONDS) is not None:
+    if _ask_redis(_LIMITED, host, now + seconds, first_gap, max_gap, KEEP_SECONDS, now) is not None:
         return
     with _lock:
-        state = _local.setdefault(host, {"pause": 0.0, "next": 0.0, "gap": 0.0, "until": 0.0})
+        state = _local.setdefault(host, {"pause": 0.0, "next": 0.0, "gap": 0.0, "slow": 0.0, "until": 0.0})
+        before = state["gap"] if now <= state["slow"] else 0.0
         state["pause"] = max(state["pause"], now + seconds)
-        state["gap"] = min(max_gap, max(first_gap, state["gap"] * 2))
-        state["until"] = now + KEEP_SECONDS
+        state["gap"] = min(max_gap, max(first_gap, before * 2))
+        state["slow"] = now + KEEP_SECONDS
+        state["until"] = max(state["until"], state["slow"])
 
 
 def reset() -> None:

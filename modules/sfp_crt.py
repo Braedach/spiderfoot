@@ -85,6 +85,10 @@ class sfp_crt(SpiderFootAsyncPlugin):
         self.errorState = False
         self.results = self.tempStorage()
         self.cert_ids = self.tempStorage()
+        self._names_lost = {}       # names whose certificates crt.sh did not list, because it was out of order
+        self._certs_lost = {}       # certificates that it listed and did not deliver
+        self._listed = {}           # names it gave a list for in this scan
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return ['DOMAIN_NAME', 'INTERNET_NAME']
@@ -112,7 +116,30 @@ class sfp_crt(SpiderFootAsyncPlugin):
 
         time.sleep(0.5)
 
-        return self.parseApiResponse(res)
+        found = self.parseApiResponse(res)
+        code = str((res or {}).get('code') or '')
+        if found is not None:
+            self._names_lost.pop(qry, None)
+            if found:
+                self._listed[qry] = True
+        elif code != '404':
+            self._names_lost[qry] = True
+        elif qry in self._names_lost or qry in self._listed:
+            # A busy crt.sh also says "not found". It was out of order for this name before, or listed certificates for it
+            self.debug(f"crt.sh says that it does not know {qry}, which it did not say before: asking again later")
+            self._names_lost[qry] = True
+            self.handleLater()
+        return found
+
+    def _note_lost(self) -> None:
+        """What crt.sh has not given so far, for the module's outcome."""
+        listed = len(self.cert_ids) + len(self._certs_lost)
+        said = []
+        if self._certs_lost:
+            said.append(f"crt.sh did not deliver {len(self._certs_lost)} of the {listed} certificates it listed.")
+        if self._names_lost:
+            said.append(f"It gave no usable answer about {len(self._names_lost)} name(s): {self.someOf(self._names_lost)}.")
+        self.noteGap("crt.sh", " ".join(said))
 
     def _fetch_with_retry(self, url: str) -> dict | None:
         """Fetch from crt.sh, retrying a missing answer, a rate-limit or a server error with a growing pause."""
@@ -174,6 +201,10 @@ class sfp_crt(SpiderFootAsyncPlugin):
 
         return None
 
+    def _lost_certificate(self, cert_id) -> None:
+        self.cert_ids.pop(cert_id, None)        # when the domain is asked about again, only these are fetched
+        self._certs_lost[cert_id] = True
+
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
@@ -187,6 +218,7 @@ class sfp_crt(SpiderFootAsyncPlugin):
         self.debug(f"Received event, {event.eventType}, from {event.module}")
 
         data = self.queryDomain(event.data)
+        self._note_lost()
 
         if not data:
             self.debug(
@@ -235,7 +267,9 @@ class sfp_crt(SpiderFootAsyncPlugin):
                 return
 
             if self.errorState:
-                break
+                unread.append(f"{cert_id} (not asked)")
+                self._lost_certificate(cert_id)
+                continue
 
             params = {
                 'd': str(cert_id)
@@ -248,14 +282,17 @@ class sfp_crt(SpiderFootAsyncPlugin):
             code = str((res or {}).get('code') or '')
             if code != '200' or not res['content']:
                 unread.append(f"{cert_id} (HTTP {code or 'none'})")
-                self.cert_ids.pop(cert_id, None)        # when the domain is asked about again, only these are fetched
+                self._lost_certificate(cert_id)
+                if code == '404':
+                    self.noteReply("crt.sh", 503)       # it listed this certificate itself, so it is out of order
                 continue
             # A busy crt.sh also sends its error page with status 200
             if "-----BEGIN CERTIFICATE-----" not in str(res['content']):
                 unread.append(f"{cert_id} (not a certificate)")
                 self.noteReply("crt.sh", 503)
-                self.cert_ids.pop(cert_id, None)
+                self._lost_certificate(cert_id)
                 continue
+            self._certs_lost.pop(cert_id, None)
 
             try:
                 cert = self.sf.parseCert(str(res['content']))
@@ -280,6 +317,7 @@ class sfp_crt(SpiderFootAsyncPlugin):
                     continue
                 domains.append(san.lower().replace("*.", ""))
 
+        self._note_lost()
         if unread:
             self.error(f"crt.sh did not give {len(unread)} of {len(set(certs))} certificates for {event.data}: "
                        + ", ".join(unread[:10]) + (" ..." if len(unread) > 10 else ""))

@@ -23,7 +23,7 @@ different sites is left alone, and so is one that sets `rate_limit_wait = False`
    the time named or 20 seconds. The request is then made again, and once more after 65 seconds, which outlasts a
    per-minute limit.
 2. For the next ten minutes, requests to that host take turns with a gap between them: half a second, doubled each time
-   the provider complains again, up to 15 seconds.
+   the provider complains again, up to 15 seconds. The ten minutes count from its last complaint, not from the last request.
 3. Still refused, or refused with a longer wait: the quota is used up and the [quota guard](quota-guard.md) stops the
    module for that scan. **Waiting cannot help here.** Two scans on one key use its daily allowance twice as fast.
 
