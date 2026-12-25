@@ -302,7 +302,7 @@ and checksum-verified; Python tools live in their own hash-locked venv.
   one, raise the floor to the first fixed release (at least 14 days old, or a named
   exception). gowitness is built from a checkout (its `go.mod` has `replace`
   directives); gau is pinned to a commit.
-- **Identity tools** (Python, in the tools venv): `maigret` (username search on about 5,900 sites) and
+- **Identity tools** (Python, in the tools venv): `maigret` (username search on about 11,000 sites) and
   `user-scanner` (email registrations on about 200 sites), added 2026-11-14 with 69 dependencies; the tools venv
   grew from about 60 MB to about 310 MB. Both are pinned exactly (they release every one to two weeks). Their
   modules run them with no update check (maigret `--no-autoupdate`, user-scanner's own settings file), no

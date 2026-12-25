@@ -1,4 +1,4 @@
-"""sfp_tool_user_scanner: fixtures have the structure of a real user-scanner 1.5.2.3 JSON report (captured 2026-11-14)."""
+"""sfp_tool_user_scanner: fixtures have the structure of a real user-scanner 1.5.2.3 JSON report (captured 2026-11-14; 1.5.2.7 writes the same)."""
 from __future__ import annotations
 
 import json
