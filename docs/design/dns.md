@@ -14,6 +14,7 @@ Many home and small-office gateways intercept every plain DNS query on port 53 a
 | Reverse lookups of private addresses (RFC 1918, 100.64/10, loopback, link-local, IPv6 ULA and link-local) | this network's DNS |
 | Every other name | the **DNS server in Settings**, encrypted |
 | A name the public DNS does not know (no such name, or no IPv4 and no IPv6 address at all) | then this network's DNS, so a local SearXNG or an internal scan's devices still resolve |
+| ... and this network's DNS answers `0.0.0.0` or `::` | the public answer: the name does not exist, or has no address. A filtering DNS service gives these addresses for every name on its block list, also for one that is gone. sf-dns's own log names it |
 | The public DNS cannot be reached | an error (SERVFAIL). There is no silent fallback, because this network's answer for a public name may be a rewritten one |
 
 With the DNS server setting empty, sf-dns forwards everything to this network's DNS, and the scan log says its answers may be rewritten.
@@ -98,7 +99,8 @@ The DNS-filter modules (CleanBrowsing, Quad9 and the others) leave a provider's 
 been silent twice in a row, and use the provider's other server. CleanBrowsing logs how many names it could not check.
 
 Every ten minutes sf-dns logs its totals. `servfail` counts lookups it could not complete, and `refused` counts lookups
-that the DNS server in Settings answered with an error.
+that the DNS server in Settings answered with an error. `blocked` counts answers of `0.0.0.0` or `::` from this network's DNS
+that were not used, because the public DNS has no address for the name.
 
 ## Tools that do not use sf-dns, or that need care
 
