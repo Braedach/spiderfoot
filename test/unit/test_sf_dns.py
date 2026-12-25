@@ -164,6 +164,29 @@ def test_unknown_everywhere_is_nxdomain():
     assert resp.rcode() == dns.rcode.NXDOMAIN
 
 
+@pytest.mark.parametrize("rdtype, block", [("A", "0.0.0.0"), ("AAAA", "::")])
+def test_a_block_answer_does_not_make_an_unknown_name_exist(caplog, rdtype, block):
+    """A filtering DNS on this network answers 0.0.0.0 or :: for a name on its list, whether or not the name exists."""
+    res = make(FakeDns(), FakeDns({"gone.example.com.": {rdtype: [block]}}))
+    with caplog.at_level("INFO", logger="spiderfoot.dns_service"):
+        resp = ask(res, "gone.example.com.", rdtype)
+    assert resp.rcode() == dns.rcode.NXDOMAIN and not resp.answer
+    assert (res.stats["blocked"], res.stats["fallback"]) == (1, 0)
+    assert "gone.example.com. is on the block list of this network's DNS" in caplog.text
+
+
+def test_a_block_answer_for_a_name_without_an_address_keeps_the_public_answer():
+    res = make(FakeDns({"mail.example.com.": {"MX": ["10 mx.example.com."]}}),
+               FakeDns({"mail.example.com.": {"A": ["0.0.0.0"]}}))
+    resp = ask(res, "mail.example.com.")
+    assert resp.rcode() == dns.rcode.NOERROR and not resp.answer
+
+
+def test_a_real_address_beside_a_block_address_is_kept():
+    res = make(FakeDns(), FakeDns({"nas.example.com.": {"A": ["0.0.0.0", "192.168.7.20"]}}))
+    assert "192.168.7.20" in addresses(ask(res, "nas.example.com."))
+
+
 def test_a_public_dns_failure_is_servfail_never_a_silent_local_answer():
     local = FakeDns({"www.example.com.": {"A": ["10.20.30.40"]}})
     resp = ask(make(FakeDns(fail=True), local), "www.example.com.")
