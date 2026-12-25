@@ -7,73 +7,155 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Version and tags
 
-The first public release was **6.2.0**, tag `v6.2.0-bd.1`. The newest release is **6.2.1**, tag `v6.2.1-bd.2`, which
-also moves `:latest`. Builds in between are release candidates, tagged `v6.2.1-bd.1-rc.N`; only a release moves `:latest`.
+| Version | Tag | |
+|---|---|---|
+| 6.2.0 | `v6.2.0-bd.1` | the first public release |
+| **6.2.1** | `v6.2.1-bd.2` | **the newest release**, also `:latest` |
+| 6.3.0 | `v6.3.0-bd.1-rc.1` | a release candidate, being tested. The release will be `v6.3.0-bd.1` |
 
-## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates, from `v6.2.1-bd.2` or a `v6.2.1-bd.3` candidate)
+A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
+6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
 
-Set `SPIDERFOOT_TAG` to the new tag, then `pull` and redeploy, and reload the interface. No stack-file change is needed.
-If the build includes the image cleanup (CHANGELOG, "Image cleanup"), it is the exception: **take `deploy/stack-podman.yml`
-2.23.0 or later from the new tag and redeploy from it.** sf-api and sf-celery-worker now run the `spiderfoot-base` image,
-because the `spiderfoot-api` and `spiderfoot-scanner` images are no longer published. An older stack file would look for
-images the new tag does not have. Old tags keep all five images, so going back to one works with its own stack file.
-The database updates itself at the first start, which can take a few seconds. Let running scans finish first.
+## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)
 
-Before the update:
+This covers the way from `v6.2.1-bd.2` and from any `v6.2.1-bd.3` candidate. What applies only to some is marked.
 
-- **Reports of scans you deleted earlier are deleted for good.** Deleting a scan used to leave its AI report in the database.
-  If the build includes "deleting a scan deletes its report" (CHANGELOG), these leftovers are removed about two minutes after
-  the start, with the notifications and search entries of those scans. The sf-agents log says how many. Only a backup brings
-  them back, so **back up the database first if you may want one**. To see which reports have lost their scan (a workspace
-  report in this list may be kept: it goes only when it is certain that no scan it used is left):
+### Before the update
 
-  ```sql
-  SELECT r.report_id, r.title, to_timestamp(r.created_at) FROM reports r
-  WHERE NOT EXISTS (SELECT 1 FROM tbl_scan_instance s WHERE s.guid = r.scan_id OR position(s.guid IN r.metadata_json) > 0);
-  ```
-- **Saved scan schedules start running.** Until now a schedule never started a scan. An overdue one starts within a minute
-  of the update, so delete or disable any you do not want.
-- **SAML sign-in is rebuilt, and off until you turn it on.** If you use it, make sure you can sign in another way first. After
-  the update an administrator checks the provider under **Settings > Single Sign-On** and turns it on ([SAML sign-in](docs/guide/saml.md),
-  under development). In `v6.2.1-bd.3-rc.3` and earlier candidates it is not available at all.
+1. **Let running scans finish.**
+2. **Back up the database** ([how](docs/guide/install.md#11-back-up)). The clean-up in step 3 can be undone only from a backup.
+3. **Reports of scans you deleted earlier are deleted for good.** Deleting a scan used to leave its AI report in the database.
+   About two minutes after the start, and once a day after that, such reports are removed, with the notifications and search
+   entries of those scans. The `sf-agents` log says how many. This lists the reports that have lost their scan:
 
-After the update:
+   ```sql
+   SELECT r.report_id, r.title, to_timestamp(r.created_at) FROM reports r
+   WHERE NOT EXISTS (SELECT 1 FROM tbl_scan_instance s WHERE s.guid = r.scan_id OR position(s.guid IN r.metadata_json) > 0);
+   ```
 
-- **Only administrators can make access tokens**, also through the API. Existing tokens keep working. AI Connections and Access
-  Tokens are now tabs in Settings; everyone finds their own tokens on the Account page.
-- **Everyone signs in again.** API keys keep working.
-- **Censys users:** the old API ID and secret are ignored. Create a Personal Access Token at platform.censys.io and enter it
-  in Settings (paid plans also the Organization ID), then use **Test key**.
-- **Site Search (was Google), PasteBin and Social Media Profile Finder search through your own SearXNG server.** Allow the
-  `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > Web Search** and enter the server's
-  address. No Google key is needed. Without SearXNG these modules are skipped, and the scan log says so.
-- **Consider giving SearXNG more search engines.** Its current default settings use only DuckDuckGo and Wikipedia for a general
-  search, and `use_default_settings` follows them. When the few engines you have refuse ("too many requests", CAPTCHA), a
-  scan finds little. SpiderFoot now asks them again later and says what was missed, but more engines help more. Under
-  `engines:` in SearXNG's `settings.yml`, try `- name: bing` with `disabled: false`, and the same for `yahoo` and `google`, one at
-  a time. Keep those that work from your address: SearXNG shows the errors of each on `/stats`. Startpage and Mojeek now
-  need a costly proof of work and are switched off by SearXNG itself.
-- **Private addresses are no longer called public without proof.** The finding for a host with a private address is now Low and
-  says it was seen from the scanner's network; a new Medium finding appears when the public DNS gives the address too.
+   A workspace report in this list may be kept: it goes only when it is certain that no scan it used is left. Nothing is removed
+   when the database holds no scans at all.
+4. **Look at your saved schedules** (from `v6.2.1-bd.3-rc.2` or older). Until now a schedule never started a scan. An overdue one starts within
+   a minute of the update, so delete or disable any you do not want.
+5. **Single sign-on with SAML is rebuilt, and off until you turn it on** (from `v6.2.1-bd.3-rc.3` or older). If you use it, make sure you can sign in another way
+   first. After the update an administrator checks the provider under **Settings > Single Sign-On** and turns it on
+   ([SAML sign-in](docs/guide/saml.md), under development).
+
+### The stack file
+
+| You run | Stack file |
+|---|---|
+| `v6.2.1-bd.3-rc.5` | no change needed |
+| anything older | **take `deploy/stack-podman.yml` (2.23.0 or later) or `deploy/stack-docker.yml` (2.13.0 or later) from the new tag and redeploy from it** |
+
+sf-api and sf-celery-worker now run the `spiderfoot-base` image: the `spiderfoot-api` and `spiderfoot-scanner` images are no longer
+published, and an older stack file would look for images the new tag does not have. If you keep a stack file of your own:
+
+- `SF_EMBEDDING_PROVIDER` set to `sentence_transformer` or `huggingface`, and `SF_RERANKER_PROVIDER` set to `cross_encoder`, now give
+  an error, because these are removed. The defaults are fine ([the choices](docs/guide/settings.md#the-search-index)).
+- Optional: `SF_PUBLIC_ADDRESS` in the `environment:` of `sf-celery-worker-active`
+  ([what for](#scans-of-your-own-public-address)).
+
+### The update
+
+Set `SPIDERFOOT_TAG` to the new tag, then `pull` and redeploy, and reload the interface. The database updates itself at the first
+start, which can take a few seconds. `sf-celery-worker` can show as unhealthy for a few minutes while a long clean-up of the search
+index keeps the host busy; it recovers by itself.
+
+### After the update
+
+**Signing in and tokens**
+
+- **Everyone signs in again** (from `v6.2.1-bd.3-rc.2` or older). Access tokens keep working.
+- **Only a signed-in administrator can make or change access tokens**, also through the API. A script that makes tokens with a
+  token stops working. Existing tokens keep working.
+- **AI Connections, Users, Single Sign-On and Access Tokens are tabs in Settings**, for administrators. Everyone finds their own
+  tokens on the Account page. Old addresses still open the right tab. **Settings > AI & Search is gone**: nothing read its fields,
+  the stack file sets those values.
+
+**Keys and services**
+
+- **Censys users:** the old API ID and secret are ignored. Create a Personal Access Token at platform.censys.io and enter it on
+  the Modules page (paid plans also the Organization ID), then use **Test key**.
+- **Site Search (was Google), PasteBin and Social Media Profile Finder search through your own SearXNG server**, see
+  [below](#searxng). No Google key is needed. Without SearXNG these modules are skipped, and the scan log says so.
+- **The Modules page has a Recommended filter**: the keys most worth having, with the reason and the cost.
 - **Notifications** are set up on the new Notifications page. Nothing is sent until there is a destination and a rule.
   For email, an administrator first enters the mail server under **Settings > Mail Server**. Coming from
   `v6.2.1-bd.3-rc.3`, the mail server of your email destination is moved there for you; check it and send a test. If
   your email destinations used different servers, the newest one that has delivered is kept, and those that used another are
-  switched off with the reason on the Destinations tab. Note the other server's password first if you may want it back.
-- **Expect different results from the same target.** Correlation rules now run as they were written, and failed lookups no
-  longer count as findings. Earlier scans keep their results.
-- **Comparing with a scan from `v6.2.1-bd.3-rc.4` or earlier shows long results as changed, once.** Those scans kept only
+  switched off with the reason on the Destinations tab. Note the other server's password before the update if you may want it back.
+
+**Scans**
+
+- **Before an active scan, check the reverse proxy in front of the target.** Such a scan sends many requests, and the proxy may
+  log each one. In our tests one proxy wrote 733 MB of logs in a day. Make sure it has free disk space and rotates its logs.
+- **Port scans and web tools are slower by default**, because a firewall that limits new connections makes open ports look closed:
+  naabu 40 probes a second (was 1,000), nmap at most 40 to a single host, ffuf 15 requests at a time (was 40). A saved setting
+  equal to the old default changes with it; other values stay ([Gentle scans](docs/design/gentle-scans.md)).
+- **Scans can take longer.** They ask again instead of giving up. A service that stays dead can add 3 to 5 minutes to the
+  end of a scan, search engines that keep refusing about 7.5, and a site that keeps refusing the crawler up to about 15.
+- **Social Media Discovery now visits the target's own website** (at most 30 pages for each host) when the target is a domain
+  or host name. That is new contact with the target.
+- **Web Application Test looks for server-side request forgery.** A vulnerable target then contacts a public test page
+  ([details](docs/guide/searches-and-profiles.md#server-side-request-forgery)).
+- **Expect different results from the same target.** Correlation rules now run as they were written, failed lookups no longer
+  count as findings, leak and breach records appear as findings, and accounts are one finding for each user name. Earlier scans
+  keep their results.
+- **Private addresses are no longer called public without proof.** The finding for a host with a private address is now Low and
+  says it was seen from the scanner's network; a new Medium finding appears when the public DNS gives the address too.
+- **Comparing with a scan from before `v6.2.1-bd.3-rc.5` shows long results as changed, once.** Those scans kept only
   the first 1,024 characters of a result; new ones keep it whole. Two new scans compare as usual.
-- **Scripts:** `/api/v1/notifications` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and
+- **TLS results are missing in scans made with `v6.2.1-bd.3-rc.5`**: that candidate lacked a tool testssl.sh needs. Repeat them where
+  it matters.
+
+**Scripts and proxies**
+
+- `/api/v1/notifications` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and
   `/api/v1/notification-rules`. Schedules are at `/api/v1/schedules` only. The document upload routes (`/enrichment`,
   `/user-input`, `/agents/analyze`) are gone.
+- Deleting a scan can answer `409` when a running scan needs longer to stop: send the request again.
 - **Importing a workspace file over 1 MB** may need a higher upload limit in a proxy in front of SpiderFoot.
+
+### Scans of your own public address
+
+SpiderFoot marks results of a scan of the address it sits behind, because the router may answer it differently from an outsider. To
+know that address it asks Cloudflare once, at the start of a scan that connects to its target. Nothing about the scan is sent. To
+avoid the request, give the address yourself, or `off`, in the stack file (a line in the settings file alone does not reach the
+container):
+
+```yaml
+  sf-celery-worker-active:
+    environment:
+      - SF_PUBLIC_ADDRESS=203.0.113.10     # several: separated by commas. off: no request and no marks
+```
+
+More: [Scanning your own address](docs/design/scanned-from-inside.md).
+
+### SearXNG
+
+Allow the `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > System > Web Search** and enter the
+server's address.
+
+**Consider giving it more search engines.** Its current default settings use only DuckDuckGo and Wikipedia for a general
+search, and `use_default_settings` follows them. When the few engines you have refuse ("too many requests", CAPTCHA), a
+scan finds little. SpiderFoot asks them again later and says what was missed, but more engines help more. Under
+`engines:` in SearXNG's `settings.yml`, try `- name: bing` with `disabled: false`, and the same for `yahoo` and `google`, one at
+a time. Keep those that work from your address: SearXNG shows the errors of each on `/stats`. Startpage and Mojeek now
+need a costly proof of work and are switched off by SearXNG itself.
+
+### Going back
+
+- **To `v6.2.1-bd.3-rc.5`:** set the old tag and redeploy. It started again on a database updated with most of these changes;
+  this has not been repeated with the last ones.
+- **To an older build:** use the stack file of that tag. The safe way is to restore the backup made before the update, too.
+- Deleted reports come back only from the backup.
 
 ## Upgrading to 6.2.1 (`v6.2.1-bd.2`, from `v6.2.1-bd.1`)
 
 Set `SPIDERFOOT_TAG=v6.2.1-bd.2`, then `pull` and redeploy, and reload the interface. `v6.2.1-bd.2` is built from the same
 commit as `v6.2.1-bd.1-rc.8`, so a stack already running that candidate needs no change at all. Coming from `v6.2.1-bd.1`,
-**there is no database change and no stack-file change**, but scripts and single sign-on need attention. Security changes; **there is no database change**, but scripts and single sign-on need attention.
+**there is no database change and no stack-file change**, but scripts and single sign-on need attention.
 
 - **Every route is under `/api/v1/`.** The older `/api/...` paths answer `410 Gone`. Add `v1` in scripts and integrations.
 - **Single sign-on:** the callback addresses are now `/api/v1/auth/sso/callback/<provider>` and `/api/v1/auth/sso/saml/acs/<provider>`.

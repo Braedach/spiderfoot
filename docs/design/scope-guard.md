@@ -18,7 +18,7 @@ The Web Application Test, Network Service Test and Vulnerability Assessment prof
 ## Which modules are active
 
 A module is active when its declared module type has `target` in `contacts`
-([How modules are classified](../modules/classification.md)): 38 modules in 6.2.0, including every invasive module
+([How modules are classified](../modules/classification.md)): 40 modules in 6.3.0, including every invasive module
 (the type refuses an invasive module that does not contact the target). There is no hand-kept list; a new module is
 covered as soon as its type says it contacts the target.
 

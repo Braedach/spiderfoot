@@ -6,7 +6,7 @@ A scan's page has these tabs:
 
 | Tab | What it shows |
 |---|---|
-| **Summary** | counts by type of finding, and what is still running |
+| **Summary** | counts by type of finding, what is still running, and **Sources not fully checked**: every source that was not asked, or not completely, with the reason |
 | **Browse** | every finding, by type, 200 to a page, with the module that found it and where it came from. The filter searches all pages |
 | **Correlations** | findings that the correlation rules link together, highest risk first. Open one to see the results it was made from |
 | **Graph**, **GeoMap** | how findings connect, and where addresses are |
@@ -15,15 +15,21 @@ A scan's page has these tabs:
 | **Scan Settings** | the target, modules and options the scan ran with (keys masked) |
 | **Log** | what each module did, including what it **could not check**: a refused key, a used-up quota, a service that did not answer |
 
-Read the Log tab before trusting an empty result: "not checked" and "nothing found" are different things, and the log
-says which.
+Read **Sources not fully checked** before trusting an empty result: "not checked" and "nothing found" are different things.
+The reasons are explained in [Module outcomes](../design/module-outcomes.md); the Log tab has the details. A scan made before
+6.3.0 has no such list.
 
-**Export** saves a scan's findings as CSV, Excel, JSON, GEXF (for graph tools such as Gephi) or a STIX 2.1 bundle.
+**Export** saves a scan's findings as CSV, Excel, JSON, GEXF (for graph tools such as Gephi) or a STIX 2.1 bundle. The Excel
+file has a Modules sheet, and the JSON file a `modules` list, with how each module ended.
+
+**Not confirmed from outside** marks what only the scanner's own network showed: a name or private address that the public DNS
+does not know, or an answer from the address SpiderFoot itself sits behind. The result is kept, but the internet may see
+something else ([DNS](../design/dns.md#a-private-address-in-the-results), [Scanning your own address](../design/scanned-from-inside.md)).
 
 **How much of a result is kept.** Results are stored whole: certificates, WHOIS records, service replies, lists of names.
 Only downloaded web pages are shortened, to the first 1,024 characters ("Database Storage" on the Modules page sets how
 many); what modules find in a page is a result of its own. A single result over 1,000,000 characters is cut, and the Log
-says so. In Browse, the unique view shows a long result in full. Scans made before this change keep what they stored,
+says so. In Browse, the unique view shows a long result in full. Scans made before 6.3.0 keep what they stored,
 at most 1,024 characters a result.
 
 **Similar Domains - Unconfirmed** lists look-alike names that nobody could vouch for, in one result that no other module
@@ -96,8 +102,9 @@ active at a time and there is no automatic fallback to another.
 
 | Provider | Where the digest goes | Tested here |
 |---|---|---|
-| Anthropic | Anthropic's API (a third party) | **yes**, the provider used so far |
-| OpenAI, DeepSeek | the provider's API (a third party) | not yet |
+| Anthropic | Anthropic's API (a third party) | **yes** |
+| DeepSeek | the provider's API (a third party) | **yes**, with a full scan report |
+| OpenAI | the provider's API (a third party) | not yet |
 | Ollama | your own machine or network: nothing leaves | **not yet** (on the list) |
 | Mock | nowhere: canned text, for tests only | test only |
 
@@ -127,7 +134,11 @@ for scans that finished in the last 14 days. Searching a scan that is not indexe
 The scan page shows which modules are working now (with their own progress line where they have one, for example "55 of
 118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result. **The bar is
 not time remaining**: it is the share of modules that have produced a result, so it sits near its top while slow tools
-finish. There is no estimate of the time left; for an event-driven scan there is no honest one.
+finish. After five minutes without a new result, the page also shows roughly how long each busy module still needs. That is
+an estimate for the module, not for the scan: new results give it more to do. For the whole scan there is no honest estimate.
+
+At the end, a scan [asks again](../design/second-chances.md) the sources that did not answer, so it can stay busy for some minutes
+after the last tool is done.
 
 ## Deleting a scan
 
@@ -140,9 +151,8 @@ minutes. If it needs longer, the scan stays in the list, stopped, and a message 
 What stays:
 
 - **A workspace report**, while at least one of the scans it draws on exists, including an older one it was only
-  compared with. A report made before the version that introduced this does not list them all, so it stays while any scan older
-  than the report exists. It can still quote the deleted scan; delete it on
-  the workspace's AI Report tab.
+  compared with. A report made before 6.3.0 does not list them all, so it stays while any scan older than the report
+  exists. It can still quote the deleted scan; delete it on the workspace's AI Report tab.
 - Files you chose to write or export: downloads, screenshots kept by gowitness (`screenshot_dir`) and JSONL output files.
 - A copy of the report in **another** browser that showed it. The browser you delete the scan in drops its copy.
 - The audit log's record that a scan was deleted, and database backups.

@@ -27,7 +27,7 @@ Export, Import and Reset need an administrator account.
 | Option | What it does |
 |---|---|
 | **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. [How DNS works](../design/dns.md) |
-| DNS Timeout, Fetch Timeout | seconds before a DNS lookup or a web request gives up |
+| DNS Timeout, Fetch Timeout | seconds before a DNS lookup or a request for a web page gives up. The services modules depend on get longer, at least 30 seconds, whatever is set here ([Second chances](../design/second-chances.md)) |
 | Outbound Proxy Type, Host, Port, User, Password | send module web requests through a SOCKS4, SOCKS5 or HTTP proxy. Empty means a direct connection |
 | User-Agent | the browser name modules send; start it with `@` to pick one at random for each scan from a file (one per line), or give the URL of such a list |
 | Generic Usernames | names such as `admin` or `info` that are never treated as one person's account |
@@ -40,6 +40,8 @@ dark-web modules then report that they could not check.
 **Web Search**: lets the person, email and phone searches look for mentions on the web through **your own** SearXNG
 server. Set its address, and keep the number of searches and the delay between them modest: search engines block a
 server that asks too often. The number of searches is for each module, so a person or email search can use up to three times as many.
+The delay counts over all running scans, and grows for a while when a search engine refuses. Engines that refused are asked again
+later in the scan, and what is still missing is named on the scan page. SearXNG's own defaults search the web with few engines: which to add is in [Upgrading](../../UPGRADING.md#searxng).
 
 **Core**: Max Concurrent Modules (the thread limit per scan when a profile does not set one), debug logging and the
 output filter.

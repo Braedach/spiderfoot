@@ -1,7 +1,25 @@
 # Testing plan
 
-Written 2026-12-02 after the rc.55 to rc.58 verification work. Status: **proposed**, for the owner's review. Nothing here
-is automated yet unless it says so.
+Written 2026-12-02 after the verification work on the 6.2.0 candidates rc.55 to rc.58. The plan is only partly carried out; this is where
+it stands at 6.3.0.
+
+## Where it stands at 6.3.0
+
+**Running the tests** (`scripts/run-tests.sh test/unit`, and `npm test` in `frontend/`): on the code of `v6.3.0-bd.1-rc.1` 11,259 server tests
+pass and 1 fails, `test_custom_useragent_and_dns`, because it needs real DNS. All 659 interface tests pass. The tests that need a database run
+with `SF_TEST_POSTGRES=1 scripts/run-tests.sh test/unit/<name>_postgres.py`; run only those files with it.
+
+| Part of the plan | Now |
+|---|---|
+| `main` green (build order 1) | done, apart from the test that needs real DNS |
+| Honest-failure tests (L7, 3) | modules that read a service's reply are given empty, broken and unexpected ones (`test/unit/modules/test_module_replies.py`), and every module that asks one service gets refusals sent as HTTP 200 (`test/unit/test_refusals.py`) |
+| Rerun parity (4) | done: `test/unit/test_rerun_keeps_options.py` |
+| Scope guard enforced (9) | done since 6.2.0: it is the default ([Scope guard](../design/scope-guard.md)) |
+| Front-end calls match the routes (L7b) | done |
+| Verification scans (L3) | nearly every profile was run on `v6.2.1-bd.3-rc.5`, which found most of the faults 6.3.0 fixes. The fixes have not been proven by a scan on `v6.3.0-bd.1-rc.1` yet |
+| Log-review script, source canary, smoke script, browser smoke (2, 5, 6, 8) | not built. These checks are done by hand |
+
+The rest of this page is the plan as it was written. Its table of faults and its known gaps describe the builds of that time.
 
 ## Why we need it
 
@@ -61,7 +79,7 @@ Run **once per target type, started from the New Scan page** (never Rerun, never
 | Phone | an owned number | registrations scored Confirmed; no unexpected contact |
 | Rerun | any finished scan | stored configuration of the rerun **equals** the original's (options, threads, guard mode); an authorised scan is refused |
 
-Each run is recorded (scan id, event counts per module, errors per pattern) in `docs/verification-baselines.md`; the next
+Each run is recorded (scan id, event counts per module, errors per pattern) in a baseline file (not made yet); the next
 run is compared with it, and a module that produced output before and produces none now is a bug until shown otherwise.
 
 ### L4. Log review (scripted, then read by a person)
@@ -131,7 +149,7 @@ instead of failing for a user.
 | 8 | Test instance and Playwright smoke for L5 | large | interface faults |
 | 9 | Enforce the scope guard for IP and netblock scans, with the L8 replay | medium | foreign-host probing |
 
-## Known gaps
+## Known gaps at the time of writing
 - Facebook's masked-email step in `sfp_tool_phonsint` has never run on a registered account.
 - No stored scan has used stealth, so its restore on rerun is read from the code and not seen on data.
 - Real DQS (Spamhaus) and abuse.ch responses for a **listed** address were not observed.

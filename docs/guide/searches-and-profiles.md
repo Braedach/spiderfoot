@@ -280,3 +280,12 @@ The scan page shows which modules are still working, and a scan whose worker die
 running. Two scans run at a time; others wait as *Queued*. Two scans at once find what each finds alone, but take longer
 where they share an API key's rate limit or your SearXNG server, because their requests take turns.
 [What simultaneous scans share](../design/simultaneous-scans.md).
+
+Scans are slower on purpose since 6.3.0. Port scans send at most 40 probes a second to one host, because many firewalls drop
+what comes faster and an open port then looks closed ([Gentle scans](../design/gentle-scans.md)). Sources that did not answer are
+asked again instead of being skipped, which can add minutes at the end: 3 to 5 for a service that stays dead, about 7.5 for
+search engines that keep refusing, and up to about 15 for a site that keeps refusing the crawler
+([Second chances](../design/second-chances.md)).
+
+There is no speed limit over all tools together, so several at once can still be much for a small server or firewall. Before an
+active scan, check that a reverse proxy in front of the target has free disk space and rotates its logs.

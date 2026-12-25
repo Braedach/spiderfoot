@@ -18,7 +18,8 @@ administrators can save or test keys, or turn modules on and off.
 
 **A module that needs a key is left out of every scan until its key is saved.** Once it is saved, the profiles that use
 keyed modules pick it up without any change. A key that stops working (refused, quota used up, plan expired) is reported
-in the scan's **Log** tab; the module does not quietly return nothing.
+in the scan's **Log** tab and under **Sources not fully checked** on its Summary tab; the module does not quietly return
+nothing. How that works: [Quota guard](../design/quota-guard.md).
 
 Logs show `***` in place of a key or password, also when a service takes its key in the web address.
 

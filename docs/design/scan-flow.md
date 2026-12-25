@@ -2,7 +2,8 @@
 
 
 A target becomes one starting event. Every module that watches that kind of event receives it and may produce new events,
-which go back on the queue. The scan ends when every queue is empty and every module is idle.
+which go back on the queue. The scan ends when every queue is empty, every module is idle, and what did not answer has been
+asked again ([Second chances](second-chances.md), [Gentle scans](gentle-scans.md)).
 
 ```mermaid
 flowchart TD
@@ -21,7 +22,11 @@ flowchart TD
     MQ --> R["module runs<br/>(shared worker pool)"]
     R --> E["new events"]
     E --> Q
-    Q -.->|"all queues empty, all modules idle"| F["scan finished"]
+    R -.->|"the source did not answer"| L["kept, and asked again<br/>later in the scan"]
+    L -.-> MQ
+    Q -.->|"all queues empty, all modules idle"| Z["second look: hosts that seemed closed,<br/>sources still without an answer"]
+    Z -.->|"new results"| Q
+    Z --> F["scan finished<br/>what was not fully checked is listed, with the reason"]
 ```
 
 ## Where a scan runs
@@ -47,6 +52,9 @@ flowchart LR
 - A scan that would run an invasive module needs the authorisation statement; `sf-api` refuses it otherwise.
 - The server sits inside your network, so its probes of your own public address reach your router from the inside, not as
   the internet sees it (see [Internal and external testing](internal-network-plan.md)).
+- Two scans run at a time and share API keys, the public address, SearXNG and sf-dns. How they do that without losing results:
+  [Simultaneous scans](simultaneous-scans.md).
+- How every module ended is recorded, and shown as **Sources not fully checked** ([Module outcomes](module-outcomes.md)).
 - Network filtering (IDS/IPS, ad blockers, DNS filters) can hide results without an error; New Scan warns about it.
 
 ## What a scan runs
