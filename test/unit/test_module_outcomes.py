@@ -11,7 +11,8 @@ import pytest
 
 from spiderfoot import SpiderFoot
 from spiderfoot.agents import report_generator
-from spiderfoot.agents.report_digest import build_digest, render_appendix, render_digest
+from spiderfoot.agents.report_checks import render_facts
+from spiderfoot.agents.report_digest import build_digest, render_digest
 from spiderfoot.ai.rag_pipeline import MockRetriever, RAGConfig, RAGPipeline, RetrievedChunk
 from spiderfoot.log_redaction import remember_values
 from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
@@ -165,14 +166,20 @@ def test_the_report_s_model_is_told_which_sources_were_not_checked_and_which_mod
     assert "H. SOURCES NOT FULLY CHECKED" in report_generator.SYSTEM_PROMPT
 
 
-def test_the_list_survives_a_full_digest_and_is_in_the_appendix():
+def test_the_list_survives_a_full_digest_and_is_in_the_report_itself():
     assert "Quota used up (1)" in render_digest(_digest(OUTCOMES), max_chars=10)
-    assert "A.3 Sources not fully checked" in render_appendix(_digest(OUTCOMES))
+    assert "Quota used up (1)" in render_facts(_digest(OUTCOMES))
+    dbh = mock.MagicMock()
+    dbh.scanResultEvent.return_value, dbh.scanLogs.return_value, dbh.scanConfigGet.return_value = [], [], {}
+    dbh.scanModuleOutcomesGet.return_value = OUTCOMES
+    written_by_code = report_generator._scan_digest(dbh, "S1", "example.com", 50000)[1]
+    assert "Quota used up (1)" in written_by_code and "DeHashed" in written_by_code
 
 
 def test_a_scan_of_an_older_version_says_nothing_about_it():
     d = _digest([])
-    assert "SOURCES NOT FULLY CHECKED" not in render_digest(d) and "A.3" not in render_appendix(d)
+    assert "SOURCES NOT FULLY CHECKED" not in render_digest(d)
+    assert "Not recorded for this scan" in render_facts(d)
 
 
 def test_a_breach_source_whose_quota_ran_out_does_not_count_as_consulted():

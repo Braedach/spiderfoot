@@ -138,7 +138,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
         if self._is_not_found(message):
             self.debug(f"SHODAN holds no information on {qry}")
             return
-        self.error(f"Error returned from SHODAN: {message}")
+        self.error(f"Error returned from SHODAN for {qry}: {message}")
 
     def queryHost(self, qry: str) -> dict | None:
         """Query Host."""
@@ -277,6 +277,7 @@ class sfp_shodan(SpiderFootAsyncPlugin):
             evt = SpiderFootEvent("RAW_RIR_DATA", str(
                 hosts), self.__name__, event)
             self.notifyListeners(evt)
+            return      # the host lookup below takes addresses only; it answered "Invalid IP" for the domain name
 
         if eventName == 'WEB_ANALYTICS_ID':
             try:

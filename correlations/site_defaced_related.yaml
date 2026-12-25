@@ -1,0 +1,17 @@
+id: site_defaced_related
+version: "1"
+meta:
+  name: Related host listed as defaced
+  description: >
+    The Zone-H archive lists an affiliated host, or a site on the same
+    server, among defaced web sites. On shared hosting this may have
+    nothing to do with the target.
+  risk: LOW
+collections:
+  collect:
+      - method: regex
+        field: type
+        value: ^DEFACED_(AFFILIATE_INTERNET_NAME|AFFILIATE_IPADDR|COHOST)$
+aggregation:
+  field: source.data
+headline: "Related host listed as defaced: {source.data}"

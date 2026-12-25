@@ -122,6 +122,10 @@ class sfp_similar(SpiderFootAsyncPlugin):
             return
         eventData = event.data
 
+        if not self.isTargetsName(eventData):
+            self.debug(f"{eventData} is not one of the target's own domains, so no look-alikes are searched for")
+            return
+
         dom = self.sf.domainKeyword(eventData, self.opts['_internettlds'])
         if not dom:
             return

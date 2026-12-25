@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
 
 from .base import AgentConfig, AgentResult, BaseAgent
+from .report_checks import cves_in, mark_foreign_cves
 
 logger = logging.getLogger("sf.agents.report_generator")
 
@@ -339,6 +340,32 @@ H. SOURCES NOT FULLY CHECKED. When the digest lists any, add a short section wit
    - Only "Error in the module" is a fault of the software. Say so plainly when it is listed.
    - If a missing source matters for a conclusion, say the conclusion is limited by it, and recommend repeating the scan
      after the quota resets or once a key is saved.
+
+I. COUNTS. Quote only numbers the digest gives, as it gives them; never count, add up or estimate yourself.
+   - How many modules ran, and how many results of a type there are, is under EXACT COUNTS. Use it for every table too.
+   - "logged N times" is how often the scan log repeated a message. It is not a count of what the message is about: that
+     number is inside the message, such as "54 to 65 of 689 account sites did not answer".
+   - When there is no count for something, describe it without a number.
+
+J. SOURCES AND CVE NUMBERS.
+   - The source of a finding is the module, or modules, given with it as "(source: ...)", and nothing else. Never add
+     another service because it usually has such data, and never say a second source confirms a finding unless two are given.
+   - Name only CVE numbers that are in the data you were given. A software version alone is no reason to name one: say that
+     the version should be checked against known vulnerabilities. Any other CVE number gets marked "not in this scan".
+
+K. WHAT WAS ASKED, AND WHERE IT WAS SEEN.
+   - The digest's BREACH AND LEAK DATABASES list says which were asked. Keep "asked and answered, nothing found" apart from
+     "not consulted, or no answer": the first is a result to report, the second is a gap. Never write that no breach
+     service was consulted when the list names one that answered.
+   - A private address (INTERNAL_IP_ADDRESS, or 10., 192.168., 172.16. to 172.31.) was seen from the scanner's own network,
+     whose DNS server answers for names the internet does not know. Write "seen from the scanner's own network, not confirmed
+     from outside". Say that public DNS discloses it only when an INTERNAL_IP_IN_PUBLIC_DNS result names it.
+   - A name under SEEN ONLY FROM THE SCANNER'S OWN NETWORK, or marked NOT CONFIRMED FROM OUTSIDE, was resolved by that same
+     DNS server and by no public one. Report it with those words. It is no evidence that anything can be reached from the
+     internet: never write that it "might be reachable" or is exposed, and do not raise a rating or the overall risk for it.
+   - Leak and dark web records match a search term. Say what they matched, with the count for each, and never give the total
+     as records about the domain. A record that matched an address is about the address: when other sites share it, the
+     record can belong to any of them.
 """
 SYSTEM_PROMPT = SYSTEM_PROMPT + EVIDENCE_RULES
 
@@ -436,6 +463,7 @@ def _subject_links_text(dbh, scan_ids: List[str], target: str) -> str:
 def _scan_digest(dbh, sid: str, target: str, budget: int, label: str = "") -> tuple:
     """(text, appendix, summary) of one scan's digest, judged against ``target`` (that scan's own target)."""
     from spiderfoot import SpiderFootHelpers
+    from spiderfoot.agents.report_checks import render_facts
     from spiderfoot.agents.report_digest import build_digest, render_appendix, render_digest
 
     rows = dbh.scanResultEvent(sid) or []
@@ -446,17 +474,20 @@ def _scan_digest(dbh, sid: str, target: str, budget: int, label: str = "") -> tu
         cfg = dbh.scanConfigGet(sid) or {}
         context = {k: str(cfg.get(f"_subject_{k}") or "").strip() for k in ("country", "region")}
         scan_scope = str(cfg.get("_scan_scope") or "") or None
+        enabled = cfg.get("_modulesenabled") or ""
+        switched_on = enabled.split(",") if isinstance(enabled, str) else [str(m) for m in enabled]
     except Exception:
-        context, scan_scope = {}, None
+        context, scan_scope, switched_on = {}, None, []
     try:                                    # why a source was not checked: a used-up quota is not "nothing found"
         outcomes = dbh.scanModuleOutcomesGet(sid) or []
     except Exception as e:
         logger.warning("Module outcomes of scan %s unavailable: %s", sid, e)
         outcomes = []
     d = build_digest(rows, target=target, target_type=ttype, log_entries=logs, context=context, scan_scope=scan_scope,
-                     outcomes=outcomes)
-    return (label + render_digest(d, max_chars=budget), render_appendix(d),
-            {"scan_id": sid, **{k: d[k] for k in ("target", "target_type", "internal", "total_events", "accounting")}})
+                     outcomes=outcomes, switched_on=switched_on)
+    return (label + render_digest(d, max_chars=budget), render_facts(d) + "\n\n" + render_appendix(d),
+            {"scan_id": sid, **{k: d[k] for k in ("target", "target_type", "internal", "total_events", "accounting",
+                                                  "module_counts", "cves")}})
 
 
 def _scan_record(dbh, sid: str) -> dict | None:
@@ -948,6 +979,13 @@ class ReportGeneratorAgent(BaseAgent):
         title_hint = scan_name or target or "Target"
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
+        statistics = ("The counts are in the SCAN DIGEST below, under EXACT COUNTS. Use no others." if digest_section else f"""\
+- Total events collected: {stats.get('total_events', qdrant_ctx.get('event_stats', {}).get('total_indexed', 'N/A'))}
+- Unique domains: {stats.get('domains', 'N/A')}
+- Unique IPs: {stats.get('ips', 'N/A')}
+- Emails found: {stats.get('emails', 'N/A')}
+- High-risk findings: {stats.get('high_risk', 'N/A')}""")
+
         user_prompt = f"""Generate a comprehensive Cyber Threat Intelligence Report for the following target.
 
 ══════════════════════════════════════════════════
@@ -964,11 +1002,7 @@ TARGET INFORMATION
 SCAN STATISTICS
 ══════════════════════════════════════════════════
 
-- Total events collected: {stats.get('total_events', qdrant_ctx.get('event_stats', {}).get('total_indexed', 'N/A'))}
-- Unique domains: {stats.get('domains', 'N/A')}
-- Unique IPs: {stats.get('ips', 'N/A')}
-- Emails found: {stats.get('emails', 'N/A')}
-- High-risk findings: {stats.get('high_risk', 'N/A')}
+{statistics}
 
 {digest_section}
 
@@ -1016,6 +1050,7 @@ following the exact structure specified in your system instructions.
         # ── Call LLM with retries ──
         _phase(event, "model")
         last_error = None
+        usage = self.count_tokens()
         for attempt in range(3):
             try:
                 # cache_prompt: the three attempts below send the same (large) prompt, so the retries read it from the
@@ -1034,6 +1069,12 @@ following the exact structure specified in your system instructions.
                 # Strip markdown fences if the model wraps output
                 _phase(event, "finish")
                 report_md = self._clean_markdown(response)
+                foreign_cves: List[str] = []
+                if digest_section:
+                    known = cves_in([digest_section]).union(*(d.get("cves") or [] for d in digest["digests"]))
+                    report_md, foreign_cves = mark_foreign_cves(report_md, known)
+                    if foreign_cves:
+                        logger.warning("The report names %d CVE number(s) that are not in the scan; they are marked", len(foreign_cves))
                 if digest["appendix"]:
                     report_md = report_md.rstrip() + "\n\n---\n\n" + digest["appendix"] + "\n"
 
@@ -1052,7 +1093,9 @@ following the exact structure specified in your system instructions.
                             "total_indexed", 0
                         ),
                         "qdrant_available": qdrant_ctx["available"],
-                        "digest": digest["digests"],
+                        "digest": [{k: v for k, v in d.items() if k != "cves"} for d in digest["digests"]],
+                        "cves_not_in_scan": foreign_cves,
+                        "tokens": dict(usage),
                         "prompt_chars": prompt_chars,
                         "prompt_tokens_estimate": prompt_chars // 4,
                     },

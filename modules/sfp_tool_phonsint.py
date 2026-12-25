@@ -118,6 +118,8 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+        self._not_answered = 0
+        self.not_checked = ""       # for the module's outcome (scan/module_outcomes.py)
         self._checked = 0
         self.__dataSource__ = "Sites' own account-lookup pages"
 
@@ -267,6 +269,9 @@ class sfp_tool_phonsint(SpiderFootAsyncPlugin):
             # Said plainly in the scan log: a site that could not be asked is not evidence of anything
             names = "; ".join(f"{r['site_name']} ({self._reason(r)})" for r in unchecked)
             self.info(f"Not checked, so no conclusion for these sites: {names}")
+            self._not_answered += len(unchecked)
+            self.not_checked = (f"{self._not_answered} site check(s) gave no clear answer, so nothing is known about accounts "
+                                "there. The scan log names the sites.")
 
         for row in registered:
             if self.checkForStop():

@@ -22,6 +22,14 @@ A module is active when its declared module type has `target` in `contacts`
 (the type refuses an invasive module that does not contact the target). There is no hand-kept list; a new module is
 covered as soon as its type says it contacts the target.
 
+## Whose name it is
+
+In a domain scan, a host name is the target's when it is under the target's name or under the same registered domain. Any
+other name on one of its addresses, such as the reverse DNS name a cloud provider gives the address, is stored as an
+affiliate: it stays in the results, but modules do not search on from it as if it were the target. A module that gets names
+from an address or a search index uses `self.hostNameType(name)` to choose the type. The look-alike modules (TLD Searcher,
+DNSTwist, Similar Domains) start only from names for which `self.isTargetsName(name)` is true.
+
 ## External or Internal
 
 The person chooses **External** (the default) or **Internal** on New Scan. The choice is stored with the scan

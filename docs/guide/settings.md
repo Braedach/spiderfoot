@@ -40,7 +40,7 @@ dark-web modules then report that they could not check.
 
 **Web Search**: lets the person, email and phone searches look for mentions on the web through **your own** SearXNG
 server. Set its address, and keep the number of searches and the delay between them modest: search engines block a
-server that asks too often.
+server that asks too often. The number of searches is for each module, so a person or email search can use up to three times as many.
 
 **Core**: Max Concurrent Modules (the thread limit per scan when a profile does not set one), debug logging and the
 output filter.

@@ -306,3 +306,24 @@ def test_a_held_back_request_says_so():
     for _ in range(2):
         module._note_answer("api.example.com", NOTHING, "timed-out")
     assert module.fetch_url("https://api.example.com/a")["status"] == DOWN_STATUS
+
+
+def test_a_dns_filter_that_never_answers_is_named_in_the_ai_report(monkeypatch):
+    from modules import sfp_cleanbrowsing as cb
+    from spiderfoot.agents.report_checks import render_facts
+    from spiderfoot.agents.report_digest import build_digest, render_digest
+
+    class Silent(cb.sfp_cleanbrowsing):
+        __name__ = "sfp_cleanbrowsing"
+        RETRY_PAUSE, REST_SECONDS, PATIENCE = 0.01, (0.05, 0.05, 0.1), 0.4
+
+        def resolve_host(self, name):
+            return ["192.0.2.1"]
+
+    monkeypatch.setattr(cb, "provider_verdict", lambda res, name: cb.UNKNOWN)
+    scan = Scan(lambda url: OK, cls=Silent).add("a.example.com", "b.example.com").end()
+    ended = outcome("sfp_cleanbrowsing", scan.module)
+    assert (ended["state"], ended["reason"]) == ("partial", "unreachable")
+    digest = build_digest([], target="example.com", target_type="INTERNET_NAME", outcomes=[ended])
+    for text in (render_digest(digest), render_facts(digest)):
+        assert "Service not reachable (1)" in text and "sfp_cleanbrowsing: checked in part; 2 result(s) could not be checked" in text

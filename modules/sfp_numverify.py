@@ -19,6 +19,7 @@ import time
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers, phone_facts
+from spiderfoot.plugins import apilayer
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, apilayer_judge
 from spiderfoot.module_type import (
@@ -105,13 +106,6 @@ class sfp_numverify(SpiderFootAsyncPlugin):
         """Return the list of events this module produces."""
         return ['RAW_RIR_DATA', 'GEOINFO', 'PROVIDER_TELCO', 'PHONE_NUMBER_TYPE']
 
-    # numverify answers HTTP 200 for every error and gives the reason in the body
-    _FATAL_ERRORS = {
-        101: "invalid API key",
-        102: "user account deactivated",
-        104: "monthly usage limit reached",
-    }
-
     # Query numverify API for the specified phone number
     # https://numverify.com/documentation
     def query(self, qry: str) -> dict | None:
@@ -143,15 +137,7 @@ class sfp_numverify(SpiderFootAsyncPlugin):
         if not isinstance(data, dict):
             return None
 
-        error = data.get('error')
-        if error:
-            code = error.get('code') if isinstance(error, dict) else None
-            info = (error.get('info') or error.get('type')) if isinstance(error, dict) else error
-            if code in self._FATAL_ERRORS:
-                self.error(f"numverify API error: {self._FATAL_ERRORS[code]}")
-                self.errorState = True
-            else:
-                self.error(f"numverify API error: {info}")
+        if apilayer.handle_error(self, data, "http://apilayer.net/api/validate", qry):
             return None
 
         return data

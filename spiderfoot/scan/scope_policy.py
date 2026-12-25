@@ -309,9 +309,16 @@ class ScopePolicy:
         Whatever the address (private IPv4, ULA or a global IPv6 on the LAN), such a name leads into the owner's
         network, not to the target.
         """
+        public = self.public_answer(name)
+        if public is None or public:
+            return False
+        return bool(self._lookup(self._local, self._local_resolver, name))
+
+    def public_answer(self, name: str) -> frozenset[str] | None:
+        """The addresses the public DNS gives for a name: empty when it has none, None when it could not be asked."""
         fn = self._public_resolver
         if fn is None or _is_ip(name):
-            return False
+            return None
         with self._lock:
             known = name in self._public
             public = self._public.get(name)
@@ -323,9 +330,7 @@ class ScopePolicy:
                 public = None
             with self._lock:
                 self._public[name] = public
-        if public is None or public:
-            return False
-        return bool(self._lookup(self._local, self._local_resolver, name))
+        return public
 
     def _ip_in_authorised_scope(self, ip: str) -> bool:
         """The literal authorised address or block for IP and netblock targets."""

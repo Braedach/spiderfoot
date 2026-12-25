@@ -80,7 +80,7 @@ profiles without a list being edited.
 | **Phone Number Intelligence** | Carrier, region, country and infostealer-breach lookups. | 15 |
 | **Person Name Intelligence** | Account, registry and leak-mention lookups; the usernames found are checked across 500+ sites and followed. | 15 |
 | **ASN Intelligence** | Who operates an autonomous system, what it announces, and whether its netblocks appear on reputation feeds. No contact with any address unless you allow it for that ASN, and then only up to a hard cap. | 30 |
-| **Social Media Discovery** | Social media profiles, usernames and public presence. | none |
+| **Social Media Discovery** | Social media profiles, usernames and public presence. For a domain it also crawls the target's own site lightly (at most 30 pages for each host, 2 levels) for links to its profiles. That crawl is the only contact with the target; a scan of a name, email address or phone number has none. | none |
 | **Dark Web Scan** | Mentions on Tor hidden services, through sf-tor (Settings > System > Tor). | none |
 | **Infrastructure Analysis** | The DNS and passive DNS modules. | none |
 | **Investigation Mode** | Every module except unreliable ones, Tor and invasive modules included. Asks for authorisation. | none |

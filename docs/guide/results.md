@@ -72,6 +72,13 @@ the database, so it works on any finished scan without rescanning.
   fifth of it. What does not fit is counted in the report.
 - The report has a section on sources that were not fully checked, such as one whose quota ran out. The same list is on the
   scan's Summary tab.
+- **Scan facts**, after the AI's own text, is written by SpiderFoot from the scan data: how many modules were switched on and
+  how many gave results, the sources that were not fully checked and why, which module reported each open port,
+  vulnerability and listing, and the count of every result type. Where the AI's text differs, this section is right.
+- A CVE number that is not in the scan is marked "(not in this scan)" where the AI wrote it, and named at the top of the
+  report. Other statements of the AI are not checked against the scan, so compare what matters with Scan facts.
+- The tokens a report used, sent and written, are stored with it (`total_tokens_used` in the API). An AI service that does
+  not report its usage leaves this at 0.
 - Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.
 - The report covers what the scan stored. A module that could not check something says so in the scan log, and the digest
   includes "what was not tested", so the report should not claim that a source was consulted when it was not.

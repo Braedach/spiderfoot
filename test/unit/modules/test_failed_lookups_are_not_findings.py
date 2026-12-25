@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import dns.resolver
 import pytest
 
-from spiderfoot import SpiderFootEvent
+from spiderfoot import SpiderFootEvent, SpiderFootTarget
 from spiderfoot.sflib import provider_dns
 
 
@@ -119,7 +119,7 @@ def run_dnstwist(names, answers, returncode=0, **attributes):
     Returns the names asked for, the events, the log and the errors."""
     m = make("sfp_tool_dnstwist", skipwildcards=False, _internettlds=["com"])
     m.sf.domainKeyword.return_value = "example"
-    m.getTarget = MagicMock(return_value=SimpleNamespace(matches=lambda name, **kw: name == "example.com"))
+    m.getTarget = MagicMock(return_value=SpiderFootTarget("example.com", "INTERNET_NAME"))
     for key, value in attributes.items():
         setattr(m, key, value)
     asked, commands = [], []
@@ -167,7 +167,7 @@ def test_dnstwist_of_a_stopped_scan_reports_nothing():
 def run_tldsearch(answers, wildcards=None, **opts):
     m = make("sfp_tldsearch", _internettlds=["// comment", "*.ck", "!www.ck", "com", *answers], **opts)
     m.sf.domainKeyword.return_value = "example"
-    m.getTarget = MagicMock(return_value=SimpleNamespace(matches=lambda name, **kw: name == "example.com"))
+    m.getTarget = MagicMock(return_value=SpiderFootTarget("example.com", "INTERNET_NAME"))
     m.info = MagicMock()
     with patch("modules.sfp_tldsearch.check_names", side_effect=lambda names, check, **kw: {
             name: answers[tld] for name, tld in names.items()}), \

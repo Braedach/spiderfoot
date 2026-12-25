@@ -105,7 +105,8 @@ class sfp_fofa(SpiderFootAsyncPlugin):
 
     def producedEvents(self) -> list:
         """Return a list of event types this module produces."""
-        return ["INTERNET_NAME", "DOMAIN_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "RAW_RIR_DATA"]
+        return ["INTERNET_NAME", "DOMAIN_NAME", "IP_ADDRESS", "IPV6_ADDRESS", "RAW_RIR_DATA",
+                "AFFILIATE_INTERNET_NAME", "AFFILIATE_DOMAIN_NAME", "AFFILIATE_IPADDR", "AFFILIATE_IPV6_ADDRESS"]
 
     def query(self, query: str) -> dict[str, Any] | None:
         """
@@ -199,6 +200,9 @@ class sfp_fofa(SpiderFootAsyncPlugin):
         for result in results:
             if not isinstance(result, dict):
                 continue
+            # FOFA searches its whole index for the text, so a row can be about someone else's host that mentions the target
+            named = [str(result[key]) for key in ('host', 'domain') if result.get(key)]
+            others = bool(named) and not any(self.isTargetsName(self._hostname(name)) for name in named)
             for key, event_type in [
                 ('host', 'INTERNET_NAME'),
                 ('domain', 'DOMAIN_NAME'),
@@ -206,9 +210,16 @@ class sfp_fofa(SpiderFootAsyncPlugin):
                 ('ipv6', 'IPV6_ADDRESS')
             ]:
                 value = result.get(key)
+                if others and value != eventData:
+                    event_type = "AFFILIATE_IPADDR" if event_type == "IP_ADDRESS" else f"AFFILIATE_{event_type}"
                 if value and (event_type, value) not in emitted:
                     self._emit_event(event_type, value, event)
                     emitted.add((event_type, value))
+
+    @staticmethod
+    def _hostname(value: str) -> str:
+        """The name in FOFA's ``host`` field, which can have a scheme and a port."""
+        return value.split("://")[-1].split("/")[0].split(":")[0]
 
     def _emit_event(self, event_type: str, data: str, parent_event: SpiderFootEvent):
         """

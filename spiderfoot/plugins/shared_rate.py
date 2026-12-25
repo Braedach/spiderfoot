@@ -97,15 +97,18 @@ def turn(host: str, gap: float = 0.0) -> float:
         return start - now
 
 
-def limited(host: str, seconds: float) -> None:
-    """The provider said "too many requests": every scan pauses for ``seconds``, then goes on more slowly."""
+def limited(host: str, seconds: float, first_gap: float = FIRST_GAP) -> None:
+    """The provider said "too many requests": every scan pauses for ``seconds``, then goes on more slowly.
+
+    ``first_gap`` is for a caller that keeps a gap of its own already: slower must be more than that.
+    """
     now = time.time()
-    if _ask_redis(_LIMITED, host, now + seconds, FIRST_GAP, MAX_GAP, KEEP_SECONDS) is not None:
+    if _ask_redis(_LIMITED, host, now + seconds, first_gap, MAX_GAP, KEEP_SECONDS) is not None:
         return
     with _lock:
         state = _local.setdefault(host, {"pause": 0.0, "next": 0.0, "gap": 0.0, "until": 0.0})
         state["pause"] = max(state["pause"], now + seconds)
-        state["gap"] = min(MAX_GAP, max(FIRST_GAP, state["gap"] * 2))
+        state["gap"] = min(MAX_GAP, max(first_gap, state["gap"] * 2))
         state["until"] = now + KEEP_SECONDS
 
 

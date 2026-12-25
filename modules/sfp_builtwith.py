@@ -297,7 +297,7 @@ class sfp_builtwith(SpiderFootAsyncPlugin):
                         evttype = "IP_ADDRESS"
                     else:
                         val = i['Value'].strip(".")
-                        if self.getTarget.matches(val):
+                        if self.getTarget().matches(val):
                             evttype = "INTERNET_NAME"
                         else:
                             evttype = "CO_HOSTED_SITE"

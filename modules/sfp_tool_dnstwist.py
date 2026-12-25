@@ -134,6 +134,10 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
             self.error("Invalid input, refusing to run.")
             return
 
+        if not self.isTargetsName(eventData):
+            self.debug(f"{eventData} is not one of the target's own domains, so no look-alikes are searched for")
+            return
+
         dom = self.sf.domainKeyword(eventData, self.opts['_internettlds'])
         if not dom:
             self.error(f"Could not extract keyword from domain: {eventData}")

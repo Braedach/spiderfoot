@@ -130,7 +130,7 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   // Web search through the owner's own SearXNG server (modules/sfp_searxng.py)
   _searxng_enabled: { group: 'websearch', label: 'Use SearXNG', description: 'Search the web for a person, email address or phone number through your own SearXNG server. Turn on after entering its address below.' },
   _searxng_url: { group: 'websearch', label: 'SearXNG Address', description: 'Address of your SearXNG server, for example https://search.example.org. Empty by default.' },
-  _searxng_max_queries: { group: 'websearch', label: 'Most Searches per Target', description: 'Most searches SpiderFoot sends for one scan target. The real query rate is governed by the SearXNG server; this only caps what SpiderFoot sends.' },
+  _searxng_max_queries: { group: 'websearch', label: 'Most Searches per Target', description: 'Most searches each module sends for one scan target. The real query rate is governed by the SearXNG server; this only caps what SpiderFoot sends.' },
   _searxng_delay: { group: 'websearch', label: 'Seconds Between Searches', description: 'How long SpiderFoot waits between searches. The SearXNG server decides how fast the engines behind it may really be queried (its rate limiter and engine settings); this only caps what SpiderFoot sends.' },
   _searxng_timeout: { group: 'websearch', label: 'Search Timeout (seconds)', description: 'How long to wait for each search.' },
   _searxng_results: { group: 'websearch', label: 'Results per Search', description: 'Results kept from each search.' },

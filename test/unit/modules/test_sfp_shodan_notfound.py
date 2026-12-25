@@ -38,7 +38,16 @@ class TestShodanNotFound(TestModuleBase):
     def test_other_error_answers_are_still_errors(self):
         m = self._module({"error": "Invalid IP"})
         m.handleEvent(SpiderFootEvent("IP_ADDRESS", "198.51.100.7", "sfp_dnsresolve", None))
-        self.assertEqual(self.errors, ["Error returned from SHODAN: Invalid IP"])
+        self.assertEqual(self.errors, ["Error returned from SHODAN for 198.51.100.7: Invalid IP"])
+
+    def test_a_domain_is_searched_for_and_never_sent_as_an_address(self):
+        m = self._module({"matches": [], "total": 0})
+        asked = []
+        m.fetch_url = lambda url, **k: asked.append(url) or {"code": "200", "content": '{"matches": [], "total": 0}'}
+        m.handleEvent(SpiderFootEvent("DOMAIN_NAME", "example.com", "sfp_dnsresolve", None))
+        self.assertEqual(len(asked), 1)
+        self.assertIn("/shodan/host/search?", asked[0])
+        self.assertEqual([e.eventType for e in self.events], ["RAW_RIR_DATA"])
 
     def test_the_predicate(self):
         self.assertTrue(sfp_shodan._is_not_found("No information available for that IP."))

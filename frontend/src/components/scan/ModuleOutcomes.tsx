@@ -36,7 +36,7 @@ export default function ModuleOutcomes({ scanId, isRunning }: { scanId: string; 
   const groups = new Map<string, ModuleOutcome[]>();
   modules.filter((m) => m.reason).forEach((m) => groups.set(m.reason!, [...(groups.get(m.reason!) ?? []), m]));
   // What a person can act on comes first; modules without a key are the usual case and come last, folded
-  const order = ['quota', 'rate-limited', 'key-refused', 'key-or-quota', 'unreachable', 'timed-out', 'module-error', 'stopped', 'not-started', 'not-set-up', 'key-missing'];
+  const order = ['quota', 'rate-limited', 'own-limit', 'key-refused', 'key-or-quota', 'unreachable', 'timed-out', 'module-error', 'stopped', 'not-started', 'not-set-up', 'key-missing'];
   const sorted = [...groups.entries()].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   const ran = modules.length - modules.filter((m) => m.reason).length;
 

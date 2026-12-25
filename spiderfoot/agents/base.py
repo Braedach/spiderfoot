@@ -16,6 +16,7 @@ import random
 import re
 import time
 from abc import ABC, abstractmethod
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -24,6 +25,20 @@ from spiderfoot.ai import openai_chat
 from spiderfoot.config.constants import DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
 
 logger = logging.getLogger("sf.agents")
+
+# The tokens used so far by the task that asked to have them counted (BaseAgent.count_tokens); agents run several at once
+_token_count: ContextVar[Optional[Dict[str, int]]] = ContextVar("sf_agent_token_count", default=None)
+
+
+def token_usage(usage: Any) -> tuple[int, int]:
+    """(sent, written) from a provider's usage report: OpenAI's shape as a dict, or Claude's object. 0 when it gives none."""
+    def number(name: str) -> int:
+        value = usage.get(name) if isinstance(usage, dict) else getattr(usage, name, 0)
+        return value if isinstance(value, int) else 0
+
+    # Claude counts the part of the prompt that it stored in or read from its cache apart from the rest
+    sent = number("prompt_tokens") or sum(map(number, ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")))
+    return sent, number("completion_tokens") or number("output_tokens")
 
 
 class AgentStatus(str, Enum):
@@ -299,6 +314,21 @@ class BaseAgent(ABC):
             await self._anthropic_client.close()
             self._anthropic_client = None
 
+    @staticmethod
+    def count_tokens() -> Dict[str, int]:
+        """Start counting the tokens of this task's model calls, those that gave no usable answer too. The dict fills up."""
+        count = {"sent": 0, "written": 0}
+        _token_count.set(count)
+        return count
+
+    @staticmethod
+    def _add_tokens(usage: Any) -> None:
+        count = _token_count.get()
+        if count is not None:
+            sent, written = token_usage(usage)
+            count["sent"] += sent
+            count["written"] += written
+
     async def call_llm(
         self,
         messages: List[Dict[str, str]],
@@ -384,6 +414,7 @@ class BaseAgent(ABC):
 
                         resp.raise_for_status()
                         data = await resp.json()
+                        self._add_tokens(data.get("usage"))
                         return openai_chat.answer_text(data)
 
                 except (asyncio.CancelledError, openai_chat.ProviderError):
@@ -451,6 +482,7 @@ class BaseAgent(ABC):
                 message = await anthropic_chat.messages_api(self._anthropic_client).create(
                     **anthropic_chat.without_schema(request), **anthropic_chat.fallback_kwargs()
                 )
+            self._add_tokens(getattr(message, "usage", None))
             return anthropic_chat.response_text(message)
         except anthropic.APIError as exc:
             raise RuntimeError(f"LLM call failed: {exc}") from exc
