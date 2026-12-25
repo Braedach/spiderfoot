@@ -89,6 +89,17 @@ def test_the_passive_module_reports_ollama_from_shodan_with_its_port_and_version
     assert by_type(m, "SOFTWARE_USED") == ["Ollama 0.6.2"]
 
 
+def test_an_unknown_version_is_said_first_and_the_flaws_are_a_list_to_check():
+    record = SHODAN.replace("'product': 'Ollama', 'version': '0.6.2'", "'product': 'Langflow'").replace("Ollama is running", "Langflow")
+    m = passive()
+    m.handleEvent(ev("RAW_RIR_DATA", record, ev("IP_ADDRESS", "203.0.113.5"), module="sfp_shodan"))
+    [finding] = by_type(m, "VULNERABILITY_GENERAL")
+    assert finding.splitlines()[1] == "Version unknown: whether a known flaw applies is not confirmed."
+    assert "CVE-2026-9198" in finding and "whatever its version" in finding
+    raw = json.loads(by_type(m, "RAW_RIR_DATA")[0])
+    assert raw["version"] is None and raw["flaws_confirmed"] is False and raw["kev"]
+
+
 def test_raw_data_from_other_modules_is_not_read():
     m = passive()
     m.handleEvent(ev("RAW_RIR_DATA", SHODAN, ev("IP_ADDRESS", "203.0.113.5"), module="sfp_whois"))

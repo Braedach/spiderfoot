@@ -9,7 +9,7 @@ import pytest
 import spiderfoot.agents.report_generator as rg
 from spiderfoot.agents import service
 from spiderfoot.agents.base import AgentConfig, token_usage
-from spiderfoot.agents.report_checks import cves_in, mark_foreign_cves, render_facts
+from spiderfoot.agents.report_checks import cves_in, mark_foreign_cves, mark_listed_cves, render_facts
 from spiderfoot.agents.report_digest import build_digest, render_appendix, render_digest, summarise_log
 
 
@@ -181,3 +181,29 @@ def test_a_wildcard_in_the_internal_dns_does_not_fill_the_report():
     d = scan(rows)
     assert "and 850 more" in render_digest(d) and "and 850 more" in render_facts(d)
     assert render_appendix(d).count("(not confirmed from outside)") == 1000
+
+
+def test_flaws_listed_for_a_recognised_product_are_not_presented_as_found():
+    listing = "n8n exposed at flow.example.com.\nVersion unknown.\n - CVE-2025-1111: a\n - CVE-2025-2222: b"
+    d = scan([row("VULNERABILITY_GENERAL", listing, "sfp_ai_exposure"),
+              row("VULNERABILITY_CVE_HIGH", "CVE-2025-2222\nScore: 8", "sfp_cve_by_version")])
+    assert d["cves_listed"] == ["CVE-2025-1111"]            # the other one was matched against a version as well
+    assert "[PRODUCT RECOGNISED ONLY" in render_digest(d)
+    assert "It did not find that the installed version has them: CVE-2025-1111." in render_facts(d)
+    text, named = mark_listed_cves("CVE-2025-1111 is verified, CVE-2025-2222 too.", d["cves_listed"])
+    assert text == "CVE-2025-1111 (listed for the product, not confirmed) is verified, CVE-2025-2222 too."
+    assert named == ["CVE-2025-1111"] and mark_listed_cves(text, d["cves_listed"])[0] == text
+
+
+def test_a_port_on_an_address_that_names_share_belongs_to_the_address():
+    names = [row("INTERNET_NAME", f"{n}.example.com", hash_=n) for n in ("media", "wiki", "alone")]
+    ips = [row("IP_ADDRESS", ip, "sfp_dnsresolve", hash_=f"ip{n}", src=n)
+           for n, ip in (("media", "192.0.2.1"), ("wiki", "192.0.2.1"), ("alone", "192.0.2.9"))]
+    ports = [row("TCP_PORT_OPEN", f"{n}.example.com:81", "sfp_tool_naabu", src=n) for n in ("media", "alone")]
+    text = render_digest(scan(names + ips + ports))
+    assert "media.example.com:81  (source: sfp_tool_naabu)  [ADDRESS SHARED BY 2 NAMES" in text
+    assert "alone.example.com:81  (source: sfp_tool_naabu)\n" in text
+
+
+def test_the_report_is_told_that_nobody_checked_for_redirects():
+    assert "Whether plain HTTP is redirected to HTTPS was not checked" in render_digest(scan([row("INTERNET_NAME", "a.example.com")]))

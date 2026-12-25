@@ -15,7 +15,7 @@ import tempfile
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
-from spiderfoot.url_targets import endpoint_key
+from spiderfoot.url_targets import endpoint_key, web_url
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -118,6 +118,7 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
         # Only scan URLs with parameters
         if not self._has_params(data):
             return
+        data = web_url(data)
         # one run per endpoint and parameter-name set: ?id=1 and ?id=2 are the same test
         key = endpoint_key(data, with_param_names=True)
         if key is None or key in self.results:

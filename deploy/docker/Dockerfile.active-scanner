@@ -46,6 +46,8 @@
 #     gowitness 3.2.2, dalfox 3.3.0, trufflehog 3.100.1, testssl.sh 3.2.5, sqlmap 1.10.12; maigret, user-scanner and phonenumbers
 #     in requirements-tools.lock. Old and new were run side by side against local test servers. Inside the cool-down on that
 #     day, so not taken: tlsx 1.5.4 (2026-12-18), trufflehog 3.100.2 and 3.101.0 (2026-12-16, -22), phonenumbers 9.0.46 (2026-12-21).
+#   1.2.2 (2026-12-25) - arjun 2.2.7 crashes on a page that answers HTTP 400, 413, 418, 429 or 503: one wrong variable name,
+#     corrected after the install. The build stops when a new arjun no longer has that line; drop the patch then.
 #   1.2.1 (2026-12-25) - bind9-dnsutils is back, as `dig`: testssl.sh stops at its start without a DNS tool, so 1.2.0 did no
 #     TLS test. procps (`ps`) is named, not left to another package. The build now starts testssl.sh for real.
 #   1.2.0 (2026-12-24) - Slimmer: runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
@@ -83,6 +85,9 @@ FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01
 COPY deploy/requirements-tools.lock /tmp/requirements-tools.lock
 RUN python -m venv /opt/venv-tools && \
     /opt/venv-tools/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements-tools.lock && \
+    sed -i 's/% (bad, request\.status_code)/% (bad, response_1.status_code)/' \
+        /opt/venv-tools/lib/python3.12/site-packages/arjun/__main__.py && \
+    grep -q 'bad, response_1\.status_code' /opt/venv-tools/lib/python3.12/site-packages/arjun/__main__.py && \
     rm -rf /opt/venv-tools/lib/python3.12/site-packages/pip /opt/venv-tools/lib/python3.12/site-packages/pip-*.dist-info \
            /opt/venv-tools/bin/pip /opt/venv-tools/bin/pip3 /opt/venv-tools/bin/pip3.12
 

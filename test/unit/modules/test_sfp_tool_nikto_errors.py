@@ -16,6 +16,7 @@ def make():
     m.opts = dict(sfp_tool_nikto.opts, catchall_filter=False)
     m.results = {}
     m._runs = 0
+    m._again = {}
     m._spent = 0.0
     m._skipped = []
     m._reported = 0
@@ -67,7 +68,8 @@ def test_a_dead_server_produces_no_finding_and_says_so():
     events = run(m, [("/", "Unable to connect to 1.2.3.4:80.")])
     assert [e for e in events if e[0].startswith("VULNERABILITY")] == []
     assert any("could not test" in str(c.args[0]) and "not recorded as a finding" in str(c.args[0]) for c in m.info.call_args_list)
-    assert len(m._unreachable) == 1
+    assert not any("found 0 findings" in str(c.args[0]) for c in m.info.call_args_list)
+    assert len(m._again) == 1                   # tried once more when the scan is quiet, see test_scan_pace.py
 
 
 def test_real_findings_beside_an_error_line_are_kept():
@@ -85,3 +87,11 @@ def test_finish_reports_the_servers_nikto_could_not_reach_once():
         m.finish()
     msgs = [c.args[0] for c in m.error.call_args_list if "could not connect" in c.args[0]]
     assert len(msgs) == 1 and "1 web server" in msgs[0]
+
+
+def test_zero_hosts_tested_is_not_zero_findings():
+    m = make()
+    with patch("modules.sfp_tool_nikto.subprocess.run", return_value=MagicMock(returncode=0, stdout="+ 0 host(s) tested\n", stderr="")):
+        m.handleEvent(SpiderFootEvent("LINKED_URL_INTERNAL", "http://t.example/", "sfp_spider", None))
+    assert len(m._again) == 1
+    assert not any("found 0 findings" in str(c.args[0]) for c in m.info.call_args_list)
