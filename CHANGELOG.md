@@ -37,6 +37,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Shodan** was also asked for the target's domain name as if it were an address and answered "Invalid IP". That request is gone, and an error now names what was asked.
 - **The AI report tells "asked, nothing found" from "not asked"** for breach and leak databases. It said that no breach service was consulted when Hudson Rock had answered with nothing.
 
+## Unreleased: the version is 6.3.0
+
+- **The next build is 6.3.0**, not another 6.2.1: its candidates are `v6.3.0-bd.1-rc.N` and the release is `v6.3.0-bd.1`.
+  Everything still marked "Unreleased" below, and what was tested in the `v6.2.1-bd.3` candidates, is part of it.
+
 ## Unreleased: deleting a scan deletes its report
 
 - **Privacy fault fixed: a deleted scan's AI report stayed in the database.** Every way of deleting a scan (one, several at once, the API, GraphQL) now also deletes its AI reports and the notifications about it, in the same transaction, and then its entries in the search index, its "indexed" marker and its agent results. GraphQL used to leave the search entries too. The Scans page also removes the browser's own copy of the report, and the delete prompt says what goes.
