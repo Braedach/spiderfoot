@@ -17,6 +17,8 @@ import tempfile
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
+from spiderfoot.scan.scope_policy import scan_is_internal
+from spiderfoot.sflib.dns_override import is_private_address
 
 
 class sfp_tool_dnsx(SpiderFootAsyncPlugin):
@@ -86,6 +88,7 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
         return [
             "IP_ADDRESS",
             "IPV6_ADDRESS",
+            "INTERNAL_IP_ADDRESS",
             "DNS_TEXT",
             "DNS_SPF",
             "DNS_SRV",
@@ -123,6 +126,15 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
         except OSError:
             return []
         return resolvers
+
+    def _address_type(self, public_type, address):
+        """A private address is reported as one in an External scan, which never contacts it. In an Internal scan it keeps
+        the ordinary type: that is what the port scanners and other active modules listen for."""
+        if not is_private_address(address):
+            return public_type
+        target = self.getTarget()
+        internal = scan_is_internal(self.opts, target.targetType, target.targetValue)
+        return public_type if internal else "INTERNAL_IP_ADDRESS"
 
     # Hosts looked up by one dnsx process, when that many are waiting
     BATCH = 100
@@ -221,7 +233,7 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                             if ip not in self.results:
                                 self.results[ip] = True
                                 evt = SpiderFootEvent(
-                                    "IP_ADDRESS", ip, self.__name__, source
+                                    self._address_type("IP_ADDRESS", ip), ip, self.__name__, source
                                 )
                                 self.notifyListeners(evt)
 
@@ -230,7 +242,7 @@ class sfp_tool_dnsx(SpiderFootAsyncPlugin):
                             if ip6 not in self.results:
                                 self.results[ip6] = True
                                 evt = SpiderFootEvent(
-                                    "IPV6_ADDRESS", ip6, self.__name__, source
+                                    self._address_type("IPV6_ADDRESS", ip6), ip6, self.__name__, source
                                 )
                                 self.notifyListeners(evt)
 

@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
 
 from .base import AgentConfig, AgentResult, BaseAgent
-from .report_checks import cves_in, mark_foreign_cves
+from .report_checks import cves_in, mark_foreign_cves, mark_listed_cves
 
 logger = logging.getLogger("sf.agents.report_generator")
 
@@ -375,6 +375,26 @@ L. THE SCANNER'S OWN ADDRESS. When the digest has SCANNED FROM INSIDE ITS OWN NE
      port, service or admin page at that address: its risk level assumes a scan from outside.
    - A result without the mark came from an outside source as well. Rate it as usual.
    - Recommend repeating the check from another internet connection.
+
+M. A PRODUCT IS NOT A FLAW. A finding marked PRODUCT RECOGNISED ONLY means that the scan saw which product runs there, and
+   lists the flaws attackers are known to use in that product, whatever its version.
+   - Never call such a flaw verified, confirmed, present or exploitable. Write that the product was recognised, that the
+     version is unknown (or was not matched against the list), and that the owner should check it.
+   - It alone never raises a rating or the overall risk, and never belongs among the critical or high findings. Rate what was
+     seen: that the service can be reached, and whether it asks for a sign-in.
+   - The same goes for any CVE number that rests on a product name without a version.
+
+N. CHECKS THAT NOBODY MADE. "Not observed" is a result only when a module looked for it.
+   - Write that something is missing, absent or not enforced (a redirect from HTTP to HTTPS, a security header, a sign-in, a
+     limit on requests) only when a result says so for that very host. Otherwise leave it out, or list it as not checked.
+   - An open port 80 or an http:// address in the results does not show that there is no redirect.
+   - Never extend what was seen on one site to the others.
+
+O. WHICH SERVICE A PORT BELONGS TO. Name a product for a port only when a banner, a page or a tool's result for that same host
+   and port names it.
+   - Where an item is marked ADDRESS SHARED, a reverse proxy or gateway usually answers for all those names. An open port
+     found under one name then belongs to the address: say so, and do not give it to the application behind that name.
+   - When nothing identifies it, write "service not identified".
 """
 SYSTEM_PROMPT = SYSTEM_PROMPT + EVIDENCE_RULES
 
@@ -496,7 +516,7 @@ def _scan_digest(dbh, sid: str, target: str, budget: int, label: str = "") -> tu
                      outcomes=outcomes, switched_on=switched_on)
     return (label + render_digest(d, max_chars=budget), render_facts(d) + "\n\n" + render_appendix(d),
             {"scan_id": sid, **{k: d[k] for k in ("target", "target_type", "internal", "total_events", "accounting",
-                                                  "module_counts", "cves")}})
+                                                  "module_counts", "cves", "cves_listed")}})
 
 
 def _scan_record(dbh, sid: str) -> dict | None:
@@ -1082,6 +1102,10 @@ following the exact structure specified in your system instructions.
                 if digest_section:
                     known = cves_in([digest_section]).union(*(d.get("cves") or [] for d in digest["digests"]))
                     report_md, foreign_cves = mark_foreign_cves(report_md, known)
+                    listed = set().union(*(d.get("cves_listed") or [] for d in digest["digests"]))
+                    seen = set().union(*(set(d.get("cves") or []) - set(d.get("cves_listed") or [])
+                                         for d in digest["digests"]))
+                    report_md, _ = mark_listed_cves(report_md, listed - seen)
                     if foreign_cves:
                         logger.warning("The report names %d CVE number(s) that are not in the scan; they are marked", len(foreign_cves))
                 if digest["appendix"]:
@@ -1102,7 +1126,7 @@ following the exact structure specified in your system instructions.
                             "total_indexed", 0
                         ),
                         "qdrant_available": qdrant_ctx["available"],
-                        "digest": [{k: v for k, v in d.items() if k != "cves"} for d in digest["digests"]],
+                        "digest": [{k: v for k, v in d.items() if k not in ("cves", "cves_listed")} for d in digest["digests"]],
                         "cves_not_in_scan": foreign_cves,
                         "tokens": dict(usage),
                         "prompt_chars": prompt_chars,

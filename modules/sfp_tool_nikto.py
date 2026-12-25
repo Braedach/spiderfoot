@@ -17,13 +17,12 @@ import time
 from urllib.parse import urlsplit
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.scan_pace import answering
+from spiderfoot.url_targets import TLS_PORTS
 from spiderfoot import SpiderFootEvent
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
-# A plain-http address on one of these ports is a TLS service (a scan finds "http://host:443" when a crawler or a banner
-# gives the port but not the scheme). nikto speaking plain http to it waits out the whole per-server allowance.
-TLS_PORTS = frozenset({443, 4443, 8443, 9443})
 SOFT_BUDGET = 0.7   # past this share of total_budget every new run is shortened, so later servers still get tested
 HARD_BUDGET = 1.5   # past this share nothing new starts and the servers left are listed
 SHORT_RUN = 90      # seconds a run may take once the soft share is passed
@@ -74,6 +73,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
     _reported = 0  # how many of _skipped finish() has already put in the log
     _unreachable = ()  # servers nikto could not talk to (a list, set in setup)
     _unreached_reported = 0
+    _again: dict = {}  # the same servers, each with its event, until finish() has tried them once more (its own dict from setup)
     _done = 0  # runs finished this scan (for the progress line)
     _lock = threading.Lock()  # handleEvent runs in a thread pool: the counters and the seen-set need it (replaced in setup)
 
@@ -121,6 +121,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         self._skipped = []
         self._unreachable = []   # servers nikto could not talk to (its error text is not stored as a finding)
         self._unreached_reported = 0
+        self._again = {}
         self._reported = 0
         self._done = 0
         self._lock = threading.Lock()
@@ -221,7 +222,9 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         return f"{self._done} of {seen} servers tested so far" if seen else ""
 
     def finish(self):
-        """Called when the scan wraps up (possibly more than once): list the servers that were left untested."""
+        """Called when the scan wraps up (possibly more than once): try the servers that could not be reached again, now that
+        the scan is quiet, and list those left untested."""
+        self._try_again()
         with self._lock:
             new = list(self._skipped)[self._reported:]
             self._reported = len(self._skipped)
@@ -235,6 +238,26 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             self.error(f"nikto could not connect to {len(unreached)} web server(s), so they were not tested: "
                        + ", ".join(unreached[:50]) + (" ..." if len(unreached) > 50 else ""))
         super().finish()
+
+    def _try_again(self):
+        """nikto gives a server up when its very first request gets no answer in time."""
+        waiting, self._again = self._again, {}
+        if not waiting or self.errorState or self.checkForStop():
+            return
+        places = {}
+        for target in waiting:
+            parts = urlsplit(target if "://" in target else f"http://{target}")
+            port = self.opts["port"] or parts.port or (443 if parts.scheme == "https" else 80)
+            places[target] = (parts.hostname or target, (int(port),)) if str(port).isdigit() else (target, (443, 80))
+        there = answering(places)
+        for target, event in waiting.items():
+            with self._lock:
+                maxtime = self._allowance() if target in there and not self.checkForStop() else None
+            if maxtime is None:
+                self._unreachable = [*self._unreachable, target]
+                continue
+            self.info(f"nikto could not connect to {target} before. It answers now, so it is tested again.")
+            self._test(target, event, maxtime, last=True)
 
     def handleEvent(self, event):
         data = event.data
@@ -254,7 +277,10 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
                 self._skip(target)
                 return
             self._runs += 1
+        self._test(target, event, maxtime)
 
+    def _test(self, target, event, maxtime, last=False):
+        """Run nikto on one server. One that it can not reach is kept for finish(), unless this is the last try."""
         binary = self._find_binary()
         if not binary:
             self.error("nikto not found. Install with: apt install nikto")
@@ -275,7 +301,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             cmd.extend(["-Tuning", self.opts["tuning"]])
         if self.opts["plugins"]:
             cmd.extend(["-Plugins", self.opts["plugins"]])
-        cmd.extend(["-timeout", str(self.opts["request_timeout"]), "-maxtime", f"{int(maxtime)}s"])
+        cmd.extend(["-timeout", str(int(self.opts["request_timeout"]) * (2 if last else 1)), "-maxtime", f"{int(maxtime)}s"])
 
         cve_re = re.compile(r'CVE-\d{4}-\d+', re.IGNORECASE)
 
@@ -359,11 +385,17 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             if dropped:
                 self.info(f"nikto: dropped {dropped} finding(s) for {target} because the server answers those paths "
                           "exactly as it answers a path that cannot exist (a catch-all, not exposed files).")
+            if not failures and not vuln_count and re.search(r"^\+ 0 host\(s\) tested", proc.stdout or "", re.MULTILINE):
+                failures.append("it tested no host")
             if failures:
                 with self._lock:
-                    self._unreachable = [*self._unreachable, target]
+                    if last:
+                        self._unreachable = [*self._unreachable, target]
+                    else:
+                        self._again[target] = event
                 self.info(f"nikto could not test {target}: {failures[0]} (not recorded as a finding)")
-            self.info(f"nikto found {vuln_count - dropped} findings for {target}")
+            if vuln_count or not failures:
+                self.info(f"nikto found {vuln_count - dropped} findings for {target}")
 
         except Exception as e:
             self.error(f"nikto error: {e}")

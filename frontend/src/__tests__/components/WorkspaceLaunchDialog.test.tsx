@@ -56,6 +56,14 @@ describe('WorkspaceLaunchDialog', () => {
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
   });
 
+  it('says for Internal scans only that private, possibly shared addresses are tested too', async () => {
+    show();
+    await screen.findByText('Pat Example');
+    expect(screen.queryByText(/other sites may share/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Internal/ }));
+    expect(await screen.findByText(/probes\)\. Internal scans also test the private addresses .* other sites may share/)).toBeInTheDocument();
+  });
+
   it('needs no confirmation once the active target is unticked', async () => {
     show();
     await screen.findByText('Pat Example');

@@ -386,7 +386,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'Authorised profiles',
-        content: `A scan that would run any invasive module (one that probes the target like an attacker: port scans, vulnerability, injection and fuzzing tests) will not start until you tick **I am authorised to test this target** on New Scan. This applies whichever way the modules were chosen: a search type, a profile, all modules, required data or a hand-picked list. A rerun asks again.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
+        content: `A scan that would run any invasive module (one that probes the target like an attacker: port scans, vulnerability, injection and fuzzing tests) will not start until you tick **I am authorised to test this target** on New Scan. This applies whichever way the modules were chosen: a search type, a profile, all modules, required data or a hand-picked list. A rerun asks again. For an Internal scan the box also says that the private addresses the target's names lead to are tested too, and that other sites may share them, for example behind a reverse proxy.\n\nEvery active module is also checked against the target before it runs and on every request it makes: for a public target, a name that resolves to a private address is refused, and refusals are counted in the scan log.`,
       },
       {
         title: 'Reading the results',

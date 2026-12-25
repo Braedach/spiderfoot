@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.scan_pace import GENTLE_RATE, rate_for
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -114,6 +115,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         'service_checks': False,      # run the curated read-only service scripts (SAFE_SERVICE_SCRIPTS)
         'timing': 'T3',              # T0-T5
         'max_retries': 2,
+        'max_rate': GENTLE_RATE,      # probes per second for one host; more when the port range needs it
         'host_timeout': 300,          # seconds per host
         'max_scan_duration': 600,     # total timeout
         'scan_netblocks': False,
@@ -131,6 +133,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         'service_checks': "Also run a fixed list of read-only service checks (SSH, FTP, SMB, mail, remote access, databases, LDAP, DNS, HTTP, SNMP). No logins are tried.",
         'timing': "Timing template: T0 (paranoid) to T5 (insane). Default T3.",
         'max_retries': "Max probe retries per port.",
+        'max_rate': "Most port probes per second when one host is scanned (0 = no limit). A firewall that limits new connections drops what comes faster, and those ports look closed. A long port range is sent as fast as it needs to be done in time.",
         'host_timeout': "Timeout per host in seconds.",
         'max_scan_duration': "Total Nmap invocation timeout in seconds.",
         'scan_netblocks': "Scan every netblock the scan finds (careful!). The private range an internal scan targets is always scanned.",
@@ -286,6 +289,12 @@ class sfp_nmap(SpiderFootAsyncPlugin):
         # Retries
         max_retries = self.opts.get('max_retries', 2)
         cmd.extend(['--max-retries', str(max_retries)])
+
+        # Pace. Not for a netblock: its probes go to many hosts, and nmap slows down for each by itself.
+        max_rate = int(self.opts.get('max_rate', 0) or 0)
+        if max_rate and not netblock:
+            seconds = float(self.toolTime(self.opts.get('host_timeout', 300)))
+            cmd.extend(['--max-rate', str(rate_for(max_rate, port_range, 1 + int(max_retries), seconds))])
 
         # Host timeout
         host_timeout = int(self.toolTime(self.opts.get('host_timeout', 300)))

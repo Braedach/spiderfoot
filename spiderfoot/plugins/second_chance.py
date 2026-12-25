@@ -253,15 +253,20 @@ class SecondChance:
         def text(out: Any) -> str:
             return out.decode("utf-8", "replace") if isinstance(out, bytes) else str(out or "")
         limit = f"{float(expired.timeout):.0f} seconds"
-        if not again or self._late or not self._handling or self._tools_again >= self.TOOLS_AGAIN:
+        if not again or not self.toolAgain(tool, target, f"did not finish in {limit}"):
             self._tools_stopped += 1
             self.error(f"{tool} timed out on {target} after {limit}. "
                        + ("It was not finished." if again else "What it had found until then is kept."))
-        else:
-            self._tools_again += 1
-            self._tool_again = True
-            self.info(f"{tool} did not finish on {target} in {limit}. It is run again later in this scan, with twice the time.")
         return CompletedProcess(expired.cmd, None, text(expired.output), text(expired.stderr))
+
+    def toolAgain(self, tool: str, target: str, why: str) -> bool:  # noqa: N802
+        """A run that gave nothing for a passing reason: True when the target is done once more later in the scan."""
+        if self._late or not self._handling or self._tools_again >= self.TOOLS_AGAIN:
+            return False
+        self._tools_again += 1
+        self._tool_again = True
+        self.info(f"{tool} {why} on {target}. It is run again later in this scan, with twice the time.")
+        return True
 
     # ------------------------------------------------------------------
     # Events
