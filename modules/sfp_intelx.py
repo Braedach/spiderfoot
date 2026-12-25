@@ -140,7 +140,7 @@ class sfp_intelx(SpiderFootAsyncPlugin):
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
         return ["LEAKSITE_URL", "DARKNET_MENTION_URL",
-                "INTERNET_NAME", "DOMAIN_NAME",
+                "INTERNET_NAME", "DOMAIN_NAME", "AFFILIATE_INTERNET_NAME", "AFFILIATE_DOMAIN_NAME",
                 "EMAILADDR", "EMAILADDR_GENERIC"]
 
     def host(self) -> str:
@@ -339,7 +339,7 @@ class sfp_intelx(SpiderFootAsyncPlugin):
                         if val.split("@")[0] in self.opts['_genericusers'].split(","):
                             evt = "EMAILADDR_GENERIC"
                     if rec['selectortype'] == 2:  # Domain
-                        evt = "INTERNET_NAME"
+                        evt = self.hostNameType(val)
                         if val == eventData:
                             continue
                     if rec['selectortype'] == 3:  # URL
@@ -356,8 +356,8 @@ class sfp_intelx(SpiderFootAsyncPlugin):
                 e = SpiderFootEvent(evt, val, self.__name__, event)
                 self.notifyListeners(e)
 
-                if evt == "INTERNET_NAME" and self.sf.isDomain(val, self.opts['_internettlds']):
-                    e = SpiderFootEvent("DOMAIN_NAME", val,
+                if evt.endswith("INTERNET_NAME") and self.sf.isDomain(val, self.opts['_internettlds']):
+                    e = SpiderFootEvent(evt.replace("INTERNET", "DOMAIN"), val,
                                         self.__name__, event)
                     self.notifyListeners(e)
 

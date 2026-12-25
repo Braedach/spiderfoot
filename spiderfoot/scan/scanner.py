@@ -121,7 +121,7 @@ def module_progress_text(module: Any) -> str:
         return ""
 
 
-def startSpiderFootScanner(loggingQueue: Any, *args, **kwargs) -> SpiderFootScanner:
+def startSpiderFootScanner(loggingQueue: Any, *args, **kwargs) -> SpiderFootScanner | None:
     """Initialize and start the SpiderFootScanner.
 
     Args:
@@ -130,7 +130,7 @@ def startSpiderFootScanner(loggingQueue: Any, *args, **kwargs) -> SpiderFootScan
         **kwargs: Additional keyword arguments for SpiderFootScanner
 
     Returns:
-        SpiderFootScanner: Initialized SpiderFootScanner object
+        SpiderFootScanner: Initialized SpiderFootScanner object, or None when the scan was deleted before it started
     """
     # Ensure modules directory is in Python path for dynamic imports
     import sys
@@ -145,7 +145,11 @@ def startSpiderFootScanner(loggingQueue: Any, *args, **kwargs) -> SpiderFootScan
         return SpiderFootScanner(*args, **kwargs)
     from spiderfoot.scan.liveness import ScanHeartbeat
     with ScanHeartbeat(str(scan_id)):
-        return SpiderFootScanner(*args, **kwargs)
+        try:
+            return SpiderFootScanner(*args, **kwargs)
+        except ScanStopped as e:
+            log.info("Scan %s was not run: %s", scan_id, e)
+            return None
 
 
 # Target types that are written in double quotes to tell them apart from other types ("John Smith" is a name,
@@ -175,7 +179,7 @@ _GOING_ON = ("INITIALIZING", DB_STATUS_STARTING, DB_STATUS_STARTED, DB_STATUS_RU
 
 
 class ScanStopped(AssertionError):
-    """A person stopped the scan."""
+    """A person stopped or deleted the scan."""
 
 
 class SpiderFootScanner():
@@ -195,8 +199,13 @@ class SpiderFootScanner():
         moduleList: list,
         globalOpts: dict,
         start: bool = True,
+        stored: bool = False,
     ) -> None:
-        """Initialize the scanner with target details, modules, and global options."""
+        """Initialize the scanner with target details, modules, and global options.
+
+        ``stored`` says that the scan was already saved in the database: when it is not there it was deleted, so the
+        scan is not created again and ScanStopped is raised.
+        """
         # Instance attribute initialization (moved from class-level)
         self.__scanId = None
         self.__status = None
@@ -283,13 +292,16 @@ class SpiderFootScanner():
             self.__sf.scanId = self.__scanId
             # Check if scan instance was already created (e.g., by API layer)
             existing = self.__dbh.scanInstanceGet(self.__scanId)
-            if not existing:
+            if not existing and not stored:
                 self.__dbh.scanInstanceCreate(
                     self.__scanId, self.__scanName, self.__targetValue)
         except Exception as e:
             self.__sf.status(f"Scan [{self.__scanId}] failed to create scan instance: {e}")
             self.__setStatus(DB_STATUS_ERROR_FAILED, None, time.time() * 1000)
             raise
+
+        if not existing and stored:
+            raise ScanStopped("deleted before it started")
 
         # Create our target
         # Improved exception handling: log exception details for debugging
@@ -527,9 +539,11 @@ class SpiderFootScanner():
         self.__status = status
 
     def _stopIfAsked(self) -> None:
-        """Raise ScanStopped when the scan's stored status says a person stopped it."""
+        """Raise ScanStopped when the scan's stored status says a person stopped it, or when the scan was deleted."""
         row = self.__dbh.scanInstanceGet(self.__scanId)
-        if row and row[6] in _STOPPED:
+        if not row:
+            raise ScanStopped("deleted")        # nothing it finds can be stored any more
+        if row[6] in _STOPPED:
             raise ScanStopped(row[6])
 
     STOP_SECONDS = 60       # how long a stopped scan waits for its modules to notice before it counts as stopped

@@ -252,25 +252,6 @@ def run_scan(
         # Import here to avoid circular imports at module load time
         from spiderfoot.scan.scanner import startSpiderFootScanner
 
-        # Ensure the scan instance exists in the database BEFORE the scanner
-        # init.  The API layer creates the record in PostgreSQL, but if the
-        # Celery worker runs on a different host or the API used a different
-        # DB backend, the row may be missing.  Creating it here (idempotent)
-        # prevents FK violations when modules write scan_log / scan_results.
-        try:
-            from spiderfoot.db import SpiderFootDb
-            _dbh = SpiderFootDb(global_opts)
-            _existing = _dbh.scanInstanceGet(scan_id)
-            if not _existing:
-                _dbh.scanInstanceCreate(scan_id, scan_name, target_value)
-                logger.info("scan.instance_created_on_worker scan_id=%s", scan_id)
-            _dbh.close()
-        except Exception as db_err:
-            logger.warning(
-                "Pre-flight scanInstanceCreate failed for %s (scanner will retry): %s",
-                scan_id, db_err,
-            )
-
         # Ensure logging is enabled so modules actually write to the DB
         global_opts.setdefault('__logging', True)
         global_opts.setdefault('_debug', False)
@@ -348,7 +329,7 @@ def run_scan(
         _poller_thread.start()
 
         # Run the scanner — this blocks until the scan completes
-        scanner = startSpiderFootScanner(
+        startSpiderFootScanner(
             log_queue,
             scan_name,
             scan_id,
@@ -356,6 +337,7 @@ def run_scan(
             target_type,
             module_list,
             global_opts,
+            stored=True,
         )
 
         # Stop polling and push one final 100% update with the real event count
@@ -365,14 +347,14 @@ def run_scan(
             from spiderfoot.db import SpiderFootDb
             _final_dbh = SpiderFootDb(global_opts)
             _final_scan = _final_dbh.scanInstanceGet(scan_id)
-            if _final_scan:
-                outcome = _OUTCOMES.get(_final_scan[6], "completed")
+            outcome = _OUTCOMES.get(_final_scan[6], "completed") if _final_scan else "aborted"      # it was deleted
             _final_rows = _final_dbh.scanResultSummary(scan_id, by="module")
             _final_dbh.close()
             _final_events = sum(r[3] for r in _final_rows) if _final_rows else 0
-            update_scan_progress(
-                scan_id, 100.0, len(module_list), len(module_list), _final_events,
-            )
+            if _final_scan:
+                update_scan_progress(
+                    scan_id, 100.0, len(module_list), len(module_list), _final_events,
+                )
         except Exception:
             pass
 

@@ -65,6 +65,7 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
     events = None
     domresults = None
     hostresults = None
+    reverseNames = None         # reverse name outside the target's domain -> the target's addresses that have it
 
     # Default (plugin.py) is 10, shared equally by every module regardless
     # of how much work it actually has queued. This module is a structural
@@ -89,6 +90,7 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
         self.events = self.tempStorage()
         self.domresults = self.tempStorage()
         self.hostresults = self.tempStorage()
+        self.reverseNames = self.tempStorage()
         self.__dataSource__ = "DNS"
     def enrichTarget(self, target: SpiderFootTarget) -> None:
         """Enrich the target with additional data."""
@@ -124,6 +126,10 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
         self.info(f"Target aliases identified: {target.targetAliases}")
 
         return target
+
+    def _othersName(self, host: str) -> bool:
+        """Whether a reverse DNS answer is a name outside the target's domain, such as a cloud provider's name for the address."""
+        return not self.sf.validIP(host) and not self.sf.validIP6(host) and not self.isTargetsName(host)
 
     def resolveTargets(self, target: SpiderFootTarget, validateReverse: bool) -> list:
         """Resolve alternative names for a given target.
@@ -266,6 +272,8 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
             "DOMAIN_NAME",
             "IPV6_ADDRESS",
             "INTERNAL_IP_ADDRESS",
+            "INTERNAL_IP_IN_PUBLIC_DNS",
+            "INTERNET_NAME_INTERNAL_ONLY",
             "DOMAIN_NAME_PARENT",
             "CO_HOSTED_SITE_DOMAIN",
             "AFFILIATE_DOMAIN_NAME",
@@ -368,6 +376,9 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
             if not addrs:
                 return
 
+            if eventName == "INTERNET_NAME" and self._only_known_here(eventData):
+                self.notifyListeners(SpiderFootEvent("INTERNET_NAME_INTERNAL_ONLY", eventData, self.__name__, parentEvent))
+
             addrs.append(eventData)
 
             # We now have a set of hosts/IPs to do something with.
@@ -382,6 +393,9 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
                 if self.getTarget().matches(addr):
                     affiliate = False
                 elif eventName.startswith("AFFILIATE_"):
+                    if addr in (self.reverseNames.get(eventData) or ()):
+                        # The provider's own name for the target's address: no sign that the address is shared
+                        continue
                     affiliate = True
                 self.processHost(addr, parentEvent, affiliate)
 
@@ -411,6 +425,9 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
                 if self.getTarget().matches(addr):
                     affiliate = False
                 elif eventName.startswith("AFFILIATE_"):
+                    affiliate = True
+                elif addr != eventData and self._othersName(addr):
+                    self.reverseNames[addr] = [*(self.reverseNames.get(addr) or ()), eventData]
                     affiliate = True
                 self.processHost(addr, parentEvent, affiliate)
 
@@ -457,7 +474,7 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
                     # Generate an event for the IP, then
                     # let the handling by this module take
                     # care of follow-up processing.
-                    self.processHost(addr, parentEvent, False)
+                    self.processHost(addr, parentEvent, self._othersName(addr))
 
         # For everything else (ie, raw data), search for IPs/hosts
         else:
@@ -514,6 +531,23 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
                             self.processHost(m, parentEvent, False)
 
                     offset = data.find(name, start + len(chunkhost))
+
+    def _in_public_dns(self, name: str, address: str) -> bool:
+        """True when the public DNS itself gives this private address for the name.
+
+        The scan's own lookup does not prove that: a name the internet does not know is answered by this network's DNS.
+        """
+        policy = getattr(self.getTarget(), "scopePolicy", None)
+        public = policy.public_answer(str(name).lower()) if policy is not None else None
+        return bool(public) and address.lower() in public
+
+    def _only_known_here(self, name: str) -> bool:
+        """True when a name that resolved in this scan has no address in the public DNS (asked, not assumed).
+
+        Not for an Internal scan, where that is what every name is expected to be.
+        """
+        policy = getattr(self.getTarget(), "scopePolicy", None)
+        return policy is not None and not policy.internal and policy.public_answer(str(name).lower()) == frozenset()
 
     # Process a host/IP, parentEvent is the event that represents this entity
     def processHost(self, host: str, parentEvent: SpiderFootEvent, affiliate: bool = None) -> None:
@@ -599,6 +633,9 @@ class sfp_dnsresolve(SpiderFootAsyncPlugin):
         if host != parentEvent.data:
             evt = SpiderFootEvent(htype, host, self.__name__, parentEvent)
             self.notifyListeners(evt)
+            if htype == "INTERNAL_IP_ADDRESS" and self._in_public_dns(parentEvent.data, host):
+                self.notifyListeners(SpiderFootEvent("INTERNAL_IP_IN_PUBLIC_DNS", f"{parentEvent.data} resolves to {host}",
+                                                     self.__name__, evt))
         else:
             evt = parentEvent
 

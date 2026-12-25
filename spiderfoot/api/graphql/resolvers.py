@@ -693,15 +693,21 @@ class Mutation:
             return MutationResult(success=False, message="An internal error occurred")
 
     @strawberry.mutation(description="Delete a scan and all its data", permission_classes=[_require("scan:delete")])
-    def delete_scan(self, scan_id: str) -> MutationResult:
-        """Delete a scan, its results, config, and logs."""
+    async def delete_scan(self, scan_id: str) -> MutationResult:
+        """Delete a scan, its results, config, and logs. One that is still going is stopped first."""
         try:
             dbh = _get_db()
             row = dbh.scanInstanceGet(scan_id)
             if not row:
                 return MutationResult(success=False, message="Scan not found")
 
-            dbh.scanInstanceDelete(scan_id)
+            from spiderfoot.db.repositories.scan_repository import ScanRepository
+            from spiderfoot.scan.scan_service_facade import ScanNotEnded, ScanService
+            try:
+                # In a thread: it can wait minutes for a running scan to end
+                await asyncio.to_thread(ScanService(ScanRepository(dbh), dbh=dbh).delete_scan, scan_id)
+            except ScanNotEnded:
+                return MutationResult(success=False, message=ScanNotEnded.MESSAGE)
             try:
                 from spiderfoot.workspace import unlink_scan_from_workspaces
                 from spiderfoot.api.dependencies import get_app_config

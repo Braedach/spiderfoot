@@ -72,6 +72,13 @@ the database, so it works on any finished scan without rescanning.
   fifth of it. What does not fit is counted in the report.
 - The report has a section on sources that were not fully checked, such as one whose quota ran out. The same list is on the
   scan's Summary tab.
+- **Scan facts**, after the AI's own text, is written by SpiderFoot from the scan data: how many modules were switched on and
+  how many gave results, the sources that were not fully checked and why, which module reported each open port,
+  vulnerability and listing, and the count of every result type. Where the AI's text differs, this section is right.
+- A CVE number that is not in the scan is marked "(not in this scan)" where the AI wrote it, and named at the top of the
+  report. Other statements of the AI are not checked against the scan, so compare what matters with Scan facts.
+- The tokens a report used, sent and written, are stored with it (`total_tokens_used` in the API). An AI service that does
+  not report its usage leaves this at 0.
 - Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.
 - The report covers what the scan stored. A module that could not check something says so in the scan log, and the digest
   includes "what was not tested", so the report should not claim that a source was consulted when it was not.
@@ -120,3 +127,25 @@ The scan page shows which modules are working now (with their own progress line 
 118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result. **The bar is
 not time remaining**: it is the share of modules that have produced a result, so it sits near its top while slow tools
 finish. There is no estimate of the time left; for an event-driven scan there is no honest one.
+
+## Deleting a scan
+
+Deleting a scan on the Scans page (or through the API) cannot be undone. With it go its results, correlations, settings,
+log, tags and notes, its AI reports, the notifications about it, and its entries in the search index.
+
+A scan that is still running is stopped first, and deleted once its modules and tools have ended. That can take up to two
+minutes. If it needs longer, the scan stays in the list, stopped, and a message says so: delete it again a little later.
+
+What stays:
+
+- **A workspace report**, while at least one of the scans it draws on exists, including an older one it was only
+  compared with. A report made before the version that introduced this does not list them all, so it stays while any scan older
+  than the report exists. It can still quote the deleted scan; delete it on
+  the workspace's AI Report tab.
+- Files you chose to write or export: downloads, screenshots kept by gowitness (`screenshot_dir`) and JSONL output files.
+- A copy of the report in **another** browser that showed it. The browser you delete the scan in drops its copy.
+- The audit log's record that a scan was deleted, and database backups.
+
+Once a day the sf-agents service removes anything a deleted scan still left behind, for example because the search index
+could not be reached, and logs how many of each kind. It removes nothing while the database holds no scans at all, because
+that may be a wrong database or an unfinished restore.

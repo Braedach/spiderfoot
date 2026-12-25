@@ -73,11 +73,14 @@ class SecondChance:
     LEAST_ONION_TIMEOUT = 60            # Tor needs up to a minute to reach a hidden service
     LEAST_TRIES = 4                     # and failed at least this often
     LATE_TRIES = 3                      # times one event is asked again when the service answers other requests
+    LATE_MISSES = 20                    # late tries in a row without a usable answer, after which each event gets only one
 
     TOOLS_AGAIN = 5                     # targets of one tool that are done again after they ran out of time
 
     _tools_again = _tools_stopped = 0
     _tool_again = _later = False
+    _later_after = 0.0
+    _late_misses = 0
     _failed: Any = Counter()
     _handling = False                   # inside handleEvent, called by the scan (not by a test or a "Test key" button)
     _late = False                       # and for an event that is asked again
@@ -200,11 +203,14 @@ class SecondChance:
 
     def noteReply(self, source: str, code: Any = None) -> None:  # noqa: N802
         """The same for a module that asks over HTTP by itself: ``code`` is the status, None when nothing came back."""
+        self._count_request({"code": code})
         self.noteSource(source, bool(code) and str(code) not in PASSING_CODES,
                         "rate-limited" if str(code) == "429" else "unreachable")
 
-    def handleLater(self, reason: str = "unreachable") -> None:  # noqa: N802
-        """The event could not be dealt with for a passing reason (a code of the module outcomes): hand it over again later."""
+    def handleLater(self, reason: str = "unreachable", after: float = 0.0) -> None:  # noqa: N802
+        """The event could not be dealt with for a passing reason (a code of the module outcomes): hand it over again later,
+        at the soonest ``after`` seconds from now when the module knows how long the source needs."""
+        self._later_after = max(self._later_after, after)
         self._last_verdict = FAILING
         self._failed[reason] += 1
         self._later = True
@@ -266,6 +272,7 @@ class SecondChance:
         self._last_verdict, self._last_empty, self._gave_up_on_error = FINE, False, False
         self._sent = late.sent if late else {}
         self._tool_again = self._later = False
+        self._later_after = 0.0
         self._noted = [(known, len(known)) for known in (getattr(self, a, None) for a in self.dedupe_attrs)
                        if isinstance(known, (dict, list))]
         self._late = late is not None
@@ -280,6 +287,12 @@ class SecondChance:
         lost = bool(failed) and (raised or self._asks_one_service()) or self._gave_up_on_error or self._later or tool
         if self.errorState or self._stopScanning:
             return
+        if not lost:
+            self._late_misses = 0
+        elif late and self._later:
+            # The service does answer, with nothing of use (a sign-in page), so it never counts as down. Asking hundreds of
+            # names three more times would hold up the scan for nothing.
+            self._late_misses += 1
         if not lost or not self.ask_again_later:
             if late:
                 self._forget_failures(late.failed)
@@ -296,11 +309,11 @@ class SecondChance:
         if tool:
             self._missed.append(item)           # at once: nothing has to recover first
             return
-        only_unusable = self._last_verdict != FAILING and not failed["held-back"]
-        if item.tries >= (1 if only_unusable else self.LATE_TRIES):
+        only_unusable = self._last_verdict != FAILING and not failed["held-back"] and not self._later
+        if item.tries >= (1 if only_unusable or self._late_misses > self.LATE_MISSES else self.LATE_TRIES):
             self._give_up([item])
             return
-        item.not_before = now + self.REST_SECONDS[min(item.tries, len(self.REST_SECONDS) - 1)]
+        item.not_before = now + (self._later_after or self.REST_SECONDS[min(item.tries, len(self.REST_SECONDS) - 1)])
         self._missed.append(item)
 
     def _set_aside(self, event: Any) -> bool:

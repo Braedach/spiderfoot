@@ -17,8 +17,20 @@ import {
 } from '../components/ui';
 import { useAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { getErrorMessage } from '../lib/errors';
+import { forgetScanReport } from '../lib/safeStorage';
 
 const PAGE_SIZE = 20;
+
+/* What goes with a scan, said before it is deleted. */
+const DELETE_NOTE = 'Its results, log and AI report go too. A workspace report stays while any other scan it uses exists. This cannot be undone.';
+
+const isRunning = (s: Scan) => ['RUNNING', 'STARTING'].includes(s.status?.toUpperCase());
+/* ABORT-REQUESTED: told to stop, not yet ended. */
+const isGoing = (s: Scan) => isRunning(s) || s.status?.toUpperCase() === 'ABORT-REQUESTED';
+const STOP_FIRST = 'is stopped first, which can take up to two minutes.';
+const deletePrompt = (s: Scan) =>
+  `Delete "${s.name || s.target}"? ${isGoing(s) ? `This scan is still running. It ${STOP_FIRST} ` : ''}${DELETE_NOTE}`;
 
 export default function ScansPage() {
   useDocumentTitle('Scans');
@@ -84,13 +96,16 @@ export default function ScansPage() {
   });
   const deleteMut = useMutation({
     mutationFn: (id: string) => scanApi.delete(id),
-    onSuccess: () => {
+    onMutate: () => setToast({ type: 'info', message: 'Deleting the scan...' }),
+    onSuccess: (_, id) => {
+      forgetScanReport(id);
       queryClient.invalidateQueries({ queryKey: ['scans'] });
       queryClient.invalidateQueries({ queryKey: ['scan-stats-all'] });
       setToast({ type: 'success', message: 'Scan deleted' });
     },
     onError: (err: Error) => {
-      setToast({ type: 'error', message: err.message || 'Delete failed' });
+      queryClient.invalidateQueries({ queryKey: ['scans'] });
+      setToast({ type: 'error', message: getErrorMessage(err, 'Delete failed') });
     },
   });
   const rerunMut = useMutation({
@@ -126,10 +141,15 @@ export default function ScansPage() {
   });
   const bulkDeleteMut = useMutation({
     mutationFn: (ids: string[]) => scanApi.bulkDelete(ids),
-    onSuccess: () => {
+    onMutate: () => setToast({ type: 'info', message: 'Deleting the scans...' }),
+    onSuccess: (result) => {
+      (result?.deleted as string[] | undefined)?.forEach(forgetScanReport);
       queryClient.invalidateQueries({ queryKey: ['scans'] });
-      setSelected(new Set());
-      setToast({ type: 'success', message: 'Bulk delete complete' });
+      const errors: { scan_id: string; error: string }[] = result?.errors ?? [];
+      setSelected(new Set(errors.map((e) => e.scan_id)));
+      setToast(errors.length
+        ? { type: 'error', message: `${result.deleted?.length ?? 0} deleted, ${errors.length} not deleted. ${errors[0].error}` }
+        : { type: 'success', message: 'Bulk delete complete' });
     },
     onError: () => {
       setToast({ type: 'error', message: 'Bulk delete failed' });
@@ -149,8 +169,6 @@ export default function ScansPage() {
       setSelected(new Set(filteredScans.map((s: Scan) => s.scan_id)));
     }
   };
-
-  const isRunning = (s: Scan) => ['RUNNING', 'STARTING'].includes(s.status?.toUpperCase());
 
   /* Status stats across all scans */
   const { data: statsData } = useQuery({
@@ -219,7 +237,7 @@ export default function ScansPage() {
               className="btn-danger text-xs"
               onClick={() => setConfirm({
                 title: 'Delete Selected Scans',
-                message: `Permanently delete ${selected.size} scan(s)? This cannot be undone.`,
+                message: `Permanently delete ${selected.size} scan(s)? Any that is still running ${STOP_FIRST} ${DELETE_NOTE}`,
                 action: () => { bulkDeleteMut.mutate([...selected]); setConfirm(null); },
                 danger: true,
               })}
@@ -320,7 +338,7 @@ export default function ScansPage() {
                         <button
                           onClick={() => setConfirm({
                             title: 'Delete Scan',
-                            message: `Delete "${scan.name || scan.target}"? This cannot be undone.`,
+                            message: deletePrompt(scan),
                             action: () => { deleteMut.mutate(scan.scan_id); setConfirm(null); },
                             danger: true,
                           })}
@@ -365,7 +383,7 @@ export default function ScansPage() {
                             danger
                             onClick={() => setConfirm({
                               title: 'Delete Scan',
-                              message: `Delete "${scan.name || scan.target}"? This cannot be undone.`,
+                              message: deletePrompt(scan),
                               action: () => { deleteMut.mutate(scan.scan_id); setConfirm(null); },
                               danger: true,
                             })}

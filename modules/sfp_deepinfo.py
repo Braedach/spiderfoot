@@ -101,7 +101,8 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
     # What events this module produces
     def producedEvents(self) -> list:
         """Return the list of events this module produces."""
-        return ["DOMAIN_NAME", "INTERNET_NAME", "INTERNET_NAME_UNRESOLVED"]
+        return ["DOMAIN_NAME", "INTERNET_NAME", "INTERNET_NAME_UNRESOLVED",
+                "AFFILIATE_INTERNET_NAME", "AFFILIATE_INTERNET_NAME_UNRESOLVED"]
 
     # Search Deepinfo
     def query(self, qry: str, page: int = 1, accum: list = None):
@@ -222,8 +223,8 @@ class sfp_deepinfo(SpiderFootAsyncPlugin):
                     host = r.get("hostname")
                     if not host:
                         continue
-                    evtType = "INTERNET_NAME"
+                    evtType = self.hostNameType(host)
                     if not self.resolve_host(host) and not self.resolve_host6(host):
-                        evtType = "INTERNET_NAME_UNRESOLVED"
+                        evtType += "_UNRESOLVED"
                     e = SpiderFootEvent(evtType, host, self.__name__, event)
                     self.notifyListeners(e)

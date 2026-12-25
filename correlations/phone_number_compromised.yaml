@@ -1,0 +1,18 @@
+id: phone_number_compromised
+version: "1"
+meta:
+  name: Phone number listed in a breach
+  description: >
+    Breach or infostealer data lists a phone number from this scan.
+    That helps an attacker with phishing calls and messages and with
+    SIM swapping. It does not say that the phone itself was
+    compromised.
+  risk: MEDIUM
+collections:
+  collect:
+      - method: exact
+        field: type
+        value: PHONE_NUMBER_COMPROMISED
+aggregation:
+  field: source.data
+headline: "Phone number listed in breach data for {source.data}: {count}"

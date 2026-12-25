@@ -1,0 +1,21 @@
+id: account_compromised
+version: "1"
+meta:
+  name: Account listed in a breach
+  description: >
+    Breach data lists an account on another site under a user name,
+    email address or phone number from this scan. The account may be
+    old, and one that only shares a common user name may belong to
+    somebody else.
+
+    There is one finding for each name searched for, and it holds
+    every account.
+  risk: MEDIUM
+collections:
+  collect:
+      - method: regex
+        field: type
+        value: ^ACCOUNT_EXTERNAL_(OWNED|USER_SHARED)_COMPROMISED$
+aggregation:
+  field: source.data
+headline: "Accounts listed in breaches for {source.data}: {count}"

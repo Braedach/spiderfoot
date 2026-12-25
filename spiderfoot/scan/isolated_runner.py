@@ -35,6 +35,7 @@ def main() -> int:
         payload["target_type"],
         payload["modules"],
         payload["config"],
+        stored=True,
     )
     return 0
 

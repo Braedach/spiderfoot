@@ -1,0 +1,24 @@
+id: email_in_breach
+version: "1"
+meta:
+  name: An email address was reported in one breach
+  description: >
+    One breach source lists an email address. That says the address
+    was in the leaked data. It does not say that a password was leaked
+    with it, or that the account is still at risk.
+
+    Addresses reported more than once are in the finding for multiple
+    breaches.
+  risk: MEDIUM
+collections:
+  collect:
+      - method: exact
+        field: type
+        value: EMAILADDR_COMPROMISED
+aggregation:
+  field: source.data
+analysis:
+  - method: threshold
+    field: source.data
+    maximum: 1
+headline: "Email address reported in one breach: {data}"

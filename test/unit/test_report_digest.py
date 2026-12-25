@@ -251,9 +251,9 @@ def test_the_scan_logs_failures_are_summarised_with_repeats_grouped():
     log += [(2, "plugin", "WARNING", "Gobuster execution timed out after 300s")] * 3
     log += [(3, "core", "STATUS", "Scan initiated"), (4, "plugin", "ERROR", "Full traceback: Traceback ...")]
     assert summarise_log(log) == [(40, "No response from crt.sh for certificate #"),
-                                  (3, "Gobuster execution timed out after #s")]
+                                  (3, "Gobuster execution timed out after 300s")]
     text = render_digest(digest(domain_scan(), "example.com", "INTERNET_NAME", log=log))
-    assert "40 x No response from crt.sh" in text and "COVERAGE AND LIMITATIONS" in text
+    assert "logged 40 times: No response from crt.sh" in text and "COVERAGE AND LIMITATIONS" in text
 
 
 def test_a_clean_log_says_so():

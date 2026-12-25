@@ -1,0 +1,25 @@
+id: leak_index_mention
+version: "1"
+meta:
+  name: Target mentioned in leak index records
+  description: >
+    A leak or paste index (Intelligence X, Have I Been Pwned,
+    Wikileaks, a paste site) holds records that match what was
+    searched for.
+
+    A record is a mention, not proof of a compromise: it can be an old
+    paste, a public list or a page that only contains the same words.
+    Open the records to see what they hold. Leaked passwords, hashes
+    and accounts have findings of their own.
+
+    There is one finding for each search term, and it holds every
+    record.
+  risk: LOW
+collections:
+  collect:
+      - method: exact
+        field: type
+        value: LEAKSITE_URL
+aggregation:
+  field: source.data
+headline: "Leak index records that mention {source.data}: {count}"

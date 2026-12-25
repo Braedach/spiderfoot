@@ -1,0 +1,18 @@
+id: internal_host_public_dns
+version: "1"
+meta:
+  name: A private address is disclosed in public DNS
+  description: >
+    The public DNS, asked over an encrypted connection, gives an address
+    from a range reserved for internal use (10.0.0.0/8, etc.) for this
+    host. Anyone can look it up, which reveals information about the
+    internal infrastructure of the target.
+  risk: MEDIUM
+collections:
+  - collect:
+      - method: exact
+        field: type
+        value: INTERNAL_IP_IN_PUBLIC_DNS
+aggregation:
+  field: data
+headline: "Public DNS discloses a private address: {data}"

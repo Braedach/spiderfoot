@@ -169,7 +169,8 @@ class sfp_aviationstack(SpiderFootAsyncPlugin):
                                         'missing_access_key', 'inactive_user'):
                 self.errorState = True
             if err.get('code') == 'rate_limit_reached':
-                self.error("AviationStack: Rate limit reached, slowing down.")
+                self.error("AviationStack: Rate limit reached, asked again later.")
+                self.handleLater("rate-limited", after=60)
             return None
 
         return data

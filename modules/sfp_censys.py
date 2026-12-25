@@ -141,6 +141,7 @@ class sfp_censys(SpiderFootAsyncPlugin):
             "GEOINFO",
             "RAW_RIR_DATA",
             "INTERNET_NAME",
+            "AFFILIATE_INTERNET_NAME",
             "IPV6_ADDRESS",
             "IP_ADDRESS",
         ]
@@ -417,6 +418,6 @@ class sfp_censys(SpiderFootAsyncPlugin):
             for name in (rec.get('dns') or {}).get('names') or []:
                 if name and name not in self.results:
                     self.results[name] = True
-                    self.emit("INTERNET_NAME", name, pevent)
+                    self.emit(self.hostNameType(name), name, pevent)
 
 # End of sfp_censys class

@@ -91,6 +91,7 @@ class sfp_spider(SpiderFootAsyncPlugin):
         'nosubs': False,  # Should links to subdomains be ignored?
         'reportduplicates': False,
         'skipduplicatepages': True,
+        'domainscansonly': False,
     }
 
     # Option descriptions
@@ -110,7 +111,8 @@ class sfp_spider(SpiderFootAsyncPlugin):
                               "http and https, by name and by IP address, or a server that answers every path alike), "
                               "record its status and headers but do not store its content again or follow its links. "
                               "One scan of a small test site fetched the same 108 pages from 6 origins and produced "
-                              "7,050 events."
+                              "7,050 events.",
+        'domainscansonly': "Crawl only in scans of a domain or host name, not of a person, phone number, email address or IP address?",
     }
 
     # If using robots.txt, this will get populated with filter rules
@@ -402,6 +404,10 @@ class sfp_spider(SpiderFootAsyncPlugin):
         srcModuleName = event.module
         eventData = event.data
         spiderTarget = None
+
+        # A name, username or phone number has no site of its own, and every host found in such a scan counts as its
+        if self.opts['domainscansonly'] and self.getTarget().targetType != "INTERNET_NAME":
+            return
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 

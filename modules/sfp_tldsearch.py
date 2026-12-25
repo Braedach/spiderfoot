@@ -15,6 +15,7 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import re
 import time
 
 from spiderfoot import SpiderFootEvent
@@ -166,6 +167,11 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
                                   self.__name__, source)
             self.notifyListeners(evt)
 
+    @staticmethod
+    def _made_from_address(host: str) -> bool:
+        """Whether a name holds an IPv4 address: a provider's name for it (4.3.2.1.bc.example.net), not the user's own."""
+        return bool(re.search(r"(?<![0-9])([0-9]{1,3}[.-]){3}[0-9]{1,3}(?![0-9])", host))
+
     # Search for similar sounding domains
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -177,6 +183,10 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
             return
 
         self.results[eventData] = True
+
+        if not self.isTargetsName(eventData) or self._made_from_address(eventData):
+            self.debug(f"{eventData} is not one of the target's own names, so no look-alikes are searched for")
+            return
 
         keyword = self.sf.domainKeyword(eventData, self.opts['_internettlds'])
 

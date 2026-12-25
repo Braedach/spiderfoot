@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 import modules.sfp_tool_user_scanner as mod
 from modules.sfp_tool_user_scanner import sfp_tool_user_scanner
 from spiderfoot import SpiderFootEvent
+from spiderfoot.scan.module_outcomes import outcome
 from spiderfoot.sflib import SpiderFoot
 from test.unit.utils.test_module_base import TestModuleBase
 
@@ -116,6 +117,18 @@ class TestUserScannerModule(TestModuleBase):
         self.assertFalse([a for a in accounts if "Forum" in a or "Blocked" in a or "Loud" in a])
         self.assertEqual(self.errors, [])
 
+    def test_sites_that_did_not_answer_are_named_and_reach_the_outcome(self):
+        m = self._module()
+        m.info = MagicMock()
+        m.handleEvent(self._ev())
+        said = " ".join(c.args[0] for c in m.info.call_args_list)
+        self.assertIn("registered on 3 site(s); 1 could not be checked", said)
+        self.assertIn("no conclusion for these sites: Blocked Site (403)", said)
+        self.assertNotIn("Loud Site", said)                 # left out on purpose, not blocked
+        ended = outcome("sfp_tool_user_scanner", m)
+        self.assertEqual((ended["state"], ended["reason"]), ("partial", "unreachable"))
+        self.assertIn("1 site check(s) gave no clear answer", ended["detail"])
+
     def test_a_username_a_site_attaches_to_the_address_is_reported_as_one(self):
         m = self._module()
         m.handleEvent(self._ev())
@@ -166,7 +179,7 @@ class TestUserScannerModule(TestModuleBase):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
             json.dump({"results": REPORT}, fh)
         try:
-            self.assertEqual(len(sfp_tool_user_scanner._parse_report(fh.name)), 3)
+            self.assertEqual([len(part) for part in sfp_tool_user_scanner._parse_report(fh.name)], [3, 1])
         finally:
             os.unlink(fh.name)
 

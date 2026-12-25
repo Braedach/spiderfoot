@@ -22,6 +22,20 @@ A name only this network knows is **refused by the scope guard in an External sc
 
 The setting is read from the database every 60 seconds, so changing it in Settings needs no restart. Each scan also checks at start that sf-dns answers and that the DNS server can be reached. If either fails, the scan stops and says why.
 
+### A private address in the results
+
+`INTERNAL_IP_ADDRESS` says that a name led to a private address **as seen from the scanner's own network**. That proves
+nothing about the internet, because this network's DNS answers for names the internet does not know. So the encrypted DNS
+server is asked about the name as well. When it gives the same private address, `INTERNAL_IP_IN_PUBLIC_DNS` is added, with a
+finding of its own ("A private address is disclosed in public DNS", Medium). Without that, the finding is Low and says it
+is not confirmed from outside, and the AI report has to say the same. With no DNS server in Settings nothing can be confirmed.
+
+The same goes for the names themselves. A name that resolved, while the public DNS has no address for it, gets the result
+`INTERNET_NAME_INTERNAL_ONLY` and an informational finding ("Names known only on the scanner's own network", one for all of them). It stays an
+`INTERNET_NAME` too, so nothing is lost. The AI report marks it wherever it is listed and may not call it reachable or raise
+a rating for it; for a scan made before this result existed, the names that led to a private address are marked. An
+Internal scan leaves the mark out, because there it is what every name is expected to be.
+
 ## The DNS server setting (Settings > Network)
 
 | Form | Meaning |

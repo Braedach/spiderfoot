@@ -554,6 +554,26 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
 
         return None
 
+    def isTargetsName(self, host: str) -> bool:
+        """Whether a host name belongs to the target of a domain scan: under its name, or under the same registered domain.
+
+        A scan of anything else (an address, a network, a person) has no domain to compare with, so there it is always True.
+        """
+        target = self.getTarget()
+        if target.targetType != "INTERNET_NAME" or target.matches(host):
+            return True
+        tlds = self.opts.get("_internettlds")
+        own = self.sf.hostDomain(target.targetValue.lower(), tlds)
+        return bool(own) and self.sf.hostDomain(str(host).lower(), tlds) == own
+
+    def hostNameType(self, host: str) -> str:
+        """The type to report a host name under: INTERNET_NAME for the target's own, else AFFILIATE_INTERNET_NAME.
+
+        A name that merely shares an address with the target, such as a cloud provider's reverse DNS name, is not the
+        target's: other modules would search on from it.
+        """
+        return "INTERNET_NAME" if self.isTargetsName(host) else "AFFILIATE_INTERNET_NAME"
+
     def resolve_host(self, hostname: str) -> list[str]:
         """Resolve a hostname to IPv4 addresses."""
         try:

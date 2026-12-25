@@ -446,7 +446,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "Address of your SearXNG server, for example https://search.example.org. Empty by default: nothing is sent "
         "anywhere until you enter it. The server must answer JSON (enable the json format in its settings.yml)."
     ),
-    "_searxng_max_queries": "Most searches SpiderFoot sends to SearXNG for one scan target.",
+    "_searxng_max_queries": "Most searches each module sends to SearXNG for one scan target.",
     "_searxng_delay": (
         "Seconds SpiderFoot waits between searches, counted over all running scans. How fast the search engines behind SearXNG may really be queried is "
         "governed by the SearXNG server (its rate limiter and engine settings); this only caps what SpiderFoot sends."
