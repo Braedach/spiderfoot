@@ -53,7 +53,7 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "Tool - Maigret",
-        'summary': "Look a username up on up to 5,900 sites with Maigret and report the profiles that exist, with the details those profiles publish.",
+        'summary': "Look a username up on up to 11,000 sites with Maigret and report the profiles that exist, with the details those profiles publish.",
         'toolDetails': {
             'name': "Maigret",
             'description': "Collects a dossier on a person by username from thousands of sites, with false-positive "
@@ -72,7 +72,7 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
     # Default options
     opts = {
         'maigretpath': "",
-        'top_sites': 500,
+        'top_sites': 510,
         'timeout': 15,
         'max_connections': 25,
         'exclude_tags': "porn,erotic,webcam,dating",
@@ -87,7 +87,7 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
     # Option descriptions
     optdescs = {
         'maigretpath': "Path to the maigret binary. Blank searches PATH.",
-        'top_sites': "How many of the most popular sites to check (500 takes about a minute; the full list is about 5,900).",
+        'top_sites': "How many of the most popular sites to check (510 takes about a minute; the full list is about 11,000).",
         'timeout': "Seconds to wait for each site.",
         'max_connections': "How many sites to contact at once.",
         'exclude_tags': "Comma-separated site tags to leave out (adult and dating sites by default: a name search there is both noisy and sensitive).",
@@ -149,7 +149,7 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             '--timeout', str(int(self.opts.get('timeout', 15))),
             '--max-connections', str(int(self.opts.get('max_connections', 25))),
             '--retries', '0',
-            '--top-sites', str(int(self.opts.get('top_sites', 500))),
+            '--top-sites', str(int(self.opts.get('top_sites', 510))),
             '--json', 'simple',
             '--folderoutput', folder,
         ]

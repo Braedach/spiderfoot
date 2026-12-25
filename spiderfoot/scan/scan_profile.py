@@ -636,7 +636,7 @@ class ProfileManager:
                 "sfp_github", "sfp_keybase", "sfp_venmo", "sfp_wikipediaedits", "sfp_slideshare",
                 # identity tools (in the active-scanner image; act only in a scan about a person)
                 "sfp_tool_user_scanner",  # which of ~200 sites the address is registered on
-                "sfp_tool_maigret",       # the usernames found, looked up on up to 5,900 sites
+                "sfp_tool_maigret",       # the usernames found, looked up on up to 11,000 sites
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the address (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the address, through YOUR SearXNG (off until set up in Settings > Web Search)
                 "sfp_pastebin", "sfp_socialprofiles",  # PasteBin pages and social profiles, through the same SearXNG
@@ -676,7 +676,7 @@ class ProfileManager:
                 # follow-on: the usernames and profile URLs found above
                 "sfp_github", "sfp_keybase", "sfp_venmo", "sfp_wikipediaedits", "sfp_hudsonrock",
                 "sfp_slideshare", "sfp_myspace",
-                "sfp_tool_maigret",  # the usernames found, looked up on up to 5,900 sites (person scans only)
+                "sfp_tool_maigret",  # the usernames found, looked up on up to 11,000 sites (person scans only)
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the name (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the name, through YOUR SearXNG (off until set up in Settings > Web Search)
                 "sfp_socialprofiles",      # the name on Facebook and LinkedIn, through the same SearXNG

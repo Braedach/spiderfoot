@@ -23,6 +23,7 @@ SUPERSEDED_DEFAULTS: dict[str, dict[str, frozenset[str]]] = {
     "sfp_tool_naabu": {"max_targets": frozenset({"50"})},
     "sfp_nuclei": {"max_targets": frozenset({"20"})},
     "sfp_tool_arjun": {"stable": frozenset({"1"}), "run_timeout": frozenset({"180"})},
+    "sfp_tool_maigret": {"top_sites": frozenset({"500"})},
 }
 
 

@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/docker/Dockerfile.active-scanner
-# Version: 1.2.1
+# Version: 1.3.0
 # Created: 2026-10-23
 #
 # Fork-owned replacement for docker/Dockerfile.active-scanner (upstream's file is left
@@ -39,9 +39,13 @@
 #   package list is kept so the image can be scanned; Python tools live in their own
 #   hash-locked venv (/opt/venv-tools) so they cannot conflict with the application's.
 #
-# Pinned 2026-10-23. To refresh: re-run the checks in deploy/README.md "Bumping pins".
+# Pinned 2026-10-23, tools refreshed 2026-12-25 (1.3.0). To refresh: re-run the checks in deploy/README.md "Bumping pins".
 #
 # Changelog:
+#   1.3.0 (2026-12-25) - Tools refreshed, each release at least 14 days old: httpx 1.13.1, naabu 2.8.0, katana 1.9.0, tlsx 1.5.3,
+#     gowitness 3.2.2, dalfox 3.3.0, trufflehog 3.100.1, testssl.sh 3.2.5, sqlmap 1.10.12; maigret, user-scanner and phonenumbers
+#     in requirements-tools.lock. Old and new were run side by side against local test servers. Inside the cool-down on that
+#     day, so not taken: tlsx 1.5.4 (2026-12-18), trufflehog 3.100.2 and 3.101.0 (2026-12-16, -22), phonenumbers 9.0.46 (2026-12-21).
 #   1.2.1 (2026-12-25) - bind9-dnsutils is back, as `dig`: testssl.sh stops at its start without a DNS tool, so 1.2.0 did no
 #     TLS test. procps (`ps`) is named, not left to another package. The build now starts testssl.sh for real.
 #   1.2.0 (2026-12-24) - Slimmer: runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
@@ -104,12 +108,12 @@ ENV GO_FLOORS="golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.55.0 golang.org/x
  google.golang.org/grpc@v1.85.0-dev.0.20260825072537-93e31b48545e"
 
 # ProjectDiscovery suite
-RUN go-build install github.com/projectdiscovery/httpx/cmd/httpx@v1.12.0
+RUN go-build install github.com/projectdiscovery/httpx/cmd/httpx@v1.13.1
 RUN go-build install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@v2.17.0
 RUN go-build install github.com/projectdiscovery/dnsx/cmd/dnsx@v1.3.1
-RUN go-build install github.com/projectdiscovery/naabu/v2/cmd/naabu@v2.6.1
-RUN go-build install github.com/projectdiscovery/katana/cmd/katana@v1.8.0
-RUN go-build install github.com/projectdiscovery/tlsx/cmd/tlsx@v1.4.0
+RUN go-build install github.com/projectdiscovery/naabu/v2/cmd/naabu@v2.8.0
+RUN go-build install github.com/projectdiscovery/katana/cmd/katana@v1.9.0
+RUN go-build install github.com/projectdiscovery/tlsx/cmd/tlsx@v1.5.3
 # nuclei is built from source rather than downloaded: the release binary is compiled with
 # Go 1.26.5, which has fixable standard-library vulnerabilities (fixed in 1.27.3;
 # this stage uses 1.27.5).
@@ -122,9 +126,9 @@ RUN go-build install github.com/ffuf/ffuf/v2@v2.3.0
 RUN go-build install github.com/lc/gau/v2/cmd/gau@1c2bd254dab1e9b646257210470a192ed9a185c1
 # Screenshotting. gowitness v3 has no /v3 module path (a version tag is not a valid Go module
 # version) and its go.mod has `replace` directives (so `go install pkg@version` refuses it); it is
-# built from a checkout of the commit behind its 3.2.0 tag (2026-09-14) instead.
+# built from a checkout of the commit behind its 3.2.2 tag (2026-10-11) instead.
 RUN git init -q /src/gowitness && cd /src/gowitness \
-    && git fetch -q --depth 1 https://github.com/sensepost/gowitness.git 91b32724ac80111518bbfb61b0bc22d5bb48e24d \
+    && git fetch -q --depth 1 https://github.com/sensepost/gowitness.git 601c84367aaf26eae7d1b5181b70633cb662cf66 \
     && git checkout -q FETCH_HEAD \
     && go-build raise \
     && go build -v -o /tools/bin/gowitness . \
@@ -182,13 +186,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends git curl unzip 
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /tools/bin /tools/dl
 WORKDIR /tools/dl
-# dalfox v3.2.4 (Rust rewrite; musl build is fully static)
-RUN curl -fsSL -o dalfox.tgz https://github.com/hahwul/dalfox/releases/download/v3.2.4/dalfox-v3.2.4-linux-x86_64-musl.tar.gz && \
-    echo "c11cfd2f8261973f0a2a2a1eba5a147ce77712a29acfa6343f9847fb8bb7eca2  dalfox.tgz" | sha256sum -c - && \
-    tar xzf dalfox.tgz && cp dalfox-v3.2.4-linux-x86_64-musl/dalfox /tools/bin/dalfox
-# trufflehog v3.99.2 (maintained Go TruffleHog; replaces the abandoned PyPI v2)
-RUN curl -fsSL -o th.tgz https://github.com/trufflesecurity/trufflehog/releases/download/v3.99.2/trufflehog_3.99.2_linux_amd64.tar.gz && \
-    echo "3c7b0d1dc4278294269bfdd7594bca8bb28c78da0a4a06ad202ded37b48deca4  th.tgz" | sha256sum -c - && \
+# dalfox v3.3.0 (Rust rewrite; musl build is fully static)
+RUN curl -fsSL -o dalfox.tgz https://github.com/hahwul/dalfox/releases/download/v3.3.0/dalfox-v3.3.0-linux-x86_64-musl.tar.gz && \
+    echo "26e979d0f681d280fcf5121b7e59396c5c495c161ffddf411e4baec9fae8bcb4  dalfox.tgz" | sha256sum -c - && \
+    tar xzf dalfox.tgz && cp dalfox-v3.3.0-linux-x86_64-musl/dalfox /tools/bin/dalfox
+# trufflehog v3.100.1 (maintained Go TruffleHog; replaces the abandoned PyPI v2). Its release binary is packed, so the scan
+# gate can not read which Go modules it holds: read the release's go.mod when bumping it.
+RUN curl -fsSL -o th.tgz https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz && \
+    echo "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69  th.tgz" | sha256sum -c - && \
     tar xzf th.tgz trufflehog && mv trufflehog /tools/bin/trufflehog
 # git-hosted tools, pinned to the commit behind each release tag, .git removed afterwards
 RUN set -e; \
@@ -196,15 +201,15 @@ RUN set -e; \
             git -C "$d" fetch -q --depth 1 origin "$sha"; git -C "$d" checkout -q FETCH_HEAD; \
             test "$(git -C "$d" rev-parse HEAD)" = "$sha"; rm -rf "$d/.git"; }; \
     pin /tools/nuclei-templates https://github.com/projectdiscovery/nuclei-templates.git f8b8b8dcd70d93826c3767e1829ef8243af9f03b; \
-    pin /tools/testssl.sh       https://github.com/testssl/testssl.sh.git               97763a411c525720a5f9bd9d2cded416b10f210a; \
+    pin /tools/testssl.sh       https://github.com/testssl/testssl.sh.git               4f17be931a9d60f3f987975aea8221f1a8eaf7aa; \
     pin /tools/nikto            https://github.com/sullo/nikto.git                      d201dac320fc5187eac75e723dd07a716196ec5a; \
-    pin /tools/sqlmap           https://github.com/sqlmapproject/sqlmap.git             6faa9bb929347189a62c046d7d02349140e9933d
-# sqlmap 1.10.11 (tag of 2026-10-30; pure Python, its few dependencies are vendored in thirdparty/, nothing to pip install).
+    pin /tools/sqlmap           https://github.com/sqlmapproject/sqlmap.git             0e3c13741aecc42dce4536d8a11d832c074d0fb5
+# sqlmap 1.10.12 (tag of 2026-12-03; pure Python, its few dependencies are vendored in thirdparty/, nothing to pip install).
 # The detection-only module never uses the OS-takeover payloads, so they are removed: the compiled helper binaries,
 # the web shells and stagers, the UDF libraries and the test suite. Leaving them in produces secret-scanner noise and
-# ships attack payloads nothing here can reach. Checked 2026-11-19: sqlmap still starts and finds an injection
-# against its own vulnserver with them gone. sqlmap's licence is GPLv2+ with terms that make a program running it a
-# derived work; the module is GPL-2.0-or-later for that reason (see modules/sfp_tool_sqlmap.py).
+# ships attack payloads nothing here can reach. Checked with 1.10.12 on 2026-12-25: sqlmap still starts and finds an
+# injection against its own vulnserver and in a login form with them gone. sqlmap's licence is GPLv2+ with terms that make a
+# program running it a derived work; the module is GPL-2.0-or-later for that reason (see modules/sfp_tool_sqlmap.py).
 RUN find /tools/sqlmap/extra /tools/sqlmap/data -type f \( -name '*.exe_' -o -name '*.dll_' -o -name '*.so_' -o -name '*.dylib_' -o -name '*.bin' \) -delete && \
     rm -rf /tools/sqlmap/data/shell /tools/sqlmap/data/udf /tools/sqlmap/tests /tools/sqlmap/.github
 RUN rm -rf /tools/dl

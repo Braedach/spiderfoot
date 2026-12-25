@@ -16,6 +16,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A scan of the address the scanner itself sits behind is marked as such.** The router answers such a scan as it answers a device at home, and an AI report rated the risk High for an admin page the internet can not reach. The results are kept. Those that only the scanner itself saw are marked "not confirmed from outside", and may not raise a rating; a port that Shodan or another outside source lists too is rated as usual. To know its public address, the scanner asks Cloudflare once at the start of a scan that connects to its target ([details, and how to switch it off](docs/design/scanned-from-inside.md)).
 - **"Request refused"** is a new reason for services without a key that turn requests away. They were listed as "Key refused".
 
+## Unreleased: newer scan tools
+
+- **The bundled scan tools are up to date**, each at its newest release that is at least 14 days old: httpx 1.13.1, naabu 2.8.0, katana 1.9.0, tlsx 1.5.3, testssl.sh 3.2.5, sqlmap 1.10.12, dalfox 3.3.0, TruffleHog 3.100.1, gowitness 3.2.2, Maigret 0.6.7 and user-scanner 1.5.2.7, plus the Telegram library (Telethon 1.46.0) and the phone number data (phonenumbers 9.0.45, now the same version for the application and the tools). The old and the new versions were run side by side against local test servers, most of them through their SpiderFoot module, and the new ones found everything the old ones did.
+- **Maigret knows about 11,000 sites instead of 5,900**, and dozens of checks that claimed any username were corrected or switched off. Its option `top_sites` is now 510 by default (was 500): newly added popular sites would otherwise have pushed seven sites out of the search. A saved value of exactly 500 is taken for the old default.
+- **dalfox finds two more kinds of cross-site scripting:** text that lands inside a script which runs it, and template expressions on AngularJS and Vue pages. It is not sure of the second kind, so SpiderFoot reports that as a general finding, not a high one.
+- **katana** also follows links given in a page's `Link` header, and no longer garbles links with spaces around them.
+- **naabu's `top-1000` list now matches Nmap's:** ports 5985 and 5986 (Windows remote management) are in, 3007 and 3013 are out. The default list, `top-100`, is unchanged.
+- **testssl.sh** now adds a note to its own report when it is given an address instead of a name. SpiderFoot does not report it as a finding.
+- **Not taken yet:** tlsx 1.5.4, TruffleHog 3.101.0 and phonenumbers 9.0.46 were less than 14 days old, and sslyze 7 is a major version that is tested separately.
+
 ## Unreleased: faults found by testing every scan profile
 
 - **Social Media Discovery finds the profiles a domain links to.** The module that recognises them reads the links on the target's own pages, and the profile had no crawler, so it got nothing. The profile now crawls the target's site lightly: at most 30 pages for each host, 2 levels deep. That is new contact with the target, and the profile's description says so. Scans of a name, username, email address, phone number or IP address crawl nothing, as before (new Web Spider option `domainscansonly`, off everywhere else).
