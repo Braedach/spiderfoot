@@ -29,6 +29,7 @@ from pathlib import Path
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.url_targets import web_url
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
@@ -387,7 +388,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
     def _origin(url: str) -> str | None:
         """scheme://host[:port] of an http(s) URL, the default port left out; None for anything else."""
         try:
-            parts = urllib.parse.urlsplit(url)
+            parts = urllib.parse.urlsplit(web_url(url))
             port = parts.port
         except ValueError:
             return None

@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.scan_pace import answering
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -69,11 +70,13 @@ class sfp_sslcert(SpiderFootAsyncPlugin):
     # or you run the risk of data persisting between scan runs.
 
     results = None
+    _no_answer: dict = {}       # (host, port) that gave no answer in time -> the event it came from (its own from setup)
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
+        self._no_answer = {}
 
         # Clear / reset any other class member variables here
         # or you risk them persisting between threads.
@@ -129,16 +132,34 @@ class sfp_sslcert(SpiderFootAsyncPlugin):
         else:
             return
 
+        self._check(fqdn, port, event, self.opts['ssltimeout'])
+
+    def finish(self) -> None:
+        """The scan is quiet now: ask the servers that did not answer in time once more, when they accept connections."""
+        waiting, self._no_answer = self._no_answer, {}
+        if self.errorState or not waiting or self.checkForStop():
+            return
+        for place in answering({place: (place[0], (place[1],)) for place in waiting}):
+            if self.checkForStop():
+                return
+            self._check(*place, waiting[place], self.opts['ssltimeout'] * 2)
+        self._no_answer = {}
+
+    def _check(self, fqdn: str, port: int, event: SpiderFootEvent, timeout: float) -> None:
+        """Read the certificate of one server and report what it says."""
+        eventName = event.eventType
         self.debug("Testing SSL for: " + fqdn + ':' + str(port))
         # Re-fetch the certificate from the site and process
         try:
-            sock = self.sf.safeSSLSocket(fqdn, port, self.opts['ssltimeout'])
+            sock = self.sf.safeSSLSocket(fqdn, port, timeout)
             sock.do_handshake()
             dercert = sock.getpeercert(True)
             pemcert = SpiderFootHelpers.sslDerToPem(dercert)
             cert = self.sf.parseCert(
                 str(pemcert), fqdn, self.opts['certexpiringdays'])
         except Exception as x:
+            if isinstance(x, (TimeoutError, ConnectionResetError)):
+                self._no_answer[(fqdn, port)] = event      # busy, or a firewall that limits connections
             self.info("Unable to SSL-connect to " + fqdn + " (" + str(x) + ")")
             return
 

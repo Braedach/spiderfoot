@@ -19,10 +19,13 @@ import logging
 log = logging.getLogger("spiderfoot.config")
 
 SUPERSEDED_DEFAULTS: dict[str, dict[str, frozenset[str]]] = {
+    "sfp_tool_maigret": {"top_sites": frozenset({"500"})},
     "sfp_tool_nikto": {"max_targets": frozenset({"20"}), "total_budget": frozenset({"7200"})},
-    "sfp_tool_naabu": {"max_targets": frozenset({"50"})},
+    "sfp_tool_naabu": {"max_targets": frozenset({"50"}), "rate": frozenset({"1000"})},
     "sfp_nuclei": {"max_targets": frozenset({"20"})},
     "sfp_tool_arjun": {"stable": frozenset({"1"}), "run_timeout": frozenset({"180"})},
+    "sfp_tool_ffuf": {"threads": frozenset({"40"}), "run_timeout": frozenset({"300"})},
+    "sfp_tool_sslscan": {"timeout": frozenset({"60"})},
 }
 
 

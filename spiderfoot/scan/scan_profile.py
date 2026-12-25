@@ -636,7 +636,7 @@ class ProfileManager:
                 "sfp_github", "sfp_keybase", "sfp_venmo", "sfp_wikipediaedits", "sfp_slideshare",
                 # identity tools (in the active-scanner image; act only in a scan about a person)
                 "sfp_tool_user_scanner",  # which of ~200 sites the address is registered on
-                "sfp_tool_maigret",       # the usernames found, looked up on up to 5,900 sites
+                "sfp_tool_maigret",       # the usernames found, looked up on up to 11,000 sites
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the address (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the address, through YOUR SearXNG (off until set up in Settings > Web Search)
                 "sfp_pastebin", "sfp_socialprofiles",  # PasteBin pages and social profiles, through the same SearXNG
@@ -676,7 +676,7 @@ class ProfileManager:
                 # follow-on: the usernames and profile URLs found above
                 "sfp_github", "sfp_keybase", "sfp_venmo", "sfp_wikipediaedits", "sfp_hudsonrock",
                 "sfp_slideshare", "sfp_myspace",
-                "sfp_tool_maigret",  # the usernames found, looked up on up to 5,900 sites (person scans only)
+                "sfp_tool_maigret",  # the usernames found, looked up on up to 11,000 sites (person scans only)
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the name (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the name, through YOUR SearXNG (off until set up in Settings > Web Search)
                 "sfp_socialprofiles",      # the name on Facebook and LinkedIn, through the same SearXNG
@@ -855,7 +855,8 @@ class ProfileManager:
             display_name="Web Application Test",
             description=(
                 "ACTIVE testing of one web application: it crawls the site, finds its parameters and hidden paths, "
-                "and tests them for cross-site scripting, SQL injection (detection only), known vulnerabilities, misconfigurations and weak TLS. "
+                "and tests them for cross-site scripting, SQL injection (detection only), server-side request forgery (only where the answer shows it), "
+                "known vulnerabilities, misconfigurations and weak TLS. "
                 "Only for a target you are authorised to test: the scan will not start until you confirm that. "
                 "The scope guard is enforced, so the active tools contact the target's own hosts and nothing else."
             ),
@@ -873,12 +874,14 @@ class ProfileManager:
             # nuclei's cheap first pass, widened for application testing: API and GraphQL exposure (introspection,
             # swagger/openapi documents), CORS and JWT weaknesses, open redirects and CRLF injection, CMS checks
             # (Joomla, Drupal, Magento; WordPress and other CMSs are picked by the automatic pass once detected),
-            # exposed files and misconfigurations. The default exclusion of dos, fuzz and intrusive templates stays,
+            # exposed files and misconfigurations, and server-side request forgery (ssrf). nuclei runs without a callback
+            # server (-ni), so only the ssrf templates that see the flaw in the answer itself run; blind SSRF is not tested.
+            # The default exclusion of dos, fuzz and intrusive templates stays,
             # and default-login (credential guessing) is not included: this profile detects, it does not try logins.
             module_options={"sfp_tool_nikto": dict(NIKTO_COVERAGE),
                             "sfp_tool_naabu": dict(NAABU_COVERAGE),
                             "sfp_nuclei": {**NUCLEI_PINS, "baseline_tags": (
-                "ssl,graphql,swagger,openapi,api,cors,jwt,redirect,crlf,joomla,drupal,magento,exposure,misconfig")},
+                "ssl,graphql,swagger,openapi,api,cors,jwt,redirect,crlf,joomla,drupal,magento,exposure,misconfig,ssrf")},
                             # pinned: an older saved copy of the global settings holds stable=True and 180 s, which made
                             # every arjun run time out (a normal run takes about 20 seconds)
                             "sfp_tool_arjun": {"stable": False, "run_timeout": 300}},

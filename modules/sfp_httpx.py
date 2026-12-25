@@ -17,6 +17,7 @@ import urllib.parse
 from typing import Any
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
@@ -104,7 +105,7 @@ class sfp_httpx(SpiderFootAsyncPlugin):
     def _origin(url: str) -> str | None:
         """``scheme://host[:port]`` of a URL, or None when it is not an http(s) URL."""
         try:
-            parts = urllib.parse.urlsplit(url)
+            parts = urllib.parse.urlsplit(web_url(url))
         except ValueError:
             return None
         if parts.scheme not in ("http", "https") or not parts.hostname:

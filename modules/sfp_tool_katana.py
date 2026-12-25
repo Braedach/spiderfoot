@@ -16,6 +16,7 @@ import tempfile
 from urllib.parse import urlparse
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
 from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
@@ -124,10 +125,11 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
             return False  # our own output; the crawl that found it already followed it
         if self._is_static_asset(event.data):
             return False
-        key = self._seed_key(event.data)
+        url = web_url(event.data)
+        key = self._seed_key(url)
         if key in self.seedKeys:
             return False
-        host = urlparse(event.data).netloc.lower()
+        host = urlparse(url).netloc.lower()
         if self.seedCount >= int(self.opts.get("max_seed_urls", 25)):
             # the path cap is spent, but a host not crawled yet still gets one crawl (separate, larger limit)
             if host in self.hostSeeds or len(self.hostSeeds) >= int(self.opts.get("max_host_seeds", 60)):
@@ -164,7 +166,7 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         return None
 
     def handleEvent(self, event):
-        data = event.data
+        data = web_url(event.data)
         if self.errorState:
             return
         if data in self.results:

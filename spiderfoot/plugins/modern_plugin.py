@@ -99,9 +99,17 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
     # not name a long wait is waited out and the request made again, before it counts as a used-up quota.
     RATE_LIMIT_WAITS: tuple = (20, 65)  # seconds before each new try when the provider names none; 65 outlasts a minute
     rate_limit_wait: bool | None = None  # None: on for a module with an API key or one that asks a single service
+    # The same for the sites a module opens (the target's pages): the web server counts all requests from one address.
+    SITE_WAITS: tuple = (5, 15)         # seconds before each new try when the site names none
+    SITE_LONGEST_WAIT = 60              # a site that names a longer wait is not waited for at once
+    SITE_PATIENCE = 300                 # most seconds a module waits for new tries in one scan
+    _site_waited = 0.0
+    SITE_GAPS = (0.25, 1.0)             # seconds between two requests after a refusal: the first, and the most
     read_refusals: bool = True          # look for "limit exceeded" and the like in answers with HTTP 200 (refusal.py)
     _refusal_text = ""
     shared_gap: float = 0.0             # least seconds between two requests to one host, over all running scans
+
+    _finishing = False                  # inside finish(), at the end of the scan
 
     def __init__(self) -> None:
         """Initialize the SpiderFootModernPlugin."""
@@ -376,10 +384,49 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         if self._stopScanning:
             return False
         if not self._shares_rate():
-            return True
+            site = self._site_key(url)
+            wait = shared_rate.turn(site) if site else 0
+            return self._pause(wait) if wait > 0 else True
         host = self._quota_host(url)
         wait = shared_rate.turn(host, float(self.shared_gap or 0)) if host else 0
         return self._pause(wait) if wait > 0 else True
+
+    def _site_key(self, url: str) -> str:
+        """The name under which the pace for a visited site is kept: its address, because sites behind one reverse proxy
+        count together. Empty for a module that visits no sites, and outside a scan."""
+        if not (self._handling or self._finishing) or not self._visits_sites():
+            return ""
+        host = self._quota_host(url)
+        known = self.__dict__.setdefault("_site_addresses", {})
+        if host and host not in known:
+            try:
+                found = [a for a in self.sf.resolveHost(host) if isinstance(a, str)]
+            except Exception:
+                found = []
+            known[host] = "site:" + min(found, default=host)
+        return known.get(host, "")
+
+    def _site_refused(self, url: str, host: str, result: dict | None, tries: int) -> bool:
+        """After "too many requests" from a visited site: every module slows down there. True to ask once more now."""
+        site = self._site_key(url)
+        if not site:
+            return False
+        asked = quota_guard.retry_after_seconds(result)
+        wait = float(asked if asked is not None else self.SITE_WAITS[min(tries, len(self.SITE_WAITS) - 1)])
+        again = tries < len(self.SITE_WAITS) and host not in self._rate_gave_up and wait <= self.SITE_LONGEST_WAIT \
+            and self._site_waited + wait <= self.SITE_PATIENCE
+        # Refused again with nobody waiting for it: keep the slower pace, but do not hold up the other sites there
+        pause = max(0.5, wait) if again else 0.0
+        shared_rate.limited(site, pause, self.SITE_GAPS[0], self.SITE_GAPS[1])
+        if host not in self.__dict__.setdefault("_sites_limiting", set()):
+            self._sites_limiting.add(host)
+            self.info(f"{host} limits requests (HTTP 429). It is asked more slowly from now on.")
+        if not again:
+            self._rate_gave_up.add(host)
+            return False
+        self._site_waited += pause
+        self._limited = (host, time.monotonic() + pause)
+        return True
 
     def _ask_again(self, url: str, result: dict | None, tries: int) -> bool:
         """After an answer: True when it was a short rate limit and the request is to be made again.
@@ -394,7 +441,9 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                 if code:
                     gave_up.discard(host)
                 return False
-            if not self._shares_rate() or not self.RATE_LIMIT_WAITS:
+            if not self._shares_rate():
+                return self._site_refused(url, host, result, tries)
+            if not self.RATE_LIMIT_WAITS:
                 return False
             reset = quota_guard.reset_from_headers(result)
             asked = None if reset is None else (reset - datetime.now(timezone.utc)).total_seconds()
@@ -814,12 +863,12 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         deciding the scan is finished while a slow module (e.g.
         sfp_accounts checking hundreds of sites) is still working.
         """
-        if self._busy or super().running:
+        # The worker marks itself busy before it takes an event to ask again, and puts it back before it is no longer busy.
+        # So in this order one of the three sees the event; in another, the scan could end while it is being asked again.
+        if self._waits_to_ask_again() or self._busy or super().running or self._waits_to_ask_again():
             return True
         # An event that was taken from the queue but not marked as busy yet: the scan must not end in between
         waiting = self.incomingEventQueue
-        if self._waits_to_ask_again():
-            return True
         return self._enable_metrics and isinstance(waiting, queue.Queue) and waiting.unfinished_tasks > waiting.qsize()
 
     def work_left(self) -> dict:
@@ -868,12 +917,13 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                 )
                 self._busy = True       # some modules do most of their work here: the scan waits for it
                 self._give_up_missed()
+                self._finishing = True
                 try:
                     self.finish()
                 except Exception as e:
                     self.error(f"Module {self.__name__} finish() failed: {e}")
                 finally:
-                    self._busy = False
+                    self._finishing = self._busy = False
                 self.incomingEventQueue.task_done()
                 continue
 

@@ -302,13 +302,18 @@ and checksum-verified; Python tools live in their own hash-locked venv.
   one, raise the floor to the first fixed release (at least 14 days old, or a named
   exception). gowitness is built from a checkout (its `go.mod` has `replace`
   directives); gau is pinned to a commit.
-- **Identity tools** (Python, in the tools venv): `maigret` (username search on about 5,900 sites) and
+- **Identity tools** (Python, in the tools venv): `maigret` (username search on about 11,000 sites) and
   `user-scanner` (email registrations on about 200 sites), added 2026-11-14 with 69 dependencies; the tools venv
   grew from about 60 MB to about 310 MB. Both are pinned exactly (they release every one to two weeks). Their
   modules run them with no update check (maigret `--no-autoupdate`, user-scanner's own settings file), no
   recursion, no AI report, no cross-scan pivoting, and only in scans about a person. Before the build the lock was
   installed with `--require-hashes` into a clean venv and scanned with the gate's own Trivy in `rootfs` mode
   (`fs` mode does not read installed packages and reports nothing): clean after the soupsieve exception.
+- **nuclei templates** are pinned to the commit behind a release (v10.5.4 since 2026-12-25), at least 14 days old. To
+  refresh them, look up the commit (`git ls-remote`), then with the pinned nuclei run `nuclei -ud <dir> -validate -duc`.
+  Validation of v10.5.4 fails on one template, `shiro-deserialization-detection`: it has a misspelt field, and its
+  severity is "unknown", which the modules' severity filter leaves out anyway. Any other error needs a look. Then run
+  Trivy's secret scan with `deploy/trivy-secret.yaml`.
 - **Removed:** amass (own dependencies carry 2 critical / 48 high; v5 is a different
   architecture; subfinder + dnsx cover it), gospider and hakrawler (katana),
   waybackurls (gau), LinkFinder (katana `-jc`), CMSeeK (whatweb, httpx), retire.js

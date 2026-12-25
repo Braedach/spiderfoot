@@ -84,7 +84,7 @@ def test_netblock_reputation_sweep_is_an_expansion_switch():
 def test_web_app_test_profile_widens_nuclei_but_stays_detection_only():
     prof = get_profile_manager().get("web-app-test")
     tags = set(prof.module_options["sfp_nuclei"]["baseline_tags"].split(","))
-    assert {"ssl", "graphql", "swagger", "openapi", "cors", "jwt", "redirect", "crlf", "exposure", "misconfig"} <= tags
+    assert {"ssl", "graphql", "swagger", "openapi", "cors", "jwt", "redirect", "crlf", "exposure", "misconfig", "ssrf"} <= tags
     assert not tags & {"default-login", "intrusive", "dos", "fuzz", "bruteforce"}
     # dos, fuzz and intrusive templates stay excluded. Since 2c1d384c (2026-11-22) the profile pins that exclusion itself
     # (NUCLEI_SAFETY), so an old saved default can never clear it; it must still name all three.

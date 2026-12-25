@@ -22,7 +22,10 @@ MAX_INSIDE = 150
 _DASH = "[-\u2010\u2011\u2012\u2013]"
 _CVE = re.compile(rf"CVE{_DASH}(\d{{4}}){_DASH}(\d{{4,}})", re.IGNORECASE)
 _NOT_IN_SCAN = " (not in this scan)"
-_WRITTEN_CVE = re.compile(rf"(?<![\w/=?&%.#-]){_CVE.pattern}(?!\w|{re.escape(_NOT_IN_SCAN)})", re.IGNORECASE)
+_ONLY_LISTED = " (listed for the product, not confirmed)"
+# Modules that recognise a product and add the flaws attackers use in it, whatever its version
+LISTING_MODULES = frozenset({"sfp_ai_exposure", "sfp_edge_gateway"})
+_WRITTEN_CVE = re.compile(rf"(?<![\w/=?&%.#-]){_CVE.pattern}(?!\w|{re.escape(_NOT_IN_SCAN)}|{re.escape(_ONLY_LISTED)})", re.IGNORECASE)
 
 
 def cves_in(texts: Iterable[str]) -> set[str]:
@@ -53,6 +56,21 @@ def mark_foreign_cves(report: str, known: Iterable[str]) -> tuple[str, list[str]
             "They are marked in the text. Do not treat them as results of the scan.")
     title, _, rest = marked.partition("\n")
     return (f"{title}\n\n{note}\n{rest}" if title.startswith("# ") else f"{note}\n\n{marked}"), names
+
+
+def mark_listed_cves(report: str, listed: Iterable[str]) -> tuple[str, list[str]]:
+    """The report with every CVE of ``listed`` marked: the scan knows it only from a list of flaws in a product it recognised."""
+    listed = set(listed)
+    named: set[str] = set()
+
+    def mark(m: re.Match) -> str:
+        cve = f"CVE-{m.group(1)}-{m.group(2)}"
+        if cve not in listed:
+            return m.group(0)
+        named.add(cve)
+        return m.group(0) + _ONLY_LISTED
+
+    return _WRITTEN_CVE.sub(mark, report), sorted(named)
 
 
 def module_counts_text(counts: dict) -> str:
@@ -110,6 +128,13 @@ def render_facts(d: dict) -> str:
             out.append(f"- {etype}: {text} [{', '.join(item['modules'])}]")
         if len(sourced) > MAX_SOURCED:
             out.append(f"- and {len(sourced) - MAX_SOURCED} more, with their modules in Appendix A.1")
+
+    listed = d.get("cves_listed") or []
+    if listed:
+        out += ["", "### Flaws listed for a product, not confirmed", "",
+                "The scan recognised a product and lists the flaws that attackers are known to use in it. It did not find that "
+                f"the installed version has them: {', '.join(listed[:MAX_SOURCED])}"
+                + (f" and {len(listed) - MAX_SOURCED} more" if len(listed) > MAX_SOURCED else "") + "."]
 
     leaks = d.get("leaks_by_match") or {}
     if leaks:

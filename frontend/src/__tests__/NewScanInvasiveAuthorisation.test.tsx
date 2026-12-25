@@ -68,6 +68,15 @@ describe('invasive modules need the confirmation on every tab', () => {
     expect(create.mock.calls[0][0]).toMatchObject({ profile: 'full-footprint', authorised_to_test: true });
   });
 
+  it('says for an Internal scan only that private, possibly shared addresses are tested too', async () => {
+    renderPage();
+    fireEvent.change(targetInput(), { target: { value: 'example.com' } });
+    expect((await screen.findByTestId('authorised-to-test')).textContent).not.toContain('private addresses');
+    fireEvent.click(screen.getByRole('radio', { name: 'Internal' }));
+    await waitFor(() => expect(screen.getByTestId('authorised-to-test').textContent)
+      .toMatch(/to test\. This Internal scan also tests the private addresses .* other sites may share/));
+  });
+
   it('does not ask when the search runs no invasive module', async () => {
     domainModules = ['sfp_dnsresolve'];
     renderPage();

@@ -146,7 +146,7 @@ class sfp_tool_tlsx(SpiderFootAsyncPlugin):
             "-o", output_path,
             "-silent",
             "-timeout", str(self.opts["timeout"]),
-            # tlsx v1.4: -ce is cipher ENUMERATION and -ci takes an argument (the old
+            # tlsx since v1.4: -ce is cipher ENUMERATION and -ci takes an argument (the old
             # "-ce -ci -ve" swallowed -ve as -ci's value and produced no output at all).
             "-cert",    # certificate (PEM) in the JSON
             "-tv",      # negotiated TLS version
