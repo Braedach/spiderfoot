@@ -14,11 +14,9 @@ import LoginPage from './pages/Login';
 const ScanDetailPage = lazy(() => import('./pages/ScanDetail'));
 const NewScanPage = lazy(() => import('./pages/NewScan'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
-const AIConnectionsPage = lazy(() => import('./pages/AIConnections'));
 const WorkspacesPage = lazy(() => import('./pages/Workspaces'));
 const ModulesPage = lazy(() => import('./pages/Modules'));
 const DocumentationPage = lazy(() => import('./pages/Documentation'));
-const ApiKeysPage = lazy(() => import('./pages/ApiKeys'));
 const AccountPage = lazy(() => import('./pages/Account'));
 const SchedulesPage = lazy(() => import('./pages/Schedules'));
 const MonitoringPage = lazy(() => import('./pages/Monitoring'));
@@ -48,27 +46,6 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (authRequired && !isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  return <>{children}</>;
-}
-
-/**
- * Permission-aware route guard.  Redirects to "/" when the current user
- * lacks the required permission.  Falls through silently when auth is
- * not enforced (authRequired === false) so development isn't impacted.
- */
-function RequirePermission({ permission, children }: { permission: string; children: React.ReactNode }) {
-  const { hasPermission, authRequired, isLoading } = useAuthStore();
-
-  // Don't render protected content until auth status has resolved, otherwise a
-  // permission-gated page could flash before authRequired/permissions are known.
-  if (isLoading) {
-    return <LazyFallback />;
-  }
-
-  if (authRequired && !hasPermission(permission)) {
-    return <Navigate to="/" replace />;
   }
 
   return <>{children}</>;
@@ -129,9 +106,6 @@ export default function App() {
         {/* Moved: module API keys are now edited on the Modules page. */}
         <Route path="credentials" element={<Navigate to="/modules" replace />} />
 
-        {/* AI Connections — the LLM provider for AI reports and RAG analysis */}
-        <Route path="ai-connections" element={<Suspense fallback={<LazyFallback />}><AIConnectionsPage /></Suspense>} />
-
         {/* Schedules — recurring scan management */}
         <Route path="schedules" element={<Suspense fallback={<LazyFallback />}><SchedulesPage /></Suspense>} />
 
@@ -147,12 +121,11 @@ export default function App() {
         {/* Account: the signed-in user's own sign-in security (two-factor authentication) */}
         <Route path="account" element={<Suspense fallback={<LazyFallback />}><AccountPage /></Suspense>} />
 
-        {/* Access Tokens — SpiderFoot's own REST API auth, not module credentials (admin only) */}
-        <Route path="api-keys" element={<RequirePermission permission="system:admin"><Suspense fallback={<LazyFallback />}><ApiKeysPage /></Suspense></RequirePermission>} />
-
         {/* Moved: tabs in Settings, for administrators */}
         <Route path="users" element={<Navigate to="/settings?tab=users" replace />} />
         <Route path="sso-settings" element={<Navigate to="/settings?tab=sso" replace />} />
+        <Route path="ai-connections" element={<Navigate to="/settings?tab=ai" replace />} />
+        <Route path="api-keys" element={<Navigate to="/settings?tab=tokens" replace />} />
 
         {/* CherryPy URL redirects for backward compatibility */}
         <Route path="newscan" element={<Navigate to="/scans/new" replace />} />

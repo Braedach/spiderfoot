@@ -36,12 +36,12 @@ const staticItems: PaletteItem[] = [
   { id: 'documentation', label: 'Documentation', icon: BookOpen, href: '/documentation', section: 'Pages' },
   { id: 'settings', label: 'Settings', icon: Settings, href: '/settings', section: 'Pages' },
   { id: 'notifications', label: 'Notifications', description: 'Email, chat and webhook messages', icon: BellRing, href: '/notifications', section: 'Pages' },
-  { id: 'ai-connections', label: 'AI Connections', icon: Sparkles, href: '/ai-connections', section: 'Pages' },
 ];
 
 const adminItems: PaletteItem[] = [
   { id: 'users', label: 'Users', description: 'Accounts and roles, in Settings', icon: Users, href: '/settings?tab=users', section: 'Admin' },
-  { id: 'api-keys', label: 'Access Tokens', icon: Fingerprint, href: '/api-keys', section: 'Admin' },
+  { id: 'ai-connections', label: 'AI Connections', description: 'The model behind AI reports, in Settings', icon: Sparkles, href: '/settings?tab=ai', section: 'Admin' },
+  { id: 'api-keys', label: 'Access Tokens', description: 'Tokens for the REST API, in Settings', icon: Fingerprint, href: '/settings?tab=tokens', section: 'Admin' },
   { id: 'sso-settings', label: 'Single Sign-On', description: 'SSO providers, in Settings', icon: Lock, href: '/settings?tab=sso', section: 'Admin' },
 ];
 

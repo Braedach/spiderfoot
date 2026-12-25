@@ -39,6 +39,8 @@ Before the update:
 
 After the update:
 
+- **Only administrators can make access tokens**, also through the API. Existing tokens keep working. AI Connections and Access
+  Tokens are now tabs in Settings; everyone finds their own tokens on the Account page.
 - **Everyone signs in again.** API keys keep working.
 - **Censys users:** the old API ID and secret are ignored. Create a Personal Access Token at platform.censys.io and enter it
   in Settings (paid plans also the Organization ID), then use **Test key**.
