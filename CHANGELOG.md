@@ -47,6 +47,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Deleting several scans says which could not be deleted**, instead of always reporting success.
 - No new routes, settings or tables.
 
+## Unreleased: newer nuclei templates and SSRF tests
+
+- **The nuclei templates are updated from v10.5.0 (5 October 2026) to v10.5.4 (4 December 2026):** 597 more templates, many of them for flaws published since. They are used by every scan that runs nuclei. The Edge Gateway Probe gets more checks for Cisco, Ivanti, Fortinet, Citrix, Check Point and Ubiquiti devices, and its first two for MikroTik.
+- **The Web Application Test profile looks for server-side request forgery (SSRF).** It runs nuclei's `ssrf` templates that see the flaw in the application's own answer. Blind SSRF needs a callback server and is still not tested ([details](docs/guide/searches-and-profiles.md#server-side-request-forgery)). Templates tagged dos, fuzz or intrusive stay excluded, and nuclei still runs without a callback server.
+
 ## Unreleased: a Recommended filter for modules
 
 - **The Modules page has a Recommended filter**: the 27 modules worth getting an API key for, each with a one-line reason, what the key costs, and whether it proved useful in test scans or is recommended for what the source offers. New Scan has the same filter on its By Module tab, where **Select Shown** ticks the filtered modules. It only filters the list; no module is turned on or off and no profile changes. Address: `/modules?show=recommended`.
