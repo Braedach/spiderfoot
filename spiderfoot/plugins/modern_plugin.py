@@ -863,12 +863,12 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         deciding the scan is finished while a slow module (e.g.
         sfp_accounts checking hundreds of sites) is still working.
         """
-        if self._busy or super().running:
+        # The worker marks itself busy before it takes an event to ask again, and puts it back before it is no longer busy.
+        # So in this order one of the three sees the event; in another, the scan could end while it is being asked again.
+        if self._waits_to_ask_again() or self._busy or super().running or self._waits_to_ask_again():
             return True
         # An event that was taken from the queue but not marked as busy yet: the scan must not end in between
         waiting = self.incomingEventQueue
-        if self._waits_to_ask_again():
-            return True
         return self._enable_metrics and isinstance(waiting, queue.Queue) and waiting.unfinished_tasks > waiting.qsize()
 
     def work_left(self) -> dict:

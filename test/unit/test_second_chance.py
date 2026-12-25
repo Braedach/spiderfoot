@@ -327,3 +327,16 @@ def test_a_dns_filter_that_never_answers_is_named_in_the_ai_report(monkeypatch):
     digest = build_digest([], target="example.com", target_type="INTERNET_NAME", outcomes=[ended])
     for text in (render_digest(digest), render_facts(digest)):
         assert "Service not reachable (1)" in text and "sfp_cleanbrowsing: checked in part; 2 result(s) could not be checked" in text
+
+
+@pytest.mark.parametrize("done_meanwhile", [False, True])
+def test_a_module_counts_as_running_in_the_instant_an_event_is_taken_to_be_asked_again(done_meanwhile):
+    module = SpiderFootModernPlugin()
+    module._start_second_chance()
+    waiting = iter([False, done_meanwhile])         # taken by the worker, and perhaps put back before the next look
+
+    def look():
+        module._busy = not done_meanwhile           # the worker is faster than the scan's check
+        return next(waiting)
+    module._waits_to_ask_again = look
+    assert module.running
