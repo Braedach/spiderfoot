@@ -69,7 +69,7 @@ Open http://localhost:5001 and log in as `admin` with the password the script pr
 | | |
 |---|---|
 | **Using it** | [Install](docs/guide/install.md) · [Searches and profiles](docs/guide/searches-and-profiles.md) · [API keys](docs/guide/api-keys.md) · [Settings](docs/guide/settings.md) · [Accounts and sign-in](docs/guide/accounts.md) · [Results and the AI report](docs/guide/results.md) · [Links to pages](docs/guide/addresses.md) · [The REST API](docs/guide/api.md) · [System Health and troubleshooting](docs/guide/troubleshooting.md) |
-| **How it works** | [How a scan runs](docs/design/scan-flow.md) · [DNS](docs/design/dns.md) · [Scope guard](docs/design/scope-guard.md) · [Internal and external testing](docs/design/internal-network-plan.md) · [Workspaces](docs/design/workspaces.md) |
+| **How it works** | [How a scan runs](docs/design/scan-flow.md) · [DNS](docs/design/dns.md) · [Scope guard](docs/design/scope-guard.md) · [Scanning your own address](docs/design/scanned-from-inside.md) · [Internal and external testing](docs/design/internal-network-plan.md) · [Workspaces](docs/design/workspaces.md) |
 | **Running and building** | [Deployment reference](deploy/README.md) · [Upgrading](UPGRADING.md) · [Building and releasing](docs/development/building.md) · [Testing](docs/development/testing.md) · [Contributing](CONTRIBUTING.md) |
 
 Everything is indexed in [`docs/README.md`](docs/README.md).

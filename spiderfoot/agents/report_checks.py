@@ -73,6 +73,20 @@ def inside_lines(inside: dict[str, str], rest: str) -> list[str]:
     return lines + ([f"- and {len(inside) - MAX_INSIDE} more: {rest}"] if len(inside) > MAX_INSIDE else [])
 
 
+def own_address_lines(d: dict) -> list[str]:
+    """What a scan of the scanner's own public address means for its results ([] for any other scan)."""
+    own = d.get("scanned_from_inside") or []
+    if not own:
+        return []
+    items = [it for found in (d.get("inventory") or {}).values() for it in found]
+    names = d.get("scanned_names") or []
+    marked = sum(1 for it in items if it.get("inside"))
+    return [f"- The scanner sits behind {', '.join(own)}"
+            + (f", where these names lead too: {', '.join(names[:20])}{' and others' if len(names) > 20 else ''}" if names else "")
+            + ". Its own connections did not come from the internet, and a router may answer them as it answers a device at home.",
+            f"- {marked} of {len(items)} findings were seen only that way. They are marked \"not confirmed from outside\"."]
+
+
 def render_facts(d: dict) -> str:
     """The facts section of one scan, from its digest (``build_digest``)."""
     out = [FACTS_TITLE, "", FACTS_INTRO, ""]
@@ -108,6 +122,9 @@ def render_facts(d: dict) -> str:
     if inside:
         out += ["", "### Names seen only from the scanner's own network, not confirmed from outside", ""]
         out += inside_lines(inside, "Appendix A.1 marks them")
+
+    if d.get("scanned_from_inside"):
+        out += ["", "### Scanned from inside its own network, not confirmed from outside", "", *own_address_lines(d)]
 
     if d["type_counts"]:
         out += ["", "### Results of each type", "", "| Type | Results | Different values |", "|---|---|---|"]
