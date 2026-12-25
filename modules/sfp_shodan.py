@@ -50,6 +50,13 @@ class sfp_shodan(SpiderFootAsyncPlugin):
         'name': "SHODAN",
         'summary': "Obtain information from SHODAN about identified IP addresses.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Open ports, software and known vulnerabilities of the target's addresses. Its results "
+                          "were part of more findings in our test scans than those of any other keyed module.",
+                'plan': "Free account: some address lookups only. Membership, US$49 once, adds searches by domain "
+                        "and is worth it.",
+            },
             'website': "https://www.shodan.io/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

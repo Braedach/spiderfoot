@@ -46,6 +46,11 @@ class sfp_hunter(SpiderFootAsyncPlugin):
         'name': "Hunter.io",
         'summary': "Check for e-mail addresses and names on hunter.io.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "E-mail addresses and names of people at a company, which the breach modules then check.",
+                'plan': "Free: 50 credits a month, 10 addresses for each domain.",
+            },
             'website': "https://hunter.io/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

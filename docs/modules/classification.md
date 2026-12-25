@@ -163,6 +163,19 @@ Profiles select on traits and categories, with an include or exclude list of nam
    - `tool`: the program's name for a module that runs one (and its `toolDetails` in `meta`).
 4. **Keep `meta` descriptive:** name, summary, `dataSource` and `toolDetails`. Do not write `flags`, `useCases`,
    `categories`, `group` or `labels`: they are not read, and are removed when the class is defined.
+   A module whose key is clearly worth getting may add `keyRecommendation` to its `dataSource`; the **Recommended**
+   filter on the Modules page and New Scan lists it, and nothing else reads it:
+
+   ```python
+   'keyRecommendation': {
+       'basis': 'source',      # 'scans' once it gave results in test scans that other modules did not
+       'reason': "What the key adds to a scan, in a sentence.",
+       'plan': "Free: 100 requests a day.",
+   },
+   ```
+
+   Check the price on the provider's site, and leave it out for a service that adds little to one already recommended.
+   Only a module that can use a key may carry it (`test/unit/test_key_recommendation.py`).
 5. **Do not add the module to a list anywhere else.** If a list seems to need it, that list should be a query over
    the type. If no field fits what the module does, propose a new field first (section 8).
 6. **Meet the rest of the standard** in [CONTRIBUTING.md](../../CONTRIBUTING.md#writing-a-module): event types from the

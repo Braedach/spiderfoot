@@ -101,6 +101,11 @@ class sfp_googlesafebrowsing(SpiderFootAsyncPlugin):
         "name": "Google SafeBrowsing",
         "summary": "Check if the URL is included on any of the Safe Browsing lists. Free for non-commercial use only.",
         "dataSource": {
+            "keyRecommendation": {
+                "basis": "source",
+                "reason": "Whether Google lists a site as dangerous, which makes browsers warn visitors away.",
+                "plan": "Free, not for commercial use.",
+            },
             "website": "https://developers.google.com/safe-browsing/reference",
             "model": "FREE_AUTH_UNLIMITED",
             "references": [

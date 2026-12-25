@@ -86,6 +86,12 @@ class sfp_cloudflare_intel(SpiderFootAsyncPlugin):
                    "addresses, the host names seen on an address in the last week, WHOIS, and the networks an AS "
                    "owns.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Co-hosted sites, domain categories, and malware, proxy and VPN lists, from Cloudflare's "
+                          "own traffic.",
+                'plan': "Free account: 100 calls a month, so large scans use it up.",
+            },
             'website': "https://developers.cloudflare.com/security-center/intel-apis/",
             'model': "FREE_AUTH_LIMITED",
             'references': ["https://developers.cloudflare.com/security-center/intel-apis/",

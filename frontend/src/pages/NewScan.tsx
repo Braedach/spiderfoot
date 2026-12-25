@@ -12,6 +12,7 @@ import {
   Radar, Lock, Unlock, Zap, Globe, Server, Mail, Phone, User, Network, AlertTriangle,
   ShieldCheck, FileText, Loader2, Layers, Shield, Info,
 } from 'lucide-react';
+import { moduleRecommendation } from '../lib/moduleKind';
 import { PageHeader, Tabs, SearchInput, Toast, InfoNote, useDebounce, type ToastType } from '../components/ui';
 import { targetApi } from '../lib/api';
 import { moduleCredentialStatus } from '../lib/settingsMeta';
@@ -59,6 +60,7 @@ export default function NewScanPage() {
   const [selectedModules, setSelectedModules] = useState<Set<string>>(new Set());
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(new Set());
   const [moduleSearch, setModuleSearch] = useState('');
+  const [onlyRecommended, setOnlyRecommended] = useState(false);
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
   const [stealthLevel, setStealthLevel] = useState<StealthLevelName>('none');
 
@@ -139,15 +141,16 @@ export default function NewScanPage() {
 
   /* Filtered modules for the Module tab */
   const filteredModules = useMemo(() => {
-    if (!moduleSearch) return modules;
+    const list = onlyRecommended ? modules.filter((m) => moduleRecommendation(m)) : modules;
+    if (!moduleSearch) return list;
     const q = moduleSearch.toLowerCase();
-    return modules.filter(
+    return list.filter(
       (m) =>
         m.name?.toLowerCase().includes(q) ||
         (m.descr || m.description || '').toLowerCase().includes(q) ||
         (m.type?.category ?? m.category ?? '').toLowerCase().includes(q),
     );
-  }, [modules, moduleSearch]);
+  }, [modules, moduleSearch, onlyRecommended]);
 
   /* Group modules by category */
   const grouped = useMemo(() => {
@@ -749,10 +752,20 @@ export default function NewScanPage() {
                   className="flex-1"
                 />
                 <button
-                  className="btn-ghost text-xs"
-                  onClick={() => setSelectedModules(new Set(modules.map((m) => m.name)))}
+                  className={onlyRecommended ? 'tab-button-active text-xs' : 'tab-button text-xs'}
+                  aria-pressed={onlyRecommended}
+                  title="Show only the modules worth getting an API key for"
+                  onClick={() => setOnlyRecommended((v) => !v)}
                 >
-                  Select All
+                  Recommended
+                </button>
+                <button
+                  className="btn-ghost text-xs"
+                  onClick={() => setSelectedModules(onlyRecommended
+                    ? new Set([...selectedModules, ...filteredModules.map((m) => m.name)])
+                    : new Set(modules.map((m) => m.name)))}
+                >
+                  {onlyRecommended ? 'Select Shown' : 'Select All'}
                 </button>
                 <button
                   className="btn-ghost text-xs"

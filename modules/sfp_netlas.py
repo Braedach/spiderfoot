@@ -45,6 +45,12 @@ class sfp_netlas(SpiderFootAsyncPlugin):
                    "DNS, location and network owner. Passive: the data comes from Netlas, the target is not contacted. "
                    "Works without a key at a low rate; a free key raises the limits.",
         "dataSource": {
+            "keyRecommendation": {
+                "basis": "scans",
+                "reason": "A second internet-wide scan beside Shodan's, with results no other module had. Works without a "
+                          "key, but soon reaches its limit.",
+                "plan": "Free: 50 requests a day, personal use only.",
+            },
             "website": "https://netlas.io/",
             "model": "FREE_NOAUTH_LIMITED",
             "references": [

@@ -49,6 +49,12 @@ class sfp_alienvault(SpiderFootAsyncPlugin):
         'name': "AlienVault OTX",
         'summary': "Obtain information from AlienVault Open Threat Exchange (OTX)",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Co-hosted sites, addresses and URLs from shared threat reports; nearly all of them came "
+                          "from no other module.",
+                'plan': "Free account.",
+            },
             'website': "https://otx.alienvault.com/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

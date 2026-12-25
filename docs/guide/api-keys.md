@@ -62,15 +62,23 @@ still gives rank and network details.
 
 ## Keys worth adding
 
-Free plans change; check a plan's current limits before relying on it. Free first, then one or two paid options per
+On the **Modules** page, the **Recommended** filter lists the modules worth getting a key for, each with the reason and
+what the key costs. New Scan has the same filter on its By Module tab. It only filters the list: it turns no module on
+or off and changes no profile. Each entry says what it rests on: **proved useful in test scans** (the module gave results
+there that other modules did not), or **recommended for what the source offers**. The second kind includes the threat
+lists, which found nothing in test scans because the targets were clean, and services not yet tried with a key. A
+service is left out when it adds little to a recommended one, or when its free plan is too small for a scan.
+
+The table below goes further, by search type. Free plans change; check a plan's current limits before relying on it
+(last checked in December 2026). Free first, then one or two paid options per
 search type:
 
 | Search type | Free keys, best first | Worth paying for |
 |---|---|---|
 | **Email address** | Have I Been Pwned (its own small fee), YouTube (for the usernames found), IntelligenceX, EmailRep, LeakIX; Hudson Rock needs no key | DeHashed (breach records, pay by credit) |
 | **Phone number** | NumVerify (line type and original carrier; the free plan is HTTP only), Abstract, Neutrino (line type and original network), IPQualityScore (carrier, line type, prepaid/VoIP/leaked flags and, on some plans, the owner's name and linked email addresses), IntelligenceX | Twilio Lookup (pay per lookup: the carrier a number is on now, after porting, and its line type, worldwide; caller name for US numbers; line status when turned on) |
-| **Domain** | Google Safe Browsing (non-commercial use only), SecurityTrails, VirusTotal, AlienVault OTX, Censys, Shodan, GreyNoise, LeakIX, Ransomware.live (is the organisation or a supplier named on a ransomware leak site; non-commercial use), Cloudflare Radar (popularity rank, categories, URL Scanner verdicts; free Cloudflare account), Cloudflare Threat Intelligence (categories, threats, WHOIS; free Cloudflare account) | SecurityTrails paid tier (DNS history, subdomains): the best single upgrade for domains; Google Web Risk (Safe Browsing for commercial use, needs Google Cloud billing); Have I Been Pwned Pro (stealer logs for your own verified domains; costly) |
-| **IP address** | AbuseIPDB, GreyNoise, IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive, Scamalytics (fraud score, ISP risk, VPN/Tor/proxy; 5,000 lookups a month), Cloudflare Radar (the address's network and hosting provider), Cloudflare Threat Intelligence (Tor, VPN, proxy, malware and botnet lists; a week of passive DNS) | Shodan membership or Censys paid |
+| **Domain** | Google Safe Browsing (non-commercial use only), VirusTotal, AlienVault OTX, Censys, Shodan, LeakIX, Ransomware.live (is the organisation or a supplier named on a ransomware leak site; non-commercial use), Cloudflare Radar (popularity rank, categories, URL Scanner verdicts; free Cloudflare account), Cloudflare Threat Intelligence (categories, threats, WHOIS; free Cloudflare account) | Shodan membership (US$49 once); SecurityTrails (DNS history, subdomains; from US$500 a month, and in December 2026 sources disagreed on whether a free plan still exists); Google Web Risk (Safe Browsing for commercial use, needs Google Cloud billing); Have I Been Pwned Pro (stealer logs for your own verified domains; costly) |
+| **IP address** | AbuseIPDB, GreyNoise (the key needs a business e-mail address; 50 lookups a week), IPinfo, Shodan, VirusTotal, Censys, AlienVault OTX, Pulsedive, Scamalytics (fraud score, ISP risk, VPN/Tor/proxy; 5,000 lookups a month), Cloudflare Radar (the address's network and hosting provider), Cloudflare Threat Intelligence (Tor, VPN, proxy, malware and botnet lists; a week of passive DNS) | Shodan membership or Censys paid |
 | **Person name** | IntelligenceX, YouTube; the web searches need no key, only your SearXNG server (Settings > Web Search) | Social Links (broad account discovery; commercial and costly) |
 | **ASN / netblock** | Censys, Shodan, VirusTotal, IPinfo, Cloudflare Threat Intelligence (the networks an AS announces) | none needed |
 
@@ -79,7 +87,7 @@ Spamhaus DQS. One Etherscan key covers both the Ethereum and the Arbitrum module
 no longer work). BNB Smart Chain, TRON and Mastodon need no key. Spamhaus refuses lookups that arrive through a public DNS server, so with a DNS server set in Settings
 (recommended, see [Install](install.md#7-set-the-dns-server)) it needs a DQS key.
 
-Best value overall: SecurityTrails for domains, IntelligenceX and DeHashed for people. Shodan, VirusTotal, Censys and
+Best value overall: Shodan membership for domains and addresses, IntelligenceX and DeHashed for people. Shodan, VirusTotal, Censys and
 IntelligenceX each help more than one search type.
 
 ## Moving keys to another install

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -104,11 +104,25 @@ class SpiderFootModuleProtocol(Protocol):
 
 # ── Module Metadata Schema ───────────────────────────────────────────
 
+class KeyRecommendation(BaseModel):
+    """Why a module is worth getting an API key for (docs/modules/classification.md, section 7).
+
+    Shown by the "Recommended" filter on the Modules page and New Scan. It changes nothing about what a scan runs.
+    """
+    # scans: gave results in test scans that other modules did not; source: judged by what the service offers
+    basis: Literal["scans", "source"]
+    reason: str = Field(..., min_length=1)          # what the key adds to a scan
+    plan: str = Field(..., min_length=1)            # what the key costs, and its limits
+
+    model_config = {"extra": "forbid"}
+
+
 class DataSourceModel(BaseModel):
     """Optional data-source declaration for modules that call external APIs."""
     website: str | None = None
     model: str | None = None
     references: list[str] = Field(default_factory=list)
+    keyRecommendation: KeyRecommendation | None = None   # only for a module that can use a key
     apiKeyInstructions: str | list[str] | None = None   # modules write a list of steps; a plain string is accepted too
     favIcon: str | None = None
     logo: str | None = None

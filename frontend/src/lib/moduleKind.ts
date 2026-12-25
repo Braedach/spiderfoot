@@ -97,6 +97,23 @@ export function moduleKeySteps(m: Module): string[] {
   return (Array.isArray(steps) ? steps : [steps]).filter((s): s is string => typeof s === 'string' && s.trim() !== '');
 }
 
+export interface KeyRecommendation {
+  /** scans: gave results in test scans that other modules did not; source: judged by what the service offers. */
+  basis: 'scans' | 'source';
+  reason: string;
+  plan: string;
+}
+
+export const BASIS_TEXT: Record<KeyRecommendation['basis'], string> = {
+  scans: 'Proved useful in test scans',
+  source: 'Recommended for what the source offers',
+};
+
+/** Why this module is worth getting a key for, or undefined when it is not on the recommended list. */
+export function moduleRecommendation(m: Module): KeyRecommendation | undefined {
+  return (m.meta?.dataSource as { keyRecommendation?: KeyRecommendation } | undefined)?.keyRecommendation;
+}
+
 export function moduleReach(m: Module): ModuleTypeInfo['reach'] | undefined {
   return m.type?.reach;
 }

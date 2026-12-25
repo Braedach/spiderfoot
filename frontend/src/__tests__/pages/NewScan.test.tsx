@@ -135,3 +135,24 @@ describe('NewScan: network filtering warning', () => {
     expect(screen.getByText(/IDS\/IPS, firewall, ad blocker or DNS filter/)).toBeInTheDocument();
   });
 });
+
+describe('NewScan: Recommended on the By Module tab', () => {
+  it('shows only recommended modules, and Select Shown ticks just those', async () => {
+    const { dataApi } = await import('../../lib/api');
+    (dataApi.modules as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [
+      { name: 'sfp_shodan', type: { key: { need: 'required', options: ['api_key'] } },
+        meta: { dataSource: { keyRecommendation: { basis: 'scans', reason: 'r', plan: 'p' } } } },
+      { name: 'sfp_dnsresolve', type: { key: { need: 'none', options: [] } } },
+    ] });
+    render(<NewScan />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByText('By Module'));
+    expect(await screen.findByText('dnsresolve')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Recommended' }));
+    expect(screen.queryByText('dnsresolve')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Shown' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recommended' }));
+    const ticked = (screen.getAllByRole('checkbox') as HTMLInputElement[]).filter((c) => c.checked);
+    expect(ticked).toHaveLength(1);
+    expect(ticked[0].closest('label')!.textContent).toContain('shodan');
+  });
+});

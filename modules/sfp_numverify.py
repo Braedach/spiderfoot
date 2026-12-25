@@ -49,6 +49,11 @@ class sfp_numverify(SpiderFootAsyncPlugin):
         'name': "numverify",
         'summary': "Look up a phone number's location, original carrier and line type (mobile, landline, toll free and so on) from numverify.com.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Carrier, line type and region of a phone number.",
+                'plan': "Free: 100 requests a month.",
+            },
             'website': "http://numverify.com/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

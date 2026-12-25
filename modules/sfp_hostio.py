@@ -45,6 +45,11 @@ class sfp_hostio(SpiderFootAsyncPlugin):
         "name": "Host.io",
         "summary": "Obtain information about domain names from host.io.",
         "dataSource": {
+            "keyRecommendation": {
+                "basis": "scans",
+                "reason": "Addresses, e-mail addresses and related sites of a domain, some found by no other module.",
+                "plan": "Free: 1,000 requests a month.",
+            },
             "website": "https://host.io",
             "model": "FREE_AUTH_LIMITED",
             "references": ["https://host.io/docs"],

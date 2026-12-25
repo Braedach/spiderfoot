@@ -48,6 +48,12 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
         'name': "Spamhaus Zen",
         'summary': "Check if a netblock or IP address is in the Spamhaus Zen database.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Whether an address is on the lists most mail servers block by. Needs the key when the "
+                          "scan uses a public DNS server, as recommended.",
+                'plan': "Free for low volumes, not for commercial use.",
+            },
             'website': "https://www.spamhaus.org/",
             'model': "FREE_NOAUTH_UNLIMITED",
             'references': [

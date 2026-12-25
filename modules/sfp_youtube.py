@@ -39,6 +39,11 @@ class sfp_youtube(SpiderFootAsyncPlugin):
         'name': "YouTube",
         'summary': "Find the YouTube channel with an identified username: its name, description, country and age.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "The channel behind a user name: its name, description, country and age.",
+                'plan': "Free: 10,000 lookups a day.",
+            },
             'website': "https://developers.google.com/youtube/v3",
             'model': "FREE_AUTH_LIMITED",
             'references': ["https://developers.google.com/youtube/v3/docs/channels/list"],

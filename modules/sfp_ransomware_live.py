@@ -93,6 +93,12 @@ class sfp_ransomware_live(SpiderFootAsyncPlugin):
         'summary': "Report when the target's domain or organisation name, or a supplier you list, is named on a "
                    "ransomware group's leak site, with the group and the dates.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Whether the organisation, or a supplier you list, is named on a ransomware group's leak "
+                          "site.",
+                'plan': "Free; commercial use needs their approval.",
+            },
             'website': "https://www.ransomware.live/",
             'model': "FREE_AUTH_LIMITED",
             'references': ["https://www.ransomware.live/api", "https://api-pro.ransomware.live/docs",

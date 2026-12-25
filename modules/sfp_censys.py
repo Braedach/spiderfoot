@@ -52,6 +52,12 @@ class sfp_censys(SpiderFootAsyncPlugin):
         'name': "Censys",
         'summary': "Obtain host information from Censys.io.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "An independent internet-wide scan with certificates and services; the gateway and AI "
+                          "exposure modules read its results too.",
+                'plan': "Free: 100 credits a month, one for each lookup.",
+            },
             'website': "https://censys.io/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

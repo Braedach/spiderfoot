@@ -48,6 +48,12 @@ class sfp_certspotter(SpiderFootAsyncPlugin):
         'name': "CertSpotter",
         'summary': "Gather information about SSL certificates from SSLMate CertSpotter API.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Host names from certificates. A second source for when crt.sh, which needs no key, does "
+                          "not answer, as happens often.",
+                'plan': "Free: 10 full-domain queries an hour.",
+            },
             'website': "https://sslmate.com/certspotter/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

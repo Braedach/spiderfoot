@@ -52,6 +52,11 @@ class sfp_virustotal(SpiderFootAsyncPlugin):
         'name': "VirusTotal",
         'summary': "Obtain information from VirusTotal about identified IP addresses.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "Host names, and which hosts and co-hosted sites security vendors call malicious.",
+                'plan': "Free: 500 requests a day, 4 a minute, not for commercial use.",
+            },
             'website': "https://www.virustotal.com/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

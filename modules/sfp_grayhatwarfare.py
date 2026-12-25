@@ -47,6 +47,12 @@ class sfp_grayhatwarfare(SpiderFootAsyncPlugin):
         'name': "Grayhat Warfare",
         'summary': "Find bucket names matching the keyword extracted from a domain from Grayhat API.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Open cloud storage that carries the target's name, from an index of public buckets, "
+                          "where the keyless modules can only guess names.",
+                'plan': "Free account, with limited results.",
+            },
             'website': "https://buckets.grayhatwarfare.com/",
             'model': "FREE_AUTH_LIMITED",
             'references': [

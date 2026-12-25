@@ -58,6 +58,11 @@ class sfp_cloudflare_radar(SpiderFootAsyncPlugin):
                    "content categories, the network (AS) an address belongs to, and what Cloudflare's URL Scanner "
                    "found when others scanned the domain.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'scans',
+                'reason': "The network and hosting company behind an address, and how popular a domain is.",
+                'plan': "Free account; one token serves both Cloudflare modules.",
+            },
             'website': "https://radar.cloudflare.com/",
             'model': "FREE_AUTH_LIMITED",
             'references': ["https://developers.cloudflare.com/radar/",

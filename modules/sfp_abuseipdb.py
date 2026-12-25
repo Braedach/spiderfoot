@@ -47,6 +47,12 @@ class sfp_abuseipdb(SpiderFootAsyncPlugin):
         'name': "AbuseIPDB",
         'summary': "Check if an IP address is malicious according to AbuseIPDB.com blacklist.",
         'dataSource': {
+            'keyRecommendation': {
+                'basis': 'source',
+                'reason': "Whether other administrators have reported an address for attacks, a sign that a server "
+                          "is compromised.",
+                'plan': "Free: 1,000 checks a day.",
+            },
             'website': "https://www.abuseipdb.com",
             'model': "FREE_AUTH_LIMITED",
             'references': [
