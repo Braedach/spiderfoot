@@ -641,7 +641,36 @@ class SpiderFootPlugin:
     # How many failures of one command-line tool are written to the scan's error list; the rest are plain log lines.
     TOOL_ERRORS_SHOWN = 3
 
-    def toolFailed(self, tool: str, proc: Any, target: str, output_path: str | None = None) -> bool:
+    def noteToolRun(self, tool: str, target: str, failure: str = "") -> None:
+        """Count one run of a command-line tool, for the module's outcome. ``failure`` is why it could not do its work.
+
+        A tool that can not start on this server finds nothing, just like one that ran: only this tells the two apart.
+        Not for a target that is simply not there, and not for a run that was stopped (``toolStopped``).
+        """
+        if not failure:
+            self._tool_runs = getattr(self, "_tool_runs", 0) + 1
+            return
+        text = f"{tool} failed on {target}{failure if failure.startswith(' (exit') else ': ' + failure}"
+        self._tool_said = text
+        self._tool_failures = getattr(self, "_tool_failures", 0) + 1
+        if self._tool_failures <= self.TOOL_ERRORS_SHOWN:
+            self.error(text)
+        else:
+            self.info(text)
+
+    @staticmethod
+    def exitText(code: Any, *said: Any) -> str:
+        """`` (exit code 1): message`` from the first of a tool's outputs that says anything."""
+        for text in said:
+            text = text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text or "")
+            text = re.sub(r"\x1b\[[0-9;]*m", "", text).strip()[-300:]
+            if text:
+                break
+        else:
+            text = "no message"
+        return f" (exit code {code}): {text}"
+
+    def toolFailed(self, tool: str, proc: Any, target: str, output_path: str | None = None, found: Any = None) -> bool:
         """True, with the reason in the scan log, when a command-line tool failed and wrote no output.
 
         A tool that rejects its own arguments exits at once with nothing written. Reading that as "0 found" hid
@@ -652,21 +681,17 @@ class SpiderFootPlugin:
             proc: the finished subprocess (returncode, stdout, stderr)
             target: what the tool was run on
             output_path: the file the tool was told to write; output there means the run is usable
+            found: the same for a tool that prints its results: what it printed
         """
-        if not isinstance(proc.returncode, int) or proc.returncode == 0:
+        if not isinstance(proc.returncode, int):
+            return False
+        if proc.returncode == 0 or found:
+            self.noteToolRun(tool, target)
             return False
         if output_path and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            self.noteToolRun(tool, target)
             return False
-        said = proc.stderr or proc.stdout or ""
-        if isinstance(said, bytes):
-            said = said.decode("utf-8", "replace")
-        said = re.sub(r"\x1b\[[0-9;]*m", "", said).strip()[-300:]
-        text = f"{tool} failed on {target} (exit code {proc.returncode}): {said or 'no message'}"
-        self._tool_failures = getattr(self, "_tool_failures", 0) + 1
-        if self._tool_failures <= self.TOOL_ERRORS_SHOWN:
-            self.error(text)
-        else:
-            self.info(text)
+        self.noteToolRun(tool, target, self.exitText(proc.returncode, proc.stderr, proc.stdout))
         return True
 
     def pastTargetLimit(self, tool: str, limit: Any, target: str, option: str = "max_targets") -> bool:

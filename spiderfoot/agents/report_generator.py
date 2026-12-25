@@ -366,6 +366,15 @@ K. WHAT WAS ASKED, AND WHERE IT WAS SEEN.
    - Leak and dark web records match a search term. Say what they matched, with the count for each, and never give the total
      as records about the domain. A record that matched an address is about the address: when other sites share it, the
      record can belong to any of them.
+
+L. THE SCANNER'S OWN ADDRESS. When the digest has SCANNED FROM INSIDE ITS OWN NETWORK, the scanner sat behind the address it
+   scanned, and the router may have shown it pages and ports that the internet never gets to see.
+   - Report every result marked NOT CONFIRMED FROM OUTSIDE with the words "seen from inside the network, not confirmed from
+     outside". Never write that it is exposed to, or reachable from, the internet.
+   - Such results alone never raise a rating or the overall risk. That also goes for a correlation finding about an open
+     port, service or admin page at that address: its risk level assumes a scan from outside.
+   - A result without the mark came from an outside source as well. Rate it as usual.
+   - Recommend repeating the check from another internet connection.
 """
 SYSTEM_PROMPT = SYSTEM_PROMPT + EVIDENCE_RULES
 

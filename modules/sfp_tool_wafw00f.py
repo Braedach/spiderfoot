@@ -137,13 +137,13 @@ class sfp_tool_wafw00f(SpiderFootAsyncPlugin):
             self.toolStopped("wafw00f", eventData, e, again=True)
             return
         except Exception as e:
-            self.error(f"Unable to run wafw00f: {e}")
+            self.noteToolRun("wafw00f", eventData, str(e))
             return
 
         if p.returncode != 0:
-            self.error(
-                f"Unable to read wafw00f output\nstderr: {stderr}\nstdout: {stdout}")
+            self.noteToolRun("wafw00f", eventData, self.exitText(p.returncode, stderr, stdout))
             return
+        self.noteToolRun("wafw00f", eventData)
 
         if not stdout:
             self.debug(f"wafw00f returned no output for {eventData}")

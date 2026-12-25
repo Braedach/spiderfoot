@@ -29,7 +29,7 @@ from collections import OrderedDict
 from spiderfoot.sflib import SpiderFoot, dns_retry, provider_dns
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
 from spiderfoot import auth_headers, cdn_ranges
-from spiderfoot.scan import child_processes, egress_health, module_outcomes, scope_policy
+from spiderfoot.scan import child_processes, egress_health, module_outcomes, scanner_address, scope_policy
 from spiderfoot.log_redaction import remember_secrets, remember_values
 from spiderfoot.observability.logger import logWorkerSetup
 from spiderfoot import SpiderFootDb
@@ -328,6 +328,8 @@ class SpiderFootScanner():
         )
         self.__target.scopePolicy = self.__scopePolicy
 
+        self.__ownAddresses: frozenset = frozenset()    # the addresses the internet sees this scanner under
+        self.__ownSeen: set = set()                     # those of them that are in this scan's results
         # Egress health: warns when web requests stop getting any answer (docs: spiderfoot/scan/egress_health.py)
         self.__egressHealth = egress_health.EgressHealth(notify=lambda msg: self.__sf.status(msg))
         self.__target.egressHealth = self.__egressHealth
@@ -776,6 +778,7 @@ class SpiderFootScanner():
             psMod.incomingEventQueue = queue.Queue()
 
             self._runEgressCanaries()
+            self._findOwnAddress()
 
             rootEvent = SpiderFootEvent("ROOT", self.__targetValue, "", None)
             psMod.notifyListeners(rootEvent)
@@ -945,6 +948,7 @@ class SpiderFootScanner():
 
                 if sfEvent.eventType in scope_policy.HOST_EVENT_TYPES:
                     self.__scopePolicy.observe(sfEvent.data)
+                self._markOwnAddress(sfEvent)
 
                 for mod in self.__moduleInstances.values():
                     if mod._stopScanning:
@@ -1189,6 +1193,32 @@ class SpiderFootScanner():
                     self.__sf.status(f"Egress health: start-of-scan check failed: {name}: {detail}. Results may be incomplete.")
         except Exception as e:
             self.__sf.debug(f"Egress canaries could not run: {e}")
+
+    def _findOwnAddress(self) -> None:
+        """Before a scan that connects to its target: which public address is the scanner's own (scan/scanner_address.py)."""
+        try:
+            if (self.__scopePolicy.internal or self.__config.get("_socks1type")
+                    or os.environ.get(scanner_address.ENV, "").strip().lower() == "off"
+                    or not any(getattr(getattr(m, "module_type", None), "contacts_target", False)
+                               for m in self.__moduleInstances.values())):
+                return
+            own = scanner_address.find(lambda url: self.__sf.fetchUrl(
+                url, timeout=scanner_address.TIMEOUT, useragent=self.__config.get("_useragent") or "SpiderFoot"))
+            self.__ownAddresses = own or frozenset()
+            if own is None:
+                self.__sf.status("The scanner's own public address could not be found out, so results are not marked if this scan"
+                                 f" is of that address. {scanner_address.ENV} can name it.")
+        except Exception as e:
+            self.__sf.debug(f"The scanner's own address: {e}")
+
+    def _markOwnAddress(self, sfEvent: SpiderFootEvent) -> None:
+        """Add the result SCANNED_FROM_INSIDE, once, to an address of this scan that is the scanner's own."""
+        if sfEvent.eventType not in ("IP_ADDRESS", "IPV6_ADDRESS") or sfEvent.data in self.__ownSeen:
+            return
+        if scanner_address.is_own(sfEvent.data, self.__ownAddresses):
+            self.__ownSeen.add(sfEvent.data)
+            self.__sf.status(f"The scanner sits behind {sfEvent.data}: what it sees there itself is not confirmed from outside.")
+            self.eventQueue.put(SpiderFootEvent("SCANNED_FROM_INSIDE", sfEvent.data, "SpiderFoot UI", sfEvent))
 
     def _logEgressSummary(self) -> None:
         """Write egress problems to the scan log at the end of the scan (nothing when all was well)."""

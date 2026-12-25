@@ -251,8 +251,8 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                 )
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("katana", target, e)
-            if proc.returncode != 0 and proc.stderr:
-                self.debug(f"katana stderr: {proc.stderr[:500]}")
+            if self.toolFailed("katana", proc, target, output_path):
+                return
 
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:

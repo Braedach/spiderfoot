@@ -106,7 +106,7 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
         except Exception as e:
-            self.error(f"Unable to run testssl.sh: {e}")
+            self.noteToolRun("testssl.sh", target, str(e))
             return None
         try:
             out, err = p.communicate(input=None, timeout=600)
@@ -121,9 +121,9 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
             if p.returncode == self.ERR_CONNECT or "Unable to open a socket" in stdout:
                 self.debug(f"testssl.sh could not connect to {target}")
             else:
-                said = (err.decode('utf-8', errors='replace').strip() or stdout.strip())[-300:]
-                self.error(f"testssl.sh failed on {target} (exit code {p.returncode}): {said}")
+                self.noteToolRun("testssl.sh", target, self.exitText(p.returncode, err, stdout))
             return None
+        self.noteToolRun("testssl.sh", target)
 
         try:
             with open(fname, "r", encoding="utf-8") as f:

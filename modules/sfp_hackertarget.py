@@ -18,14 +18,18 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.parse
 
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, classify, error_field_judge, http_check, no_key, opt
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins import shared_answers
+from spiderfoot.plugins.quota_guard import lower_headers
 from spiderfoot.module_type import (
-    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
 
 
@@ -38,7 +42,7 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
         contacts={Contact.DNS, Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(),
+        key=Key(KeyNeed.OPTIONAL, ('api_key',)),
         speed=Speed.NORMAL,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
@@ -51,10 +55,17 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
         'summary': "Search HackerTarget.com for hosts sharing the same IP.",
         'dataSource': {
             'website': "https://hackertarget.com/",
-            'model': "FREE_NOAUTH_UNLIMITED",
+            'model': "FREE_NOAUTH_LIMITED",
             'references': [
                 "https://hackertarget.com/research/",
-                "https://hackertarget.com/category/tools/"
+                "https://hackertarget.com/category/tools/",
+                "https://hackertarget.com/ip-tools/"
+            ],
+            'apiKeyInstructions': [
+                "A key is optional: without one HackerTarget answers a small number of requests a day (21 were seen in December 2025) for your internet address.",
+                "Visit https://hackertarget.com/scan-membership/ and choose a membership (paid; the smallest one allows 500 requests a day)",
+                "Sign in to your HackerTarget account and open the API section",
+                "Copy the API key"
             ],
             'favIcon': "https://www.google.com/s2/favicons?domain=https://hackertarget.com/",
             'logo': "https://hackertarget.com/wp-content/uploads/2018/03/online-security.png",
@@ -67,26 +78,41 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
     }
 
     opts = {
+        'api_key': '',
         'cohostsamedomain': False,
         'verify': True,
         'netblocklookup': True,
         'maxnetblock': 24,
         'maxcohost': 100,
         'http_headers': False,
+        'reuse_hours': 24,
     }
 
     optdescs = {
+        'api_key': "HackerTarget API key. Optional: a paid membership raises the number of requests a day.",
         'cohostsamedomain': "Treat co-hosted sites on the same target domain as co-hosting?",
         'verify': "Verify co-hosts are valid by checking if they still resolve to the shared IP.",
         'netblocklookup': "Look up all IPs on netblocks deemed to be owned by your target for possible blacklisted hosts on the same target subdomain/domain?",
         'maxnetblock': "If looking up owned netblocks, the maximum netblock size to look up all IPs within (CIDR value, 24 = /24, 16 = /16, etc.)",
         'maxcohost': "Stop reporting co-hosted sites after this many are found, as it would likely indicate web hosting.",
         'http_headers': "Retrieve IP HTTP headers using HackerTarget.com",
+        'reuse_hours': "Use an answer of the last this many hours again, also from another scan, because the free number of requests a day is small. 0 = always ask.",
     }
 
     results = None
     errorState = False
     cohostcount = 0
+
+    quota_guard = True          # a hard limit for each day, also without a key
+    shared_gap = 0.6            # it allows two requests a second
+
+    _USED_UP = re.compile(r"(count|quota|(?<!rate )(?<!rate-)limit)\b.{0,20}(exceeded|reached)|increase quota", re.IGNORECASE)
+    _NOTHING = re.compile(r"^no (dns |ptr |a )*(records?|hosts?|domains?|results?)( were)?( found)?\b", re.IGNORECASE)
+    REFUSALS_IN_A_ROW = 3
+    not_checked = ""
+    not_checked_reason = "unreachable"
+    _last_code = _last_words = ""
+    read_refusals = False       # _refused does it, with the headers
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -94,6 +120,10 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self.cohostcount = 0
         self.errorState = False
+        self._unanswered = {}       # (query, asked) -> what HackerTarget said instead of an answer
+        self.not_checked = ""
+        self._answers = {}          # (query, asked) -> the answer, for a netblock that is gone through again
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -117,125 +147,138 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
             'AFFILIATE_INTERNET_NAME_UNRESOLVED'
         ]
 
-    def httpHeaders(self, ip: str) -> dict | None:
-        """Retrieve HTTP headers for IP address.
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup, whose headers show the allowance of the key."""
+        key = opt(self, "api_key")
+        if not key:
+            return no_key("Without one HackerTarget answers a few requests a day.")
 
-        Args:
-            ip (str): IPv4 address
+        def judge(body: dict | str) -> KeyCheck | None:
+            if isinstance(body, str) and not self._hosts_in(body) and not self._NOTHING.search(body):
+                return classify("HackerTarget", body[:200])         # a sentence in place of host names
+            return error_field_judge("HackerTarget")(body)
 
-        Returns:
-            dict: HTTP headers
+        return http_check(self, "https://api.hackertarget.com/reverseiplookup/?q=1.1.1.1", headers={"X-API-Key": key},
+                          service="HackerTarget", spends_quota=True, judge=judge)
+
+    @staticmethod
+    def _allowance(result: dict) -> tuple[int, int] | None:
+        """Requests used and allowed today, from the headers HackerTarget sends with every answer."""
+        headers = lower_headers(result)
+        try:
+            return int(headers['x-api-count']), int(headers['x-api-quota'])
+        except (KeyError, ValueError):
+            return None
+
+    @staticmethod
+    def _hosts_in(text: str) -> list[str]:
+        """The lines that are host names. Any other line is a message from HackerTarget."""
+        lines = [line.strip().rstrip('.') for line in text.splitlines()]
+        return [line for line in lines if re.fullmatch(r"[a-z0-9_*]([a-z0-9_.-]*[a-z0-9])?\.[a-z0-9-]{2,}", line, re.IGNORECASE)
+                and not re.fullmatch(r"[\d.]+", line)]
+
+    def quotaExhausted(self, result: dict) -> bool | None:  # noqa: N802
+        """Always False: _refused decides, with the answer's text and headers. A 429 also means more than two requests a
+        second, and a used-up day was seen as a sentence with HTTP 200."""
+        return False
+
+    def _refused(self, query: str, asked: str, res: dict, said: str) -> None:
+        """HackerTarget gave no answer: say so in the scan log and in the module's outcome, and ask once more later."""
+        used, self._last_code, self._last_words = self._allowance(res), str(res.get('code') or ''), said
+        if self._USED_UP.search(said) or (used and used[1] > 0 and used[0] >= used[1]):
+            self._unanswered[(query, asked)] = said
+            self.quotaExceeded(url="https://api.hackertarget.com/", detail=(f"{used[0]} of {used[1]} requests of the day are used."
+                               if used else "") + f' It said: "{said}".')
+            return
+        self._unanswered[(query, asked)] = said
+        self.info(f'HackerTarget gave no answer about {asked} ({query}): "{said}"')
+        self._name_unanswered()
+        if not self._late:
+            self.handleLater("rate-limited" if str(res.get('code')) == '429' else "unreachable")
+
+    def _name_unanswered(self) -> None:
+        """For the module's outcome (scan/module_outcomes.py)."""
+        left = self._unanswered
+        self.not_checked_reason = "refused" if self._last_code == '200' else (
+            "rate-limited" if self._last_code == '429' else "unreachable")
+        self.not_checked = "" if not left else (
+            f"{len(left)} request(s) got no usable answer, about {', '.join(dict.fromkeys(asked for _, asked in list(left)[:20]))}. "
+            f'The last answer was: "{self._last_words}"')
+
+    def _ask(self, query: str, asked: str) -> str | None:
+        """The text HackerTarget has for one query, or None when it gave none (the scan log says so).
+
+        The allowance is small (21 requests a day for one internet address were seen without a key), so an answer of the last
+        hours is used again, also from another scan.
         """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.fetch_url(
-            f"https://api.hackertarget.com/httpheaders/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error(
-                f"Unable to fetch HTTP headers for {ip} from HackerTarget.com.")
+        if (query, asked) in self._answers:
+            return self._answers[(query, asked)]
+        key = str(self.opts.get('api_key') or '').strip()
+        hours = float(self.opts.get('reuse_hours') or 0)
+        question = f"hackertarget {query} {asked}{' key' if key else ''}"       # a member gets longer lists
+        kept = shared_answers.recall(self, question, hours)
+        if kept:
+            self.info(f"HackerTarget's answer about {asked} ({query}) is the one of {time.strftime('%Y-%m-%d %H:%M', time.gmtime(kept[1]))}"
+                      " UTC, from an earlier request.")
+            self._answers[(query, asked)] = kept[0]
+            if self._unanswered.pop((query, asked), None) is not None:
+                self._name_unanswered()
+            return kept[0]
+        res = self.fetch_url(f"https://api.hackertarget.com/{query}/?{urllib.parse.urlencode({'q': asked})}",
+                             useragent=self.opts['_useragent'], timeout=self.opts['_fetchtimeout'],
+                             headers={"X-API-Key": key} if key else None) or {}
+        if self.errorState:
+            return None                             # the scan log says why
+        code, text = str(res.get('code') or ''), res.get('content')
+        text = text.strip() if isinstance(text, str) else ""
+        said = " ".join(text.split())[:200] if len(text) < 1000 and "<" not in text else ""
+        if code != '200':
+            said = (f"HTTP {code}" if code else str(res.get('status') or 'no reply')) + (f": {said}" if said else "")
+            self._refused(query, asked, res, said)
             return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
+        usable = {'reverseiplookup': bool(self._hosts_in(text)), 'httpheaders': text.startswith('HTTP/'),
+                  'zonetransfer': bool(re.search(r"^;|\sIN\s", text, re.MULTILINE))}[query] or bool(self._NOTHING.search(text))
+        if not usable:
+            self._refused(query, asked, res, said or "an empty or unreadable answer")
             return None
+        if self._unanswered.pop((query, asked), None) is not None:
+            self._name_unanswered()
+        self._answers[(query, asked)] = text
+        shared_answers.keep(self, question, text, hours or 24)    # a forced lookup renews what the next scan reads
+        return text
 
-        if not res['content'].startswith('HTTP/'):
+    def httpHeaders(self, ip: str) -> dict | None:
+        """The HTTP headers HackerTarget gets from an IP address, or None."""
+        text = self._ask('httpheaders', ip)
+        if text is None:
+            return None
+        if not text.startswith('HTTP/'):
             self.debug(f"Found no HTTP headers for {ip}")
             return None
 
         headers = dict()
-
-        for header in res['content'].splitlines():
-            if ': ' not in header:
-                continue
-            k = header.split(': ')[0].lower()
-            v = ': '.join(header.split(': ')[1:])
-            headers[k] = v
-
+        for header in text.splitlines():
+            if ': ' in header:
+                k, v = header.split(': ', 1)
+                headers[k.lower()] = v
         return headers
 
     def zoneTransfer(self, ip: str) -> list | None:
-        """Retrieve DNS zone transfer.
-
-        Args:
-            ip (str): IPv4 address
-
-        Returns:
-            list: DNS zone
-        """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.fetch_url(
-            f"https://api.hackertarget.com/zonetransfer/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error(
-                f"Unable to fetch DNS zone for {ip} from HackerTarget.com.")
+        """The records of a DNS zone transfer, or None."""
+        text = self._ask('zonetransfer', ip)
+        if text is None:
             return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
-            return None
-
-        records = list()
-
-        for record in res['content'].splitlines():
-            if record.strip().startswith(';'):
-                continue
-            if record.strip() == '':
-                continue
-            records.append(record.strip())
-
-        return records
+        return [r.strip() for r in text.splitlines() if r.strip() and not r.strip().startswith(';')]
 
     def reverseIpLookup(self, ip: str) -> list | None:
-        """Reverse lookup hosts on the same IP address.
-
-        Args:
-            ip (str): IPv4 address
-
-        Returns:
-            list: (co)hosts on provided IP addresses
-        """
-        params = urllib.parse.urlencode({
-            'q': ip
-        })
-
-        res = self.fetch_url(
-            f"https://api.hackertarget.com/reverseiplookup/?{params}",
-            useragent=self.opts['_useragent'],
-            timeout=self.opts['_fetchtimeout']
-        )
-
-        if res['content'] is None:
-            self.error("Unable to fetch hackertarget.com content.")
+        """The host names HackerTarget knows on an IP address, or None."""
+        text = self._ask('reverseiplookup', ip)
+        if text is None:
             return None
-
-        if res['code'] == '429':
-            self.error("You are being rate-limited by HackerTarget")
-            self.errorState = True
-            return None
-
-        if "No records" in res['content']:
-            return None
-
-        hosts = res['content'].split('\n')
-
-        self.debug(f"Found {len(hosts)} on {ip}")
-
+        hosts = self._hosts_in(text)
+        other = [line.strip() for line in text.splitlines() if line.strip() and not self._hosts_in(line)]
+        if other:
+            self.info(f'HackerTarget said about {ip}: "{" ".join(" ".join(other[:3]).split())[:200]}"')
         return hosts
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
@@ -270,6 +313,7 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
                 return
 
         if eventName == 'DOMAIN_NAME_PARENT':
+            self.results[eventData] = True              # the same domain comes from many names: one request is enough
             records = self.zoneTransfer(eventData)
 
             if not records:
@@ -346,19 +390,25 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
             self.results[eventData] = True
 
         myres = list()
+        refused = 0
 
         for ip in qrylist:
-            if self.checkForStop():
+            if self.checkForStop() or self.errorState:
                 return
 
+            if refused >= self.REFUSALS_IN_A_ROW:
+                # Asking for the rest of a netblock would only spend the allowance. The event comes back later in the scan.
+                self._unanswered[('reverseiplookup', ip)] = "not asked, because the requests before it got no usable answer"
+                self._name_unanswered()
+                continue
+
             hosts = self.reverseIpLookup(ip)
+            refused = refused + 1 if hosts is None else 0
             if not hosts:
                 continue
 
+            moved = over = 0
             for h in hosts:
-                if " " in h:
-                    continue
-
                 self.info(f"Found something on same IP: {h}")
 
                 if not self.opts['cohostsamedomain']:
@@ -370,6 +420,7 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
                 if h not in myres and h != ip:
                     if self.opts['verify'] and not self.sf.validateIP(h, ip):
                         self.debug(f"Host {h} no longer resolves to {ip}")
+                        moved += 1
                         continue
 
                     if self.cohostcount < self.opts['maxcohost']:
@@ -389,6 +440,15 @@ class sfp_hackertarget(SpiderFootAsyncPlugin):
 
                         myres.append(h.lower())
                         self.cohostcount += 1
+                    else:
+                        over += 1
+
+            if moved:
+                self.info(f"HackerTarget named {len(hosts)} host(s) on {ip}; {moved} no longer resolve to it and are not reported.")
+
+            if over:
+                self.info(f"{over} more host(s) on {ip} are not reported: the module stops at {self.opts['maxcohost']} "
+                          "co-hosted sites (its maxcohost option).")
 
             # For netblocks, we need to create the IP address event so that
             # the threat intel event is more meaningful.

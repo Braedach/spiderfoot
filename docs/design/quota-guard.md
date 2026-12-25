@@ -57,7 +57,37 @@ limit. Class settings a module can change:
 Providers that report a used-up quota inside a 200 answer can override `quotaExhausted(result)` (return True, False,
 or None for the default rule), or call `self.quotaExceeded(url=..., reset=..., detail=...)` themselves.
 
-Tuned modules: VirusTotal (daily UTC, quota summary); DeHashed and RocketReach (2 strikes); Datalastic, SubDomainRadar,
+## Refusals that look like answers
+
+Some services answer HTTP 200 and put the refusal in the text: "API count exceeded", `{"error": "Daily limit exceeded"}`,
+`{"message": "Invalid API key"}`. `fetch_url` reads such an answer with `spiderfoot/plugins/refusal.py`, for every module
+whose type says that it asks one service (`ReachOut.ONE`).
+
+- **Where it looks:** a text of at most 300 characters and three lines; the message fields of a JSON object of at most
+  4,000 characters (`error`, `message`, `detail`, `reason`, `status` and so on); the whole title of a small HTML page.
+- **What it leaves alone:** an object with results in it, or with a title, author or name beside its message (a paste or a
+  commit can be about a rate limit); a text with a host name, address or link on a line of its own; "mailbox over quota".
+- **When it is wrong all the same**, for a short document that reads just like a refusal, no result is lost: the module
+  always gets the answer unchanged. The document is asked for again and listed as not fully checked.
+- **What it does:** it logs the service's words once, and counts the request as refused, so the module's outcome names the
+  reason ([module-outcomes.md](module-outcomes.md)). A passing limit is asked about again later in the scan
+  ([second-chances.md](second-chances.md)). A used-up quota is also asked about again, and stops the module when two
+  different requests in a row get the same words. Different words never stop it or make its other requests wait. A refused key is not asked about again, and does not stop the module.
+- **The cache** (`cache_put`) takes no refusal. A module that keeps a downloaded list in memory must check
+  `self.answerMissing()` first.
+- `read_refusals = False` switches it off for a module that reads the messages of its service itself.
+
+`test/unit/test_refusals.py` gives every such module a refusal with HTTP 200 and fails when the outcome is "ran". It can not
+know how each real service words a refusal: a sentence the patterns do not know still looks like an answer.
+
+HackerTarget reads its own answers: `X-API-Count` and `X-API-Quota` come with every one, and any line that is not a host name
+is a message, whatever it says. `spiderfoot/plugins/shared_answers.py` keeps its answers for 24 hours (in Redis, or the cache
+folder without it), so that the next scan does not spend the allowance on the same question. A refusal is never kept. With
+`reuse_hours` at 0 (Modules page) every scan asks afresh, and the new answer replaces the kept one.
+
+## Tuned modules
+
+VirusTotal (daily UTC, quota summary); DeHashed and RocketReach (2 strikes); Datalastic, SubDomainRadar,
 LeakCheck and AbstractAPI (3 strikes); Intelligence X, X-Force, SubDomainRadar, ipregistry, NeutrinoAPI, WhoisFreaks
 and Blockchain Analytics (402 counts); AbstractAPI, Blockchain Analytics, Bug Bounty and CVEs by Software Version (only
 the provider's host is cut off).

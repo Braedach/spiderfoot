@@ -93,6 +93,8 @@ class sfp_hosting(SpiderFootAsyncPlugin):
         if content is None:
             res = self.fetch_url(DATACENTERS_URL, useragent=self.opts['_useragent'])
             content = res.get('content') if res else None
+            if self.answerMissing():
+                return False                    # no list, or a refusal in its place: it is asked for again later
             if not content or str(res.get('code')) != "200":
                 self.error("Unable to fetch " + DATACENTERS_URL)
                 self.errorState = True

@@ -1354,8 +1354,8 @@ async def get_scan_modules(
 ) -> dict:
     """The modules of a scan: ``state`` is ran, partial or stopped.
 
-    A partial or stopped one has a ``reason`` code (quota, rate-limited, own-limit, key-refused, key-or-quota, key-missing, unreachable,
-    timed-out, not-set-up, module-error, not-started, stopped) and, for a used-up quota, ``resets_at`` when the provider said so.
+    A partial or stopped one has a ``reason`` code (quota, rate-limited, own-limit, key-refused, refused, key-or-quota, key-missing, unreachable,
+    timed-out, tool-failed, not-set-up, module-error, not-started, stopped) and, for a used-up quota, ``resets_at`` when the provider said so.
     The list is empty for a scan made by a version that did not record it.
     """
     if svc.get_scan(scan_id) is None:

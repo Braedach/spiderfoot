@@ -291,26 +291,30 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                 text=True,
                 timeout=int(self.opts.get("max_runtime", self.opts.get("timeout", 30) * 10)),  # wall-clock limit
             )
-        except subprocess.TimeoutExpired:
-            site = cmd[cmd.index("-u") + 1] if "-u" in cmd else "a target"  # the URL only: never the command line
+        except subprocess.TimeoutExpired as e:
+            self.toolStopped("gobuster", self._site(cmd), e)
             if os.path.getsize(output_file.name) > 0:
-                self.error(f"Gobuster timed out on {site}; using the results found before the limit")
                 return output_file.name
-            self.error(f"Gobuster timed out on {site}; nothing was found before the limit")
             self._discard(output_file.name)
             return None
         except Exception as e:
-            self.error(f"Failed to execute gobuster: {e}")
+            self.noteToolRun("gobuster", self._site(cmd), str(e))
             self._discard(output_file.name)
             return None
 
         if result.returncode != 0:
             self._last_wildcard_length = self._wildcard_length(result.stderr)
             if self._last_wildcard_length is None:
-                self.error(f"Failed to execute gobuster (exit {result.returncode}): {result.stderr.strip()}")
+                self.noteToolRun("gobuster", self._site(cmd), self.exitText(result.returncode, result.stderr))
             self._discard(output_file.name)
             return None
+        self.noteToolRun("gobuster", self._site(cmd))
         return output_file.name
+
+    @staticmethod
+    def _site(cmd: list) -> str:
+        """The URL of a command line, for the log. Never the whole line: it can hold the headers of a sign-in."""
+        return cmd[cmd.index("-u") + 1] if "-u" in cmd else "a target"
 
     @staticmethod
     def _wildcard_length(stderr: str) -> int | None:

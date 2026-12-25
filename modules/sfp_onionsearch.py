@@ -19,6 +19,7 @@ from collections import Counter
 from urllib.parse import quote_plus, urlsplit
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import refusal
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -256,7 +257,7 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
                 url = template.replace("{q}", quote_plus(term))
                 res = self.fetch_url(url, timeout=60, useragent=self.opts.get('_useragent', 'Mozilla/5.0'))
                 content = (res or {}).get('content')
-                if not content:
+                if not content or refusal.read(res):         # nothing, or a refusal in place of results
                     self.info(f"{name}: no answer (it may be down or its address is out of date).")
                     silent[name] += 1
                     self._missing(name, term)

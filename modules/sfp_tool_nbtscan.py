@@ -18,7 +18,7 @@ from __future__ import annotations
 import os.path
 import shutil
 from netaddr import IPNetwork
-from subprocess import PIPE, Popen, TimeoutExpired
+from subprocess import PIPE, CompletedProcess, Popen, TimeoutExpired
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
@@ -151,14 +151,16 @@ class sfp_tool_nbtscan(SpiderFootAsyncPlugin):
 
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
-            out, _ = p.communicate(input=None, timeout=timeout)
+            out, err = p.communicate(input=None, timeout=timeout)
             stdout = out.decode('utf-8', errors='replace')
+            if self.toolFailed("nbtscan", CompletedProcess(args, p.returncode, stdout, err), eventData, found=stdout):
+                return
         except TimeoutExpired as e:
             p.kill()
             stdout = p.communicate()[0].decode('utf-8', errors='replace')
             self.toolStopped("nbtscan", eventData, e)
         except Exception as e:
-            self.error(f"Unable to run nbtscan: {e}")
+            self.noteToolRun("nbtscan", eventData, str(e))
             return
 
         if not stdout:

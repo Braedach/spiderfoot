@@ -236,8 +236,8 @@ class sfp_subfinder(SpiderFootAsyncPlugin):
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("subfinder", data, e)
 
-            if proc.returncode != 0 and proc.stderr:
-                self.debug(f"subfinder stderr: {proc.stderr[:500]}")
+            if self.toolFailed("subfinder", proc, data, output_path):
+                return
 
             count = self._parse_results(output_path, event)
             self.info(f"subfinder found {count} subdomains for {data}")

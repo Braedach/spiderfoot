@@ -179,8 +179,9 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
         try:
             names = self._names(cmd, eventData)
         except Exception as e:
-            self.error(f"DNSTwist could not list the look-alike names of {eventData}, so none were checked: {e}")
+            self.noteToolRun("DNSTwist", eventData, f"it could not list the look-alike names, so none were checked: {e}")
             return
+        self.noteToolRun("DNSTwist", eventData)
         self.info(f"Checking {len(names)} look-alike names of {eventData}, which can take several minutes")
         answers = check_names(names, is_registered, seconds=self.LOOKUP_SECONDS, stop=self.checkForStop,
                               progress=lambda done, total: self.info(

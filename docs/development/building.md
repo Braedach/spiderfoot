@@ -25,7 +25,8 @@ lock's input file which module or service needs it. What is deliberately left ou
 
 - **Operating-system packages.** No `dnsutils` (DNS goes through dnspython), no `libxml2`, `libxslt1.1` or
   `libjpeg62-turbo` (the lxml, xmlsec and Pillow wheels bring their own copies), and `bsdextrautils` instead of
-  `bsdmainutils` (only `hexdump` is needed, for testssl.sh).
+  `bsdmainutils` (only `hexdump` is needed, for testssl.sh). The active scanner does have `bind9-dnsutils`: testssl.sh stops
+  without `dig`. `testssl.sh --version` works all the same, so the build runs it against a closed port to find out.
 - **Application packages.** `requirements.txt` lists only what the code imports. The test runner (pytest,
   pytest-asyncio) is installed by `deploy/docker/Dockerfile.test` and CI, not by the production lock.
 - **The active scanner has no embedding libraries.** fastembed, onnxruntime, numpy and what only they need (about

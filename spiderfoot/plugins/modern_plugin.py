@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import time
 import urllib.parse
 from collections import Counter, deque
@@ -61,7 +62,7 @@ from typing import Any
 
 from .plugin import SpiderFootPlugin
 from ..config.constants import DEFAULT_TTL_ONE_HOUR
-from . import quota_guard, second_chance, shared_rate
+from . import quota_guard, refusal, second_chance, shared_rate
 from ..module_type import ReachOut
 from ..scan.scan_state_map import DB_STATUS_FINISHED
 
@@ -98,6 +99,8 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
     # not name a long wait is waited out and the request made again, before it counts as a used-up quota.
     RATE_LIMIT_WAITS: tuple = (20, 65)  # seconds before each new try when the provider names none; 65 outlasts a minute
     rate_limit_wait: bool | None = None  # None: on for a module with an API key or one that asks a single service
+    read_refusals: bool = True          # look for "limit exceeded" and the like in answers with HTTP 200 (refusal.py)
+    _refusal_text = ""
     shared_gap: float = 0.0             # least seconds between two requests to one host, over all running scans
 
     def __init__(self) -> None:
@@ -144,6 +147,9 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         # Set self.sf and merge user opts (legacy parent setup is a no-op)
         self.sf = sfc
         self._quota_hosts = None            # a new scan starts with every host allowed again
+        self._quota_said = {}               # host -> the words of its last answer about a used-up quota, and the request
+        self._refusal_text = ""
+        self._refused_words = {}            # host -> the words of its last refusal in an ordinary answer
         for opt in list(userOpts.keys()):
             self.opts[opt] = userOpts[opt]
 
@@ -292,12 +298,50 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             tries += 1
         if visit:
             return result
-        self._count_request(result)
+        said = self._refusal_in(result)
+        self._count_request(result, said[0] if said else None)
         self._note_blocked()                    # so that a used-up quota does stop the module
         self._quota_check(url, result)
-        if not self._quota_blocked(url):
+        if said and not self._quota_blocked(url):
+            self._note_refusal(url, host, *said, asked=f"{url} {data or kwargs.get('postData') or ''}")
+        elif not self._quota_blocked(url):
+            self.__dict__.setdefault("_quota_said", {}).pop(host, None)
             self._note_answer(host, result, self._last_request)
         return result
+
+    def _refusal_in(self, result: dict | None) -> tuple[str, str] | None:
+        """The reason and the words of a refusal that came as an ordinary answer (HTTP 200). Never raises."""
+        try:
+            return refusal.read(result) if self.read_refusals and self._shares_rate() else None
+        except Exception as e:
+            self.debug(f"reading a refusal: {e}")
+            return None
+
+    def _note_refusal(self, url: str, host: str, reason: str, text: str, asked: str = "") -> None:
+        """A service refused with HTTP 200: the module will read "nothing found", so the scan has to say what it was.
+
+        A passing limit is asked again later in the scan. A used-up quota stops the module when two different
+        requests in a row get the same words: one odd page, however often it is asked for, does not.
+        """
+        self.__dict__.setdefault("_refused_words", {})
+        before = self.__dict__.setdefault("_quota_said", {}).get(host)
+        words = re.sub(r"\S*\d\S*", "0", text).lower()        # without counts and request numbers
+        if reason == "quota" and before and before[0] == words and before[1] != asked and type(self).quotaExhausted is SpiderFootModernPlugin.quotaExhausted:
+            self.quotaExceeded(url=url, detail=f'It said: "{text}".', reset=quota_guard.calendar_reset(self.quota_reset))
+            return
+        if self._refusal_text != text:
+            self._refusal_text = text
+            self.info(f'{host} refused a request, in an answer that looks like an ordinary one: "{text}"')
+        if reason == "key-refused":
+            return                              # asking again does not help
+        if reason == "quota":
+            self._quota_said[host] = before if before and before[0] == words else (words, asked)
+        self._note_answer(host, {"code": "429"}, reason)
+        said_before, self._refused_words[host] = self._refused_words.get(host), words
+        if said_before != words:
+            # A service says the same thing each time. Other words may be a document that is about such a limit, and that
+            # must not keep the module's other requests waiting.
+            self._down.pop(host, None)
 
     # ------------------------------------------------------------------
     # Rate limits shared by the scans that are running
@@ -440,6 +484,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
 
         Modules that learn about the quota some other way (an error field in a 200 answer) call this themselves.
         """
+        self._note_blocked()                    # so that it does stop, also after a request that failed for a moment
         hosts, _ = self._quota_state()
         host = self._quota_host(url) if url else ""
         first = host not in hosts if host else not getattr(self, "_quota_logged", False)
@@ -461,11 +506,11 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         self.error(f"{label} quota exceeded{what}.{extra} {scope}; "
                    f"the quota resets {quota_guard.describe_reset(reset)}.")
 
-    def _count_request(self, result: dict | None) -> None:
+    def _count_request(self, result: dict | None, kind: str | None = None) -> None:
         """Count the answer for the module's outcome (scan/module_outcomes.py). Never raises."""
         try:
             from ..scan.module_outcomes import request_kind
-            self._last_request = kind = request_kind(result)
+            self._last_request = kind = kind or request_kind(result)
             counts = self.__dict__.setdefault("_request_counts", Counter())
             counts[kind] += 1
         except Exception as e:
@@ -636,8 +681,10 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         return None
 
     def cache_put(self, key: str, value: Any, ttl: int = DEFAULT_TTL_ONE_HOUR) -> bool:
-        """Put a value into the cache."""
+        """Put a value into the cache. A refusal is not kept: later scans would read it as the source's answer."""
         try:
+            if self.read_refusals and refusal.read({"code": "200", "content": value}):
+                return False
             if self.cache is not None:
                 self.cache.put(key, value, ttl=ttl)
                 return True

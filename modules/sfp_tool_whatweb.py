@@ -152,14 +152,13 @@ class sfp_tool_whatweb(SpiderFootAsyncPlugin):
             self.toolStopped("WhatWeb", eventData, e, again=True)
             return
         except Exception as e:
-            self.error(f"Unable to run WhatWeb: {e}")
+            self.noteToolRun("WhatWeb", eventData, str(e))
             return
 
         if p.returncode != 0:
-            self.error("Unable to read WhatWeb output.")
-            self.debug("Error running WhatWeb: " +
-                       stderr.decode('utf-8') + ", " + stdout.decode('utf-8'))
+            self.noteToolRun("WhatWeb", eventData, self.exitText(p.returncode, stderr, stdout))
             return
+        self.noteToolRun("WhatWeb", eventData)
 
         if not stdout:
             self.debug(f"WhatWeb returned no output for {eventData}")

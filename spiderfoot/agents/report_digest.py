@@ -34,10 +34,10 @@ import ipaddress
 import json
 import re
 from collections import Counter, OrderedDict
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
 from spiderfoot.agents.hit_scoring import score_accounts, summarise as summarise_scores
-from spiderfoot.agents.report_checks import cves_in, inside_lines, module_counts_text
+from spiderfoot.agents.report_checks import cves_in, inside_lines, module_counts_text, own_address_lines
 from spiderfoot.scan.module_outcomes import AI_NOTE, describe
 
 # Row layout of SpiderFootDb.scanResultEvent(): generated, data, module, hash, type, source_event_hash, confidence,
@@ -366,6 +366,40 @@ def seen_only_inside(rows: list, by_hash: dict) -> dict[str, str]:
     return out
 
 
+@functools.lru_cache(maxsize=1)   # the types do not change while the process runs
+def target_modules() -> frozenset[str]:
+    """Modules that connect to the target themselves."""
+    from spiderfoot.module_type import modules_where
+    return modules_where(lambda t: t.contacts_target)
+
+
+def scanned_from_inside(rows: list) -> tuple[set[str], set[str]]:
+    """The addresses the scanner sits behind, and the names that lead to no other address."""
+    own = {str(r[_DATA]).lower() for r in rows if r[_TYPE] == "SCANNED_FROM_INSIDE"}
+    if not own:
+        return own, set()
+    by_hash = {r[_HASH]: r for r in rows}
+    leads: dict[str, set[str]] = {}
+    for r in rows:
+        parent = by_hash.get(r[_SRC])
+        if r[_TYPE] in ("IP_ADDRESS", "IPV6_ADDRESS") and parent is not None and parent[_TYPE] in ("INTERNET_NAME", "DOMAIN_NAME"):
+            leads.setdefault(str(parent[_DATA]).lower(), set()).add(str(r[_DATA]).lower())
+    return own, {name for name, addresses in leads.items() if addresses <= own}
+
+
+def seen_by_scanner(r: Any, by_hash: dict, hosts: set[str]) -> bool:
+    """True when a result is about one of ``hosts`` and rests on what the scanner itself saw there."""
+    direct = target_modules()
+    cur, steps, seen = r, 0, False
+    while cur is not None and cur[_TYPE] != "ROOT" and steps < 8:
+        seen = seen or cur[_MODULE] in direct
+        host = _host_of(str(cur[_DATA])) if cur[_TYPE] in HOSTLIKE or cur[_TYPE] in HOST_BEARING else None
+        if host:
+            return seen and host in hosts
+        cur, steps = by_hash.get(cur[_SRC]), steps + 1
+    return False
+
+
 def breach_checks(outcomes: Iterable[dict], gave_results: set[str], switched_on: set[str]) -> list[str]:
     """What the scan asked breach and leak databases: found something, found nothing, no full answer, or not asked.
 
@@ -471,6 +505,7 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
     records: list[dict] = []
     by_hash = {r[_HASH]: r for r in all_rows}
     inside = {} if internal else seen_only_inside(rows, by_hash)
+    own, own_names = (set(), set()) if internal else scanned_from_inside(rows)
     disposition: Counter[str] = Counter()
 
     def subject_in_scope(r) -> bool:
@@ -561,18 +596,21 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         disposition["in-scope finding"] += 1
         per = findings.setdefault(etype, OrderedDict())
         key = _clip(data)
-        item = per.setdefault(key, {"data": key, "modules": set(), "count": 0})
+        item = per.setdefault(key, {"data": key, "modules": set(), "count": 0, "inside": bool(own)})
+        item["inside"] = item["inside"] and seen_by_scanner(r, by_hash, own | own_names)
         item["modules"].add(module)
         item["count"] += 1
 
-    inventory = {etype: [{"data": it["data"], "modules": sorted(it["modules"]), "count": it["count"]}
+    inventory = {etype: [{"data": it["data"], "modules": sorted(it["modules"]), "count": it["count"],
+                          "inside": it["inside"]}
                          for it in per.values()] for etype, per in findings.items()}
     finding_list = []
     for etype, per in findings.items():
         items = list(per.values())
         shown = []
         for it in _spread(items, MAX_EXAMPLES_PER_TYPE):
-            shown.append({"data": it["data"], "modules": sorted(it["modules"]), "verified": not _unverified(it)})
+            shown.append({"data": it["data"], "modules": sorted(it["modules"]), "verified": not _unverified(it),
+                          "inside": it["inside"]})
         hosts = Counter(h for h in (_host_of(it["data"]) for it in items) if h)
         finding_list.append({"type": etype, "total": len(items), "shown": shown,
                              "by_host": hosts.most_common(MAX_HOSTS_ROLLUP) if len(hosts) > 1 else []})
@@ -611,6 +649,8 @@ def build_digest(rows: list, *, target: str, target_type: str, log_entries: Iter
         "limitations": summarise_log(log_entries),
         "not_tested": not_tested(modules_seen, target_type, enabled, bool(outcomes)),
         "seen_only_inside": inside,
+        "scanned_from_inside": sorted(own),
+        "scanned_names": sorted(own_names),
         "leaks_by_match": leaks_by_match(rows, by_hash, target),
         "breach_checks": breach_checks(outcomes, set(by_module), enabled),
         "quiet": [str(o["module"]) for o in outcomes if o.get("state") == "ran" and o["module"] not in by_module
@@ -742,6 +782,8 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
     if inside:
         tail += ["", f"── SEEN ONLY FROM THE SCANNER'S OWN NETWORK ({len(inside)} names; rule K) ──",
                  *(f"  {line}" for line in inside_lines(inside, "each is marked where it is listed"))]
+    if d.get("scanned_from_inside"):
+        tail += ["", "── SCANNED FROM INSIDE ITS OWN NETWORK (rule L) ──", *(f"  {line}" for line in own_address_lines(d))]
     findings: list[str] = ["── IN-SCOPE FINDINGS (about the target itself) ──"]
     matched = d.get("leaks_by_match") or {}
     if not d["findings"]:
@@ -754,6 +796,8 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
             flag = "" if it["verified"] else "  [UNVERIFIED: one heuristic scanner only]"
             if _host_of(it["data"]) in inside:
                 flag += "  [NOT CONFIRMED FROM OUTSIDE: resolved only on the scanner's own network]"
+            if it.get("inside"):
+                flag += "  [NOT CONFIRMED FROM OUTSIDE: seen by the scanner from inside this address's own network]"
             findings.append(f"  - {it['data']}  (source: {', '.join(it['modules'])}){flag}")
         if group["total"] > len(group["shown"]):
             if group.get("by_host"):
@@ -855,7 +899,8 @@ def render_appendix(d: dict, max_lines: int = 3000) -> str:
         lines.append(f"### {etype} ({len(items)})")
         for it in items:
             times = f" x{it['count']}" if it["count"] > 1 else ""
-            seen = " (not confirmed from outside)" if _host_of(it["data"]) in (d.get("seen_only_inside") or {}) else ""
+            inside = it.get("inside") or _host_of(it["data"]) in (d.get("seen_only_inside") or {})
+            seen = " (not confirmed from outside)" if inside else ""
             lines.append(f"- {it['data']}{times} [{', '.join(it['modules'])}]{seen}")
     if d.get("account_scores"):
         lines.append(f"### Accounts by confidence ({len(d['account_scores'])})")

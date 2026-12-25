@@ -1,0 +1,24 @@
+id: scanned_from_inside
+version: "1"
+meta:
+  name: Address scanned from inside its own network
+  description: >
+    The scanner sits behind this public address, so its own
+    connections to the address did not come from the internet. Routers
+    often answer such a connection the way they answer a device at
+    home, for example with their admin page. Open ports, web pages and
+    weaknesses that only the scanner itself saw here are kept, but are
+    not confirmed from outside. Ports that Shodan or a similar
+    service lists were seen from the internet.
+
+    To confirm the rest, scan the address from another
+    connection.
+  risk: INFO
+collections:
+  - collect:
+      - method: exact
+        field: type
+        value: SCANNED_FROM_INSIDE
+aggregation:
+  field: data
+headline: "Scanned from inside its own network, not confirmed from outside: {data}"

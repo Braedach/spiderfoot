@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from subprocess import PIPE, Popen, TimeoutExpired
+from subprocess import PIPE, CompletedProcess, Popen, TimeoutExpired
 from urllib.parse import urlparse
 
 from spiderfoot import SpiderFootEvent
@@ -151,15 +151,17 @@ class sfp_tool_trufflehog(SpiderFootAsyncPlugin):
             args.append('--no-verification')
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
-            out, _ = p.communicate(input=None, timeout=600)
+            out, err = p.communicate(input=None, timeout=600)
             stdout = out.decode('utf-8', errors='replace')
+            if self.toolFailed("trufflehog", CompletedProcess(args, p.returncode, "", err), url, found=stdout):
+                return
         except TimeoutExpired as e:
             p.kill()
             stdout = p.communicate()[0].decode('utf-8', errors='replace')
             stdout = stdout[:stdout.rfind("\n") + 1]        # the last line may be cut off
             self.toolStopped("trufflehog", url, e)
         except Exception as e:
-            self.error(f"Unable to run trufflehog: {e}")
+            self.noteToolRun("trufflehog", url, str(e))
             return
 
         if not stdout:

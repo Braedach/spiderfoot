@@ -30,7 +30,7 @@ This page describes the module type as it is in 6.2.0 and how to write a module 
 | Kind | Passive 233, Active 25, Invasive 15, Storage 3 |
 | Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 24 |
 | Reach | public 207, any 67, internal 2 |
-| Key | none 168, required 101, optional 7 |
+| Key | none 167, required 101, optional 8 |
 | Runs an external tool | 33 |
 | Speed | normal 224, slow 37, fast 15 |
 | Network | direct 273, Tor 3 |

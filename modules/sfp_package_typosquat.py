@@ -31,6 +31,7 @@ import re
 import urllib.parse
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import refusal
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -232,6 +233,9 @@ class sfp_package_typosquat(SpiderFootAsyncPlugin):
             return "missing", None
         if code != "200" or not (res or {}).get('content'):
             self.info(f"{what} gave no usable answer (HTTP {code or 'none'}): not checked.")
+            return "failed", None
+        if refusal.read(res):               # "too many requests" with HTTP 200 does not mean that the package exists
+            self.info(f"{what} was refused: not checked.")
             return "failed", None
         try:
             return "ok", json.loads(res['content'])
