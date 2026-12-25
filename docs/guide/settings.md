@@ -5,9 +5,8 @@ The **Settings** page holds the platform-wide options. Other things live elsewhe
 | What | Where |
 |---|---|
 | module options and module API keys | **Modules** page ([API keys](api-keys.md)) |
-| the AI provider, model and key for reports | **AI Connections** |
 | your own two-factor sign-in | **Account** ([Accounts and sign-in](accounts.md#two-factor-sign-in)) |
-| your own tokens for the REST API | **Access Tokens** |
+| your own tokens for the REST API, to see and revoke | **Account** ([Accounts and sign-in](accounts.md#access-tokens)) |
 | scans that repeat on a schedule | **Schedules** |
 | messages about scans and watched domains | **Notifications** ([Notifications and monitoring](notifications.md)) |
 
@@ -60,6 +59,12 @@ and Vector.dev code is removed (6.2.1); a value saved by an older install is ign
 The server that email notifications go through: address, security, port, sender and sign-in, with a test message. Only an
 administrator can change it. [Which security and port to choose](notifications.md#the-mail-server).
 
+## AI Connections
+
+The provider, model and key behind AI reports and analysis, and which embedding model the search index uses. Only
+administrators see this tab ([Results and the AI report](results.md#choosing-the-ai-provider)). Everyone whose role allows it can still
+make a report. Keys are saved with the **Save** button of each provider. Import and Export do not cover this tab.
+
 ## Users
 
 Accounts, their roles and passwords, and turning two-factor sign-in off for someone who is locked out. Only
@@ -70,6 +75,11 @@ two-factor sign-in is on the **Account** page.
 
 The OpenID Connect, SAML and LDAP services people can sign in through. Only administrators see this tab
 ([Accounts](accounts.md#single-sign-on), [SAML](saml.md)). Import, Export and Reset do not cover it.
+
+## Access Tokens
+
+Tokens for scripts that use the REST API, everyone's in one list. Only administrators see this tab and can make a token
+([Accounts](accounts.md#access-tokens)). Every user finds their own on the **Account** page. Import, Export and Reset do not cover it.
 
 ## The search index
 
@@ -83,7 +93,7 @@ and whether Qdrant answers.
 | **Qdrant** (`sf-qdrant`) | stores those numbers and finds the closest | the same |
 | **Reranker** | sorts the closest matches again | only the API's `POST /api/v1/rag/correlate` |
 
-**It does not depend on the AI provider.** Whether AI Connections uses Anthropic, OpenAI, DeepSeek or Ollama, embeddings are made by
+**It does not depend on the AI provider.** Whether **AI Connections** uses Anthropic, OpenAI, DeepSeek or Ollama, embeddings are made by
 `fastembed` on your own CPU. With Ollama active, reports and the reranker use your Ollama server too, so no finding text leaves your
 network for any of this. Choosing Ollama for embeddings as well is possible but gains little.
 

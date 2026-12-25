@@ -16,7 +16,7 @@ then sees that page if their role allows it.
 | A module's description | `/documentation?module=sfp_shodan` |
 | Event types, guides | `/documentation?tab=events`, `/documentation?tab=guides&guide=running-a-scan` |
 | Notifications, by tab | `/notifications?tab=` `destinations` or `history` |
-| Settings, by tab | `/settings?tab=` `data`, `mail`, `users` or `sso` |
+| Settings, by tab | `/settings?tab=` `data`, `mail`, `ai`, `users`, `sso` or `tokens` |
 | A Settings section | `/settings?section=network` |
 | A watched domain | `/monitoring?domain=example.com` |
 

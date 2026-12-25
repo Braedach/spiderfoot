@@ -45,6 +45,13 @@ MATRIX = [
     ("GET", "/api/v1/auth/me", Role.VIEWER),
     ("POST", "/api/v1/auth/password", Role.VIEWER),
     ("GET", "/api/v1/auth/api-keys/mine", Role.VIEWER),
+    ("DELETE", "/api/v1/auth/api-keys/k1", Role.VIEWER),            # their own: the route checks the owner
+    ("POST", "/api/v1/auth/api-keys/k1/revoke", Role.VIEWER),
+    ("GET", "/api/v1/auth/api-keys", Role.ADMIN),
+    ("POST", "/api/v1/auth/api-keys", Role.ADMIN),
+    ("POST", "/api/v1/auth/api-keys/for-user/u1", Role.ADMIN),
+    ("GET", "/api/v1/ai/providers", Role.ADMIN),
+    ("PUT", "/api/v1/ai/providers/active", Role.ADMIN),
     ("GET", "/api/v1/auth/users", Role.ADMIN),
     ("POST", "/api/v1/auth/users", Role.ADMIN),
     ("GET", "/api/v1/config", Role.ANALYST),

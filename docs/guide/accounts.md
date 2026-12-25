@@ -73,11 +73,14 @@ OpenID Connect and LDAP have not been tested against a live provider in this pro
 
 ## Access tokens
 
-The **Access Tokens** page (administrators only) makes tokens for scripts that use the REST API. A token acts with its owner's role. It is shown
+**Settings > Access Tokens** (administrators only) makes tokens for scripts that use the REST API and lists everyone's. Only an administrator
+can make one, on the page or through the API. Every user sees their own tokens on the **Account** page and can revoke or delete them there.
+A token belongs to the administrator who made it; `POST /api/v1/auth/api-keys/for-user/<user id>` makes one that belongs to
+another user. Tokens made before this rule keep working. A token acts with its owner's role or a lower one chosen for it. It is shown
 once when it is made: store it like a password, and delete it when it is no longer needed. A token can be limited
 further, and the server enforces each limit on every request: **allowed endpoints** (URL patterns such as
 `/api/v1/scans/*`; any other address answers `403`), **rate limit** (requests a minute for this token; over it answers `429`
 with `Retry-After`; counted per API process) and **allowed modules** (a scan the token starts may use only those modules;
 `POST /scans` with a module outside the list answers `403`, and the routes that start a scan from a stored list, such as
 rerun, clone and schedules, are refused for it). A token never acts above its owner's role (demote the owner and the token
-drops too), and a token cannot make other tokens. How to use a token: [The REST API](api.md).
+drops too), and a token cannot make or change tokens: that takes a signed-in administrator. How to use a token: [The REST API](api.md).

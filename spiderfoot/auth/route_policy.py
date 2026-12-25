@@ -36,12 +36,12 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (None, r"auth/mfa(/(setup|enable|disable|recovery-codes))?$", AUTHENTICATED),
     (None, r"auth/sessions(/[^/]+)?$", AUTHENTICATED),
     (None, r"auth/api-keys/mine$", AUTHENTICATED),
-    (frozenset({"POST"}), r"auth/api-keys$", AUTHENTICATED),            # role capped at the creator's own role in the route
-    (None, r"auth/api-keys/[^/]+(/revoke)?$", AUTHENTICATED),           # ownership checked in the route (PATCH has its own)
+    (None, r"auth/api-keys/[^/]+(/revoke)?$", AUTHENTICATED),           # own tokens: see, revoke, delete; ownership checked in the route (PATCH has its own)
     (None, r"auth/sso/(providers|oauth2/login/[^/]+|callback/[^/]+|saml/(finish|(login|acs|metadata)/[^/]+))$", AUTHENTICATED),
     (frozenset({"POST"}), r"auth/users/[^/]+/mfa/reset$", "user:update"),
     (_READ, r"auth/users(/[^/]+)?$", "user:read"),
     (None, r"auth/users(/.*)?$", "user:update"),
+    (frozenset({"POST"}), r"auth/api-keys(/for-user/[^/]+)?$", "user:create"),   # only administrators make tokens
     (None, r"auth/api-keys(/.*)?$", "user:update"),
     (None, r"auth/sso/.*", "config:write"),
     # --- audit log: everyone may read it, nobody can change it here ---
