@@ -19,6 +19,9 @@ from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.scan.scope_policy import private_data
+from spiderfoot.sflib.direct_dns import DirectZone, NotAnswered
+from spiderfoot.sflib.provider_dns import plain_dns_intercepted
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
@@ -78,11 +81,24 @@ class sfp_surbl(SpiderFootAsyncPlugin):
     results = None
     errorState = False
 
+    ZONE = "multi.surbl.org"
+    TEST_NAME = "test.surbl.org"            # SURBL always lists it: no answer means that no lookup gets one
+    GIVE_UP_AFTER = 3                       # lookups in a row without an answer at the end of the scan
+    not_checked = ""                        # for the module's outcome (scan/module_outcomes.py)
+    not_checked_reason = "unreachable"
+
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+        self.not_checked = ""
+        self._zone = DirectZone(self.ZONE, "surbl.org")
+        self._answers = None                # whether SURBL answers: not known until the first lookup
+        self._why = ""
+        self._waiting = []                  # (address or name, event, blacklist type, malicious type) without an answer
+        self._checked = 0
+
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -122,28 +138,115 @@ class sfp_surbl(SpiderFootAsyncPlugin):
             return None
         return '.'.join(reversed(ipaddr.split('.')))
 
-    def query(self, qaddr: str) -> list | None:
+    def query(self, qaddr: str) -> list:
         """Query SURBL DNS.
+
+        Its own name servers are asked, because it does not answer public DNS services such as the scan's.
 
         Args:
             qaddr (str): Host name or IPv4 address.
 
         Returns:
-            list: SURBL DNS entries
+            list: SURBL DNS entries, empty when it does not list the name
+
+        Raises:
+            NotAnswered: SURBL gave no answer, which says nothing about the name
         """
-        if self.sf.validIP(qaddr):
-            lookup = self.reverseAddr(qaddr) + '.multi.surbl.org'
-        else:
-            lookup = f"{qaddr}.multi.surbl.org"
-
+        lookup = f"{self.reverseAddr(qaddr) if self.sf.validIP(qaddr) else qaddr}.{self.ZONE}"
         self.debug(f"Checking SURBL blacklist: {lookup}")
-
         try:
-            return self.resolve_host(lookup)
-        except Exception as e:
-            self.debug(f"SURBL did not resolve {qaddr} / {lookup}: {e}")
+            return self._zone.lookup(lookup)
+        except NotAnswered:
+            raise
+        except Exception as e:              # a name that can not be asked about, such as one that is too long
+            self.debug(f"SURBL can not be asked about {qaddr}: {type(e).__name__}: {e}")
+            return []
 
-        return None
+    def _not_reached(self, why: str) -> None:
+        """Stop, and say so in the scan log, on the scan page and in the AI report."""
+        self.error(f"SURBL was not checked, because its name servers are unreachable from here: {why}")
+        self._waiting = []
+        self.errorState = True
+
+    def _test(self) -> bool:
+        """Ask for SURBL's own test name. False when it gives no answer, or when it refuses this server."""
+        try:
+            found = self.query(self.TEST_NAME)
+        except NotAnswered as e:
+            self._why = str(e)
+            return False
+        if "127.0.0.1" in found:
+            self._refused()
+        elif not found:
+            self._why = "its test name gives no result, so its answers can not be trusted"
+        return bool(found)
+
+    def _refused(self) -> None:
+        self.error("SURBL rejected lookup request. It blocks the address of this server.")
+        self._waiting = []
+        self.errorState = True
+
+    def _ready(self) -> bool:
+        """At the first lookup: can SURBL be asked at all? One test, instead of a wait for each name."""
+        if self._answers is None:
+            if getattr(self.sf, "socksProxy", None):
+                self._not_reached("this scan uses a proxy, and a direct lookup would go round it.")
+            elif plain_dns_intercepted():
+                self._not_reached("this network redirects plain DNS to its own server.")
+            else:
+                self._answers = self._test()
+                if not self._answers and not self.errorState:
+                    self.info(f"SURBL does not answer ({self._why}). It is asked once more at the end of the scan.")
+        return bool(self._answers) and not self.errorState
+
+    def _check(self, addr: str, event: SpiderFootEvent, blacklist_type: str, malicious_type: str) -> bool:
+        """Ask about one name or address and report a listing. False when there was no answer."""
+        # The scanner withholds these before they get here. A lookup that leaves this network by a way of its own checks again
+        reason = private_data("IP_ADDRESS" if self.sf.validIP(addr) else "INTERNET_NAME", addr)
+        if reason:
+            self.debug(f"Not asking SURBL about {addr}: {reason}")
+            return True
+        try:
+            found = self.query(addr)
+        except NotAnswered as e:
+            self._why = str(e)
+            return False
+        self._checked += 1
+        for result in found:
+            if result == '127.0.0.1':
+                self._refused()
+                return True
+            if not result.startswith('127.0.0.'):
+                continue
+            for etype in (blacklist_type, malicious_type):
+                self.notifyListeners(SpiderFootEvent(etype, f"SURBL [{addr}]", self.__name__, event))
+        return True
+
+    def finish(self) -> None:
+        """Ask once more about what got no answer. What still gets none is counted and named as not checked."""
+        waiting, self._waiting = self._waiting, []
+        if waiting and not self.errorState and not self.checkForStop():
+            if not self._answers:
+                self._answers = self._test()
+            lost, in_a_row = [], 0
+            for item in waiting:
+                if self.errorState:
+                    break
+                if not self._answers or in_a_row >= self.GIVE_UP_AFTER or self.checkForStop():
+                    lost.append(item[0])
+                elif self._check(*item):
+                    in_a_row = 0
+                else:
+                    in_a_row += 1
+                    lost.append(item[0])
+            if lost and not self.errorState:
+                if not self._checked:
+                    self._not_reached(f"they did not answer, also not at the end of the scan ({self._why}).")
+                else:
+                    self.not_checked = (f"SURBL gave no answer about {len(lost)} of {len(lost) + self._checked} names and "
+                                        "addresses, also not when it was asked again.")
+                    self.error(self.not_checked)
+        super().finish()
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -217,35 +320,18 @@ class sfp_surbl(SpiderFootAsyncPlugin):
             if self.checkForStop():
                 return
 
+            ready = self._ready()
             if self.errorState:
                 return
 
-            res = self.query(addr)
-
             self.results[addr] = True
-
-            if not res:
+            item = (addr, event, blacklist_type, malicious_type)
+            if ready and self._check(*item):
                 continue
-
-            self.debug(f"{addr} found in SURBL DNS")
-
-            for result in res:
-                k = str(result)
-
-                if not k.startswith('127.0.0.'):
-                    continue
-
-                if k == '127.0.0.1':
-                    self.error('SURBL rejected lookup request.')
-                    self.errorState = True
-                    continue
-
-                evt = SpiderFootEvent(
-                    blacklist_type, f"SURBL [{addr}]", self.__name__, event)
-                self.notifyListeners(evt)
-
-                evt = SpiderFootEvent(
-                    malicious_type, f"SURBL [{addr}]", self.__name__, event)
-                self.notifyListeners(evt)
+            if self.errorState:
+                return
+            self._waiting.append(item)
+            if ready:
+                self._answers = self._test()    # is it this name, or does SURBL not answer any more?
 
 # End of sfp_surbl class

@@ -110,6 +110,7 @@ that the DNS server in Settings answered with an error.
 | DNS-filter modules (Quad9, AdGuard, CleanBrowsing, OpenDNS, Cloudflare) | the provider's own filtering server, over DNS over TLS | They ask what that provider blocks, so they must not use sf-dns |
 | Comodo, Yandex, OpenNIC, DNS for Family | the provider's server, plain DNS | Reported as "not checked" when the gateway intercepts plain DNS |
 | sfp_dnszonexfer | the target's own name servers | A zone transfer must ask them directly |
+| SURBL | SURBL's own name servers, plain DNS (`spiderfoot/sflib/direct_dns.py`) | SURBL does not answer Cloudflare's DNS. Its servers are found through sf-dns and the servers of `surbl.org`. Only an answer with the AA flag counts, so that of a gateway does not. Tested once per scan with `test.surbl.org`; reported as not checked when there is no answer, when plain DNS is intercepted, or when the scan uses a proxy |
 | Spamhaus and other DNS blocklists | through sf-dns, to the DNS server in Settings | Spamhaus refuses queries that arrive through public resolvers such as 1.1.1.1 or 8.8.8.8 ("Rejected DNS Query"). Use a free Spamhaus DQS key (Modules page). Some lists (for example `rbl.megarbl.net`, `dnsbl.spfbl.net`) answer every address the same way: their results are not listings |
 | testssl | sf-dns | Reports "Internal error" for a name that does not resolve |
 | sf-api (Web Search, AI connections, the GUI) | this network's DNS, never sf-dns | Your own services (SearXNG, Ollama) resolve as before |

@@ -80,6 +80,10 @@ if they pass the rules above.
    the spider): an active module may only reach in-scope hosts. For any other module a request to a discovered,
    out-of-scope host is only logged; its own declared data source is never flagged.
 4. **External tools** receive only events that passed the dispatch gate.
+5. **SURBL** asks its own name servers directly ([DNS](dns.md)). It is not an active module and never contacts the target, so
+   rules 1 and 3 do not apply. The private-data rule does, and the module checks each name with the same function
+   (`private_data`) before it sends it. An internal scan leaves the module out at the start (`reach: public`). Its name
+   servers are never stored as results, and one that resolves to a private address is not asked.
 
 At the end of a scan the log summarises what was refused (or would have been, in `log` mode) and what was withheld.
 

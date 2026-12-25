@@ -11,6 +11,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **New in the app's Documentation page:** a guide to notifications and monitoring, and how long a scan takes.
 - `deploy/stack-podman.yml` 2.23.2 and `deploy/stack-docker.yml` 2.13.2 differ from 2.23.1 and 2.13.1 in comments only. No redeploy is needed. No new routes.
 
+## Unreleased: SURBL is asked directly
+
+- **SURBL lookups go to SURBL's own name servers.** SURBL does not answer Cloudflare's DNS, the usual DNS server of a scan, so the module got no answer at all and read that as "not listed". Only this module's lookups change route. The names it asks about are the same as before. They now travel as plain DNS, which the network's provider can read, instead of encrypted to the DNS server in Settings.
+- **It is tested once, with SURBL's own test name.** Without an answer nothing more is asked, instead of a wait of 6 seconds for each name, which took most of a 92-minute scan. The names are kept, and SURBL is asked once more at the end of the scan.
+- **A scan says when SURBL was not checked, and why,** in the log, on the scan page and to the AI: it does not answer, it blocks this server, the scan uses a proxy, or the network redirects plain DNS to its own server. An answer that SURBL's own servers did not give is never used.
+- **The scope guard is unchanged.** An internal scan still leaves the module out, and private addresses and internal names are still never sent. The module now checks that itself as well. SURBL's servers are never stored as results or scanned.
+- **If your gateway redirects DNS** (UniFi can), SURBL stays unchecked until the gateway lets the scanner's own lookups on port 53 through.
+
 ## 6.3.0, release candidate 1 (`v6.3.0-bd.1-rc.1`)
 
 A pre-release of 25 December 2026, for testing. The newest release is still 6.2.1. **Every section below, down to 6.2.1, is part of it**,
