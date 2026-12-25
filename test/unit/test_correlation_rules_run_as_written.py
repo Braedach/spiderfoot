@@ -260,3 +260,12 @@ def test_every_leak_or_breach_record_reaches_a_finding(monkeypatch, event_type):
     rules = [r for r in RULES.values() if (r["meta"].get("scope") or "scan") != "workspace"]
     dbh = run(monkeypatch, scan, rules)
     assert dbh.titles, f"no rule reads {event_type}"
+
+
+def test_a_thousand_internal_names_are_one_finding(monkeypatch):
+    scan = Scan()
+    for n in range(1000):
+        name = scan.add("INTERNET_NAME", f"h{n}.example.com", scan.domain)
+        scan.add("INTERNET_NAME_INTERNAL_ONLY", f"h{n}.example.com", name, "sfp_dnsresolve")
+    found = run(monkeypatch, scan, "internal_only_name")
+    assert found.titles == ["Names known only on the scanner's own network: 1000"] and len(found.hashes) == 1000

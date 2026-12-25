@@ -181,3 +181,22 @@ class TestOnionSearch(TestModuleBase):
         m._begin_event(m._missed.popleft())
         m.handleEvent(event)
         assert all(B in url for url in self.urls[asked:]) and len(self.urls) > asked
+
+    def test_a_dead_engine_is_not_waited_for_with_every_form_of_a_number_and_only_once_more(self):
+        engines = f"Quiet = http://{B}.onion/s?q={{q}}\none = {ENGINE}"
+        m = self._module({f"http://{A}.onion/search": _page()}, engines=engines)
+        m.getTarget = lambda: type("T", (), {"targetValue": "+61491570156"})()
+        event = self._event("PHONE_NUMBER", "+61491570156")
+        forms = m._terms("PHONE_NUMBER", "+61491570156")
+        assert len(forms) == 3
+        m._begin_event()
+        m.handleEvent(event)
+        m._end_event(event)
+        assert sum(B in url for url in self.urls) == 2 and sum(A in url for url in self.urls) == 3
+        late = m._missed.popleft()
+        m.results.clear()
+        m._begin_event(late)
+        m.handleEvent(event)
+        m._end_event(event, late)
+        assert sum(B in url for url in self.urls) == 3 and not m._missed
+        assert all(form in m.not_checked for form in forms)

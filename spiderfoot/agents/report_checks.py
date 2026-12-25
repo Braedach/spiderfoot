@@ -16,6 +16,7 @@ SOURCED_PREFIXES = ("VULNERABILITY_", "MALICIOUS_", "BLACKLISTED_", "DEFACED_")
 SOURCED_TYPES = ("TCP_PORT_OPEN", "UDP_PORT_OPEN")
 MAX_SOURCED = 60
 MAX_ITEM_CHARS = 120
+MAX_INSIDE = 150
 
 # Models also write the number with non-breaking hyphens or dashes
 _DASH = "[-\u2010\u2011\u2012\u2013]"
@@ -66,6 +67,12 @@ def module_counts_text(counts: dict) -> str:
     return "; ".join(parts) + "."
 
 
+def inside_lines(inside: dict[str, str], rest: str) -> list[str]:
+    """The names only the scanner's network knows. A wildcard in its DNS can make that thousands, so the list has an end."""
+    lines = [f"- {name}: {why}" for name, why in sorted(inside.items())[:MAX_INSIDE]]
+    return lines + ([f"- and {len(inside) - MAX_INSIDE} more: {rest}"] if len(inside) > MAX_INSIDE else [])
+
+
 def render_facts(d: dict) -> str:
     """The facts section of one scan, from its digest (``build_digest``)."""
     out = [FACTS_TITLE, "", FACTS_INTRO, ""]
@@ -95,10 +102,12 @@ def render_facts(d: dict) -> str:
         out += ["", "### What the leak and dark web records matched", "", "| Type | Matched | Records |", "|---|---|---|"]
         out += [f"| {etype} | {m['value']} ({m['note']}) | {m['count']} |".replace("\n", " ")
                 for etype, found in sorted(leaks.items()) for m in found[:MAX_SOURCED]]
+        out += [f"| {etype} | {len(found) - MAX_SOURCED} other values | {sum(m['count'] for m in found[MAX_SOURCED:])} |"
+                for etype, found in sorted(leaks.items()) if len(found) > MAX_SOURCED]
     inside = d.get("seen_only_inside") or {}
     if inside:
         out += ["", "### Names seen only from the scanner's own network, not confirmed from outside", ""]
-        out += [f"- {name}: {why}" for name, why in sorted(inside.items())]
+        out += inside_lines(inside, "Appendix A.1 marks them")
 
     if d["type_counts"]:
         out += ["", "### Results of each type", "", "| Type | Results | Different values |", "|---|---|---|"]

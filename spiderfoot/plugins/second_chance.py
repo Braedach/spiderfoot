@@ -73,12 +73,14 @@ class SecondChance:
     LEAST_ONION_TIMEOUT = 60            # Tor needs up to a minute to reach a hidden service
     LEAST_TRIES = 4                     # and failed at least this often
     LATE_TRIES = 3                      # times one event is asked again when the service answers other requests
+    LATE_MISSES = 20                    # late tries in a row without a usable answer, after which each event gets only one
 
     TOOLS_AGAIN = 5                     # targets of one tool that are done again after they ran out of time
 
     _tools_again = _tools_stopped = 0
     _tool_again = _later = False
     _later_after = 0.0
+    _late_misses = 0
     _failed: Any = Counter()
     _handling = False                   # inside handleEvent, called by the scan (not by a test or a "Test key" button)
     _late = False                       # and for an event that is asked again
@@ -285,6 +287,12 @@ class SecondChance:
         lost = bool(failed) and (raised or self._asks_one_service()) or self._gave_up_on_error or self._later or tool
         if self.errorState or self._stopScanning:
             return
+        if not lost:
+            self._late_misses = 0
+        elif late and self._later:
+            # The service does answer, with nothing of use (a sign-in page), so it never counts as down. Asking hundreds of
+            # names three more times would hold up the scan for nothing.
+            self._late_misses += 1
         if not lost or not self.ask_again_later:
             if late:
                 self._forget_failures(late.failed)
@@ -302,7 +310,7 @@ class SecondChance:
             self._missed.append(item)           # at once: nothing has to recover first
             return
         only_unusable = self._last_verdict != FAILING and not failed["held-back"] and not self._later
-        if item.tries >= (1 if only_unusable else self.LATE_TRIES):
+        if item.tries >= (1 if only_unusable or self._late_misses > self.LATE_MISSES else self.LATE_TRIES):
             self._give_up([item])
             return
         item.not_before = now + (self._later_after or self.REST_SECONDS[min(item.tries, len(self.REST_SECONDS) - 1)])

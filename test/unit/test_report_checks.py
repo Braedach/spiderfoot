@@ -173,3 +173,11 @@ def test_leak_records_are_counted_by_what_they_matched():
     assert f"LEAKSITE_URL: {text}" in render_digest(d) and f"what they matched: {text}" in render_digest(d)
     assert d["leaks_by_match"]["LEAKSITE_CONTENT"] == [{"value": "example.com", "note": "the scan's target", "count": 1}]
     assert "| LEAKSITE_URL | 203.0.113.9 (an address, not the name; 1 other site(s) were found on it) | 5 |" in render_facts(d)
+
+
+def test_a_wildcard_in_the_internal_dns_does_not_fill_the_report():
+    rows = [row("INTERNET_NAME", f"h{n}.example.com", "sfp_x", f"n{n}") for n in range(1000)]
+    rows += [row("INTERNET_NAME_INTERNAL_ONLY", f"h{n}.example.com", "sfp_dnsresolve", f"i{n}", f"n{n}") for n in range(1000)]
+    d = scan(rows)
+    assert "and 850 more" in render_digest(d) and "and 850 more" in render_facts(d)
+    assert render_appendix(d).count("(not confirmed from outside)") == 1000

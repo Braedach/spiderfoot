@@ -34,6 +34,10 @@ means no answer, or HTTP 408, 429, 502, 503, 504 or 520 to 524.
 5. What was never answered is counted, logged once as an error, and listed on the scan page and for the AI with its reason
    ([module outcomes](module-outcomes.md)).
 
+A service that does answer, but never with anything of use (a sign-in page instead of a profile), does not count as down.
+After 20 such late tries in a row each remaining event is asked only once more. Dark web search engines get one more try at
+the end of the scan, because a dead one costs a minute for each search.
+
 HTTP 500 and an empty answer may be about that one request, so it is asked again only once.
 
 **A module no longer switches itself off for this.** Many set `errorState` after any answer they did not expect. While an

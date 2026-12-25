@@ -37,7 +37,7 @@ from collections import Counter, OrderedDict
 from typing import Callable, Iterable
 
 from spiderfoot.agents.hit_scoring import score_accounts, summarise as summarise_scores
-from spiderfoot.agents.report_checks import cves_in, module_counts_text
+from spiderfoot.agents.report_checks import cves_in, inside_lines, module_counts_text
 from spiderfoot.scan.module_outcomes import AI_NOTE, describe
 
 # Row layout of SpiderFootDb.scanResultEvent(): generated, data, module, hash, type, source_event_hash, confidence,
@@ -741,7 +741,7 @@ def render_digest(d: dict, max_chars: int | None = None) -> str:
     inside = d.get("seen_only_inside") or {}
     if inside:
         tail += ["", f"── SEEN ONLY FROM THE SCANNER'S OWN NETWORK ({len(inside)} names; rule K) ──",
-                 *(f"  - {name}: {why}" for name, why in sorted(inside.items()))]
+                 *(f"  {line}" for line in inside_lines(inside, "each is marked where it is listed"))]
     findings: list[str] = ["── IN-SCOPE FINDINGS (about the target itself) ──"]
     matched = d.get("leaks_by_match") or {}
     if not d["findings"]:

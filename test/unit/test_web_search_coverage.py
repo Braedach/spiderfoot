@@ -203,3 +203,13 @@ def test_ipstack_goes_on_after_an_error_about_one_address_and_after_a_passing_li
     module = scan(sfp_ipstack, lambda url: answers.pop(0) if answers else ok({"country_name": "Australia"}),
                   ("IP_ADDRESS", "192.0.2.1"), ("IP_ADDRESS", "192.0.2.2"), api_key="k" * 32)
     assert module.sent == [("GEOINFO", "Australia")] and not module.errorState
+
+
+def test_a_site_that_never_gives_anything_of_use_does_not_hold_up_the_scan(monkeypatch):
+    monkeypatch.setattr("modules.sfp_tiktok_osint.time.sleep", lambda s: None)
+    monkeypatch.setattr(sfp_tiktok_osint, "LATE_MISSES", 5)
+    asked = []
+    module = scan(sfp_tiktok_osint, lambda url: asked.append(url) or ok("<html>Please wait...</html>"),
+                  *(("USERNAME", f"patexample{n}") for n in range(30)))
+    assert 60 <= len(asked) <= 70                   # each name once more, a few of them oftener; not four times each
+    assert outcome("sfp_tiktok_osint", module)["detail"].startswith("30 result(s) could not be checked")

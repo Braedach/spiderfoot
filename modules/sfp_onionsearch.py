@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from urllib.parse import quote_plus, urlsplit
 
 from spiderfoot import SpiderFootEvent
@@ -209,6 +210,13 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
 
     # ----------------------------------------------------------------------------------------- handling
 
+    def _missing(self, name: str, term: str) -> None:
+        """An engine gave no answer. Once more at the end of the scan is enough: a dead one costs minutes each time."""
+        self._no_answer[(name, term)] = None
+        self._note_silent()
+        if not self._late:
+            self.handleLater()
+
     def _note_silent(self) -> None:
         terms: dict[str, list[str]] = {}
         for name, term in self._no_answer:
@@ -231,12 +239,16 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
         per_engine = max(1, int(self.opts.get('max_per_engine', 25)))
         reported: set[str] = set()
         searched = 0
+        silent: Counter[str] = Counter()        # searches in a row an engine did not answer: each takes a minute
 
         for term in self._terms(event.eventType, str(event.data)):
             for name, template in self._engines:
                 if self.checkForStop():
                     return
                 if (name, term) in self._answered:                  # this event is handled again for the engines that failed
+                    continue
+                if silent[name] >= (1 if self._late else 2):        # its other searches are made later, or named as missing
+                    self._missing(name, term)
                     continue
                 if searched and delay:
                     time.sleep(delay)
@@ -246,10 +258,10 @@ class sfp_onionsearch(SpiderFootAsyncPlugin):
                 content = (res or {}).get('content')
                 if not content:
                     self.info(f"{name}: no answer (it may be down or its address is out of date).")
-                    self._no_answer[(name, term)] = None
-                    self._note_silent()
-                    self.handleLater()
+                    silent[name] += 1
+                    self._missing(name, term)
                     continue
+                silent[name] = 0
                 self._answered.add((name, term))
                 self._no_answer.pop((name, term), None)
                 self._note_silent()
