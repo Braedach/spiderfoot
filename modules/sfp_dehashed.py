@@ -160,6 +160,9 @@ class sfp_dehashed(SpiderFootAsyncPlugin):
         time.sleep(float(self.opts.get('pause', 1) or 0))
 
         code = str(res.get('code'))
+        if code == "200" and self.answerMissing():
+            self._requests -= 1                         # refused in an ordinary answer: it may be asked again
+            return None
         if code == "200":
             try:
                 data = json.loads(res.get('content') or "")

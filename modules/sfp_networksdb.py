@@ -287,7 +287,7 @@ class sfp_networksdb(SpiderFootAsyncPlugin):
                        data.get('warning'))
 
         if data.get('error'):
-            self.error("Received error from NetworksDB: " + data.get('error'))
+            self.error("Received error from NetworksDB: " + str(data.get('error')))
 
         return data
 

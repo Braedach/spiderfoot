@@ -117,7 +117,7 @@ def test_too_many_requests_a_second_cost_no_result():
 def test_an_answer_that_is_none_is_said_and_not_read_as_hosts(answer):
     module = scan(sfp_hackertarget, lambda url: answer, IP, target=TARGET, verify=False)
     state, reason, _ = end("sfp_hackertarget", module)
-    assert state == "partial" and reason in ("unreachable", "timed-out") and not module.sent
+    assert state == "partial" and reason in ("unreachable", "timed-out", "refused") and not module.sent
 
 
 def test_an_address_without_hosts_is_an_answer():

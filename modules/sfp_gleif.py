@@ -117,7 +117,7 @@ class sfp_gleif(SpiderFootAsyncPlugin):
         data = results.get('data')
         if not data:
             return None
-        if not len(data):
+        if not data:
             return None
 
         return data
@@ -161,7 +161,7 @@ class sfp_gleif(SpiderFootAsyncPlugin):
         data = results.get('data')
         if not data:
             return None
-        if not len(data):
+        if not data:
             return None
 
         return data
@@ -195,7 +195,7 @@ class sfp_gleif(SpiderFootAsyncPlugin):
 
         data = results.get('data')
 
-        if not len(data):
+        if not data:
             return None
         if not data:
             return None

@@ -108,6 +108,8 @@ class sfp_adblock(SpiderFootAsyncPlugin):
             return self.setBlocklistRules(blocklist)
 
         res = self.fetch_url(blocklist_url, timeout=30)
+        if self.answerMissing():
+            return None                     # no list, or a refusal in its place: it is asked for again later
 
         if res['code'] != "200":
             self.error(
@@ -172,6 +174,8 @@ class sfp_adblock(SpiderFootAsyncPlugin):
             self.retrieveBlocklist(self.opts['blocklist'])
 
         if not self.rules:
+            if self.answerMissing():
+                return
             self.error("No AdBlock Plus rules loaded")
             self.errorState = True
             return

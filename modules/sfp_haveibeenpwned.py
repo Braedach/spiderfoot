@@ -218,7 +218,7 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
             self.info(f"HIBP stealer log search is not available for {domain}: verify the domain on your HIBP dashboard.")
         lines = []
         for alias, sites in (found.items() if isinstance(found, dict) else []):
-            sites = [str(s) for s in sites or [] if s]
+            sites = [str(s) for s in sites if s] if isinstance(sites, list) else []     # a text is a message, not a site
             address = f"{alias}@{domain}"
             for site in sites:
                 self._compromised("EMAILADDR_COMPROMISED", address, f"Stealer log: {site}", event)
@@ -234,7 +234,7 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
         status, found = self._get(f"/stealerLogsByWebsiteDomain/{quote(domain, safe='')}")
         if status == "403":
             self.info(f"HIBP stealer log website search is not available for {domain}: verify the domain on your HIBP dashboard.")
-        addresses = [str(a) for a in found if a] if isinstance(found, list) else []
+        addresses = [str(a) for a in found if "@" in str(a)] if isinstance(found, list) else []
         for address in addresses:
             self._compromised("EMAILADDR_COMPROMISED", address, f"Stealer log: {domain} login", event)
         if addresses:
@@ -261,7 +261,7 @@ class sfp_haveibeenpwned(SpiderFootAsyncPlugin):
                 self.info(f"HIBP domain search is not available for {domain}: verify the domain on your HIBP dashboard "
                           "(and check your plan covers its size).")
             for alias, breaches in (found.items() if isinstance(found, dict) else []):
-                for site in breaches or []:
+                for site in breaches if isinstance(breaches, list) else []:     # a text is a message, not a breach
                     self._compromised("EMAILADDR_COMPROMISED", f"{alias}@{domain}", site, event)
         if self.opts.get("stealer_logs") and not self.errorState:
             self._handle_stealer_logs(domain, event)

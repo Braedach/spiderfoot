@@ -161,6 +161,7 @@ def outcome(name: str, module: Any) -> dict:
             return because(said_why, said_so + ("" if count else " They are asked again before the scan ends."))
         return because(reason if reason in REASONS else "unreachable",
                        f"{count} result(s) could not be checked, also not when they were asked about again later in the scan."
+                       + (f' The provider said: "{module._refusal_text}"' if getattr(module, "_refusal_text", "") else "")
                        if count else f"{waiting} result(s) are to be asked about again before the scan ends.")
     if said_so:
         return because(said_why, said_so)
@@ -175,7 +176,8 @@ def outcome(name: str, module: Any) -> dict:
     if failed and _one_service(module):
         reason, _ = max(((k, n) for k, n in requests.items() if k != ANSWERED), key=lambda kn: kn[1])
         if reason != "key-refused" or not requests[ANSWERED]:       # a single 403 can be about the thing asked for
-            return because(reason, f"{failed} of {total} requests failed.")
+            text = getattr(module, "_refusal_text", "")
+            return because(reason, f"{failed} of {total} requests failed." + (f' The provider said: "{text}"' if text else ""))
     return found
 
 

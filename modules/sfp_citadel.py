@@ -175,9 +175,9 @@ class sfp_citadel(SpiderFootAsyncPlugin):
         error = data.get('error')
         message = data.get('message')
 
-        if error == 'true':
+        if str(error).lower() == 'true' or (message and not isinstance(message, (dict, list))):
             self.error(f"Error encountered processing {eventData}: {message}")
-            if "MISSING API" in message:
+            if "MISSING API" in str(message):
                 self.errorState = True
                 return
             return

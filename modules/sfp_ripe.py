@@ -139,6 +139,8 @@ class sfp_ripe(SpiderFootAsyncPlugin):
         for attempt in range(attempts):
             res = self.fetch_url(url, timeout=timeout, useragent=self.opts['_useragent'])
             if res['content'] is not None:
+                if self.answerMissing():        # a refusal: not to be kept as the answer, it is asked again later
+                    return {**res, 'content': None}
                 break
             if self.leftAlone("stat.ripe.net"):
                 break
