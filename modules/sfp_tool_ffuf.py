@@ -72,7 +72,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
     opts = {
         "ffuf_path": "",
         "wordlist": "/tools/wordlists/common.txt",
-        "threads": 40,
+        "threads": 15,
         "rate_limit": 0,
         "timeout": 10,
         "follow_redirects": False,
@@ -84,14 +84,14 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "max_targets": 100,
         "max_subdirs_per_host": 2,
         "catchall_threshold": 300,
-        "run_timeout": 300,
+        "run_timeout": 600,
         "auto_calibrate": True,
     }
 
     optdescs = {
         "ffuf_path": "Path to ffuf binary. Leave blank to use PATH.",
         "wordlist": "Path to wordlist file.",
-        "threads": "Number of concurrent threads.",
+        "threads": "Requests at the same time. Many firewalls drop what comes above 50 connections from one address.",
         "rate_limit": "Rate limit (requests per second, 0=unlimited).",
         "timeout": "HTTP request timeout in seconds.",
         "follow_redirects": "Follow HTTP redirects.",

@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/docker/Dockerfile.active-scanner
-# Version: 1.2.1
+# Version: 1.2.2
 # Created: 2026-10-23
 #
 # Fork-owned replacement for docker/Dockerfile.active-scanner (upstream's file is left
@@ -42,6 +42,8 @@
 # Pinned 2026-10-23. To refresh: re-run the checks in deploy/README.md "Bumping pins".
 #
 # Changelog:
+#   1.2.2 (2026-12-25) - arjun 2.2.7 crashes on a page that answers HTTP 400, 413, 418, 429 or 503: one wrong variable name,
+#     corrected after the install. The build stops when a new arjun no longer has that line; drop the patch then.
 #   1.2.1 (2026-12-25) - bind9-dnsutils is back, as `dig`: testssl.sh stops at its start without a DNS tool, so 1.2.0 did no
 #     TLS test. procps (`ps`) is named, not left to another package. The build now starts testssl.sh for real.
 #   1.2.0 (2026-12-24) - Slimmer: runtime packages trimmed (dnsutils, libxml2, libxslt1.1, libjpeg62-turbo, zlib1g
@@ -79,6 +81,9 @@ FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01
 COPY deploy/requirements-tools.lock /tmp/requirements-tools.lock
 RUN python -m venv /opt/venv-tools && \
     /opt/venv-tools/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements-tools.lock && \
+    sed -i 's/% (bad, request\.status_code)/% (bad, response_1.status_code)/' \
+        /opt/venv-tools/lib/python3.12/site-packages/arjun/__main__.py && \
+    grep -q 'bad, response_1\.status_code' /opt/venv-tools/lib/python3.12/site-packages/arjun/__main__.py && \
     rm -rf /opt/venv-tools/lib/python3.12/site-packages/pip /opt/venv-tools/lib/python3.12/site-packages/pip-*.dist-info \
            /opt/venv-tools/bin/pip /opt/venv-tools/bin/pip3 /opt/venv-tools/bin/pip3.12
 

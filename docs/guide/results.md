@@ -76,7 +76,8 @@ the database, so it works on any finished scan without rescanning.
   how many gave results, the sources that were not fully checked and why, which module reported each open port,
   vulnerability and listing, and the count of every result type. Where the AI's text differs, this section is right.
 - A CVE number that is not in the scan is marked "(not in this scan)" where the AI wrote it, and named at the top of the
-  report. Other statements of the AI are not checked against the scan, so compare what matters with Scan facts.
+  report. One that the scan only lists for a product it recognised, without knowing that the installed version has the
+  flaw, is marked "(listed for the product, not confirmed)". Other statements of the AI are not checked against the scan, so compare what matters with Scan facts.
 - The tokens a report used, sent and written, are stored with it (`total_tokens_used` in the API). An AI service that does
   not report its usage leaves this at 0.
 - Expect about three minutes for a scan of 40,000 events; the AI service gives up after ten.

@@ -269,3 +269,13 @@ def test_a_thousand_internal_names_are_one_finding(monkeypatch):
         scan.add("INTERNET_NAME_INTERNAL_ONLY", f"h{n}.example.com", name, "sfp_dnsresolve")
     found = run(monkeypatch, scan, "internal_only_name")
     assert found.titles == ["Names known only on the scanner's own network: 1000"] and len(found.hashes) == 1000
+
+
+def test_a_recognised_product_is_not_counted_as_a_vulnerability(monkeypatch):
+    scan = Scan()
+    for module in ("sfp_ai_exposure", "sfp_edge_gateway"):
+        scan.add("VULNERABILITY_GENERAL", f"Product seen by {module}. Version unknown.", scan.www, module)
+    assert run(monkeypatch, scan, "vulnerability_mediumlow").titles == []
+    for data in ("weak ciphers", "weak protocol"):
+        scan.add("VULNERABILITY_GENERAL", data, scan.www, "sfp_tool_sslscan")
+    assert run(monkeypatch, scan, "vulnerability_mediumlow").titles

@@ -571,24 +571,25 @@ class sfp_edge_gateway(SpiderFootAsyncPlugin):
         ransom = sum(1 for v in kev if str(v.get("knownRansomwareCampaignUse", "")).lower() == "known")
         lines = [f"{fam['label']} exposed at {host} (recognised by '{evidence[:80]}' in {event.eventType}).",
                  f"Version: {version} (seen in the scan; CVEs by Software Version matches it against NVD)." if version
-                 else "Version: not visible from outside. Check the device's version against the flaws below."]
+                 else "Version unknown (not visible from outside): whether a known flaw applies is not confirmed."]
         if kev:
             lines.append(f"CISA lists {len(kev)} flaws in this product as exploited by attackers"
-                         f"{f', {ransom} of them used by ransomware groups' if ransom else ''}. Newest first:")
+                         f"{f', {ransom} of them used by ransomware groups' if ransom else ''}. This is a list for the "
+                         "product, whatever its version: check the device's version against it. Newest first:")
             limit = max(int(self.opts.get("max_kev_listed", 15) or 0), 0)
             for v in kev[:limit]:
                 flag = ", ransomware" if str(v.get("knownRansomwareCampaignUse", "")).lower() == "known" else ""
                 lines.append(f" - {v.get('cveID')} (added {v.get('dateAdded')}{flag}): {v.get('vulnerabilityName', '')}")
             if len(kev) > limit:
                 lines.append(f" - and {len(kev) - limit} older ones")
-            lines.append("Patch to the vendor's fixed release for each, and look for signs of compromise on any that "
-                         "were open: several of these were used before a fix existed.")
+            lines.append("If the device's version is or was affected, patch to the vendor's fixed release and look for signs "
+                         "of compromise: several of these were used before a fix existed.")
             lines.append(f"<SFURL>{KEV_PAGE}</SFURL>")
         elif self._kev == []:
             lines.append("The list of exploited flaws could not be downloaded for this scan.")
         self.notifyListeners(SpiderFootEvent("VULNERABILITY_GENERAL", "\n".join(lines), name, event))
         self.notifyListeners(SpiderFootEvent("RAW_RIR_DATA", json.dumps({
             "device": fam["label"], "host": host, "evidence": evidence[:200], "version": version,
-            "kev_catalogue": self._kev_version, "kev": [v.get("cveID") for v in kev]}), name, event))
+            "kev_catalogue": self._kev_version, "flaws_confirmed": False, "kev": [v.get("cveID") for v in kev]}), name, event))
 
 # End of sfp_edge_gateway class

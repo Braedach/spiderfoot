@@ -22,6 +22,8 @@ import time
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.scan_pace import answering
+from spiderfoot.url_targets import TLS_PORTS
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -46,6 +48,8 @@ def canonical_url(url):
         return url
     if "@" not in netloc:
         netloc = netloc.lower()
+    if netloc.endswith(":443"):
+        scheme = "https"            # "http://site:443" only ever gets the server's complaint about plain HTTP
     default = ":80" if scheme == "http" else ":443"
     if netloc.endswith(default):
         netloc = netloc[:-len(default)]
@@ -125,6 +129,11 @@ class sfp_spider(SpiderFootAsyncPlugin):
     # Events for links identified
     urlEvents = None
 
+    # An open port without a page is asked again only when web servers are common there: 22 or 25 never gives one
+    WEB_PORTS = TLS_PORTS | {80, 3000, 5000, 8000, 8008, 8080, 8081, 8088, 8888, 9000, 9090}
+    LAST_LOOK_TIMEOUT = 20      # seconds a page gets when its site is asked again at the end of the scan
+    _no_reply: dict = {}        # hosts and ports without an answer, and the event each came from (its own dict from setup)
+
     # Tracked cookies per site
     siteCookies = None
 
@@ -135,6 +144,7 @@ class sfp_spider(SpiderFootAsyncPlugin):
         self.pageHashes = self.tempStorage()
         self.urlEvents = self.tempStorage()
         self.siteCookies = self.tempStorage()
+        self._no_reply = {}
         self.__dataSource__ = "Target Website"
     # Search engines and DNS lookups provide INTERNET_NAME.
     def watchedEvents(self) -> list:
@@ -431,36 +441,28 @@ class sfp_spider(SpiderFootAsyncPlugin):
         # latter - prefix + eventData gives http(s)://host or http(s)://host:port either
         # way, so the same probe loop handles both.
         if eventName in ("INTERNET_NAME", "TCP_PORT_OPEN"):
-            for prefix in self.opts['start']:
-                res = self.fetch_url(
-                    prefix + eventData,
-                    timeout=self.opts['_fetchtimeout'],
-                    useragent=self.opts['_useragent'],
-                    verify=False
+            prefix = self._find_site(eventData)
+            if prefix is not None:
+                spiderTarget = canonical_url(prefix + eventData)
+                if spiderTarget in self.urlEvents or spiderTarget in self.fetchedPages:
+                    # "host", "host:80" and "http://host" all name this site: spider it once
+                    self.debug(f"Ignoring {spiderTarget} as already spidered or is being spidered.")
+                    return None
+                evt = SpiderFootEvent(
+                    "LINKED_URL_INTERNAL",
+                    spiderTarget,
+                    self.__name__,
+                    event
                 )
-
-                if not res:
-                    continue
-
-                if res['content'] is not None:
-                    spiderTarget = canonical_url(prefix + eventData)
-                    if spiderTarget in self.urlEvents or spiderTarget in self.fetchedPages:
-                        # "host", "host:80" and "http://host" all name this site: spider it once
-                        self.debug(f"Ignoring {spiderTarget} as already spidered or is being spidered.")
-                        return None
-                    evt = SpiderFootEvent(
-                        "LINKED_URL_INTERNAL",
-                        spiderTarget,
-                        self.__name__,
-                        event
-                    )
-                    self.notifyListeners(evt)
-                    break
+                self.notifyListeners(evt)
         else:
             spiderTarget = eventData
 
         if not spiderTarget:
             self.info(f"No reply from {eventData}, aborting.")
+            port = eventData.rsplit(":", 1)[-1]
+            if eventName == "INTERNET_NAME" or port.isdigit() and int(port) in self.WEB_PORTS:
+                self._no_reply[eventData] = event
             return None
 
         self.debug(f"Initiating spider of {spiderTarget} from {srcModuleName}")
@@ -468,6 +470,54 @@ class sfp_spider(SpiderFootAsyncPlugin):
         # Link the spidered URL to the event that triggered it
         self.urlEvents[spiderTarget] = event
         return self.spiderFrom(spiderTarget)
+
+    def _find_site(self, address: str) -> str | None:
+        """The way to reach a web server at a "host" or "host:port": one of the 'start' prefixes, or None.
+
+        On a TLS port https comes first, and an HTTP 400 is used only when no other prefix gives something better: it is
+        what a TLS port answers to plain HTTP. That page used to be taken for the site, so the site was never crawled.
+        """
+        prefixes = list(self.opts['start'])
+        port = address.rsplit(":", 1)[-1]
+        if port.isdigit() and int(port) in TLS_PORTS:
+            prefixes.sort(key=lambda prefix: not prefix.lower().startswith("https"))
+        refused = None
+        for prefix in prefixes:
+            res = self.fetch_url(
+                prefix + address,
+                timeout=self.opts['_fetchtimeout'],
+                useragent=self.opts['_useragent'],
+                verify=False
+            )
+            if not res or res['content'] is None:
+                continue
+            if str(res.get('code')) != '400':
+                return prefix
+            refused = refused or prefix
+        return refused
+
+    def finish(self) -> None:
+        """The scan is quiet now: ask the sites that gave no answer once more, when something does listen there."""
+        waiting, self._no_reply = self._no_reply, {}
+        if self.errorState or not waiting or self.checkForStop():
+            return
+        places = {}
+        for address in waiting:
+            host, _, port = address.rpartition(":")
+            places[address] = (host.strip("[]"), (int(port),)) if host and port.isdigit() else (address, (443, 80))
+        there = answering(places)
+        patient = self.opts['_fetchtimeout']
+        self.opts['_fetchtimeout'] = max(int(patient), self.LAST_LOOK_TIMEOUT)
+        try:
+            for address in there:
+                if self.checkForStop():
+                    return
+                self.info(f"{address} gave no page before. It accepts connections, so it is asked once more.")
+                self.urlEvents.pop(address, None)
+                self.handleEvent(waiting[address])
+        finally:
+            self.opts['_fetchtimeout'] = patient
+            self._no_reply = {}
 
     def spiderFrom(self, startingPoint: str) -> None:
         """SpiderFrom."""

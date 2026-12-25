@@ -8,10 +8,35 @@ from __future__ import annotations
 
 from urllib.parse import parse_qsl, urlsplit
 
+# Ports where a web server nearly always speaks TLS: try https first there.
+TLS_PORTS = frozenset({443, 4443, 8443, 9443})
+
+
+def web_url(url: str) -> str:
+    """The same address, as a web tool should be given it. Anything that is not an http(s) URL comes back unchanged.
+
+    ``http://h:443/a`` becomes ``https://h/a``: a crawler or a banner often gives the port without the right scheme, and a
+    tool that speaks plain HTTP to a TLS port gets one error for every request, or none and waits until its time is up.
+    Only for port 443. A plain-HTTP address on 8443 and the like was seen to work, as a link or an open port that answered.
+    A default port is dropped, so that ``https://h:443/a`` and ``https://h/a`` are one address.
+    """
+    text = str(url).strip()
+    try:
+        parts = urlsplit(text)
+        port = parts.port
+    except ValueError:
+        return url
+    if parts.scheme not in ("http", "https") or not parts.hostname or port is None:
+        return url
+    scheme = "https" if port == 443 else parts.scheme
+    if port != (443 if scheme == "https" else 80):
+        return url
+    return parts._replace(scheme=scheme, netloc=parts.netloc[:parts.netloc.rindex(":")]).geturl()
+
 
 def _split(url: str):
     try:
-        parts = urlsplit(url.strip())
+        parts = urlsplit(web_url(url).strip())
     except ValueError:
         return None
     if parts.scheme not in ("http", "https") or not parts.netloc:

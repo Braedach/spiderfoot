@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: fewer lost results in busy scans, and an AI report that does not overstate
+
+- **Port scans are gentler.** A firewall that limits new connections drops what comes faster, and those ports look closed. naabu sends 40 probes a second (was 1,000), nmap at most 40 to a single host (new option `max_rate`), and ffuf makes 15 requests at a time (was 40) with 10 minutes for each site (was 5). A long port list is still sent as fast as it needs to be. Saved settings equal to the old defaults give way to the new ones.
+- **Hosts that seemed closed get a second look at the end of the scan,** when the other tools are done: by naabu at half the pace when a web port does answer, by the certificate module, by sslscan and by the spider. See `docs/design/gentle-scans.md`.
+- **sslscan finishes on slow servers.** It opens about 90 connections one after the other and waited up to 75 seconds for each, more than its whole limit of 60. It now waits 15 seconds for a connection, skips parts SpiderFoot does not read, and has 3 minutes. A server that accepts connections but says nothing is no longer reported as "every protocol off", and one that can not be reached no longer gives an empty result. The certificate's name is read from the output of sslscan 2 too.
+- **Web tools use https on port 443.** ffuf, gobuster, arjun, dalfox, sqlmap, katana, gowitness, httpx and nuclei could be given `http://host:443/` and spoke plain HTTP to a TLS port. ffuf lost about 95 seconds on each.
+- **The spider finds sites on other TLS ports.** It asked over http first and took the server's "plain HTTP request sent to HTTPS port" page for the site, so an application on port 8443 was not crawled.
+- **arjun tests pages that answer with an error.** arjun 2.2.7 crashes on HTTP 400, 413, 418, 429 and 503; the active scanner image corrects that line. When arjun stops without testing a page, which it reports as success, the page is tried again later and then listed as not checked.
+- **A recognised product is no longer presented as a flaw.** AI & LLM Exposure and Edge Gateway list the flaws attackers use in a product. The finding now says first when the version is unknown, and that the list is not matched against the version. These listings no longer count towards "Multiple MEDIUM or LOW-rated vulnerabilities". The AI report marks such CVE numbers "listed for the product, not confirmed" and is told not to raise a rating for them.
+- **The AI report says "not observed" only for what was checked.** It claimed for 17 sites that HTTP was not redirected to HTTPS, which no module had looked at.
+- **The AI report gives a port to a service only when something identified it.** Ports found on names that share an address are marked as such, because a reverse proxy usually answers for all of them.
+
 ## Unreleased: tools and sources that failed without a word
 
 - **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.

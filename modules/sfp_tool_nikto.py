@@ -17,13 +17,11 @@ import time
 from urllib.parse import urlsplit
 
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.url_targets import TLS_PORTS
 from spiderfoot import SpiderFootEvent
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
-# A plain-http address on one of these ports is a TLS service (a scan finds "http://host:443" when a crawler or a banner
-# gives the port but not the scheme). nikto speaking plain http to it waits out the whole per-server allowance.
-TLS_PORTS = frozenset({443, 4443, 8443, 9443})
 SOFT_BUDGET = 0.7   # past this share of total_budget every new run is shortened, so later servers still get tested
 HARD_BUDGET = 1.5   # past this share nothing new starts and the servers left are listed
 SHORT_RUN = 90      # seconds a run may take once the soft share is passed
