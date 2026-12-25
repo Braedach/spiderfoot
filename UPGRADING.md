@@ -10,7 +10,7 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 The first public release was **6.2.0**, tag `v6.2.0-bd.1`. The newest release is **6.2.1**, tag `v6.2.1-bd.2`, which
 also moves `:latest`. Builds in between are release candidates, tagged `v6.2.1-bd.1-rc.N`; only a release moves `:latest`.
 
-## Upgrading to the next build after `v6.2.1-bd.2` (`v6.2.1-bd.3` and its candidates)
+## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates, from `v6.2.1-bd.2` or a `v6.2.1-bd.3` candidate)
 
 Set `SPIDERFOOT_TAG` to the new tag, then `pull` and redeploy, and reload the interface. No stack-file change is needed.
 If the build includes the image cleanup (CHANGELOG, "Image cleanup"), it is the exception: **take `deploy/stack-podman.yml`

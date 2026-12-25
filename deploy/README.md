@@ -72,8 +72,8 @@ stack files.
 - **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/spiderfoot/ghcr-token`; root-only, `chmod 600`) or prompted for. Never pass it as an
   argument or commit it. A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<version>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc`
-  never moves `:latest`. The version must match `VERSION` at that commit: 6.2.0 is released, so new candidates need
-  `VERSION` (and `frontend/package.json`) at 6.2.1 or later.
+  never moves `:latest`. The version must match `VERSION` at that commit: the next build is 6.3.0,
+  so its candidates are `v6.3.0-bd.1-rc.N`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
 
 ```bash
 git checkout main && git pull --ff-only
