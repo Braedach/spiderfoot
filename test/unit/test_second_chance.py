@@ -333,6 +333,7 @@ def test_a_dns_filter_that_never_answers_is_named_in_the_ai_report(monkeypatch):
 def test_a_module_counts_as_running_in_the_instant_an_event_is_taken_to_be_asked_again(done_meanwhile):
     module = SpiderFootModernPlugin()
     module._start_second_chance()
+    module.sharedThreadPool = MagicMock(countQueuedTasks=lambda _: 0)
     waiting = iter([False, done_meanwhile])         # taken by the worker, and perhaps put back before the next look
 
     def look():
