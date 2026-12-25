@@ -227,3 +227,47 @@ def test_arjun_on_something_that_is_no_page_is_not_a_failure(tmp_path):
     m = module("sfp_tool_arjun", arjun_path=tool(tmp_path, script))
     m._handle(ev("http://h.example.org/a", "LINKED_URL_INTERNAL"))
     assert not m._missed and m._tool_runs == 1 and not m.error.called
+
+
+# -- nikto and gobuster -----------------------------------------------------------------------------------------------
+
+def test_nikto_tries_a_server_it_could_not_reach_once_more(tmp_path):
+    script = '''while [ $# -gt 0 ]; do case "$1" in -o) out=$2;; -timeout) t=$2;; esac; shift; done
+if [ "$t" = 20 ] && [ -e "$0.up" ]; then echo '"h","1","443","","GET","/x","Something odd"' > "$out"
+else echo '"h","1","443","","GET","/","Unable to connect to h.example.org:443"' > "$out"; fi'''
+    for up in (True, False):
+        m = module("sfp_tool_nikto", nikto_path=tool(tmp_path, script), catchall_filter=False)
+        m.handleEvent(ev("https://h.example.org/a", "LINKED_URL_INTERNAL"))
+        assert m.sent == [] and list(m._again) == ["https://h.example.org"]
+        (tmp_path / "tool.up").touch() if up else (tmp_path / "tool.up").unlink()
+        with patch("modules.sfp_tool_nikto.answering", side_effect=list) as asked:
+            m.finish()
+            m.finish()
+        assert asked.call_args.args[0] == {"https://h.example.org": ("h.example.org", (443,))}
+        assert len(m.sent) == up
+        assert any("could not connect to 1 web server" in c.args[0] for c in m.error.call_args_list) is not up
+
+
+def test_gobuster_speaks_tls_on_443(tmp_path):
+    (tmp_path / "words").write_text("a\n")
+    m = module("sfp_tool_gobuster", gobuster_path=tool(tmp_path, ":"), wordlist=str(tmp_path / "words"),
+               soft_404_detection=False, skip_equivalent_directories=False)
+    m.execute_command = MagicMock(return_value=None)
+    m.handleEvent(ev("http://h.example.org:443/", "LINKED_URL_INTERNAL"))
+    m.handleEvent(ev("https://h.example.org/", "LINKED_URL_INTERNAL"))
+    [call] = m.execute_command.call_args_list
+    assert "https://h.example.org/" in call.args[0]
+
+
+def test_dnsx_names_a_private_address_as_such_in_an_external_scan(tmp_path):
+    answer = '{"host":"www.example.org","a":["192.168.7.7","198.51.100.7"],"aaaa":["fd00::7"]}'
+    script = f"""while [ $# -gt 0 ]; do case "$1" in -o) out=$2;; esac; shift; done
+echo '{answer}' > "$out\""""
+    for scope, private in (("external", "INTERNAL_IP_ADDRESS"), ("internal", "IP_ADDRESS")):
+        m = module("sfp_tool_dnsx", dnsx_path=tool(tmp_path, script), _scan_scope=scope)
+        m.getTarget = lambda: MagicMock(targetType="DOMAIN_NAME", targetValue="example.org")
+        m._find_binary = lambda path=tool(tmp_path, script): path
+        m.handleEvent(ev("www.example.org", "INTERNET_NAME"))
+        found = {data: kind for kind, data in (e[:2] for e in m.sent) if kind != "RAW_DNS_RECORDS"}
+        assert found == {"192.168.7.7": private, "198.51.100.7": "IP_ADDRESS",
+                         "fd00::7": "INTERNAL_IP_ADDRESS" if scope == "external" else "IPV6_ADDRESS"}

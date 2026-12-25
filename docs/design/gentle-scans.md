@@ -29,9 +29,27 @@ accepts it is asked again, so a hundred names without a server cost about two mi
 | Module | Asked again | How |
 |---|---|---|
 | naabu | hosts without an open port, where 443 or 80 does answer | at half the pace, once for each address, reported for every name on it |
+| nikto | servers that did not answer its first request | twice the time for each answer |
 | sslscan | hosts that did not finish, connect or answer in time | twice the time; what the first run had printed is kept when the second gives no more |
 | sslcert | hosts that did not answer in time or cut the connection | twice the time |
 | spider | hosts and ports that gave no page | 20 seconds for a page |
+
+## Sites that say "too many requests"
+
+A web server or reverse proxy often allows a number of requests per minute from one address. For modules that open the pages
+of the target (not for tools, which are separate programs), an HTTP 429 does this:
+
+1. The request is made again after the time in Retry-After, or after 5 and then 15 seconds. A site that asks for more than
+   60 seconds is not waited for at once. A module waits no more than 5 minutes in all for this in one scan.
+2. From then on 0.25 seconds pass between two requests to that address, doubled with each new refusal, at most 1 second.
+   The pace holds for all modules and scans, and for all sites on the same address, because a proxy counts them together.
+3. The **spider** keeps the pages that were still refused. After 5 in a row it leaves the rest of that site alone too. At the
+   end of the scan it asks for them slowly, follows their links, and repeats this while pages keep coming, for 15 minutes at
+   most. The limits on pages and levels hold over both rounds.
+4. Pages that stay unread are counted per site in the scan log, stored with the code 429, and listed under "Sources not
+   fully checked" as "Rate limited". The text of the refusal is not stored as the content of the page.
+
+A 503 with Retry-After counts as a refusal for the spider too.
 
 ## https on TLS ports
 

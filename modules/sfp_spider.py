@@ -19,9 +19,12 @@ import hashlib
 import json
 import re
 import time
+from collections import Counter
+from typing import Any
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins import quota_guard
 from spiderfoot.scan_pace import answering
 from spiderfoot.url_targets import TLS_PORTS
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
@@ -132,6 +135,13 @@ class sfp_spider(SpiderFootAsyncPlugin):
     # An open port without a page is asked again only when web servers are common there: 22 or 25 never gives one
     WEB_PORTS = TLS_PORTS | {80, 3000, 5000, 8000, 8008, 8080, 8081, 8088, 8888, 9000, 9090}
     LAST_LOOK_TIMEOUT = 20      # seconds a page gets when its site is asked again at the end of the scan
+    REFUSED_IN_A_ROW = 5        # refused pages after which the rest of a site is left for the end of the scan
+    REFUSED_REST = 30           # seconds before the refused pages are asked for, when the site names no time
+    REFUSED_PATIENCE = 900      # most seconds spent on refused pages at the end of the scan
+    _refused: dict = {}         # page -> the last answer to it, for pages a site refused ("too many requests")
+    _postponed: Any = ()        # (refused pages, their level, page count of their starting point), one for each interrupted level
+    _late_pages = False         # reading the refused pages at the end of the scan
+    _refused_until = 0.0        # when the site said it would answer again (time.monotonic)
     _no_reply: dict = {}        # hosts and ports without an answer, and the event each came from (its own dict from setup)
 
     # Tracked cookies per site
@@ -144,6 +154,9 @@ class sfp_spider(SpiderFootAsyncPlugin):
         self.pageHashes = self.tempStorage()
         self.urlEvents = self.tempStorage()
         self.siteCookies = self.tempStorage()
+        self._refused = {}
+        self._postponed = []
+        self._refused_until = 0.0
         self._no_reply = {}
         self.__dataSource__ = "Target Website"
     # Search engines and DNS lookups provide INTERNET_NAME.
@@ -167,6 +180,15 @@ class sfp_spider(SpiderFootAsyncPlugin):
             "TARGET_WEB_CONTENT",
             "TARGET_WEB_CONTENT_TYPE"
         ]
+
+    def _turned_away(self, fetched: dict | None) -> bool:
+        """True for "too many requests", and for "not available" with a time to come back: the page was not read."""
+        code = str((fetched or {}).get('code') or '')
+        wait = quota_guard.retry_after_seconds(fetched)
+        if code != '429' and not (code == '503' and wait is not None):
+            return False
+        self._refused_until = max(self._refused_until, time.monotonic() + (wait or 0))
+        return True
 
     def processUrl(self, url: str) -> dict:
         """Fetch data from a URL and obtain all links that should be followed.
@@ -199,6 +221,10 @@ class sfp_spider(SpiderFootAsyncPlugin):
             sizeLimit=10000000,
             verify=False
         )
+        if self._turned_away(fetched):
+            self._refused[url] = fetched
+            return None
+        self._refused.pop(url, None)
         self.fetchedPages[url] = True
 
         if not fetched:
@@ -497,7 +523,13 @@ class sfp_spider(SpiderFootAsyncPlugin):
         return refused
 
     def finish(self) -> None:
-        """The scan is quiet now: ask the sites that gave no answer once more, when something does listen there."""
+        """The scan is quiet now: a second look at what gave no page before."""
+        self._ask_silent_sites()
+        if self._refused and not self.errorState:
+            self._read_refused()
+
+    def _ask_silent_sites(self) -> None:
+        """Ask the sites that gave no answer once more, when something does listen there."""
         waiting, self._no_reply = self._no_reply, {}
         if self.errorState or not waiting or self.checkForStop():
             return
@@ -520,10 +552,7 @@ class sfp_spider(SpiderFootAsyncPlugin):
             self._no_reply = {}
 
     def spiderFrom(self, startingPoint: str) -> None:
-        """SpiderFrom."""
-        pagesFetched = 0
-        levelsTraversed = 0
-
+        """Crawl a site from one page on."""
         # Are we respecting robots.txt?
         if self.opts['robotsonly']:
             targetBase = SpiderFootHelpers.urlBaseUrl(startingPoint)
@@ -542,19 +571,20 @@ class sfp_spider(SpiderFootAsyncPlugin):
                             robots_txt)
 
         # First iteration we are starting with the target link.
-        startingPoint = canonical_url(startingPoint)
-        nextLinks = [startingPoint]
+        self._crawl([canonical_url(startingPoint)], 0, {"pages": 0})
 
-        # Iterations after that are based on links found on those pages, while:
-        # number of spidered pages < max pages
-        # spidering depth <= max levels (the first level is the first link)
-        while pagesFetched < self.opts['maxpages'] and levelsTraversed <= self.opts['maxlevels']:
+    def _crawl(self, nextLinks: list, levelsTraversed: int, fetched: dict) -> None:
+        """Fetch ``nextLinks`` and what they link to, while the number of pages is below max pages and the depth is at most max
+        levels (the first level is the starting point). Pages the site refuses are kept for the end of the scan, with the
+        level they are on. ``fetched`` counts the pages of this starting point, without the refused ones."""
+        while fetched["pages"] < self.opts['maxpages'] and levelsTraversed <= self.opts['maxlevels']:
             if not nextLinks:
                 self.info("No more links to spider, finishing.")
                 return
 
             # Fetch content from the new links
             links = dict()
+            refused, in_a_row = [], 0
             for link in nextLinks:
                 if self.checkForStop():
                     return
@@ -562,29 +592,80 @@ class sfp_spider(SpiderFootAsyncPlugin):
                 if link in self.fetchedPages:
                     self.debug(f"Already fetched {link}, skipping.")
                     continue
+                if in_a_row >= self.REFUSED_IN_A_ROW or link in self._refused and not self._late_pages:
+                    refused.append(link)        # not asked for now: the site turns everything away
+                    self._refused.setdefault(link, None)
+                    continue
 
                 self.debug(f"Fetching fresh content from: {link}")
 
                 time.sleep(self.opts['pausesec'])
 
                 freshLinks = self.processUrl(link)
+                if link in self._refused:
+                    refused.append(link)
+                    in_a_row += 1
+                    continue
+                in_a_row = 0
                 if freshLinks:
                     links.update(freshLinks)
 
-                pagesFetched += 1
-                if pagesFetched >= self.opts['maxpages']:
+                fetched["pages"] += 1
+                if fetched["pages"] >= self.opts['maxpages']:
                     self.info(
                         f"Maximum number of pages ({self.opts['maxpages']}) reached.")
-                    return
+                    break
+            if refused:
+                self._postponed.append((refused, levelsTraversed, fetched))
+            if fetched["pages"] >= self.opts['maxpages']:
+                return
 
             nextLinks = self.cleanLinks(links)
             self.debug(f"Found links: {nextLinks}")
 
             # We've scanned through another layer of the site
             levelsTraversed += 1
-            self.debug(f"At level: {levelsTraversed}, Pages: {pagesFetched}")
+            self.debug(f"At level: {levelsTraversed}, Pages: {fetched['pages']}")
             if levelsTraversed > self.opts['maxlevels']:
                 self.info(
                     f"Maximum number of levels ({self.opts['maxlevels']}) reached.")
+
+    def _read_refused(self) -> None:
+        """At the end of the scan: ask for the refused pages again, slowly, and name those that stay unread."""
+        self._late_pages = True
+        until = time.monotonic() + self.REFUSED_PATIENCE
+        rest = self.REFUSED_REST
+        while self._postponed and not self.checkForStop():
+            wait = max(rest, self._refused_until - time.monotonic())
+            if time.monotonic() + wait > until or not self._pause(wait):
+                break
+            self.__dict__.get("_rate_gave_up", set()).clear()
+            read = len(self.fetchedPages)
+            todo, self._postponed = self._postponed, []
+            self.info(f"Asking again for {len(self._refused)} page(s) that were refused before.")
+            for number, (pages, level, fetched) in enumerate(todo):
+                if self.checkForStop() or time.monotonic() > until:
+                    self._postponed += todo[number:]
+                    break
+                self._crawl(pages, level, fetched)
+            if len(self.fetchedPages) == read:
+                if rest > self.REFUSED_REST:
+                    break                       # twice without a single page
+                rest *= 3
+            else:
+                rest = self.REFUSED_REST
+        self._late_pages = False
+        self._postponed = []
+        unread, self._refused = {u: a for u, a in self._refused.items() if u not in self.fetchedPages}, {}
+        if not unread or self.checkForStop():
+            return
+        for url, answer in unread.items():
+            if answer:                          # the code belongs in the results; the error page is not the site's content
+                self.contentNotify(url, dict(answer, content=None), self.urlEvents.get(url))
+        self._unchecked["rate-limited"] += len(unread)
+        sites = Counter(self.sf.urlFQDN(url) for url in unread)
+        self.error(f"{len(unread)} page(s) were not read, because the site refused them with \"too many requests\", also at the "
+                   "end of the scan: " + ", ".join(f"{site} {n}" for site, n in sites.most_common(20)))
+        self.info("Pages not read: " + ", ".join(list(unread)[:200]) + (" ..." if len(unread) > 200 else ""))
 
 # End of sfp_spider class
