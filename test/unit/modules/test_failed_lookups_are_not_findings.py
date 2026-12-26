@@ -204,6 +204,7 @@ def test_no_module_follows_up_unconfirmed_names():
 def run_sslyze(scan_result):
     m = make("sfp_tool_sslyze")
     m._find_binary = MagicMock(return_value="/usr/bin/sslyze")
+    m._run_again, m._no_connection, m._missed_checks = {}, [], {}
     commands = []
 
     def fake(cmd, **kwargs):
