@@ -20,6 +20,15 @@ A tag that ends in `-rc.N` is a release candidate: a test build, published as a 
 
 This covers the way from `v6.2.1-bd.2` and from any `v6.2.1-bd.3` candidate. What applies only to some is marked.
 
+### The DNS server
+
+The default of **Settings > System > Network & Proxy > DNS Server** is now `9.9.9.10` (Quad9 without threat blocking).
+
+- **You saved a DNS server:** it is kept, `1.1.1.1` included. To move to Quad9, enter `9.9.9.10`.
+- **You never changed it:** `9.9.9.10` applies from the update. Until now sf-dns asked your own network's DNS in this case,
+  although Settings showed `1.1.1.1`. Allow outbound TCP 853 to `9.9.9.10`, or scans stop at their start check. To keep
+  your network's DNS, clear the field and save.
+
 ### Before the update
 
 1. **Let running scans finish.**

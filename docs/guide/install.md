@@ -95,9 +95,11 @@ For access from other machines, put a reverse proxy with HTTPS in front of it. D
 
 ## 7. Set the DNS server
 
-**Settings > System > Network & Proxy > DNS Server**: for example `1.1.1.1` (Cloudflare) or `9.9.9.9` (Quad9). Every
-lookup a scan and its tools make then goes there, encrypted, so a router or firewall that rewrites DNS cannot change
-what a scan sees. Left empty, scans use your network's own DNS. [Why this matters](../design/dns.md).
+**Settings > System > Network & Proxy > DNS Server**. The default is `9.9.9.10` (Quad9 without
+threat blocking), so a new installation needs no change. Every public name a scan and its tools look up goes to this
+server, encrypted, so a router or firewall that rewrites DNS cannot change what a scan sees, and the operator of the
+server sees those names. Do not use a filtering resolver such as `9.9.9.9` or `1.1.1.2`: it hides malicious domains from
+scans. Left empty, scans use your network's own DNS. [Which server to choose](../design/dns.md#which-dns-server-to-choose).
 
 The dashboard's **System Health** should then show every core service healthy, including DNS (sf-dns).
 

@@ -13,6 +13,9 @@ import dns.query
 import dns.rcode
 import dns.rdatatype
 import dns.rrset
+import sys
+from unittest.mock import MagicMock
+
 import pytest
 
 from spiderfoot import SpiderFootTarget
@@ -273,6 +276,23 @@ def test_the_setting_comes_from_the_environment_first(monkeypatch):
     monkeypatch.delenv("SF_DNS_UPSTREAM")
     monkeypatch.delenv("SF_POSTGRES_DSN", raising=False)
     assert srv.configured_upstream() == ""
+
+
+@pytest.mark.parametrize("row, expected", [(None, "9.9.9.10"), (("",), ""), (("1.1.1.1",), "1.1.1.1")])
+def test_the_setting_from_the_database(monkeypatch, row, expected):
+    """No saved row is the default; a setting saved empty stays empty; a saved server stays."""
+    connection = MagicMock()
+    cursor = connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = row
+    monkeypatch.setitem(sys.modules, "psycopg2", MagicMock(connect=MagicMock(return_value=connection)))
+    monkeypatch.delenv("SF_DNS_UPSTREAM", raising=False)
+    monkeypatch.setenv("SF_POSTGRES_DSN", "postgresql://test")
+    assert srv.configured_upstream() == expected
+
+
+def test_the_default_is_the_settings_default():
+    from spiderfoot.config.app_config import NetworkConfig
+    assert srv.DEFAULT_UPSTREAM == NetworkConfig().dns_server
 
 
 # ------------------------------------------------------------------------------------------------ scope guard

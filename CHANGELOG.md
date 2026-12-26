@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Quad9 `9.9.9.10` is the default DNS server
+
+- **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is
+  kept.
+- **An installation that never changed the setting now really uses the default.** Settings showed `1.1.1.1`, but sf-dns
+  reads only a saved setting and asked your own network's DNS. A setting saved empty still means your network's DNS.
+- The documentation, the in-app Documentation page and the help text advise against filtering resolvers and say who sees
+  the names. The help text named `9.9.9.9`, which filters, as an example.
+
 ## Unreleased: SSLyze 7
 
 - **SSLyze is updated from 6.3.1 to 7.0.1** (with nassl 7.0.0). Old and new were run through the module against 22 local test servers.

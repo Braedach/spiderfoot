@@ -112,7 +112,7 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   _vector_endpoint: { group: 'unused', label: 'Vector.dev Endpoint', description: 'Vector.dev pipeline endpoint.' },
 
   // Network / proxy
-  _dnsserver: { group: 'network', label: 'DNS Server', description: "Used over encrypted DNS (DNS over TLS, port 853) for scans of public targets, so a gateway cannot rewrite the answers; it must support DNS over TLS (1.1.1.1, 9.9.9.9, 8.8.8.8). Scans of a private address or range use this network's own resolver. Empty: this network's own resolver for every scan." },
+  _dnsserver: { group: 'network', label: 'DNS Server', description: "Used over encrypted DNS (DNS over TLS, port 853) for scans of public targets, so a gateway cannot rewrite the answers; it must support DNS over TLS. Default: 9.9.9.10 (Quad9 without threat blocking). Avoid filtering resolvers such as 9.9.9.9 or 1.1.1.2, which hide malicious domains from scans. This server sees every public name scans look up. Scans of a private address or range use this network's own resolver. Empty: this network's own resolver for every scan." },
   _dnstimeout: { group: 'network', label: 'DNS Timeout', description: 'DNS lookup timeout in seconds.' },
   _fetchtimeout: { group: 'network', label: 'Fetch Timeout', description: 'Seconds before giving up on an HTTP request.' },
   _internettlds: { group: 'network', label: 'Internet TLD List URL', description: 'Source URL for the list of Internet TLDs.' },

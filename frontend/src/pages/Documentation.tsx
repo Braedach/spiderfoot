@@ -501,7 +501,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'DNS in scans',
-        content: `Every lookup a scan makes, by modules and external tools alike, goes through **sf-dns**. It asks the DNS server set in **Settings > Network** over DNS over TLS (or DNS over HTTPS for an https:// address), and asks your network's own DNS for local names and private reverse lookups.`,
+        content: `Every lookup a scan makes, by modules and external tools alike, goes through **sf-dns**. It asks the DNS server set in **Settings > Network** over DNS over TLS (or DNS over HTTPS for an https:// address), and asks your network's own DNS for local names and private reverse lookups.\n\n**Default server**: 9.9.9.10 (Quad9 without threat blocking). Do not use a filtering resolver such as 9.9.9.9 or 1.1.1.2, which hides malicious domains from scans. The server you choose sees every public name your scans look up.\n\n**Blocklists**: in a test over DNS over HTTPS from a cloud host on 2026-12-26, SURBL's test names were answered through 9.9.9.10, 8.8.8.8 and NextDNS, and not through 1.1.1.1 or DNS.SB. Other blocklists were not tested.`,
       },
       {
         title: 'System Health',
