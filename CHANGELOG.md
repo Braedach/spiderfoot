@@ -27,6 +27,13 @@ Faults found in the test scans of 6.3.0, release candidate 1.
 - **Mnemonic and multiproxy.org are no longer called "Not set up".** Mnemonic's limit counts as a rate limit, and it is asked again later instead of being switched off. An empty list from multiproxy.org is named as such, and is not kept for the next scans.
 - No new settings, routes or database changes.
 
+## Unreleased: a blocked name no longer looks alive
+
+- **A name that is gone no longer shows up at `0.0.0.0`.** For a name the internet does not know, sf-dns also asks this network's own DNS. When that filters malware, it answers `0.0.0.0` (or `::`) for every name on its list, and a dead look-alike or malicious domain looked like one that exists. Such an answer now counts as "no such name". sf-dns's log names each one, because being on such a list says something about the name, and its totals count them as `blocked`.
+- Names the internet does know were never affected: their lookups go encrypted to the DNS server in Settings.
+- With the DNS server setting empty nothing changes: this network's DNS then answers everything.
+- No new settings, routes or database changes.
+
 ## Unreleased: documentation for 6.3.0
 
 - **All documentation is brought up to date with 6.3.0**: the README, the guides, the design notes, the deployment documents, the upgrade guide, the comments at the top of the stack files, and the Documentation page in the app. They say that 6.3.0 is still a release candidate and that 6.2.1 is the newest release.
