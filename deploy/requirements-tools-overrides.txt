@@ -1,13 +1,5 @@
 # deploy/requirements-tools-overrides.txt - forces versions past a transitive cap.
 #
-# cryptography: sslyze 6.3.1 declares cryptography<47, which holds the tools venv at 46.0.7
-# (three HIGH findings, fixed only in 48-50). sslyze runs its TLS handshakes through its own
-# bundled OpenSSL (nassl) and uses cryptography only to parse certificates, so the cap is
-# overridden to the version the application venv already uses. Verified by running sslyze
-# against a local TLS server in the built image (see deploy/README.md). Revisit, and delete
-# this file, once sslyze lifts the cap.
-cryptography>=50.0.2,<51.0.0
-
 # soupsieve: maigret 0.6.7 declares soupsieve<3.0, which holds the tools venv at 2.10 (two HIGH findings, CVE-2026-126190
 # and CVE-2026-126191, fixed only in 4.0.0 and 3.0.2). maigret does not import soupsieve itself: it reaches it through
 # beautifulsoup4, which accepts any soupsieve >= 1.6.1, and the application venv already runs soupsieve 4.0.1 with

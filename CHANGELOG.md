@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: SSLyze 7
+
+- **SSLyze is updated from 6.3.1 to 7.0.1** (with nassl 7.0.0). Old and new were run through the module against 22 local test servers.
+- **Found now and missed before:** a server that accepts only post-quantum key exchange for TLS 1.3 gave no result at all; a server with an Ed25519 certificate has all its TLS 1.2 ciphers counted (7 instead of 1); two anonymous Camellia ciphers are tested over TLS 1.2.
+- **Kept:** every certificate, trust, weak-protocol, Heartbleed, CCS and ROBOT finding. sslyze 7 alone stops testing the IDEA cipher over TLS 1.2, so the active scanner image corrects that.
+- **Changed lists of trusted roots:** sslyze brings newer copies of the Mozilla, Microsoft and other lists, so "Certificate chain not trusted" can change for a certificate under a root that was added or removed.
+- A target gets about 75 more connections (about 630 instead of 560). The image grows by about 7 MB.
+- The `cryptography` override in the tools lock is gone: sslyze 7 accepts version 50.
+- No new settings, routes or database changes.
+
 ## Unreleased: no needless slow pace, and no gap that the report leaves out
 
 Faults found in the test scans of 6.3.0, release candidate 1.
