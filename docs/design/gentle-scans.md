@@ -34,6 +34,7 @@ accepts it is asked again, so a hundred names without a server cost about two mi
 | sslcert | hosts that did not answer in time or cut the connection | twice the time |
 | spider | hosts and ports that gave no page | 20 seconds for a page |
 | testssl.sh | servers it could not connect to | one more run. Addresses of a range that stay silent are not counted: most are not in use |
+| sslyze | servers it could not connect to, and single checks that did not finish (not one the server refuses without a client certificate) | one more run, of only what gave no answer |
 | Interesting File Finder | linked files whose check got no answer | twice the time; after three files without an answer the rest of that site is left |
 | katana | sites that refused part of the crawl | one slow crawl, see below |
 
