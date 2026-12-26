@@ -12,6 +12,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The documentation, the in-app Documentation page and the help text advise against filtering resolvers and say who sees
   the names. The help text named `9.9.9.9`, which filters, as an example.
 
+## Unreleased: SSLyze says what it did not check
+
+- **A check that did not finish is no longer silent.** SSLyze can lose one check, such as ROBOT, and report all the others. SpiderFoot then showed nothing for it, which read as "not vulnerable". The check is now run once more at the end of the scan, alone. What still fails is named in the scan log and under "Sources not fully checked", and told to the AI.
+- **A server SSLyze could not connect to is treated the same way,** unless nothing listens on the port: then there is no TLS to test.
+- **A check refused because the server asks for a client certificate** is listed at once and not run again.
+- **A result file that is missing or unreadable** is counted as a failed run of the tool.
+- No new settings, routes or database changes.
+
 ## Unreleased: SSLyze 7
 
 - **SSLyze is updated from 6.3.1 to 7.0.1** (with nassl 7.0.0). Old and new were run through the module against 22 local test servers.
