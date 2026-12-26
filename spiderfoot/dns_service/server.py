@@ -34,10 +34,14 @@ log = logging.getLogger("spiderfoot.dns_service")
 WORKERS = 96
 REFRESH_SECONDS = 60
 STATS_SECONDS = 600
+# The default of the DNS server setting (NetworkConfig.dns_server); this container does not load the spiderfoot package
+DEFAULT_UPSTREAM = "9.9.9.10"
 
 
 def configured_upstream() -> str:
-    """The DNS server setting: SF_DNS_UPSTREAM if set, else Settings (_dnsserver) from the database, else empty."""
+    """The DNS server setting: SF_DNS_UPSTREAM if set, else Settings (_dnsserver) from the database.
+
+    Only a changed setting is stored, so no row means the default; a row that is empty means no DNS server."""
     env = os.environ.get("SF_DNS_UPSTREAM", "").strip()
     if env:
         return env
@@ -48,7 +52,7 @@ def configured_upstream() -> str:
     with psycopg2.connect(dsn, connect_timeout=5) as conn, conn.cursor() as cur:
         cur.execute("SELECT val FROM tbl_config WHERE scope = 'GLOBAL' AND opt = '_dnsserver'")
         row = cur.fetchone()
-    return str(row[0] or "").strip() if row else ""
+    return str(row[0] or "").strip() if row else DEFAULT_UPSTREAM
 
 
 def _is_ip(value: str) -> bool:

@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Quad9 `9.9.9.10` is the default DNS server
+
+- **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is
+  kept.
+- **An installation that never changed the setting now really uses the default.** Settings showed `1.1.1.1`, but sf-dns
+  reads only a saved setting and asked your own network's DNS. A setting saved empty still means your network's DNS.
+- The documentation, the in-app Documentation page and the help text advise against filtering resolvers and say who sees
+  the names. The help text named `9.9.9.9`, which filters, as an example.
+
 ## Unreleased: SSLyze says what it did not check
 
 - **A check that did not finish is no longer silent.** SSLyze can lose one check, such as ROBOT, and report all the others. SpiderFoot then showed nothing for it, which read as "not vulnerable". The check is now run once more at the end of the scan, alone. What still fails is named in the scan log and under "Sources not fully checked", and told to the AI.

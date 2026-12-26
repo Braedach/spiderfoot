@@ -26,7 +26,7 @@ Export, Import and Reset need an administrator account.
 
 | Option | What it does |
 |---|---|
-| **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. [How DNS works](../design/dns.md) |
+| **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. Default: `9.9.9.10`; avoid filtering resolvers. [Which server to choose](../design/dns.md#which-dns-server-to-choose) |
 | DNS Timeout, Fetch Timeout | seconds before a DNS lookup or a request for a web page gives up. The services modules depend on get longer, at least 30 seconds, whatever is set here ([Second chances](../design/second-chances.md)) |
 | Outbound Proxy Type, Host, Port, User, Password | send module web requests through a SOCKS4, SOCKS5 or HTTP proxy. Empty means a direct connection |
 | User-Agent | the browser name modules send; start it with `@` to pick one at random for each scan from a file (one per line), or give the URL of such a list |
