@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/docker/Dockerfile.active-scanner
-# Version: 1.3.0
+# Version: 1.3.1
 # Created: 2026-10-23
 #
 # Fork-owned replacement for docker/Dockerfile.active-scanner (upstream's file is left
@@ -42,6 +42,10 @@
 # Pinned 2026-10-23, tools refreshed 2026-12-25 (1.3.0). To refresh: re-run the checks in deploy/README.md "Bumping pins".
 #
 # Changelog:
+#   1.3.1 (2026-12-26) - sslyze 7.0.1 (2026-12-06) with nassl 7.0.0, in requirements-tools.lock: it can reach servers that accept only
+#     post-quantum key exchange. sslyze 7 tests the IDEA cipher over TLS 1.2 with an OpenSSL that cannot do it, and then leaves the
+#     cipher out without a word: one line, added after the install, picks the OpenSSL that can. The build stops when a new sslyze
+#     no longer has the place for that line; look then whether it is still needed.
 #   1.3.0 (2026-12-25) - Tools refreshed, each release at least 14 days old: httpx 1.13.1, naabu 2.8.0, katana 1.9.0, tlsx 1.5.3,
 #     gowitness 3.2.2, dalfox 3.3.0, trufflehog 3.100.1, testssl.sh 3.2.5, sqlmap 1.10.12; maigret, user-scanner and phonenumbers
 #     in requirements-tools.lock. Old and new were run side by side against local test servers. Inside the cool-down on that
@@ -88,6 +92,9 @@ RUN python -m venv /opt/venv-tools && \
     sed -i 's/% (bad, request\.status_code)/% (bad, response_1.status_code)/' \
         /opt/venv-tools/lib/python3.12/site-packages/arjun/__main__.py && \
     grep -q 'bad, response_1\.status_code' /opt/venv-tools/lib/python3.12/site-packages/arjun/__main__.py && \
+    sed -i 's/^    # Make the RFC -> OpenSSL name conversion easy\r\?$/    if tls_version == TlsVersionEnum.TLS_1_2:\n        cipher_rfc_name_to_openssl_version["TLS_RSA_WITH_IDEA_CBC_SHA"] = OpenSslVersionEnum.OPENSSL_1_0_2\n\n&/' \
+        /opt/venv-tools/lib/python3.12/site-packages/sslyze/plugins/openssl_cipher_suites/cipher_suites.py && \
+    /opt/venv-tools/bin/python -c 'from sslyze import TlsVersionEnum as V; from sslyze.plugins.openssl_cipher_suites import cipher_suites as c; assert [s.supported_by_openssl_version.name for s in c.retrieve_all_available_cipher_suites(V.TLS_1_2) if "IDEA" in s.name] == ["OPENSSL_1_0_2"]' && \
     rm -rf /opt/venv-tools/lib/python3.12/site-packages/pip /opt/venv-tools/lib/python3.12/site-packages/pip-*.dist-info \
            /opt/venv-tools/bin/pip /opt/venv-tools/bin/pip3 /opt/venv-tools/bin/pip3.12
 

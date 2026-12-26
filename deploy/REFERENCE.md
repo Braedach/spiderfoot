@@ -261,7 +261,7 @@ were structural, so the fixes are rules, not one-off patches:
   was 10 days old; bs4 CSS selection re-verified against it) in the application lock and, the same
   day, in the tools lock (maigret declares `soupsieve<3.0`, which held it at 2.10 with two high
   findings; maigret does not import soupsieve, it reaches it through beautifulsoup4, and both tools were run
-  against 4.0.1), plus the `cryptography` override in the tools lock, and on 2026-11-16 `dnspython` 2.9.2 in both locks (high, GHSA-vvf4-9x63-8xvv, found by the rc.38 scan gate in 2.9.0 and 2.9.1; 2.9.2 was 13 days old; the lock blocks were changed by hand, with PyPI's hashes, so no other pin moved). Each is an `--exclude-newer-package`
+  against 4.0.1), plus the `cryptography` override in the tools lock (dropped with sslyze 7 on 2026-12-26), and on 2026-11-16 `dnspython` 2.9.2 in both locks (high, GHSA-vvf4-9x63-8xvv, found by the rc.38 scan gate in 2.9.0 and 2.9.1; 2.9.2 was 13 days old; the lock blocks were changed by hand, with PyPI's hashes, so no other pin moved). Each is an `--exclude-newer-package`
   date in the compile command below, and must pass the scan gate. Move them back
   under the 14-day rule at the next rebuild — **do a plain recompile without
   reapplying every exception's date first** and only re-add the ones the gate
@@ -288,8 +288,8 @@ were structural, so the fixes are rules, not one-off patches:
   number (`-bd.N`) is a *build* number: cut a new one at least monthly.
 
 Known dependency overrides (`pip check` will say so; expected, and tested): Pillow 13
-although fastembed declares `<13` (`requirements-overrides.txt`), and `cryptography` 50
-for sslyze (`requirements-tools-overrides.txt`).
+although fastembed declares `<13` (`requirements-overrides.txt`), and `soupsieve` 4 for maigret
+(`requirements-tools-overrides.txt`). sslyze 7 accepts `cryptography` 50, so that override is gone.
 
 ### Active scanner
 
@@ -303,6 +303,8 @@ and checksum-verified; Python tools live in their own hash-locked venv.
   one, raise the floor to the first fixed release (at least 14 days old, or a named
   exception). gowitness is built from a checkout (its `go.mod` has `replace`
   directives); gau is pinned to a commit.
+- **sslyze** (Python, in the tools venv) is corrected after the install, like arjun: sslyze 7.0.1 no longer tests the cipher
+  `TLS_RSA_WITH_IDEA_CBC_SHA` over TLS 1.2, and does not say so. The build checks that the correction took.
 - **Identity tools** (Python, in the tools venv): `maigret` (username search on about 11,000 sites) and
   `user-scanner` (email registrations on about 200 sites), added 2026-11-14 with 69 dependencies; the tools venv
   grew from about 60 MB to about 310 MB. Both are pinned exactly (they release every one to two weeks). Their
