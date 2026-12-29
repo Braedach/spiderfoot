@@ -46,6 +46,19 @@ the table only as a control: it answers "can this network make these connections
 | about 08:05, three samples | 4 or 5 of 10 | not tested | 10 of 10 |
 | about 08:12, after the second proxy core | 12 of 20 | not tested | 20 of 20 |
 
+### Retest later that morning
+
+| When | To | Succeeded | Conditions |
+|---|---|---|---|
+| 09:24 | Quad9 `9.9.9.10` | 11 of 20 | |
+| about 09:30 | AdGuard's unfiltered service | 20 of 20 | it also answered SURBL's test names |
+| 10:13 | Quad9 `9.9.9.10` | 20 of 20 | one external scan still running |
+
+The 10:13 run is one clean sample. It does not show that the recovery lasts, and it is not an idle test. The AdGuard
+result is one sample too, not a recommendation to change the server.
+
+### Seen in the first tests
+
 - Pings to Quad9 lost nothing, so the address was reachable.
 - At about 08:05 the scanner was opening only 3 to 8 new TCP connections a second, and Quad9 was still failing.
 - The same host failed to reach Quad9 without sf-dns, so sf-dns itself is not the fault.
@@ -74,7 +87,8 @@ in sf-dns failures began before the core was added, so the core did not cause it
 
 ## Next checks
 
-1. When the scans have finished, repeat the port 853 test. If Quad9 recovers, the failures follow load.
+1. When all scans have finished, repeat the port 853 test several times, and again during a large scan. If it fails only
+   under load, the failures follow load.
 2. If it still fails, try from another internet connection, and read the gateway's logs for blocked or intercepted
    traffic on port 853 or to `9.9.9.10`, and its CPU, memory and session count.
 3. Run one large scan at a time until the cause is known, and repeat any scan that ran while lookups failed.
