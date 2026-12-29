@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: one request ceiling per target
+
+- **New setting, Network > Requests a Second per Target (default 100).** ffuf, gobuster, nuclei, httpx and katana share
+  it for each target address, across all running scans. 0 removes it.
+- **Scans of one server take longer.** A slower tool gets more time, so nothing is cut from its list.
+- Other tools and SpiderFoot's own page requests are not counted.
+
 ## Unreleased: paths a proxy or WAF refused are no longer lost
 
 - **ffuf and gobuster took a refused request for a path that does not exist.** A proxy or WAF that limits requests answers

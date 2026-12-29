@@ -77,6 +77,7 @@ ENV_MAP: dict[str, str] = {
     "SF_SOCKS_PASS": "_socks5pwd",
     "SF_DNS_SERVER": "_dnsserver",
     "SF_DNS_TIMEOUT": "_dnstimeout",
+    "SF_TARGET_RATE": "_targetrate",
 
     # Web UI
     "SF_WEB_HOST": "_webhost",
@@ -284,6 +285,7 @@ class ConfigService:
         # is written in both places: keep them in step.
         v.add_rule("_maxthreads", type=int, default=24, min_value=1, max_value=100)
         v.add_rule("_fetchtimeout", type=int, default=15, min_value=1, max_value=300)
+        v.add_rule("_targetrate", type=int, default=100, min_value=0, max_value=10000)
         v.add_rule("_dnstimeout", type=int, default=10, min_value=1, max_value=60)
 
         v.add_rule("_socks1type", type=str, default="",

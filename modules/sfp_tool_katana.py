@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from urllib.parse import urlparse
 
+from spiderfoot import target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
@@ -313,10 +314,17 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         urls = []
         try:
             try:
-                proc = subprocess.run(
-                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                    timeout=SLOW_SECONDS if slow else int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"],
-                )
+                seconds = SLOW_SECONDS if slow else int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"]
+                at = cmd.index("-rl") + 1
+                want = float(cmd[at] or 0)
+                with target_rate.share(slow or [target], self.opts.get("_targetrate"), want, self.checkForStop,
+                                       lambda: self.info("katana: waiting for a share of the request ceiling")) as granted:
+                    if granted:
+                        cmd[at] = str(granted)
+                        seconds = target_rate.stretched(seconds, want or self.opts["rate_limit"], granted)
+                    proc = subprocess.run(
+                        cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=seconds,
+                    )
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("katana", self.someOf(slow) if slow else target, e)
             if self.toolFailed("katana", proc, self.someOf(slow) if slow else target, output_path):
