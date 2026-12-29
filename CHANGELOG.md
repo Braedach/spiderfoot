@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: paths a proxy or WAF refused are no longer lost
+
+- **ffuf and gobuster took a refused request for a path that does not exist.** A proxy or WAF that limits requests answers
+  HTTP 429, and both tools report only the status codes they are told to. Pages were missed with nothing in the scan log.
+- **Refused and unanswered paths are now asked again, more slowly.** The pace comes from what the server accepted.
+  The limit is obeyed, not worked around. A scan of a limited site takes longer.
+- **What still could not be checked is named** in the scan log and under "Sources not fully checked".
+- Two new settings per module: `retry_seconds` (900 per folder) and `retry_total_seconds` (7200 per scan).
+- **ffuf file extensions work as documented.** `php` asked for `adminphp`; it now asks for `admin.php`.
+
 ## Unreleased: Quad9 `9.9.9.10` is the default DNS server
 
 - **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is
