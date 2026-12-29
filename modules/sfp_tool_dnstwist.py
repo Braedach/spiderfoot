@@ -184,6 +184,7 @@ class sfp_tool_dnstwist(SpiderFootAsyncPlugin):
         self.noteToolRun("DNSTwist", eventData)
         self.info(f"Checking {len(names)} look-alike names of {eventData}, which can take several minutes")
         answers = check_names(names, is_registered, seconds=self.LOOKUP_SECONDS, stop=self.checkForStop,
+                              slowed=lambda n: self.info(f"Many DNS lookups failed, so only {n} are open at a time for now."),
                               progress=lambda done, total: self.info(
                                   f"Checked {done} of {total} look-alike names of {eventData}"))
         if self.checkForStop():

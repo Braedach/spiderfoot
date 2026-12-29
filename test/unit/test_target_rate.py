@@ -82,3 +82,25 @@ def test_httpx_is_given_the_share_and_the_time_for_it():
     cmd = run.call_args[0][0]
     assert cmd[cmd.index("-rate-limit") + 1] == "50"
     assert run.call_args[1]["timeout"] == 360
+
+
+def test_a_refusal_halves_the_ceiling_of_that_address_only(monkeypatch):
+    assert target_rate.slow_down("http://192.0.2.1/", 100) == 50
+    assert target_rate.slow_down("http://192.0.2.1/", 100) is None      # the same burst
+    with target_rate.share(["192.0.2.1"], 100) as slowed, target_rate.share(["192.0.2.2"], 100) as other:
+        assert (slowed, other) == (25, 50)
+    monkeypatch.setattr(target_rate, "SLOWED_STEP", 0)
+    for expected in (25, 12, 10, None):
+        assert target_rate.slow_down("192.0.2.1", 100) == expected
+
+
+def test_no_ceiling_is_never_lowered():
+    assert target_rate.slow_down("192.0.2.1", 0) is None
+
+
+def test_a_module_says_that_the_ceiling_was_lowered():
+    module = sfp_httpx()
+    module.opts = dict(sfp_httpx.opts, _targetrate=100)
+    module.info = MagicMock()
+    module.targetRefused("http://192.0.2.1/")
+    assert "50 requests a second" in module.info.call_args[0][0]

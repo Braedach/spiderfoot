@@ -633,6 +633,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             if self._precheck_refused:
                 left, refused = paths, len(paths)
                 self.info(f"gobuster: {url} refused the first request (too many requests).")
+                self.targetRefused(url)
             elif not output_file:
                 return None
             else:
@@ -645,6 +646,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                     pace = refused_paths.slower(len(paths), refused, time.monotonic() - started, granted or None)
                     refused_paths.remember_pace(url, pace)
                     self.info(f"gobuster: {url} refused {refused} requests (too many requests).")
+                    self.targetRefused(url)
         if not left:
             self._refused.note(self, "gobuster", url, [], 0)
             return hits
