@@ -29,6 +29,8 @@ from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, 
 
 class sfp_dnsraw(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for collecting raw DNS records such as MX, TXT and others."""
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
+    dedupe_attrs = ("events",)
     module_type = ModuleType(
         category=Category.DNS,
         contacts={Contact.DNS},

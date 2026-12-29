@@ -27,6 +27,8 @@ from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, 
 
 class sfp_dnsresolve(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for resolving DNS records."""
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
+    dedupe_attrs = ("events", "hostresults", "domresults")
     module_type = ModuleType(
         category=Category.DNS,
         contacts={Contact.DNS},

@@ -28,6 +28,7 @@ class sfp_surbl(SpiderFootAsyncPlugin):
 
     """Check if a netblock, IP address or domain is in the SURBL blacklist."""
 
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},
@@ -237,6 +238,8 @@ class sfp_surbl(SpiderFootAsyncPlugin):
 
                 if k == '127.0.0.1':
                     self.error('SURBL rejected lookup request.')
+                    self.noteGap("refused", "SURBL refused the lookups (it answers 127.0.0.1 to some DNS servers), so "
+                                 "nothing was checked against it.", "refused")
                     self.errorState = True
                     continue
 

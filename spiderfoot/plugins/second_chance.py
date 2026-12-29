@@ -15,6 +15,7 @@ from subprocess import CompletedProcess
 from typing import Any
 
 from ..module_type import ReachOut
+from ..sflib import dns_retry
 
 # Answers that are about the service at this moment. The 52x are Cloudflare's "the site behind me does not answer".
 PASSING_CODES = frozenset({"408", "429", "502", "503", "504", "520", "521", "522", "523", "524"})
@@ -46,6 +47,7 @@ class Missed:
     not_before: float = 0.0
     failed: Counter = field(default_factory=Counter)    # its failed requests, by reason code
     sent: dict = field(default_factory=dict)            # (type, data) of what it did produce -> that event's id
+    names: set = field(default_factory=set)             # host names whose DNS lookup got no answer
 
 
 @dataclass
@@ -74,6 +76,13 @@ class SecondChance:
     LEAST_TRIES = 4                     # and failed at least this often
     LATE_TRIES = 3                      # times one event is asked again when the service answers other requests
     LATE_MISSES = 20                    # late tries in a row without a usable answer, after which each event gets only one
+
+    # True for a module whose answer IS a few DNS lookups (block lists, filters, resolving): an event is then handled again
+    # when one of them got no answer. Never for a module that would pay an API request again for it.
+    ask_dns_again: bool = False
+    DNS_AGAIN_MOST = 5                  # not for an event with more unanswered names, such as a whole network block
+    _dns_seen: Any = None
+    _dns_missed: Any = frozenset()      # names still without an answer, for the outcome (scan/module_outcomes.py)
 
     TOOLS_AGAIN = 5                     # targets of one tool that are done again after they ran out of time
 
@@ -282,10 +291,12 @@ class SecondChance:
                        if isinstance(known, (dict, list))]
         self._late = late is not None
         self._handling = True
+        self._dns_seen = dns_retry.watch()
 
     def _end_event(self, event: Any, late: Missed | None = None, raised: bool = False) -> None:
         """After handleEvent: keep the event when its source did not answer."""
         self._handling = False
+        names = self._note_dns(late)
         failed, sent = self._failed, self._sent
         self._failed, self._sent, self._late = Counter(), {}, False
         tool, self._tool_again = self._tool_again, False
@@ -306,6 +317,7 @@ class SecondChance:
             while len(known) > size:
                 known.popitem() if isinstance(known, dict) else known.pop()
         item = late or Missed(event, sent=sent)
+        item.names = names
         item.failed += failed or Counter({"timed-out" if tool else self._failing_reason: 1})
         now = time.monotonic()
         down = self._down.get(self._failing_host)
@@ -320,6 +332,28 @@ class SecondChance:
             return
         item.not_before = now + (self._later_after or self.REST_SECONDS[min(item.tries, len(self.REST_SECONDS) - 1)])
         self._missed.append(item)
+
+    def noteUnansweredNames(self, names: Any) -> None:  # noqa: N802
+        """For lookups on threads of the module's own: the names that got no answer."""
+        if names:
+            self._dns_missed = set(self._dns_missed) | {str(name) for name in names}
+
+    def _note_dns(self, late: Missed | None) -> set:
+        """Keep the names this event's lookups got no answer for, and have it handled again where that costs nothing."""
+        dns_retry.unwatch()
+        if self._dns_seen is None:
+            return set()
+        failed, answered = self._dns_seen
+        self._dns_seen = None
+        answered = answered - failed
+        if late:
+            answered |= late.names - failed
+        if answered or failed:
+            self._dns_missed = (set(self._dns_missed) - answered) | failed
+        if failed and self.ask_dns_again and len(failed) <= self.DNS_AGAIN_MOST:
+            self._failing_host, self._failing_reason = "DNS", "unreachable"
+            self.handleLater()
+        return failed
 
     def _set_aside(self, event: Any) -> bool:
         """Keep a new event for later, without handling it, while the module's service is left alone.

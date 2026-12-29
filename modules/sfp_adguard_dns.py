@@ -27,6 +27,7 @@ from spiderfoot.module_type import (
 
 class sfp_adguard_dns(SpiderFootAsyncPlugin):
     """SpiderFoot plug-in for looking up whether hosts are blocked by AdGuard DNS servers."""
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},

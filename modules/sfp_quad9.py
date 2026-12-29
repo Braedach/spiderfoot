@@ -29,6 +29,7 @@ class sfp_quad9(SpiderFootAsyncPlugin):
 
     """Check if a host would be blocked by Quad9 DNS."""
 
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},

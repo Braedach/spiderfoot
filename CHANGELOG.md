@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: a failed check no longer reads as clean
+
+- **DNS lookups that get no answer are reported.** A module no longer reads them as "not listed" or "does not exist"
+  without saying so: the scan page and the AI report name what was not checked, and DNS block lists, filters and resolvers
+  try again later in the scan.
+- **A refused request is not "no account".** GitHub and Account Finder report it as not checked, and a rate limit sent as
+  HTTP 403 is waited out like any other. Account Finder now lists more sites as not checked.
+- See [failed checks](docs/design/failed-checks.md).
+
 ## Unreleased: Settings > Network Tuning
 
 - **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's

@@ -41,6 +41,9 @@ of gap. A later call with the same kind replaces the sentence, and an empty text
 fills `not_checked`, also for a module that stopped. crt.sh, testssl.sh, sslcert, katana, nikto, gowitness, TLD Searcher and
 Interesting File Finder use it, and so does the limit on targets of the tool modules (`pastTargetLimit`).
 
+A DNS lookup that got no answer is added to the same sentence by itself, for every module
+([failed checks](failed-checks.md)).
+
 ## Where it goes
 
 - Stored in `tbl_scan_metadata.modules`, every few seconds while the scan runs (when a state changes) and once at its end.

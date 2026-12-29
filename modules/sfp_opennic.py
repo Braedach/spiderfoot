@@ -29,6 +29,7 @@ class sfp_opennic(SpiderFootAsyncPlugin):
 
     """Resolves host names in the OpenNIC alternative DNS system."""
 
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.DNS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},

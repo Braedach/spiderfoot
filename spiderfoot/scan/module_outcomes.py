@@ -132,6 +132,13 @@ def outcome(name: str, module: Any) -> dict:
     said_so = getattr(module, "not_checked", "")        # the module's own account of what it could not check
     said_so = said_so if isinstance(said_so, str) else ""
     said_why = getattr(module, "not_checked_reason", "unreachable")
+    names = sorted(getattr(module, "_dns_missed", None) or ())     # a lookup without an answer says nothing about a name
+    if names:
+        shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+        dns = (f"DNS gave no answer for {len(names)} name(s) or address(es) ({shown}), so they were not checked: "
+               "nothing found for them means nothing.")
+        said_why = said_why if said_so else "unreachable"
+        said_so = f"{said_so} {dns}".strip()
 
     if stopped:
         if failures and failures >= int(getattr(module, "MAX_EVENT_FAILURES", 1) or 1):

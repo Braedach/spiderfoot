@@ -30,6 +30,7 @@ class sfp_honeypot(SpiderFootAsyncPlugin):
 
     """Query the Project Honey Pot database for IP addresses."""
 
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},

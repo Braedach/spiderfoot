@@ -158,6 +158,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         self._quota_said = {}               # host -> the words of its last answer about a used-up quota, and the request
         self._refusal_text = ""
         self._refused_words = {}            # host -> the words of its last refusal in an ordinary answer
+        self._dns_missed = set()
         if self.__dict__.pop("_gaps", None):
             self.not_checked = ""
         for opt in list(userOpts.keys()):
@@ -302,6 +303,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                 return result or self._stopped_result(url)
             result = self._fetch_url_unrecorded(url, method, headers, data, self._patience_for(host, timeout, tries, visit),
                                                 time.monotonic(), **kwargs)
+            result = self._as_rate_limit(result)
             self._record_egress(url, result)
             if not (self._failed_once(host, result, tries, visit) or self._ask_again(url, result, tries)):
                 break
@@ -318,6 +320,22 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             self.__dict__.setdefault("_quota_said", {}).pop(host, None)
             self._note_answer(host, result, self._last_request)
         return result
+
+    def _as_rate_limit(self, result: dict | None) -> dict | None:
+        """A provider's rate limit sent as HTTP 403 (GitHub does) is given the code of one, 429, so that it is waited out
+        and never read as a refused key or as "nothing there". Never raises."""
+        try:
+            if str((result or {}).get("code") or "") != "403" or not self._shares_rate():
+                return result
+            headers = quota_guard.lower_headers(result)
+            limited = str(headers.get("x-ratelimit-remaining", "")).strip() == "0" or "retry-after" in headers
+            if not limited:
+                said = refusal.read({**result, "code": "200"})
+                limited = bool(said) and said[0] == "rate-limited"
+            return {**result, "code": "429"} if limited else result
+        except Exception as e:
+            self.debug(f"reading a 403: {e}")
+            return result
 
     def _refusal_in(self, result: dict | None) -> tuple[str, str] | None:
         """The reason and the words of a refusal that came as an ordinary answer (HTTP 200). Never raises."""
