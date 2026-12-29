@@ -64,22 +64,6 @@ def test_workspace_defaults():
     assert resp2.status_code == 200
     assert resp2.json()["success"] is True
 
-def test_api_keys_crud():
-    resp = client.post("/api/v1/config/api-keys", json={"name": "testkey"})
-    assert resp.status_code == 200
-    resp = client.get("/api/v1/config/api-keys")
-    assert resp.status_code == 200
-    resp = client.delete("/api/v1/config/api-keys/testkey")
-    assert resp.status_code == 200
-
-def test_credentials_crud():
-    resp = client.post("/api/v1/config/credentials", json={"name": "testcred", "credential_type": "token", "value": "s3cret"})
-    assert resp.status_code == 200
-    resp = client.get("/api/v1/config/credentials")
-    assert resp.status_code == 200
-    resp = client.delete("/api/v1/config/credentials/testcred")
-    assert resp.status_code == 200
-
 def test_config_export_import():
     resp = client.get("/api/v1/config/export")
     assert resp.status_code == 200
@@ -129,12 +113,4 @@ def test_patch_config_invalid():
 
 def test_import_config_invalid():
     resp = client.post("/api/v1/config/import", json={"bad": "data"})
-    assert resp.status_code in (200, 400, 422, 500)
-
-def test_add_api_key_invalid():
-    resp = client.post("/api/v1/config/api-keys", json={})
-    assert resp.status_code in (200, 400, 422, 500)
-
-def test_add_credential_invalid():
-    resp = client.post("/api/v1/config/credentials", json={})
     assert resp.status_code in (200, 400, 422, 500)

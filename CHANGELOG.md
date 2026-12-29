@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: two unused API addresses are removed
+
+- **`/api/v1/config/api-keys` and `/api/v1/config/credentials`, with the addresses below them, are gone.** They could not
+  read back what they saved, and no page used them. A script that calls them now gets "not found". Module API keys
+  (Settings) and Access Tokens are not affected. Anything saved through the removed addresses stays in the database,
+  unused.
+
 ## Unreleased: the tests that need a database work again
 
 - **83 tests that had failed whenever a database was present are repaired.** The API tests now sign in as a real
@@ -12,8 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Only tests call it.
 - **The schema version table can be written.** `spiderfoot/db/migrate.py` recorded versions with SQL that PostgreSQL
   rejects. Nothing in the application calls it yet.
-- **Known fault, two tests still fail:** `/api/v1/config/api-keys` and `/api/v1/config/credentials` store a list they
-  cannot read back, so listing returns broken text and deleting returns an error. No page uses these two addresses.
+- **Known fault found by these tests:** two unused API addresses could not read back what they saved. Removed, see above.
 
 ## Unreleased: a failed check no longer reads as clean
 

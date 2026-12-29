@@ -252,7 +252,7 @@ The interface uses all of the following, so the API can do it too:
 
 Some limits are deliberate and some are gaps:
 
-- **Only Access Tokens sign in.** The `/api/v1/keys` and `/api/v1/config/api-keys` routes in the reference come from upstream.
+- **Only Access Tokens sign in.** The `/api/v1/keys` routes in the reference come from upstream.
   Keys made there do not sign in to anything, and the interface does not use them.
 - **No scans through GraphQL.** Its `startScan` and `rerunScan` answer that the REST API is the way to start a scan.
 - **No bulk import of targets.** Start one scan per target, or use a network range (for example `10.20.30.0/24`) as the
