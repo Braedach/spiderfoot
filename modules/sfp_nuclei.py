@@ -130,7 +130,6 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
     _nuclei_available = False
     _runs = 0
     _granted = 0       # requests a second this run may send, out of the ceiling for its targets (0 = no ceiling)
-    _slot_waited = 0.0 # seconds spent waiting for a tool slot (capacity.py)
     _not_counted = 0.0 # seconds of the last run that total_budget does not count: waiting, and running slower
     _spent = 0.0       # seconds of nuclei time used so far this scan
     _skipped = ()      # targets not tested because the limit or budget was spent
@@ -351,7 +350,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                 self._granted = granted
                 duration = target_rate.stretched(max_duration, self.opts.get('rate_limit', 50), granted)
                 ran = time.monotonic()
-                slot_waited = self._slot_waited
+                slot_waited = capacity.waited()
                 for selection in self._selections():
                     if self.errorState or self.checkForStop():
                         break
@@ -385,7 +384,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                         if key not in seen:
                             seen.add(key)
                             findings.append(f)
-                slot_waited = self._slot_waited - slot_waited
+                slot_waited = capacity.waited() - slot_waited
                 self._not_counted = waited + slot_waited + (time.monotonic() - ran - slot_waited) * (1 - max_duration / duration)
         except Exception as e:
             self.error(f"Nuclei execution failed: {e}")

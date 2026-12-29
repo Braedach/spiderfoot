@@ -333,7 +333,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             cmd.extend(["-Plugins", self.opts["plugins"]])
         cmd.extend(["-timeout", str(int(self.opts["request_timeout"]) * (2 if last else 1)), "-maxtime", f"{int(maxtime)}s"])
 
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
                 proc = capacity.run(self, subprocess.run, 
@@ -420,7 +420,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
             self.error(f"nikto error: {e}")
         finally:
             with self._lock:
-                self._spent += time.monotonic() - started
+                self._spent += time.monotonic() - started - (capacity.waited() - queued)
                 self._done += 1
             try:
                 os.unlink(output_path)
