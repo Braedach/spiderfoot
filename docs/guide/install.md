@@ -1,13 +1,14 @@
 # Install
 
-A first install, step by step. The commands use Docker. Building your own images instead of pulling the
+A first install, step by step. The commands use Docker; Podman works the same with `podman-compose` and
+`deploy/stack-podman.yml` (its header lists the few extra steps). Building your own images instead of pulling the
 published ones: [Building and releasing](../development/building.md).
 
 ## What you need
 
 - A Linux machine or virtual machine with **16 GB of RAM** (the services' memory limits add up to about 11 GB), at
   least **4 CPU cores** and **30 GB of free disk**.
-- Docker with the compose plugin, and `git`.
+- Docker with the compose plugin (or Podman with `podman-compose`), and `git`.
 - A user that can run `sudo`.
 - Outbound access to the internet, including TCP port 853 (encrypted DNS) to the DNS server you will choose.
 
@@ -84,7 +85,7 @@ Ten containers, but only three SpiderFoot images: five containers share `spiderf
 command from the stack file, so it is downloaded and stored once. What is in each image, and what is left out, is in
 [Building and releasing](../development/building.md#the-images).
 
-`sf-dns` has a fixed address (`172.30.253.53` in `172.30.253.0/24` by default). If that range is already used on your
+`sf-dns` has a fixed address (`172.30.253.53` in `172.30.253.0/24` by default with Docker). If that range is already used on your
 network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` together in the settings file before starting.
 
 ## 6. Sign in

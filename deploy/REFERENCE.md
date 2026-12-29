@@ -10,6 +10,7 @@ history of this file is in git.
 deploy/
 ├── publish.sh                  # build + push + release — run on the build host only
 ├── stack-podman.yml            # the same stack for a Podman host — use podman-compose, see below
+├── stack-podman.llm-external.yml # optional override: join an existing llm-net rather than create one
 ├── stack-podman.env.example    # tracked template — names only, no real values
 ├── stack-docker.yml            # Docker deployment: production and development
 ├── stack-docker.env.example    # tracked template — names only, no real values
@@ -19,12 +20,17 @@ deploy/
 └── requirements*.in / .lock    # hash-locked Python: the app, and the active scanner's tools
 ```
 
-**Both files run under Docker Compose.** podman-compose 1.3.0 cannot read the templated `external:` on `llm-net`.
+**`stack-podman.yml` is deployed with `podman-compose`** (on a Podman host, through the deploy tool if you use one). It used to be a
+hard requirement: `sf-agents` had a GPU device in Podman's own CDI syntax, which Docker Compose's CLI cannot parse.
+That device was removed in stack-podman 2.13.0, but the file has not been tested with Docker Compose's CLI since, so
+`podman-compose` remains the supported way to run it.
 
 Both stacks run the same 10 services (9, plus the active-scan worker under the `scan` profile): `sf-postgres`,
 `sf-redis`, `sf-qdrant`, `sf-api`, `sf-celery-worker`, `sf-celery-worker-active`, `sf-frontend-ui`, `sf-agents`,
 `sf-dns` and `sf-tor`. Both can also start `sf-juiceshop` (profile `testing`). They only ever **pull** images. They never
-build anything. The two files have identical services and networks, and a test checks it.
+build anything. The two files are kept in step on purpose, and a test checks it: what is tested with one is
+what runs with the other. Their only differences are the default sf-dns subnet (Docker
+`172.30.253.0/24`, Podman `10.89.253.0/24`) and how `llm-net` is made external.
 
 ## The flow: branch → merge → test build → release
 
@@ -158,7 +164,8 @@ of the compose on 2026-11-26; a deploy from an older repo stack file drops them.
 the tools it runs goes through one policy (see `docs/design/dns.md`). It is built from the base image, runs as uid 1000 with a
 read-only root and no capabilities, and binds port 53 by lowering `net.ipv4.ip_unprivileged_port_start` inside its
 own container. It has a fixed address on its own network `spiderfoot-dns-net`: `SF_DNS_ADDRESS` in
-`SF_DNS_SUBNET` (default `172.30.253.53` in `172.30.253.0/24`); change both if that subnet is in use on your network.
+`SF_DNS_SUBNET` (defaults: `172.30.253.53` in `172.30.253.0/24` with Docker, `10.89.253.53` in `10.89.253.0/24` with
+Podman); change both if that subnet is in use on your network.
 It reads the DNS server setting from the database every 60 seconds. `sf-api` does not use it.
 Check it from a worker: `python3 -c "import dns.resolver as r; x=r.Resolver(); x.nameservers=['172.30.253.53']; print(x.resolve('example.com','A')[0])"`.
 
@@ -450,8 +457,13 @@ providers (Anthropic, OpenAI, DeepSeek) do not need it at all.
 reach it: a host firewall often drops container-to-host traffic on port 11434, and a public address behind a login
 page cannot be used by a server-side call. Then join the network Ollama already lives on.
 
-Set `SF_LLM_NETWORK=<that network>` and `SF_LLM_NETWORK_EXTERNAL=true` in the stack's environment. Nothing in the
-file changes.
+With Docker (`stack-docker.yml`), set `SF_LLM_NETWORK=<that network>` and `SF_LLM_NETWORK_EXTERNAL=true` in the stack's
+environment. Nothing in the file changes.
+
+With Podman, set
+`SF_LLM_NETWORK=<that network>` and add `deploy/stack-podman.llm-external.yml` as a second `-f` to every
+`podman-compose` invocation (see that file's header for why a templated `external:` in the base file is not used
+instead: it is a real podman-compose bug, not a style choice).
 
 **Otherwise you need to add nothing.** The stack creates its own empty network,
 `spiderfoot-llm-net`, which does no harm if you do not use Ollama. If you run Ollama in a container, either attach that

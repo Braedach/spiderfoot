@@ -8,10 +8,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`stack-docker.yml` 2.14.0 can reach Ollama.** `sf-api` and `sf-agents` now join `llm-net`; the file was missing it.
 - **Join an existing Ollama network from the environment** (Docker): `SF_LLM_NETWORK` and `SF_LLM_NETWORK_EXTERNAL=true`.
   No hand edit of the file.
-- **The default sf-dns network is `172.30.253.0/24`** (sf-dns at `172.30.253.53`) in both files.
-- **`stack-podman.yml` 2.24.0 has identical services and networks**, `sf-juiceshop` behind the `testing` profile
-  included. It runs under Docker Compose; podman-compose 1.3.0 cannot read it. `stack-podman.llm-external.yml` is removed.
-- A test keeps the two files identical.
+- **Docker's default sf-dns network is `172.30.253.0/24`** (sf-dns at `172.30.253.53`); Podman keeps `10.89.253.0/24`.
+- The Homepage labels (`SF_HOMEPAGE_URL`) are in both files. `stack-docker.yml` is for production as well as
+  development. A test keeps the two files in step.
+- `stack-podman.yml` 2.24.0 gets `sf-juiceshop` behind the `testing` profile.
 
 ## Unreleased: Quad9 `9.9.9.10` is the default DNS server
 
