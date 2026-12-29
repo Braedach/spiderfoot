@@ -121,7 +121,7 @@ class NetworkConfig:
     # Was "" (system resolver) until 2026-11-13. An internal resolver can give
     # split-horizon answers an outside attacker would not see, and a large
     # scan can flood it with lookups.
-    dns_server: str = "9.9.9.10"
+    dns_server: str = "94.140.14.140#unfiltered.adguard-dns.com"
     dns_timeout: int = 10
     fetch_timeout: int = 5
     internet_tlds_url: str = (
@@ -413,7 +413,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
     "_dnsserver": (
         "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted "
         "DNS (DNS over TLS, port 853) so a gateway cannot rewrite its answers; it must support DNS over TLS. "
-        "Default: 9.9.9.10 (Quad9 without threat blocking). Avoid filtering resolvers such as "
+        "Default: 94.140.14.140#unfiltered.adguard-dns.com (AdGuard's unfiltered resolver). Avoid filtering resolvers such as "
         "9.9.9.9 or 1.1.1.2, which hide malicious domains from scans. This server sees every public name scans look up. "
         "Scans of a private address or range always use this network's own "
         "resolver. Leave empty to use this network's own resolver for every scan."
