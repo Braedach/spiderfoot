@@ -85,7 +85,7 @@ Ten containers, but only three SpiderFoot images: five containers share `spiderf
 command from the stack file, so it is downloaded and stored once. What is in each image, and what is left out, is in
 [Building and releasing](../development/building.md#the-images).
 
-`sf-dns` has a fixed address (`10.89.253.53` in `10.89.253.0/24` by default). If that range is already used on your
+`sf-dns` has a fixed address (`172.30.253.53` in `172.30.253.0/24` by default with Docker). If that range is already used on your
 network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` together in the settings file before starting.
 
 ## 6. Sign in
