@@ -202,7 +202,7 @@ class WebSearch:
         if code == "429":
             module.error(f"The SearXNG server at {host} is still rate-limiting requests after pauses. The limit can come from "
                          "SearXNG's own rate limiter or from a reverse proxy in front of it, and another scan searching at the "
-                         "same time counts towards it.")
+                         "same time counts towards it. A limit set on a reverse proxy must be above 300 requests a second.")
             module.errorState = True
             return False
         if code != "200":

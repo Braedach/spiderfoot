@@ -30,12 +30,18 @@ This covers the way from `v6.2.1-bd.2` and from any `v6.2.1-bd.3` candidate. Wha
 
 ### The DNS server
 
-The default of **Settings > System > Network & Proxy > DNS Server** is now `9.9.9.10` (Quad9 without threat blocking).
+The default of **Settings > System > Network & Proxy > DNS Server** is now `94.140.14.140#unfiltered.adguard-dns.com`
+(AdGuard's unfiltered resolver). `v6.3.0-bd.1-rc.2` used `9.9.9.10` (Quad9), and `v6.2.1-bd.2` showed `1.1.1.1`.
 
-- **You saved a DNS server:** it is kept, `1.1.1.1` included. To move to Quad9, enter `9.9.9.10`.
-- **You never changed it:** `9.9.9.10` applies from the update. Until now sf-dns asked your own network's DNS in this case,
-  although Settings showed `1.1.1.1`. Allow outbound TCP 853 to `9.9.9.10`, or scans stop at their start check. To keep
-  your network's DNS, clear the field and save.
+- **You saved a DNS server:** it is kept, `9.9.9.10` and `1.1.1.1` included. To move to the new default, enter
+  `94.140.14.140#unfiltered.adguard-dns.com`.
+- **You saved `94.140.14.140` alone:** it keeps working. Add `#unfiltered.adguard-dns.com` to have the certificate checked
+  against that name too.
+- **You never changed it, or saved it empty:** never changed means the new default applies from the update. Saved empty
+  stays empty: your network's own DNS.
+- Allow outbound TCP 853 to `94.140.14.140` if your firewall limits it, or scans stop at their start check. To use your
+  network's DNS, clear the field and save.
+- **Up to `v6.2.1-bd.2`**, an unchanged setting made sf-dns ask your own network's DNS, although Settings showed `1.1.1.1`.
 
 ### Before the update
 
@@ -153,6 +159,9 @@ More: [Scanning your own address](docs/design/scanned-from-inside.md).
 
 Allow the `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > System > Web Search** and enter the
 server's address.
+
+**If a rate limit is set in front of SearXNG** (on a reverse proxy, for example), it must be **above 300 requests a second**
+for each address, or intensive scans will have their web searches refused. [Why](docs/guide/settings.md).
 
 **Consider giving it more search engines.** Its current default settings use only DuckDuckGo and Wikipedia for a general
 search, and `use_default_settings` follows them. When the few engines you have refuse ("too many requests", CAPTCHA), a

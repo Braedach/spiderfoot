@@ -22,6 +22,7 @@ log = logging.getLogger("spiderfoot.dns_retry")
 PAUSES = (1.0, 5.0)         # seconds before each new try
 REMEMBER_SECONDS = 60.0     # a name that got no answer is not asked again within this time
 MAX_LISTED = 1000
+CHECK_PAUSES = (5.0, 15.0, 30.0)   # seconds before each new try of a scan's start check
 
 # These are answers: the name does not exist, has no such record, or could not exist
 _ANSWERS = (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.name.LabelTooLong, dns.name.NameTooLong,
@@ -54,6 +55,20 @@ def no_answer(error: BaseException) -> bool:
     if isinstance(error, OSError):
         return error.errno != errno.EINVAL
     return isinstance(error, dns.exception.DNSException)
+
+
+def start_check(check: Callable[[], str | None], say: Callable[[str], None]) -> str | None:
+    """A scan's start check, tried again before it stops the scan. ``check`` returns None, or why it failed.
+
+    One lost connection to a busy DNS server must not fail a whole scan. Returns None, or the last reason.
+    """
+    tries = len(CHECK_PAUSES) + 1
+    for number, pause in enumerate((*CHECK_PAUSES, None), 1):
+        problem = check()
+        if problem is None or pause is None:
+            return problem
+        say(f"DNS check {number} of {tries} failed ({problem}); trying again in {pause:g} seconds.")
+        time.sleep(pause)
 
 
 def ask(name: str, lookup: Callable[[], Any]) -> Any:

@@ -12,6 +12,36 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   HTTP 403 is waited out like any other. Account Finder now lists more sites as not checked.
 - See [failed checks](docs/design/failed-checks.md).
 
+## Unreleased: one failed DNS check no longer fails a scan
+
+- **A scan asked the DNS server once before starting, and failed if that try was lost.** A scan on a busy network
+  collected nothing. The check is now tried four times, after pauses of 5, 15 and 30 seconds, for sf-dns and for the DNS
+  server in Settings. Each failed try is in the scan log. A server that really cannot be reached still stops the scan,
+  about a minute to a minute and a half later. How sf-dns resolves names is unchanged.
+
+## Unreleased: Quad9 and load findings are written down
+
+- **[Quad9 and scanning under load](docs/design/dns-under-load.md):** Quad9 was found unreliable on one
+  network under scan load and was replaced by AdGuard unfiltered. The page records the failures, the load measured and
+  what is not proven, the cause included.
+
+## Unreleased: the SearXNG rate limit is explained
+
+- **A rate limit set in front of SearXNG must be above 300 requests a second** for each address, or intensive scans have
+  their web searches refused. This is now said on Settings > Web Search, on the in-app Documentation page, in the scan
+  log when searches are refused, and in the settings, upgrading and troubleshooting guides.
+- Text only: no new settings, routes or database changes.
+
+## Unreleased: AdGuard unfiltered is the default DNS server
+
+- **The default of DNS Server is `94.140.14.140#unfiltered.adguard-dns.com`** (DNS over TLS), no longer `9.9.9.10`
+  (Quad9). In tests from one network on 2026-12-29, Quad9 failed many lookups under and after scan load (cause not proven)
+  and AdGuard did not. AdGuard's public rate limit was not found published.
+- A setting you saved, or saved empty, is kept. An unchanged setting follows the new default.
+- How sf-dns resolves is unchanged.
+- **A DNS Server value that cannot be read is now refused on save** (Settings and the API), with the reason. It was
+  saved as typed before. A wrong name after `#` can still only show when it is used.
+
 ## Unreleased: Settings > Network Tuning
 
 - **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's

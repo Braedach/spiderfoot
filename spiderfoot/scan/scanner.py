@@ -413,7 +413,7 @@ class SpiderFootScanner():
                 uninstall_external_resolver()
                 self.__sf.status("Internal target: names are resolved by this network's own DNS server.")
             elif dnsserver:
-                problem = check_external_resolver(dnsserver)
+                problem = dns_retry.start_check(lambda: check_external_resolver(dnsserver), self.__sf.status)
                 if problem:
                     raise RuntimeError(
                         f"the DNS server {dnsserver} could not be reached over encrypted DNS (DNS over TLS on port 853,"
@@ -1152,13 +1152,15 @@ class SpiderFootScanner():
         from spiderfoot.sflib.dns_override import uninstall_external_resolver
         uninstall_external_resolver()  # the system resolver is sf-dns: no in-process override
         service = os.environ['SF_DNS_SERVICE']
-        if check(service) != 0:
+        silent = dns_retry.start_check(lambda: None if check(service) == 0 else "sf-dns did not answer",
+                                       self.__sf.status)
+        if silent:
             raise RuntimeError(f"the stack's DNS service ({service}) does not answer; check the sf-dns container")
         if not dnsserver:
             self.__sf.status("No DNS server is set: sf-dns resolves every name with this network's own DNS server,"
                              " whose answers a gateway may rewrite.")
             return
-        problem = check_upstream(dnsserver)
+        problem = dns_retry.start_check(lambda: check_upstream(dnsserver), self.__sf.status)
         if problem:
             raise RuntimeError(
                 f"the DNS server {dnsserver} could not be reached over encrypted DNS (DNS over TLS on port 853, or DNS"

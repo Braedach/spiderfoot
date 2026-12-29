@@ -43,6 +43,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, fields, asdict
 from enum import Enum
 from typing import Any
+from urllib.parse import urlsplit
 from .constants import DEFAULT_WEB_PORT, DEFAULT_API_PORT, DEFAULT_TTL_ONE_HOUR
 
 log = logging.getLogger("spiderfoot.app_config")
@@ -122,7 +123,7 @@ class NetworkConfig:
     # Was "" (system resolver) until 2026-11-13. An internal resolver can give
     # split-horizon answers an outside attacker would not see, and a large
     # scan can flood it with lookups.
-    dns_server: str = "9.9.9.10"
+    dns_server: str = "94.140.14.140#unfiltered.adguard-dns.com"
     dns_timeout: int = 10
     fetch_timeout: int = 5
     target_rate: int = 100     # requests a second for one target address, all web tools together (0 = no ceiling)
@@ -420,7 +421,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
     "_dnsserver": (
         "DNS server for scans of public targets (domains, public addresses, ASNs, people), reached over encrypted "
         "DNS (DNS over TLS, port 853) so a gateway cannot rewrite its answers; it must support DNS over TLS. "
-        "Default: 9.9.9.10 (Quad9 without threat blocking). Avoid filtering resolvers such as "
+        "Default: 94.140.14.140#unfiltered.adguard-dns.com (AdGuard's unfiltered resolver). Avoid filtering resolvers such as "
         "9.9.9.9 or 1.1.1.2, which hide malicious domains from scans. This server sees every public name scans look up. "
         "Scans of a private address or range always use this network's own "
         "resolver. Leave empty to use this network's own resolver for every scan."
@@ -483,6 +484,36 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
 # ---------------------------------------------------------------------------
 # Validation helpers
 # ---------------------------------------------------------------------------
+
+def dns_server_problem(value: Any) -> str | None:
+    """Why the DNS server setting cannot be used, or None. Empty is allowed (this network's own DNS).
+
+    The forms are those sf-dns reads (``parse_upstream``); whether the server answers is not tried here.
+    """
+    from spiderfoot.dns_service.resolver import parse_upstream
+
+    spec = str(value or "").strip()
+    if not spec:
+        return None
+    wrong = ("Not a DNS server SpiderFoot can use. Give an IP address (9.9.9.10), ADDRESS#NAME, "
+             "tls://ADDRESS:PORT#NAME or an https:// DNS over HTTPS address, without spaces, or leave it empty")
+    if any(c.isspace() for c in spec):
+        return wrong
+    try:
+        parsed = parse_upstream(spec)
+        if parsed is None:
+            return wrong
+        kind, address, _, port = parsed
+        if kind == "doh":
+            url = urlsplit(address)
+            if not url.hostname or url.port == 0:
+                return wrong
+        elif not 0 < port < 65536:
+            return wrong
+    except ValueError:
+        return wrong
+    return None
+
 
 class ValidationError:
     """Single validation failure."""
@@ -688,6 +719,9 @@ class AppConfig:
             ))
 
         # Network
+        problem = dns_server_problem(self.network.dns_server)
+        if problem:
+            errors.append(ValidationError("_dnsserver", problem, self.network.dns_server))
         if self.network.fetch_timeout < 1:
             errors.append(ValidationError(
                 "_fetchtimeout",
