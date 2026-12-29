@@ -24,6 +24,8 @@ from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, 
 
 class sfp_dnsneighbor(SpiderFootAsyncPlugin):
     """SpiderFoot plugin for gathering IP addresses from sub-domains and hostnames identified, and optionally affiliates."""
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
+    dedupe_attrs = ("events", "hostresults", "domresults")
     module_type = ModuleType(
         category=Category.DNS,
         contacts={Contact.DNS, Contact.TARGET},

@@ -31,6 +31,17 @@ _NO_SUCH_NAME = {getattr(socket, n) for n in ("EAI_NONAME", "EAI_NODATA", "EAI_F
 
 _lock = threading.Lock()
 _unanswered: dict[str, float] = {}      # name -> when it was last given up
+_here = threading.local()               # what the lookups on this thread met, while a module handles an event
+
+
+def watch() -> tuple[set[str], set[str]]:
+    """Start noting this thread's lookups: (names that got no answer, names that got one), filled until ``unwatch()``."""
+    _here.seen = (set(), set())
+    return _here.seen
+
+
+def unwatch() -> None:
+    _here.seen = None
 
 
 def no_answer(error: BaseException) -> bool:
@@ -73,6 +84,7 @@ def ask(name: str, lookup: Callable[[], Any]) -> Any:
                 _answered(name)
                 raise
             if pause is None:
+                _note(name, 0)
                 with _lock:
                     if len(_unanswered) < MAX_LISTED or name in _unanswered:
                         _unanswered[name] = time.monotonic()
@@ -84,7 +96,14 @@ def ask(name: str, lookup: Callable[[], Any]) -> Any:
             return found
 
 
+def _note(name: str, which: int) -> None:
+    seen = getattr(_here, "seen", None)
+    if seen is not None:
+        seen[which].add(str(name))
+
+
 def _answered(name: str) -> None:
+    _note(name, 1)
     if name in _unanswered:
         with _lock:
             _unanswered.pop(name, None)

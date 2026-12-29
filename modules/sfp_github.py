@@ -104,6 +104,18 @@ class sfp_github(SpiderFootAsyncPlugin):
 
         return "\n".join([f"Name: {name}", f"URL: {html_url}", f"Description: {description}"])
 
+    def _ask(self, url: str, subject: str, missing: tuple = ()) -> dict | None:
+        """GitHub's answer, or None when it gave none. A refused request is not "no such account"."""
+        res = self.fetch_url(url, timeout=self.opts['_fetchtimeout'], useragent=self.opts['_useragent'])
+        code = str((res or {}).get('code') or "")
+        if code in missing:
+            return None
+        if code != "200" or res.get('content') is None:
+            why = f"HTTP {code}" if code else "no answer"
+            self.error(f"GitHub did not answer the question about {subject} ({why}), so it was not checked: {url}")
+            return None
+        return res
+
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
         if self.errorState:
@@ -142,13 +154,8 @@ class sfp_github(SpiderFootAsyncPlugin):
                 self.debug(f"Couldn't get a username out of {url}")
                 return
 
-            res = self.fetch_url(
-                f"https://api.github.com/users/{username}",
-                timeout=self.opts['_fetchtimeout'],
-                useragent=self.opts['_useragent']
-            )
-
-            if res['content'] is None:
+            res = self._ask(f"https://api.github.com/users/{username}", username, missing=("404",))
+            if res is None:
                 return
 
             try:
@@ -200,15 +207,8 @@ class sfp_github(SpiderFootAsyncPlugin):
         # Get all the repositories based on direct matches with the
         # name identified
         url = f"https://api.github.com/search/repositories?q={username}"
-        res = self.fetch_url(
-            url,
-            timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent']
-        )
-
-        if res['content'] is None:
-            self.error(f"Unable to fetch {url}")
-            failed = True
+        res = self._ask(url, username)
+        failed = res is None
 
         if not failed:
             try:
@@ -243,15 +243,8 @@ class sfp_github(SpiderFootAsyncPlugin):
         # Now look for users matching the name found
         failed = False
         url = f"https://api.github.com/search/users?q={username}"
-        res = self.fetch_url(
-            url,
-            timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent']
-        )
-
-        if res['content'] is None:
-            self.error(f"Unable to fetch {url}")
-            failed = True
+        res = self._ask(url, username)
+        failed = res is None
 
         if not failed:
             try:
@@ -281,11 +274,8 @@ class sfp_github(SpiderFootAsyncPlugin):
                     continue
 
                 url = item['repos_url']
-                res = self.fetch_url(url, timeout=self.opts['_fetchtimeout'],
-                                       useragent=self.opts['_useragent'])
-
-                if res['content'] is None:
-                    self.error(f"Unable to fetch {url}")
+                res = self._ask(url, username, missing=("404",))
+                if res is None:
                     continue
 
                 try:

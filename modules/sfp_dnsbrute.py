@@ -22,6 +22,7 @@ import time
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib import dns_retry
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
@@ -159,6 +160,8 @@ class sfp_dnsbrute(SpiderFootAsyncPlugin):
                 running = False
 
             time.sleep(0.05)
+
+        self.noteUnansweredNames(set(hostList) & set(dns_retry.unanswered()))
 
         for res in self.hostResults:
             if self.hostResults.get(res, False):

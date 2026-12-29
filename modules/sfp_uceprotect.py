@@ -29,6 +29,7 @@ class sfp_uceprotect(SpiderFootAsyncPlugin):
 
     """Check if a netblock or IP address is in the UCEPROTECT database."""
 
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},

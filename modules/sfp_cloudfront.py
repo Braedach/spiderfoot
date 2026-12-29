@@ -24,6 +24,7 @@ from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, 
 
 class sfp_cloudfront(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to identify domains using Amazon CloudFront CDN."""
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.TARGET},

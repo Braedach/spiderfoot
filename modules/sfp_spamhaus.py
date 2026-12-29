@@ -21,6 +21,7 @@ from netaddr import IPNetwork
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, LIMITED, OK, REFUSED, UNREACHABLE
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.sflib import dns_retry
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
@@ -31,6 +32,7 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
 
     """Check if a netblock or IP address is in the Spamhaus Zen database."""
 
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},
@@ -198,7 +200,13 @@ class sfp_spamhaus(SpiderFootAsyncPlugin):
         if not self._zoneChecked:
             # without this an unrecognised key makes every lookup fail quietly, and every address looks clean
             self._zoneChecked = True
+            seen = dns_retry.watch() if self._dns_seen is None else self._dns_seen
             check = self.testApiKey()
+            if check.status != OK and seen[0]:
+                # DNS gave no answer: nothing is known about the key, so ask again later rather than stop for good
+                self._zoneChecked = False
+                self.handleLater()
+                return
             if check.status != OK:
                 self.error(f"{check.message} Nothing was checked against Spamhaus in this scan.")
                 self.errorState = True

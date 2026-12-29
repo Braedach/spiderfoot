@@ -24,6 +24,7 @@ from queue import Empty as QueueEmpty
 from queue import Queue
 
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
+from spiderfoot.plugins import refusal
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -74,6 +75,9 @@ class sfp_accounts(SpiderFootAsyncPlugin):
 
     # HTTP answers that mean the site is down, overloaded or limiting requests, not that the account is missing
     UNAVAILABLE_CODES = ("429", "502", "503", "504")
+    # Answers that refuse the question. A site's list entry says which code means "exists" and which "missing"; one of
+    # these that is neither says nothing about the account
+    REFUSED_CODES = ("401", "403", "406", "429", "451", "500", "520", "521", "522", "523", "524", "999")
     # A site that did not answer for this many names in a row is not asked about the next names until the end of the scan
     SILENT_AFTER = 2
     # Seconds a site gets when it is asked again at the end; in the first round it is the general limit, which is short
@@ -196,7 +200,8 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         # No answer at all (a timeout, a refused or dead connection) or a site that says it is down: the account was
         # not checked. It is recorded as not found, but reported at the end of the run so that "not checked" is
         # never mistaken for "no account".
-        if res is None or res.get('code') is None or str(res.get('code')) in self.UNAVAILABLE_CODES:
+        if res is None or res.get('code') is None or str(res.get('code')) in self.UNAVAILABLE_CODES \
+                or self.refusedToSay(res, site):
             with self.lock:
                 self.unreachable.add(site['name'])
                 results[retname] = False
@@ -238,6 +243,15 @@ class sfp_accounts(SpiderFootAsyncPlugin):
         with self.lock:
             results[retname] = True
         return ""
+
+    def refusedToSay(self, res: dict, site: dict) -> bool:  # noqa: N802
+        """True when the site turned the question away (a block, a limit, a robot check) instead of answering it."""
+        code = str(res.get('code'))
+        missing = (site.get('m_string') or "") in str(res.get('content') or "") if site.get('m_string') else False
+        if code in (str(site.get('e_code')), str(site.get('m_code'))):
+            wall = refusal.read(res)        # a challenge page sent with HTTP 200
+            return bool(wall) and not missing and site.get('e_string') not in str(res.get('content') or "")
+        return code in self.REFUSED_CODES
 
     # A check that makes no progress for this long is treated as hung. The floor is a class attribute so
     # tests can shorten it. MAX_DURATION is a hard ceiling for one username's whole run.
@@ -338,7 +352,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
 
         new = [n for n in names if n not in self.unreachableReported]
         self.unreachableReported.update(names)
-        text = f"{len(names)} of {total} account sites did not answer, so accounts there were not checked yet"
+        text = f"{len(names)} of {total} account sites gave no usable answer, so accounts there were not checked yet"
         if new:
             shown = ", ".join(new[:self.LIST_LIMIT])
             more = f" and {len(new) - self.LIST_LIMIT} more" if len(new) > self.LIST_LIMIT else ""
@@ -600,7 +614,7 @@ class sfp_accounts(SpiderFootAsyncPlugin):
             self.neverAnswered.update(missing)
             missing = self.neverAnswered
             total = sum(missing.values())
-            self.not_checked = (f"{len(missing)} of {len(self.sites)} account sites did not answer, also not when they were asked "
+            self.not_checked = (f"{len(missing)} of {len(self.sites)} account sites gave no usable answer, also not when they were asked "
                                 f"again before the scan ended: {total} name and site pair(s) were not checked.")
             shown = sorted(missing)
             more = f" and {len(shown) - self.LIST_LIMIT} more" if len(shown) > self.LIST_LIMIT else ""

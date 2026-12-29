@@ -27,6 +27,7 @@ from spiderfoot.module_type import (
 
 class sfp_comodo(SpiderFootAsyncPlugin):
     """SpiderFoot plugin to check if a host would be blocked by Comodo Secure DNS."""
+    ask_dns_again = True     # its answer is a few DNS lookups: asking again costs nothing
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
         contacts={Contact.DNS, Contact.THIRD_PARTY},

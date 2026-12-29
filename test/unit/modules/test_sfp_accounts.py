@@ -206,7 +206,7 @@ class TestAccountsUnreachableSites(TestModuleBase):
         assert len(found) == 1 and "up.example" in found[0]
         assert m.unreachable == {"slow.example", "down.example", "none.example"}
         (line,) = m.warnings
-        assert line.startswith("3 of 6 account sites did not answer, so accounts there were not checked")
+        assert line.startswith("3 of 6 account sites gave no usable answer, so accounts there were not checked")
         assert "down.example, none.example, slow.example" in line
 
     def test_a_site_is_named_only_the_first_time(self):
@@ -216,7 +216,7 @@ class TestAccountsUnreachableSites(TestModuleBase):
         m.checkSites("firstuser", sites=sites)
         m.checkSites("seconduser", sites=sites)
         assert "Not seen before: slow.example" in m.warnings[0]
-        assert m.warnings[1] .startswith("1 of 2 account sites did not answer, so accounts there were not checked yet. They")
+        assert m.warnings[1] .startswith("1 of 2 account sites gave no usable answer, so accounts there were not checked yet. They")
 
     def test_nothing_is_said_when_every_site_answers(self):
         m = self._module({"up.example": {"code": "200", "content": "profile"}})
