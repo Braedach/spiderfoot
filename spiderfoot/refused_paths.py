@@ -11,6 +11,9 @@ import time
 import urllib.parse
 from collections.abc import Callable
 
+from spiderfoot import capacity
+
+
 PAUSE = 10.0            # seconds before refused paths are asked again
 LONGEST_PAUSE = 60.0    # the most a Retry-After is waited for at once
 START_RATE = 20.0       # requests a second when not one got through, so nothing was measured
@@ -75,11 +78,15 @@ def ask_again(left: list[str], refused: int, rate: float | None, run: Round, sec
     Retry-After)``, or None when the tool could not run. ``rate`` is None while nothing was refused.
     Returns ``(paths still without an answer, how many were refused in all, seconds used)``.
     """
-    started = time.monotonic()
+    started, queued = time.monotonic(), capacity.waited()
+
+    def used() -> float:      # waiting for a tool slot is not time spent on the site
+        return time.monotonic() - started - (capacity.waited() - queued)
+
     empty_rounds = 0
     while left and empty_rounds < 2 and not stopped():
         pause = min(LONGEST_PAUSE, max(PAUSE * (empty_rounds + 1), wait)) if (refused or rate) else 0.0
-        remaining = seconds - (time.monotonic() - started) - pause
+        remaining = seconds - used() - pause
         if remaining < SHORTEST_ROUND:
             break
         until = time.monotonic() + pause
@@ -87,17 +94,17 @@ def ask_again(left: list[str], refused: int, rate: float | None, run: Round, sec
             time.sleep(min(1.0, max(0.0, until - time.monotonic())))
         fits = len(left) if rate is None else max(1, int(rate * min(remaining, ROUND_SECONDS)))
         batch, later = left[:fits], left[fits:]
-        began = time.monotonic()
+        began, waiting = time.monotonic(), capacity.waited()
         outcome = run(batch, rate, max(1, int(remaining)))
         if outcome is None:
             break
         still, now_refused, wait = outcome
         empty_rounds = empty_rounds + 1 if len(still) >= len(batch) else 0
         if now_refused:
-            rate = slower(len(batch), now_refused, time.monotonic() - began, rate)
+            rate = slower(len(batch), now_refused, time.monotonic() - began - (capacity.waited() - waiting), rate)
         refused += now_refused
         left = later + still
-    return left, refused, time.monotonic() - started
+    return left, refused, used()
 
 
 class RefusedPaths:

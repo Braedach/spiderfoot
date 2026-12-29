@@ -619,7 +619,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             full += ["-t", str(threads)]
             if extensions:
                 full += ["-x", extensions]
-            started = time.monotonic()
+            started, queued = time.monotonic(), capacity.waited()
             self._last_wildcard_length = None
             output_file = self.execute_command(full, *seconds)
             if not output_file and self._last_wildcard_length is not None and "--exclude-length" not in cmd:
@@ -643,7 +643,8 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                 refused = len(turned_away)
                 left = turned_away + self._unanswered_words(self._last_stderr)
                 if refused:
-                    pace = refused_paths.slower(len(paths), refused, time.monotonic() - started, granted or None)
+                    pace = refused_paths.slower(len(paths), refused, time.monotonic() - started - (capacity.waited() - queued),
+                                                granted or None)
                     refused_paths.remember_pace(url, pace)
                     self.info(f"gobuster: {url} refused {refused} requests (too many requests).")
                     self.targetRefused(url)

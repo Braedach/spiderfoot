@@ -11,7 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased: scanning tools wait for room
 
-- **Only so many scanning tools run at once,** worked out from the CPU cores and memory of the scan worker, over all
+- **Only so many scanning tools run at once,** worked out from the CPU cores of the scan worker and its memory (2 GB kept for the worker itself, so 4 on a 6 GB worker), over all
   running scans. With little memory free, the next tool waits. Nothing is skipped; large scans can take longer.
 - New setting, Network > Scanning Tools at Once (0 = automatic).
 

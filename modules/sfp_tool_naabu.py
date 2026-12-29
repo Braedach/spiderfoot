@@ -247,7 +247,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         if self.opts["exclude_ports"]:
             cmd.extend(["-exclude-ports", self.opts["exclude_ports"]])
 
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
                 proc = capacity.run(self, subprocess.run, 
@@ -290,7 +290,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
             return True
         finally:
             with self._lock:
-                self._spent += time.monotonic() - started
+                self._spent += time.monotonic() - started - (capacity.waited() - queued)
                 self._done += 1
             try:
                 os.unlink(output_path)
