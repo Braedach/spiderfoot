@@ -3,10 +3,27 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: one failed DNS check no longer fails a scan
+
+- **A scan asked the DNS server once before starting, and failed if that try was lost.** A scan on a busy network
+  collected nothing. The check is now tried four times, after pauses of 5, 15 and 30 seconds, for sf-dns and for the DNS
+  server in Settings. Each failed try is in the scan log. A server that really cannot be reached still stops the scan,
+  about a minute to a minute and a half later. How sf-dns resolves names is unchanged.
+
 ## Unreleased: Quad9 and load findings are written down
 
 - **[Quad9 and scanning under load](docs/design/dns-under-load.md)** (interim): lookups to Quad9 that failed while
   several scans ran, the load measured, what is not proven and what to check next. Documentation only.
+
+## Unreleased: paths a proxy or WAF refused are no longer lost
+
+- **ffuf and gobuster took a refused request for a path that does not exist.** A proxy or WAF that limits requests answers
+  HTTP 429, and both tools report only the status codes they are told to. Pages were missed with nothing in the scan log.
+- **Refused and unanswered paths are now asked again, more slowly.** The pace comes from what the server accepted.
+  The limit is obeyed, not worked around. A scan of a limited site takes longer.
+- **What still could not be checked is named** in the scan log and under "Sources not fully checked".
+- Two new settings per module: `retry_seconds` (900 per folder) and `retry_total_seconds` (7200 per scan).
+- **ffuf file extensions work as documented.** `php` asked for `adminphp`; it now asks for `admin.php`.
 
 ## Unreleased: the Docker and Podman stack files are in step again
 

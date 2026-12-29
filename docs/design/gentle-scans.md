@@ -66,6 +66,8 @@ in one run, with at most 5 requests a second (the spider reads its refused pages
 after each one, up to 30 seconds. The run takes 15 minutes at most. It adds what is new, and the pages that were refused again
 are counted and named.
 
+ffuf and gobuster, which guess paths, are the exception among the tools: see [refused paths](refused-paths.md).
+
 ## https on TLS ports
 
 `http://host:443/` is what a crawler makes of an open port without its scheme. Web tools that got it spoke plain HTTP to a

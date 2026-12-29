@@ -20,7 +20,9 @@ container stayed healthy: no restart and no out-of-memory kill.
 Its totals at 08:00: 38,230 answered by the public server, 12,890 by the local network, 72,486 from the cache,
 34,828 `servfail`, 105 `refused`.
 
-A scan that loses lookups may be missing results. One scan failed outright early on; the others kept running.
+A scan that loses lookups may be missing results. At 09:13 one scan failed outright: its single start check of
+`9.9.9.10` timed out, so it collected nothing. The start check is now tried four times before a scan fails
+([DNS in scans](dns.md)). That does not fix the failing connections.
 
 ## The installation and the load
 
@@ -91,5 +93,5 @@ SpiderFoot's own searches, if SearXNG is behind the same proxy.
 - A higher limit does not make room for a scan. Slow the tools instead: ffuf's `rate_limit` (it was unlimited, with 40
   threads) and gobuster's threads (10).
 - ffuf and gobuster treated a refused request (HTTP 429) as "path not found", so results could be lost without a word.
-  This was found in the code and reproduced against a test server, not counted in these scans. A fix is being made
-  separately.
+  This was found in the code and reproduced against a test server, not counted in these scans. Refused paths are now
+  asked again more slowly, and what stays unchecked is named ([refused paths](refused-paths.md)).
