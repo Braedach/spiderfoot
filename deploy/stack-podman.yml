@@ -8,11 +8,12 @@
 #   Purpose:
 #     Self-hosted OSINT platform: this fork of poppopjmp/spiderfoot v6.1.0 (the microservices SpiderFoot).
 #     A standalone, manual investigation dashboard.
-#     This is the Podman deployment. A Docker host uses deploy/stack-docker.yml instead; the two files describe the
-#     same stack and are kept in step (test/unit/test_stack_files.py). This file only ever
+#     This is the PRODUCTION deployment. Its services and networks are identical to deploy/stack-docker.yml
+#     (test/unit/test_stack_files.py). It runs under Docker Compose; podman-compose 1.3.0 cannot read its llm-net
+#     setting. This file only ever
 #     PULLS the published images - it never builds anything. See deploy/README.md for the build, test and release flow.
 #
-#   Services (10; all on the internal network spiderfoot-net, only the UI publishes a port):
+#   Services (10, plus sf-juiceshop; all on the internal network spiderfoot-net, only the UI publishes a port):
 #     sf-postgres               PostgreSQL 15: scans, results, settings
 #     sf-redis                  Redis 7: Celery broker, scan heartbeats and progress
 #     sf-qdrant                 Qdrant: vector index of scan findings (rebuildable from Postgres)
@@ -24,6 +25,8 @@
 #     sf-agents                 AI report and analysis agents (spiderfoot-base image); also joins llm-net to reach Ollama
 #     sf-dns                    DNS server of the scan workers (spiderfoot-base image; docs/design/dns.md), also on spiderfoot-dns-net
 #     sf-tor                    Tor client for the dark-web modules (spiderfoot-base image), no published port
+#     sf-juiceshop              behind the "testing" profile, off by default: OWASP Juice Shop, a deliberately
+#                               vulnerable scan target on host port 5002.
 #
 #   AI:
 #     The LLM provider (Anthropic, OpenAI, DeepSeek, Ollama or Mock), its key and its model are set in the GUI
@@ -83,8 +86,9 @@
 #
 #   Warnings:
 #     - SPIDERFOOT_TAG is REQUIRED and has no default; -rc tags never move :latest, and this stack does not use :latest.
-#     - Keep this file and deploy/stack-docker.yml in step. The deliberate differences are: sf-juiceshop (only there),
-#       the default sf-dns subnet (10.89.253.0/24 here, 172.30.253.0/24 there) and how llm-net is made external.
+#     - Keep this file and deploy/stack-docker.yml in step: their services and networks are identical.
+#     - sf-juiceshop is deliberately vulnerable and publishes host port 5002. Enable "testing" only while testing, and
+#       block that port if other machines must not reach it.
 #     - Qdrant holds nothing that cannot be rebuilt from Postgres. A Qdrant upgrade that skips minor versions cannot
 #       reuse its data directory: stop sf-qdrant, clear /srv/spiderfoot/qdrant, start it and re-index (Changelog 2.3.0).
 #     - The embedding provider is fastembed, and every service that has SF_EMBEDDING_* must have the same values. Changing
@@ -92,14 +96,13 @@
 #     - depends_on is start-order only, not health-gated - deliberate.
 #     - read_only with tmpfs mode=1777 on the api and worker containers, and nginx's tmpfs with cap_add
 #       [CHOWN, SETGID, SETUID] on the frontend, were both found the hard way: do not "tidy" them.
-#     - podman-compose 1.3.0 cannot take a templated "external:" on a network (see the networks section and
-#       deploy/stack-podman.llm-external.yml).
 #     - Active recon tools make outbound requests to third parties during scans. Only scan targets you are authorised
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
-#   2.24.0 (2026-12-29) - Comments only: this is no longer called the production file; stack-docker.yml 2.14.0 is now in
-#     step with it. No redeploy is needed.
+#   2.24.0 (2026-12-29) - The services and networks are now identical to stack-docker.yml 2.14.0: sf-juiceshop behind the
+#     "testing" profile, sf-dns on 172.30.253.0/24 by default, and llm-net made external with SF_LLM_NETWORK_EXTERNAL=true.
+#     Runs under Docker Compose; podman-compose 1.3.0 cannot read it. REDEPLOY from this file.
 #   2.23.2 (2026-12-25) - Comment only: the module counts, the example tags and the release status in the header are
 #     corrected for 6.3.0. No redeploy is needed for this change alone.
 #   2.23.1 (2026-12-24) - Comment only: the warning about SF_EMBEDDING_* is corrected (sentence_transformer is removed, and an embedding
@@ -237,7 +240,7 @@ services:
       - SF_AGENTS_URL=http://sf-agents:8100
       # System Health asks sf-dns at the workers' fixed address (sf-api's own lookups do not use sf-dns). Not named
       # SF_DNS_ADDRESS: podman-compose 1.3.0 leaves "X=${X:-default}" unexpanded, so sf-api got the literal text.
-      - SF_DNS_HEALTH_ADDRESS=${SF_DNS_ADDRESS:-10.89.253.53}
+      - SF_DNS_HEALTH_ADDRESS=${SF_DNS_ADDRESS:-172.30.253.53}
       - FASTEMBED_CACHE_PATH=/home/spiderfoot/.cache/huggingface/fastembed
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
@@ -307,7 +310,7 @@ services:
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
       # scans resolve through sf-dns (docs/design/dns.md); the scan checks it answers before it starts
-      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
+      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-172.30.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT. The
       # scanner-side publish code (commit 1bead36e) was reverted on
       # 2026-09-11 after a scan looked stalled post-deploy; turned out to
@@ -331,7 +334,7 @@ services:
       - ALL
     # every lookup in this container (modules and external tools) goes to sf-dns
     dns:
-      - ${SF_DNS_ADDRESS:-10.89.253.53}
+      - ${SF_DNS_ADDRESS:-172.30.253.53}
     networks:
       - spiderfoot-net
       - spiderfoot-dns-net
@@ -373,7 +376,7 @@ services:
       - HF_HOME=/home/spiderfoot/.cache/huggingface
       - SF_LOG_FORMAT=${SF_LOG_FORMAT}
       # scans resolve through sf-dns (docs/design/dns.md); the scan checks it answers before it starts
-      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-10.89.253.53}
+      - SF_DNS_SERVICE=${SF_DNS_ADDRESS:-172.30.253.53}
       # Real-time Qdrant indexing via EventBus - CURRENTLY INERT, same as
       # sf-celery-worker above (reverted 2026-09-11, kept for later).
       - SF_EVENTBUS_BACKEND=redis
@@ -401,7 +404,7 @@ services:
       - NET_RAW
     # every lookup in this container (modules and external tools) goes to sf-dns
     dns:
-      - ${SF_DNS_ADDRESS:-10.89.253.53}
+      - ${SF_DNS_ADDRESS:-172.30.253.53}
     networks:
       - spiderfoot-net
       - spiderfoot-dns-net
@@ -580,12 +583,12 @@ services:
   # It listens on plain DNS (port 53) on the stack's networks only. No port is published.
   #
   # THE FIXED ADDRESS IS ESSENTIAL. The workers' "dns:" takes an IP address, never a name, so sf-dns must always be at
-  # SF_DNS_ADDRESS (default 10.89.253.53) inside SF_DNS_SUBNET (default 10.89.253.0/24). If sf-dns is not at that
+  # SF_DNS_ADDRESS (default 172.30.253.53) inside SF_DNS_SUBNET (default 172.30.253.0/24). If sf-dns is not at that
   # address, nothing resolves in the workers and no scan can start (each scan checks sf-dns first and stops with an
   # error). So:
   #   - change SF_DNS_SUBNET and SF_DNS_ADDRESS only together, and only if the default subnet is in use on your network;
-  #   - keep the subnet inside a range your host firewall lets containers send DNS from (10.89.0.0/16 is Podman's own
-  #     range; a 172.31.x test subnet was silently dropped by the production host's firewall);
+  #   - keep the subnet inside a range your host firewall lets containers out from (a firewall that forwards only
+  #     Docker's 172.16.0.0/12 leaves a stack on another range looking healthy with no internet);
   #   - the dashboard's System Health shows "sf dns" as a core service: red means scans cannot run.
   sf-dns:
     image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
@@ -626,7 +629,7 @@ services:
     networks:
       spiderfoot-net: {}
       spiderfoot-dns-net:
-        ipv4_address: ${SF_DNS_ADDRESS:-10.89.253.53}
+        ipv4_address: ${SF_DNS_ADDRESS:-172.30.253.53}
 
   # Tor client for the dark-web modules. Used ONLY to reach .onion addresses (Settings > Tor); ordinary
   # requests never pass through it. It is on by default: it builds Tor circuits from this host as soon as
@@ -680,27 +683,50 @@ services:
     networks:
       - spiderfoot-net
 
+  # Deliberately vulnerable scan target for exercising the scanner end-to-end
+  # (OWASP Juice Shop). A test target, not part of the application.
+  # Off by default: needs COMPOSE_PROFILES to include "testing". Published
+  # to the host so a human can browse it, but never through Zoraxy and never
+  # on a LAN-reachable address by default - bind it to 127.0.0.1 in a local
+  # override if this host itself is not sandboxed (see deploy/README.md).
+  sf-juiceshop:
+    image: bkimminich/juice-shop
+    container_name: sf-juiceshop
+    mem_limit: 768m
+    memswap_limit: 768m     # same as mem_limit: this container cannot use swap
+    hostname: sf-juiceshop
+    restart: always
+    profiles:
+      - testing
+    labels:
+      - com.docker.compose.project=spiderfoot
+      - com.docker.compose.service=sf-juiceshop
+    ports:
+      - 5002:3000
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - spiderfoot-net
+
 networks:
   spiderfoot-net:
     name: spiderfoot-net
     driver: bridge
   # sf-dns's own network (see the sf-dns service): a fixed subnet so the workers' "dns:" can name sf-dns by address.
-  # Not "internal": Podman's DNS forwarder (aardvark-dns) runs on the host and must be able to reach sf-dns on it.
+  # Not "internal": sf-dns must be able to reach the internet and this network's DNS from it.
   spiderfoot-dns-net:
     name: spiderfoot-dns-net
     driver: bridge
     ipam:
       config:
-        - subnet: ${SF_DNS_SUBNET:-10.89.253.0/24}
+        - subnet: ${SF_DNS_SUBNET:-172.30.253.0/24}
   # The second network sf-api (model list) and sf-agents (chat) join, ONLY so they can reach Ollama as http://ollama:11434.
   # Default: an empty network this stack creates (spiderfoot-llm-net); attach your Ollama container to it, or ignore it if
-  # you do not use Ollama. To join an EXISTING external network instead (see deploy/REFERENCE.md "Ollama and
-  # the LLM network"), do not template `external:` here - podman-compose 1.3.0 crashes
-  # (`AttributeError: 'str' object has no attribute 'get'`, podman_compose.py line 981: the check at that line is
-  # `isinstance(is_ext, str)`, the opposite of the correct `isinstance(is_ext, dict)` check used a few lines earlier at
-  # line 869 - a templated `${VAR}` always resolves to a string, so this fires for ANY value, true or false, on every
-  # container attached to more than one network, i.e. exactly sf-api and sf-agents) - confirmed live 2026-11-05.
-  # Use deploy/stack-podman.llm-external.yml instead (see its header).
+  # you do not use Ollama. To join a network another stack already made, set BOTH in the stack's environment:
+  # SF_LLM_NETWORK=<its name> and SF_LLM_NETWORK_EXTERNAL=true (deploy/REFERENCE.md, "Ollama and the LLM network").
+  # No hand edit of this file is needed. (podman-compose 1.3.0 cannot read this templated value.)
   llm-net:
     name: ${SF_LLM_NETWORK:-spiderfoot-llm-net}
-    external: false
+    external: ${SF_LLM_NETWORK_EXTERNAL:-false}

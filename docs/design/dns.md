@@ -83,8 +83,8 @@ stops and says why. Where outbound port 853 is blocked, use `https://dns10.quad9
 
 The workers' `dns:` needs an IP address, so sf-dns has a fixed one on its own network `spiderfoot-dns-net`:
 
-- the subnet is set by `SF_DNS_SUBNET`: `172.30.253.0/24` by default with Docker, `10.89.253.0/24` with Podman;
-- the address is set by `SF_DNS_ADDRESS`: `172.30.253.53` by default with Docker, `10.89.253.53` with Podman.
+- the subnet defaults to `172.30.253.0/24`, set by `SF_DNS_SUBNET`;
+- the address defaults to `172.30.253.53`, set by `SF_DNS_ADDRESS`.
 
 If that subnet is used on your network, set both variables in the stack's environment and change them together.
 

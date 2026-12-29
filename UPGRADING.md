@@ -18,13 +18,15 @@ A tag that ends in `-rc.N` is a release candidate: a test build, published as a 
 
 ## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)
 
-**Docker hosts, `stack-docker.yml` 2.14.0.** Take the new file and redeploy.
+**Stack files: `stack-docker.yml` 2.14.0 and `stack-podman.yml` 2.24.0, now identical.** Take either and redeploy
+with Docker Compose. podman-compose 1.3.0 cannot read them: a host still on Podman keeps its older stack file.
 
 - The default sf-dns network is now `172.30.253.0/24`, sf-dns at `172.30.253.53`. If `SF_DNS_SUBNET` and
   `SF_DNS_ADDRESS` are already set, nothing changes. If you relied on the old default, run `docker compose down` first
   so the network is made again.
 - To reach an Ollama in another stack, set `SF_LLM_NETWORK=<its network>` and `SF_LLM_NETWORK_EXTERNAL=true`. If you
   edited the file by hand for this, the new settings replace the edit.
+- `COMPOSE_PROFILES=scan,testing` also starts Juice Shop, a deliberately vulnerable test target, on port 5002.
 
 This covers the way from `v6.2.1-bd.2` and from any `v6.2.1-bd.3` candidate. What applies only to some is marked.
 
