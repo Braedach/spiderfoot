@@ -29,6 +29,7 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
+from spiderfoot import capacity
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import endpoint_key, web_url
@@ -294,7 +295,7 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
 
         with tempfile.TemporaryDirectory(prefix="sf-sqlmap-") as outdir:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     self._command(binary, url, outdir, forms=forms), stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=int(self.opts["timeout"]) + 30,
                 )

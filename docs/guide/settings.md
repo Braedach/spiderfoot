@@ -22,6 +22,16 @@ Export, Import and Reset need an administrator account.
 
 ## System
 
+**Network Tuning**
+
+The page shows the scan worker's CPU cores and memory, how many tools may run at once, targets with a lowered ceiling and
+the latest slowdowns. The figures appear after the first scanning tool has run.
+
+| Setting | What it does |
+|---|---|
+| **Requests a Second per Target** | [One ceiling](../design/target-rate.md) for each target address, shared by the web tools of all scans. Default 100; 0 removes it |
+| **Scanning Tools at Once** | [Tools running at the same time](../design/tool-capacity.md). 0 (default) works it out from cores and memory |
+
 **Network & Proxy**
 
 | Option | What it does |

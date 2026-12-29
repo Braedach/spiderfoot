@@ -48,6 +48,8 @@ Internal scan leaves the mark out, because there it is what every name is expect
 | `https://cloudflare-dns.com/dns-query` | DNS over HTTPS on port 443. Use it where outbound 853 is blocked |
 | empty | everything goes to this network's DNS (rewritable by a gateway) |
 
+A value in none of these forms is refused when it is saved. Whether the server answers, and whether the name after `#` is right, only shows when it is used.
+
 The server must be given by address for DNS over TLS. DNS over HTTPS takes a URL, and that host name is itself looked up by this network's DNS.
 
 sf-dns itself listens with plain DNS on the stack's own networks only. No port is published. Encryption is used on the way out, where a gateway sits.

@@ -773,6 +773,7 @@ async def get_config_summary(api_key: str = optional_auth_dep) -> dict[str, Any]
                     "dns_server": ac.network.dns_server,
                     "dns_timeout": ac.network.dns_timeout,
                     "fetch_timeout": ac.network.fetch_timeout,
+                    "target_rate": ac.network.target_rate,
                     "proxy_type": ac.network.proxy_type or "none",
                 },
                 "database": {

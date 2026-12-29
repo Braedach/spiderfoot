@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.parse
 
-from spiderfoot import refused_paths
+from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import directory_base
@@ -264,7 +264,10 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
         base_url = directory + "FUZZ"
         try:
-            results = self._fuzz(binary, base_url, wordlist)
+            with target_rate.share([base_url], self.opts.get("_targetrate"), self.opts["rate_limit"], self.checkForStop,
+                                   lambda: self.info(f"ffuf: waiting for a share of the request ceiling for {base_url}")
+                                   ) as granted:
+                results = self._fuzz(binary, base_url, wordlist, granted)
             if results is None:
                 return
 
@@ -306,12 +309,12 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         except Exception as e:
             self.error(f"ffuf error: {e}")
 
-    def _fuzz(self, binary: str, base_url: str, wordlist: str) -> list | None:
+    def _fuzz(self, binary: str, base_url: str, wordlist: str, granted: int = 0) -> list | None:
         """Run ffuf on one folder, and again for the paths that were refused. None when there is nothing to report."""
         if self._refused is None:
             self._refused = refused_paths.RefusedPaths()
         pace = refused_paths.pace_of(base_url)
-        own = float(self.opts["rate_limit"] or 0)
+        own = float(granted or self.opts["rate_limit"] or 0)    # the share is never above the module's own limit
         if pace and own:
             pace = min(pace, own)
         limit = int(self.opts["run_timeout"])
@@ -324,6 +327,8 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             paths = []
         if pace:        # a site that is known to limit requests gets its pace from the start, and the time that takes
             limit = int(max(limit, min(len(paths) / pace * 1.1, limit + spare)))
+        if granted:     # a lower ceiling must mean a longer run, never a shorter list
+            limit = max(limit, int(len(paths) / own * 1.5))
 
         run = self._run_once(binary, base_url, wordlist, self.opts["extensions"], pace or own, limit)
         if run is None:
@@ -346,6 +351,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
                 rate = min(rate, own)
             self.info(f"ffuf: {base_url} refused {refused} requests (too many requests).")
             refused_paths.remember_pace(base_url, rate)
+            self.targetRefused(base_url)
         if spare:
             self.info(f"ffuf: {len(left)} paths on {base_url} have no answer yet; asking again"
                       + (f" at {rate:.0f} requests a second." if rate else "."))
@@ -412,17 +418,17 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             cmd.extend(["-X", self.opts["method"]])
 
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=seconds + 30,
                 )
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("ffuf", base_url, e)
             finally:
-                audit.seconds = time.monotonic() - started
+                audit.seconds = time.monotonic() - started - (capacity.waited() - queued)
                 audit.close()
             if self.toolFailed("ffuf", proc, base_url, output_path):
                 return None

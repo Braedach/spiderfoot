@@ -22,6 +22,7 @@ from contextlib import suppress
 from netaddr import IPNetwork
 from subprocess import PIPE, Popen, TimeoutExpired
 
+from spiderfoot import capacity
 from spiderfoot import SpiderFootEvent, SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.scan_pace import CLOSED, OPEN, port_states
@@ -130,6 +131,11 @@ class sfp_tool_testsslsh(SpiderFootAsyncPlugin):
         super().finish()
 
     def _run(self, args: list, fname: str, target: str) -> list | str | None:
+        """``_run_now`` once a tool slot is free."""
+        with capacity.slot(self) as free:
+            return self._run_now(args, fname, target) if free else None
+
+    def _run_now(self, args: list, fname: str, target: str) -> list | str | None:
         """Run testssl.sh and return its findings, NO_CONNECTION, or None when there are none to read (the reason is logged)."""
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
