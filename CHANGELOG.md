@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the tests that need a database work again
+
+- **83 tests that had failed whenever a database was present are repaired.** The API tests now sign in as a real
+  administrator, and check that a request without a sign-in is refused. The rest expected request and reply shapes, or
+  objects, that the code no longer has. Sign-in and the permission checks are unchanged.
+- **Stored reports are cleared between tests.** The helper that empties the report store did nothing with PostgreSQL.
+  Only tests call it.
+- **The schema version table can be written.** `spiderfoot/db/migrate.py` recorded versions with SQL that PostgreSQL
+  rejects. Nothing in the application calls it yet.
+- **Known fault, two tests still fail:** `/api/v1/config/api-keys` and `/api/v1/config/credentials` store a list they
+  cannot read back, so listing returns broken text and deleting returns an error. No page uses these two addresses.
+
 ## Unreleased: a failed check no longer reads as clean
 
 - **DNS lookups that get no answer are reported.** A module no longer reads them as "not listed" or "does not exist"

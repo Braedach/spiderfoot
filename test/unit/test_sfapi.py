@@ -143,14 +143,12 @@ class TestSpiderFootAPICore(TestModuleBase):
         ws_manager = self.sfapi.WebSocketManager()
         
         # Test initialization
-        self.assertTrue(hasattr(ws_manager, 'active_connections'))
-        self.assertIsInstance(ws_manager.active_connections, list)
-        self.assertEqual(len(ws_manager.active_connections), 0)
+        self.assertEqual(ws_manager.connection_count("no-such-scan"), 0)
         
         # Test methods exist
         self.assertTrue(hasattr(ws_manager, 'connect'))
         self.assertTrue(hasattr(ws_manager, 'disconnect'))
-        self.assertTrue(hasattr(ws_manager, 'send_personal_message'))
+        self.assertTrue(hasattr(ws_manager, 'connection_count'))
         self.assertTrue(hasattr(ws_manager, 'broadcast'))
     
     def test_pydantic_models(self):

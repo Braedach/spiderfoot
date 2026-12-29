@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import pytest
+from test.unit.utils.signed_in import sign_in
 if not os.environ.get('SF_POSTGRES_DSN'):
     pytest.skip('PostgreSQL not available (SF_POSTGRES_DSN not set)', allow_module_level=True)
 
@@ -13,12 +14,23 @@ from fastapi.testclient import TestClient
 client = TestClient(sfapi.app)
 
 
+@pytest.fixture(autouse=True, scope="module")
+def signed_in():
+    sign_in(client)
+    yield
+    client.headers.pop("Authorization", None)
+
+
+def test_the_api_refuses_a_request_without_a_sign_in():
+    assert TestClient(sfapi.app).get("/api/v1/scans").status_code == 401
+
+
 def create_minimal_scan():
     # Helper to create a scan for positive tests
     scan_req = {
         "name": "testscan",
         "target": "example.com",
-        "modules": [],
+        "modules": ["sfp_countryname"],     # passive and offline: an empty list means every module, invasive ones too
         "type_filter": []
     }
     resp = client.post("/api/v1/scans", json=scan_req)

@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS {_TRACKING_TABLE} (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     checksum TEXT NOT NULL,
-    applied_at REAL NOT NULL,
+    applied_at DOUBLE PRECISION NOT NULL,
     execution_time_ms REAL DEFAULT 0,
     direction TEXT DEFAULT 'up'
 )
@@ -533,15 +533,18 @@ class MigrationManager:
     ) -> None:
         if direction == MigrationDirection.UP:
             self._db.execute(
-                f"INSERT OR REPLACE INTO {_TRACKING_TABLE} "
+                f"INSERT INTO {_TRACKING_TABLE} "
                 "(version, name, checksum, applied_at, execution_time_ms, direction) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                "VALUES (%s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (version) DO UPDATE SET name = EXCLUDED.name, checksum = EXCLUDED.checksum, "
+                "applied_at = EXCLUDED.applied_at, execution_time_ms = EXCLUDED.execution_time_ms, "
+                "direction = EXCLUDED.direction",
                 (migration.version, migration.name, migration.checksum,
                  applied_at, elapsed_ms, "up"),
             )
         else:
             self._db.execute(
-                f"DELETE FROM {_TRACKING_TABLE} WHERE version = ?",
+                f"DELETE FROM {_TRACKING_TABLE} WHERE version = %s",
                 (migration.version,),
             )
 

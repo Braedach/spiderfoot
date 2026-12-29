@@ -7,7 +7,12 @@ it stands at 6.3.0.
 
 **Running the tests** (`scripts/run-tests.sh test/unit`, and `npm test` in `frontend/`): on the code of `v6.3.0-bd.1-rc.1` 11,259 server tests
 pass and 1 fails, `test_custom_useragent_and_dns`, because it needs real DNS. All 659 interface tests pass. The tests that need a database run
-with `SF_TEST_POSTGRES=1 scripts/run-tests.sh test/unit/<name>_postgres.py`; run only those files with it.
+with `SF_TEST_POSTGRES=1 scripts/run-tests.sh test/unit/<files>`.
+
+Since then the tests that had failed whenever a database was present have been repaired. Two still fail on purpose, on a real fault: the
+admin-only `/api/v1/config/api-keys` and `/api/v1/config/credentials` cannot read back what they save. One pass over the **whole** suite with a
+database still fails a few dozen tests that pass on their own, because tests leave shared state behind. Run files or folders with a database,
+and the whole suite without one.
 
 | Part of the plan | Now |
 |---|---|

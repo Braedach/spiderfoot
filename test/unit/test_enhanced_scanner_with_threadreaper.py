@@ -19,17 +19,19 @@ import uuid
 import threading
 import time
 
+from spiderfoot import SpiderFootHelpers
 from spiderfoot.scan.scanner import SpiderFootScanner
 
 # Import the new infrastructure
-from test.unit.utils.test_scanner_base import TestScannerBase, scanner_test
+from test.unit.utils.test_scanner_base import TestScannerAdvanced, scanner_test
 from test.unit.utils.resource_manager import get_test_resource_manager
 from test.unit.utils.thread_registry import get_test_thread_registry
 from test.unit.utils.leak_detector import LeakDetectorMixin
 from test.unit.utils.shared_pool_cleanup import cleanup_shared_pools
 
 
-class TestEnhancedSpiderFootScanner(TestScannerBase, LeakDetectorMixin):
+# the mixin goes first: after unittest.TestCase its setUp would never run
+class TestEnhancedSpiderFootScanner(LeakDetectorMixin, TestScannerAdvanced):
     """
     Enhanced scanner test demonstrating the new ThreadReaper infrastructure.
     
@@ -79,36 +81,29 @@ class TestEnhancedSpiderFootScanner(TestScannerBase, LeakDetectorMixin):
         scan_id = str(uuid.uuid4())
         module_list = ['sfp_dnsresolve']
         
-        # Create scanner
-        scanner = self.create_test_scanner(
-            SpiderFootScanner,
-            "lifecycle test", scan_id, "example.com", "INTERNET_NAME",
-            module_list, opts, start=False
-        )
-        
+        # the machine's own resolver: the scan's DNS start check needs no server outside the test
+        opts['_dnsserver'] = ''
+        # a scan without a module it can load fails, so it gets the module's real settings
+        opts['__modules__'] = SpiderFootHelpers.loadModulesAsDict('modules', ['sfp_template.py'])
+
         # Record initial thread count
         initial_threads = threading.active_count()
-        
-        # Start scanner in controlled way
-        try:
-            # Use timeout protection
-            self.run_scan_with_timeout(scanner, timeout=15.0)
-            
-        except TimeoutError:
-            # This is acceptable for this test - we're testing cleanup
-            print("⏰ Scan timed out as expected")
-        
-        # Force stop scanner
-        if hasattr(scanner, 'shutdown'):
-            scanner.shutdown()
-        
-        # Brief pause for shutdown
-        time.sleep(0.5)
-        
+
+        # start=True runs the whole scan before the constructor returns; scanner_test gives it its time limit
+        scanner = self.create_test_scanner(
+            SpiderFootScanner,
+            "lifecycle test", scan_id, "198.51.100.7", "IP_ADDRESS",
+            module_list, opts, start=True
+        )
+
         # Verify scanner stopped properly
         self.assertScanCompleted(scanner)
         
         # Check thread count hasn't increased significantly
+        # the pool's workers are told to stop and take a moment to do it
+        deadline = time.monotonic() + 5
+        while threading.active_count() - initial_threads > 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
         final_threads = threading.active_count()
         thread_increase = final_threads - initial_threads
         
@@ -161,7 +156,7 @@ class TestEnhancedSpiderFootScanner(TestScannerBase, LeakDetectorMixin):
         self.assertIsInstance(scanner, SpiderFootScanner)
         
         # Status should indicate error or completion
-        status = getattr(scanner, '_SpiderFootScanner__scanStatus', 'UNKNOWN')
+        status = scanner.status
         self.assertIn(status, ['ERROR-FAILED', 'FINISHED', 'ABORTED'],
                      f"Unexpected scanner status: {status}")
     
