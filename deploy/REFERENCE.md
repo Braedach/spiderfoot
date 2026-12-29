@@ -215,7 +215,7 @@ verifies each image's revision label equals the commit being shipped, pushes
   tags of the project's services) before a build and again on any exit, so a run that stops at the scan gate or the
   push no longer leaves about 4 GB behind. Other projects' images are never touched.
 
-The build token lives in one file, `/etc/spiderfoot/ghcr-token` by default (`GHCR_TOKEN_FILE` changes it; root-only, `chmod 600`, outside every repository
+The build token lives in one file, `/etc/davros/ghcr-token` by default (`GHCR_TOKEN_FILE` changes it; root-only, `chmod 600`, outside every repository
 and Docker build context, shared by every project built on that host), and `publish.sh` reads it directly: no
 per-project copy and no symlink. If the file is missing it prompts for the token. If GitHub rejects the token it
 prompts for a replacement and overwrites the file only once the new token is accepted and you confirm saving it; it
