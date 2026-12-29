@@ -1,7 +1,11 @@
 # Quad9 and scanning under load
 
-**Interim.** These are the findings from one installation on 29 December 2026. The diagnosis is still open: the cause of
-the failed lookups is **not proven**. Times are local (UTC+8).
+**Quad9 was found unreliable on this network under scan load, and has been replaced** by AdGuard's unfiltered resolver
+(`94.140.14.140#unfiltered.adguard-dns.com`), on this installation and as SpiderFoot's default
+([why](dns.md#why-the-default-is-adguard-unfiltered)).
+
+These are the findings from one installation on 29 December 2026. The cause of the failed lookups is **not proven**, and
+other networks may see something else. Times are local (UTC+8).
 
 ## What happened
 
@@ -90,20 +94,17 @@ in sf-dns failures began before the core was added, so the core did not cause it
 - Whether the scan load caused it. Failures started as the scans did, but went on at a low connection rate.
 - What the server was doing during the first burst, which was not measured.
 
-## Next checks
+## What is left open
+
+The cause. To look for it, set Quad9 again and run a load like the morning's, repeating the port 853 test during it. If it
+fails only then, the failures follow load. If it fails when idle too, try from another internet connection, and read the
+gateway's logs for blocked or intercepted traffic on port 853 or to `9.9.9.10`, and its CPU, memory and session count.
 
 Changes merged after these tests make scans open fewer DNS lookups while many fail, and add
 **Settings > Network Tuning**. A later test therefore does not put the same load on the server.
 
-1. Run a load like the morning's with Quad9 set, repeating the port 853 test during it. If it fails only then, the
-   failures follow load.
-2. If it fails when idle, try from another internet connection, and read the gateway's logs for blocked or intercepted
-   traffic on port 853 or to `9.9.9.10`, and its CPU, memory and session count.
-3. With Quad9 set, run one large scan at a time until the cause is known, and repeat any scan that ran while lookups
-   failed.
-
-The default DNS server is unchanged: [why it is Quad9 without threat blocking](dns.md#which-dns-server-to-choose).
-Cloudflare was a test control only, not a replacement.
+Whatever the server, repeat any scan that ran while lookups failed. Cloudflare was a test control only, not a
+replacement.
 
 ## The reverse proxy's rate limit
 

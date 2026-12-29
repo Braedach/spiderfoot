@@ -278,7 +278,8 @@ def test_the_setting_comes_from_the_environment_first(monkeypatch):
     assert srv.configured_upstream() == ""
 
 
-@pytest.mark.parametrize("row, expected", [(None, "9.9.9.10"), (("",), ""), (("1.1.1.1",), "1.1.1.1")])
+@pytest.mark.parametrize("row, expected", [(None, "94.140.14.140#unfiltered.adguard-dns.com"), (("",), ""),
+                                            (("1.1.1.1",), "1.1.1.1"), (("9.9.9.10",), "9.9.9.10")])
 def test_the_setting_from_the_database(monkeypatch, row, expected):
     """No saved row is the default; a setting saved empty stays empty; a saved server stays."""
     connection = MagicMock()
@@ -288,6 +289,10 @@ def test_the_setting_from_the_database(monkeypatch, row, expected):
     monkeypatch.delenv("SF_DNS_UPSTREAM", raising=False)
     monkeypatch.setenv("SF_POSTGRES_DSN", "postgresql://test")
     assert srv.configured_upstream() == expected
+
+
+def test_the_default_is_asked_over_tls_with_the_certificate_checked_against_its_name():
+    assert r.parse_upstream(srv.DEFAULT_UPSTREAM) == ("dot", "94.140.14.140", "unfiltered.adguard-dns.com", 853)
 
 
 def test_the_default_is_the_settings_default():
