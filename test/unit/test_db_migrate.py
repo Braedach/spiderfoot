@@ -8,6 +8,10 @@ if not os.environ.get('SF_POSTGRES_DSN'):
 
 import tempfile
 import unittest
+import uuid
+
+import psycopg2
+from psycopg2.extensions import make_dsn
 
 from spiderfoot.db.migrate import (
     AppliedMigration,
@@ -61,7 +65,6 @@ class TestMigrationPlan(unittest.TestCase):
 class TestMigrationManagerWithPostgres(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.mkdtemp()
-        self.db_path = os.path.join(self.tmpdir, "test.db")
         self.migrations_dir = os.path.join(self.tmpdir, "migrations")
         os.makedirs(self.migrations_dir)
 
@@ -85,11 +88,23 @@ def downgrade(db, dialect):
     pass
 """)
 
-        self.db = PostgresAdapter(self.db_path)
+        # an empty schema of its own, so that each test starts with no tables and leaves none behind
+        self.schema = f"migrate_{uuid.uuid4().hex[:12]}"
+        self._sql(f"CREATE SCHEMA {self.schema}")
+        self.db = PostgresAdapter(make_dsn(os.environ["SF_POSTGRES_DSN"], options=f"-c search_path={self.schema}"))
         self.mgr = MigrationManager(
             db=self.db,
             migrations_dir=self.migrations_dir,
         )
+
+    @staticmethod
+    def _sql(statement):
+        conn = psycopg2.connect(os.environ["SF_POSTGRES_DSN"])
+        try:
+            with conn, conn.cursor() as cursor:
+                cursor.execute(statement)
+        finally:
+            conn.close()
 
     def _write_migration(self, version, name, content):
         fpath = os.path.join(self.migrations_dir, f"{version:04d}_{name}.py")
@@ -98,6 +113,7 @@ def downgrade(db, dialect):
 
     def tearDown(self):
         self.db.close()
+        self._sql(f"DROP SCHEMA {self.schema} CASCADE")
         import shutil
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 

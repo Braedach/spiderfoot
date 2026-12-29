@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import pytest
+from test.unit.utils.signed_in import sign_in
 if not os.environ.get('SF_POSTGRES_DSN'):
     pytest.skip('PostgreSQL not available (SF_POSTGRES_DSN not set)', allow_module_level=True)
 
@@ -12,6 +13,17 @@ import sfapi
 
 client = TestClient(sfapi.app)
 
+
+@pytest.fixture(autouse=True, scope="module")
+def signed_in():
+    sign_in(client)
+    yield
+    client.headers.pop("Authorization", None)
+
+
+def test_the_api_refuses_a_request_without_a_sign_in():
+    assert TestClient(sfapi.app).get("/api/v1/scans").status_code == 401
+
 # --- CONFIG ENDPOINTS ---
 def test_get_config():
     resp = client.get("/api/v1/config")
@@ -19,7 +31,7 @@ def test_get_config():
     assert "config" in resp.json()
 
 def test_patch_config():
-    resp = client.patch("/api/v1/config", json={"_debug": True})
+    resp = client.patch("/api/v1/config", json={"options": {"_debug": True}})
     assert resp.status_code == 200
     assert resp.json()["success"] is True
 
@@ -34,7 +46,7 @@ def test_reload_config():
     assert resp.json()["status"] == "reloaded"
 
 def test_validate_config():
-    resp = client.post("/api/v1/config/validate", json={"_debug": True})
+    resp = client.post("/api/v1/config/validate", json={"options": {"_debug": True}})
     assert resp.status_code == 200
     assert "valid" in resp.json()
 
@@ -53,7 +65,7 @@ def test_workspace_defaults():
     assert resp2.json()["success"] is True
 
 def test_api_keys_crud():
-    resp = client.post("/api/v1/config/api-keys", json={"key": "testkey"})
+    resp = client.post("/api/v1/config/api-keys", json={"name": "testkey"})
     assert resp.status_code == 200
     resp = client.get("/api/v1/config/api-keys")
     assert resp.status_code == 200
@@ -61,7 +73,7 @@ def test_api_keys_crud():
     assert resp.status_code == 200
 
 def test_credentials_crud():
-    resp = client.post("/api/v1/config/credentials", json={"key": "testcred"})
+    resp = client.post("/api/v1/config/credentials", json={"name": "testcred", "credential_type": "token", "value": "s3cret"})
     assert resp.status_code == 200
     resp = client.get("/api/v1/config/credentials")
     assert resp.status_code == 200
@@ -71,7 +83,7 @@ def test_credentials_crud():
 def test_config_export_import():
     resp = client.get("/api/v1/config/export")
     assert resp.status_code == 200
-    resp2 = client.post("/api/v1/config/import", json=resp.json())
+    resp2 = client.post("/api/v1/config/import", json={"config": resp.json()})
     assert resp2.status_code == 200
 
 # --- MODULES & EVENT TYPES ---
@@ -82,7 +94,7 @@ def test_get_modules():
 
 def test_update_module_options():
     # Try updating a non-existent module (should 404)
-    resp = client.patch("/api/v1/modules/FAKEMODULE/options", json={"foo": "bar"})
+    resp = client.patch("/api/v1/modules/FAKEMODULE/options", json={"options": {"foo": "bar"}})
     assert resp.status_code == 404
 
 def test_get_event_types():

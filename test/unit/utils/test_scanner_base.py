@@ -505,6 +505,10 @@ class TestScannerAdvanced(TestScannerBase):
         self.performance_metrics = {}
         self.memory_usage = {}
     
+    def register_thread(self, thread: Any) -> None:
+        """Have the thread cleaned up in tearDown."""
+        self.resource_manager.register_thread(thread)
+
     def run_scan_with_timeout(self, scanner: Any, timeout: float = None) -> Any:
         """
         Run a scanner with timeout protection.
@@ -616,10 +620,8 @@ class TestScannerAdvanced(TestScannerBase):
     
     def assertScanCompleted(self, scanner: Any):
         """Assert that a scan completed successfully."""
-        if hasattr(scanner, '_SpiderFootScanner__scanStatus'):
-            status = getattr(scanner, '_SpiderFootScanner__scanStatus')
-            self.assertIn(status, ['FINISHED', 'ABORTED'], 
-                         f"Scan did not complete properly: {status}")
+        self.assertIn(scanner.status, ['FINISHED', 'ABORTED'],
+                      f"Scan did not complete properly: {scanner.status}")
     
     def assertNoActiveThreads(self, scanner: Any):
         """Assert that scanner has no active threads."""

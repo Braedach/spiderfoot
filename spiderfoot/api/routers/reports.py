@@ -224,7 +224,8 @@ def clear_store() -> None:
             backend = _persistent_store._backend
             if hasattr(backend, "_get_conn"):
                 conn = backend._get_conn()
-                conn.execute("DELETE FROM reports")
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM reports")
                 conn.commit()
             else:
                 # MemoryBackend

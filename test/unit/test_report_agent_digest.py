@@ -7,6 +7,7 @@ import asyncio
 import pytest
 
 import spiderfoot.agents.report_generator as rg
+from spiderfoot.db.db_core import DbCore
 from spiderfoot.agents.base import AgentConfig
 
 DIGEST = {"text": "SCAN DIGEST (authoritative)\nIN-SCOPE FINDINGS: expired certificate on www.example.com",
@@ -82,6 +83,8 @@ def test_a_failing_digest_loader_never_stops_a_report(monkeypatch):
     monkeypatch.delenv("SF_POSTGRES_DSN", raising=False)
     assert rg._load_digest(["S1"], "example.com") == {"text": "", "appendix": "", "digests": [], "scan_ids": ["S1"]}
     monkeypatch.setenv("SF_POSTGRES_DSN", "postgresql://nobody:x@127.0.0.1:1/none")      # unreachable
+    # one connection pool serves the whole process: without this an earlier test's open pool answers for the address above
+    monkeypatch.setattr(DbCore, "_pool", None)
     assert rg._load_digest(["S1"], "example.com")["text"] == ""
 
 
