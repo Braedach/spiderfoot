@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Quad9 and load findings are written down
+
+- **[Quad9 and scanning under load](docs/design/dns-under-load.md)** (interim): lookups to Quad9 that failed while
+  several scans ran, the load measured, what is not proven and what to check next. Documentation only.
+
 ## Unreleased: the Docker and Podman stack files are in step again
 
 - **`stack-docker.yml` 2.14.0 can reach Ollama.** `sf-api` and `sf-agents` now join `llm-net`; the file was missing it.

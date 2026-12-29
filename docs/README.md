@@ -34,6 +34,7 @@ documentation at the [`v6.2.1-bd.2` tag](https://github.com/Braedach/spiderfoot/
 | [Gentle scans](design/gentle-scans.md) | how fast active tools go, and the second look at hosts that seemed closed |
 | [Second chances](design/second-chances.md) | what happens when a source or a tool does not answer in time |
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
+| [Quad9 and scanning under load](design/dns-under-load.md) | interim findings: lookups that failed while several scans ran, and the load measured |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |
 | [Quota guard](design/quota-guard.md) | how a module stops when its API key's quota is used up |
 | [Module outcomes](design/module-outcomes.md) | how a scan records which sources were not fully checked, and why |

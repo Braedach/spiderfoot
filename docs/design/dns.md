@@ -79,6 +79,11 @@ certificate that host presented on port 443 on 2026-12-26 lists both `dns10.quad
 tested. After changing the setting, start a scan: its log says `Names are resolved by ... over encrypted DNS`, or the scan
 stops and says why. Where outbound port 853 is blocked, use `https://dns10.quad9.net/dns-query`.
 
+## Failures under load
+
+On one installation, many connections to Quad9 on port 853 failed while several scans ran. The cause is not proven:
+[Quad9 and scanning under load](dns-under-load.md).
+
 ## Address
 
 The workers' `dns:` needs an IP address, so sf-dns has a fixed one on its own network `spiderfoot-dns-net`:
