@@ -35,8 +35,6 @@ def _make_config(extra=None, modules=None):
         '__version__': '5.23.9-test',
         'scan_defaults': {'scope': 'full'},
         'workspace_defaults': {'theme': 'dark'},
-        'api_keys': [{'key': 'k1', 'name': 'test'}],
-        'credentials': [{'key': 'c1', 'service': 'github'}],
     }
     if extra:
         base.update(extra)
@@ -252,45 +250,6 @@ class TestScanWorkspaceDefaults:
         cfg = _make_config()
         cfg.set_workspace_defaults({'theme': 'light'})
         assert cfg.get_workspace_defaults() == {'theme': 'light'}
-
-
-# =====================================================================
-# API key / credential management
-# =====================================================================
-
-class TestApiKeyManagement:
-
-    def test_get_api_keys(self):
-        cfg = _make_config()
-        keys = cfg.get_api_keys()
-        assert len(keys) == 1
-        assert keys[0]['key'] == 'k1'
-
-    def test_add_api_key(self):
-        cfg = _make_config()
-        cfg.add_api_key({'key': 'k2', 'name': 'second'})
-        assert len(cfg.get_api_keys()) == 2
-
-    def test_delete_api_key(self):
-        cfg = _make_config()
-        cfg.delete_api_key('k1')
-        assert len(cfg.get_api_keys()) == 0
-
-    def test_get_credentials(self):
-        cfg = _make_config()
-        creds = cfg.get_credentials()
-        assert len(creds) == 1
-        assert creds[0]['key'] == 'c1'
-
-    def test_add_credential(self):
-        cfg = _make_config()
-        cfg.add_credential({'key': 'c2', 'service': 'gitlab'})
-        assert len(cfg.get_credentials()) == 2
-
-    def test_delete_credential(self):
-        cfg = _make_config()
-        cfg.delete_credential('c1')
-        assert len(cfg.get_credentials()) == 0
 
 
 # =====================================================================
@@ -510,15 +469,9 @@ class TestConfigEndpoints:
         assert resp.status_code == 200
         assert resp.json()['workspace_defaults'] == {'theme': 'dark'}
 
-    def test_get_api_keys(self):
-        resp = self.client.get("/api/v1/config/api-keys")
-        assert resp.status_code == 200
-        assert len(resp.json()['api_keys']) == 1
-
-    def test_get_credentials(self):
-        resp = self.client.get("/api/v1/config/credentials")
-        assert resp.status_code == 200
-        assert len(resp.json()['credentials']) == 1
+    def test_removed_key_and_credential_addresses(self):
+        for path in ("/api/v1/config/api-keys", "/api/v1/config/api-keys/scopes", "/api/v1/config/credentials"):
+            assert self.client.get(path).status_code == 404, path
 
     @patch('spiderfoot.api.dependencies.SpiderFootDb')
     @patch('spiderfoot.api.dependencies.SpiderFoot')

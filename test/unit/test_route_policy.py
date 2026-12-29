@@ -59,7 +59,7 @@ MATRIX = [
     ("PUT", "/api/v1/config", Role.ADMIN),
     ("PATCH", "/api/v1/config/scan-defaults", Role.ADMIN),
     ("POST", "/api/v1/config/import", Role.ADMIN),
-    ("GET", "/api/v1/config/credentials", Role.ADMIN),
+    ("GET", "/api/v1/config/export", Role.ADMIN),
     ("PUT", "/api/v1/config/mail-server", Role.ADMIN),
     ("DELETE", "/api/v1/config/mail-server", Role.ADMIN),
     ("POST", "/api/v1/config/mail-server/test", Role.ADMIN),

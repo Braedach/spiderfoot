@@ -365,44 +365,6 @@ class Config:
         self._app_config._extra['workspace_defaults'] = options
 
     # ------------------------------------------------------------------
-    # API key management
-    # ------------------------------------------------------------------
-
-    def get_api_keys(self) -> list:
-        """Return the list of configured API keys."""
-        return self._app_config._extra.get('api_keys', [])
-
-    def add_api_key(self, key_data: dict) -> None:
-        """Add an API key to the configuration."""
-        self._app_config._extra.setdefault('api_keys', []).append(key_data)
-
-    def delete_api_key(self, key_id: str) -> None:
-        """Delete an API key by its identifier."""
-        keys = self._app_config._extra.get('api_keys', [])
-        self._app_config._extra['api_keys'] = [
-            k for k in keys if k.get('key') != key_id
-        ]
-
-    # ------------------------------------------------------------------
-    # Credential management
-    # ------------------------------------------------------------------
-
-    def get_credentials(self) -> list:
-        """Return the list of stored credentials."""
-        return self._app_config._extra.get('credentials', [])
-
-    def add_credential(self, cred_data: dict) -> None:
-        """Add a credential to the configuration."""
-        self._app_config._extra.setdefault('credentials', []).append(cred_data)
-
-    def delete_credential(self, cred_id: str) -> None:
-        """Delete a credential by its identifier."""
-        creds = self._app_config._extra.get('credentials', [])
-        self._app_config._extra['credentials'] = [
-            c for c in creds if c.get('key') != cred_id
-        ]
-
-    # ------------------------------------------------------------------
     # Full replace / import
     # ------------------------------------------------------------------
 

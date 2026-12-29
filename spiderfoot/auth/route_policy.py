@@ -60,7 +60,7 @@ _RULES: list[tuple[Optional[frozenset], str, str]] = [
     (frozenset({"POST"}), r"scans/bulk/delete$", "scan:delete"),
     (_READ, r"scans/[^/]+/modules$", "scan:read"),
     # --- settings and data that change the whole system ---
-    (_READ, r"config/(environment|sources|history|diff|api-keys.*|credentials|export)$", "config:write"),
+    (_READ, r"config/(environment|sources|history|diff|export)$", "config:write"),
     (_READ, r"config/(scan-defaults|workspace-defaults|summary)$", "scan:read"),
     (_READ, r"rag/status$", "config:read"),
     (_READ, r"tuning/status$", "config:read"),

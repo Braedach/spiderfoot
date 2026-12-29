@@ -686,11 +686,6 @@ export const configApi = {
   updateModuleOptions: (name: string, options: Record<string, unknown>, signal?: AbortSignal) =>
     api.patch(`/api/v1/modules/${name}/options`, { options }, { signal }).then((r) => r.data),
 
-  credentials: (signal?: AbortSignal) => api.get('/api/v1/config/credentials', { signal }).then((r) => r.data),
-  createCredential: (data: Record<string, unknown>, signal?: AbortSignal) =>
-    api.post('/api/v1/config/credentials', data, { signal }).then((r) => r.data),
-  deleteCredential: (id: string, signal?: AbortSignal) =>
-    api.delete(`/api/v1/config/credentials/${id}`, { signal }).then((r) => r.data),
 };
 
 // ── Workspace API ─────────────────────────────────────────────
