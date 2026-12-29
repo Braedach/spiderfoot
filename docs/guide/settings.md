@@ -51,7 +51,16 @@ dark-web modules then report that they could not check.
 server. Set its address, and keep the number of searches and the delay between them modest: search engines block a
 server that asks too often. The number of searches is for each module, so a person or email search can use up to three times as many.
 The delay counts over all running scans, and grows for a while when a search engine refuses. Engines that refused are asked again
-later in the scan, and what is still missing is named on the scan page. SearXNG's own defaults search the web with few engines: which to add is in [Upgrading](../../UPGRADING.md#searxng).
+later in the scan, and what is still missing is named on the scan page.
+
+**Rate limits.** If a rate limit is set in front of SearXNG, for example on a reverse proxy, set it **above 300 requests a
+second** for each address, or intensive scans will have their web searches refused. SpiderFoot sends only a few searches a
+second, but a proxy may count all requests from one address together, over every host it limits (Zoraxy does), so the
+scan's own traffic to those hosts uses up the count. **Requests a Second per Target** (Network Tuning) holds the web tools
+to 100 by default, but other tools, SpiderFoot's own page requests and anything else from your address are not counted in
+it, so 300 does not rule out refusals. If you set no limit, there is nothing to do.
+
+SearXNG's own defaults search the web with few engines: which to add is in [Upgrading](../../UPGRADING.md#searxng).
 
 **Core**: Max Concurrent Modules (the thread limit per scan when a profile does not set one), debug logging and the
 output filter.

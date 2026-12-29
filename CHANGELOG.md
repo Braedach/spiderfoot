@@ -16,6 +16,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   network under scan load and was replaced by AdGuard unfiltered. The page records the failures, the load measured and
   what is not proven, the cause included.
 
+## Unreleased: the SearXNG rate limit is explained
+
+- **A rate limit set in front of SearXNG must be above 300 requests a second** for each address, or intensive scans have
+  their web searches refused. This is now said on Settings > Web Search, on the in-app Documentation page, in the scan
+  log when searches are refused, and in the settings, upgrading and troubleshooting guides.
+- Text only: no new settings, routes or database changes.
+
 ## Unreleased: AdGuard unfiltered is the default DNS server
 
 - **The default of DNS Server is `94.140.14.140#unfiltered.adguard-dns.com`** (DNS over TLS), no longer `9.9.9.10`
