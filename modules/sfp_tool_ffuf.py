@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.parse
 
-from spiderfoot import refused_paths, target_rate
+from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import directory_base
@@ -417,17 +417,17 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             cmd.extend(["-X", self.opts["method"]])
 
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=seconds + 30,
                 )
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("ffuf", base_url, e)
             finally:
-                audit.seconds = time.monotonic() - started
+                audit.seconds = time.monotonic() - started - (capacity.waited() - queued)
                 audit.close()
             if self.toolFailed("ffuf", proc, base_url, output_path):
                 return None

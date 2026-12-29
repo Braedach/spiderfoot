@@ -97,14 +97,13 @@ def addresses(targets: Iterable[str]) -> list[str]:
         return sorted(set(pool.map(_address_of, hosts)))
 
 
-def _take(lease: str, places: list[str], ceiling: int, want: int, least: int) -> int:
-    keys = [f"sf:target:{place}" for place in places]
+def _take(lease: str, keys: list[str], ceiling: int, want: int, least: int) -> int:
     try:
         client = _client()
         if client is not None:
             return int(client.eval(_TAKE, len(keys), *keys, lease, time.time(), ceiling, want, least, HELD_SECONDS))
     except Exception as e:
-        log.debug("Redis is not available for the request ceiling: %s", e)
+        log.debug("Redis is not available for shared limits: %s", e)
     with _lock:
         free = min(ceiling - sum(_local.get(key, {}).values()) for key in keys)
         grant = min(want, free)
@@ -115,20 +114,19 @@ def _take(lease: str, places: list[str], ceiling: int, want: int, least: int) ->
         return grant
 
 
-def _renew(lease: str, places: list[str], grant: int) -> None:
+def _renew(lease: str, keys: list[str], grant: int) -> None:
     try:
         client = _client()
         if client is None:
             return
-        for place in places:
-            client.hset(f"sf:target:{place}", lease, f"{grant} {time.time() + HELD_SECONDS}")
-            client.expire(f"sf:target:{place}", HELD_SECONDS)
+        for key in keys:
+            client.hset(key, lease, f"{grant} {time.time() + HELD_SECONDS}")
+            client.expire(key, HELD_SECONDS)
     except Exception as e:
-        log.debug("A share of the request ceiling was not renewed: %s", e)
+        log.debug("A shared limit was not renewed: %s", e)
 
 
-def _give_back(lease: str, places: list[str]) -> None:
-    keys = [f"sf:target:{place}" for place in places]
+def _give_back(lease: str, keys: list[str]) -> None:
     with _lock:
         for key in keys:
             _local.get(key, {}).pop(lease, None)
@@ -138,7 +136,56 @@ def _give_back(lease: str, places: list[str]) -> None:
             for key in keys:
                 client.hdel(key, lease)
     except Exception as e:
-        log.debug("A share of the request ceiling was not given back: %s", e)
+        log.debug("A shared limit was not given back: %s", e)
+
+
+def held(key: str) -> bool:
+    """True when anything holds a part of ``key`` now."""
+    try:
+        client = _client()
+        if client is not None:
+            now = time.time()
+            return any(float(value.split()[1]) >= now for value in client.hvals(key))
+    except Exception as e:
+        log.debug("Redis is not available for shared limits: %s", e)
+    with _lock:
+        return bool(_local.get(key))
+
+
+@contextmanager
+def lease(keys: list[str], ceiling: int, want: int, least: int, stopped: Callable[[], bool] = lambda: False,
+          waiting: Callable[[], None] = lambda: None,
+          may_take: Callable[[], bool] = lambda: True) -> Iterator[int]:
+    """Hold up to ``want`` of the ``ceiling`` of every key while the block runs, at least ``least``; waits for that.
+
+    Gives 0 when the scan stopped before there was room. ``waiting`` is called once when it has to wait, and
+    ``may_take`` can put the taking off for a reason of its own.
+    """
+    name, told, grant = uuid.uuid4().hex, False, 0
+    while True:
+        if may_take():
+            grant = _take(name, keys, ceiling, want, least)
+        if grant or stopped():
+            break
+        if not told:
+            told = True
+            waiting()
+        time.sleep(WAIT_SECONDS)
+    if not grant:
+        yield 0
+        return
+    done = threading.Event()
+
+    def keep() -> None:
+        while not done.wait(RENEW_SECONDS):
+            _renew(name, keys, grant)
+
+    threading.Thread(target=keep, daemon=True).start()
+    try:
+        yield grant
+    finally:
+        done.set()
+        _give_back(name, keys)
 
 
 @contextmanager
@@ -157,29 +204,8 @@ def share(targets: Iterable[str], ceiling: Any, want: Any = 0, stopped: Callable
     most = max(1, int(ceiling * SHARE))
     most = min(most, int(float(want))) if float(want or 0) >= 1 else most
     least = max(1, min(most, int(ceiling * LEAST)))
-    lease, told = uuid.uuid4().hex, False
-    grant = _take(lease, places, ceiling, most, least)
-    while not grant and not stopped():
-        if not told:
-            told = True
-            waiting()
-        time.sleep(WAIT_SECONDS)
-        grant = _take(lease, places, ceiling, most, least)
-    if not grant:           # the scan is stopping: nothing more is meant to be sent
-        yield least
-        return
-    done = threading.Event()
-
-    def keep() -> None:
-        while not done.wait(RENEW_SECONDS):
-            _renew(lease, places, grant)
-
-    threading.Thread(target=keep, daemon=True).start()
-    try:
-        yield grant
-    finally:
-        done.set()
-        _give_back(lease, places)
+    with lease([f"sf:target:{place}" for place in places], ceiling, most, least, stopped, waiting) as grant:
+        yield grant or least        # 0: the scan is stopping, and nothing more is meant to be sent
 
 
 def stretched(seconds: float, usual: Any, granted: int) -> int:

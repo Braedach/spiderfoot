@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.scan_pace import GENTLE_RATE, answering, rate_for
@@ -246,10 +247,10 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         if self.opts["exclude_ports"]:
             cmd.extend(["-exclude-ports", self.opts["exclude_ports"]])
 
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=self.opts["timeout"],
                 )
@@ -289,7 +290,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
             return True
         finally:
             with self._lock:
-                self._spent += time.monotonic() - started
+                self._spent += time.monotonic() - started - (capacity.waited() - queued)
                 self._done += 1
             try:
                 os.unlink(output_path)

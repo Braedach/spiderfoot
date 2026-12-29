@@ -134,6 +134,7 @@ export const GLOBAL_KEY_META: Record<string, GlobalKeyMeta> = {
   _searxng_delay: { group: 'websearch', label: 'Seconds Between Searches', description: 'How long SpiderFoot waits between searches. The SearXNG server decides how fast the engines behind it may really be queried (its rate limiter and engine settings); this only caps what SpiderFoot sends.' },
   _searxng_timeout: { group: 'websearch', label: 'Search Timeout (seconds)', description: 'How long to wait for each search.' },
   _searxng_results: { group: 'websearch', label: 'Results per Search', description: 'Results kept from each search.' },
+  _toolsatonce: { group: 'network', label: 'Scanning Tools at Once', description: 'How many scanning tools (nmap, nuclei, ffuf and the rest) may run at the same time over all scans. 0: worked out from the CPU cores and memory of the scan worker. The others wait; nothing is skipped.' },
   _targetrate: { group: 'network', label: 'Requests a Second per Target', description: 'Most requests a second for one target address, shared by ffuf, gobuster, nuclei, httpx and katana across all running scans. A lower value makes scans longer, not smaller. 0 removes the ceiling. Default: 100.' },
   _useragent: { group: 'network', label: 'User-Agent', description: "HTTP User-Agent string. Prefix with '@' to pick randomly from a file or URL." },
   _genericusers: { group: 'network', label: 'Generic Usernames', description: 'Usernames treated as generic (not attributable to one person) when found in scans.' },

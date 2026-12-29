@@ -28,7 +28,7 @@ import urllib.parse
 from pathlib import Path
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot import target_rate
+from spiderfoot import capacity, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import auth_headers
@@ -350,6 +350,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                 self._granted = granted
                 duration = target_rate.stretched(max_duration, self.opts.get('rate_limit', 50), granted)
                 ran = time.monotonic()
+                slot_waited = capacity.waited()
                 for selection in self._selections():
                     if self.errorState or self.checkForStop():
                         break
@@ -357,7 +358,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                     label = " ".join(selection) or "all templates"
                     self.info(f"Running Nuclei ({label}) against {len(targets)} target(s)...")
                     try:
-                        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=duration)
+                        proc = capacity.run(self, subprocess.run, cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=duration)
                         found = self._parse_jsonl(proc.stdout)
 
                         if proc.returncode != 0 and not found:
@@ -383,7 +384,8 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                         if key not in seen:
                             seen.add(key)
                             findings.append(f)
-                self._not_counted = waited + (time.monotonic() - ran) * (1 - max_duration / duration)
+                slot_waited = capacity.waited() - slot_waited
+                self._not_counted = waited + slot_waited + (time.monotonic() - ran - slot_waited) * (1 - max_duration / duration)
         except Exception as e:
             self.error(f"Nuclei execution failed: {e}")
         finally:

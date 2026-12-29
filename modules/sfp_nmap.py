@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+from spiderfoot import capacity
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.scan_pace import GENTLE_RATE, rate_for
@@ -430,7 +431,7 @@ class sfp_nmap(SpiderFootAsyncPlugin):
 
         try:
             self.info(f"Running Nmap scan against {target}")
-            proc = subprocess.run(
+            proc = capacity.run(self, subprocess.run, 
                 cmd,
                 capture_output=True,
                 text=True,
