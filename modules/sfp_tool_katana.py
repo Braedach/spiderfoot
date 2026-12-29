@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from urllib.parse import urlparse
 
-from spiderfoot import target_rate
+from spiderfoot import capacity, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
@@ -322,7 +322,7 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                     if granted:
                         cmd[at] = str(granted)
                         seconds = target_rate.stretched(seconds, want or self.opts["rate_limit"], granted)
-                    proc = subprocess.run(
+                    proc = capacity.run(self, subprocess.run, 
                         cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=seconds,
                     )
             except subprocess.TimeoutExpired as e:

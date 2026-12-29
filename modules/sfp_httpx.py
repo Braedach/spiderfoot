@@ -16,7 +16,7 @@ import tempfile
 import urllib.parse
 from typing import Any
 
-from spiderfoot import target_rate
+from spiderfoot import capacity, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
@@ -342,7 +342,7 @@ class sfp_httpx(SpiderFootAsyncPlugin):
                     cmd[cmd.index("-rate-limit") + 1] = str(granted)
                     seconds = target_rate.stretched(seconds, self.opts["rate_limit"], granted)
                 try:
-                    proc = subprocess.run(
+                    proc = capacity.run(self, subprocess.run, 
                         cmd,
                         stdin=subprocess.DEVNULL, capture_output=True,
                         text=True,

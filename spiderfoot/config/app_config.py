@@ -103,6 +103,7 @@ class CoreConfig:
     # the host was idle. 12 gave about 10x the throughput of 3 with no rate
     # limiting; 24 cleared a 28-minute stall behind sfp_dnsresolve
     # (both validated live 2026-11-13).
+    tools_at_once: int = 0     # scanning tools running at the same time (0 = from cores and memory)
     max_threads: int = 24
     logging_enabled: bool = True
     output_filter: str | None = None
@@ -242,6 +243,7 @@ _KEY_TO_FIELD: dict[str, tuple[str, str]] = {
     # Core
     "_debug": ("core", "debug"),
     "_maxthreads": ("core", "max_threads"),
+    "_toolsatonce": ("core", "tools_at_once"),
     "__logging": ("core", "logging_enabled"),
     "__outputfilter": ("core", "output_filter"),
     "_useragent": ("core", "user_agent"),
@@ -341,6 +343,7 @@ _ENV_TO_KEY: dict[str, str] = {
     "SF_DEBUG": "_debug",
     "SF_LOG_LEVEL": "__loglevel",
     "SF_MAX_THREADS": "_maxthreads",
+    "SF_TOOLS_AT_ONCE": "_toolsatonce",
     "SF_USER_AGENT": "_useragent",
     "SF_PRODUCTION": "_production",
     "SF_FETCH_TIMEOUT": "_fetchtimeout",
@@ -407,6 +410,7 @@ _ENV_TO_KEY: dict[str, str] = {
 FIELD_DESCRIPTIONS: dict[str, str] = {
     "_debug": "Enable debugging?",
     "_maxthreads": "Max number of modules to run concurrently",
+    "_toolsatonce": "Scanning tools running at the same time, over all scans (0 = worked out from cores and memory).",
     "_useragent": (
         "User-Agent string to use for HTTP requests. Prefix with an '@' "
         "to pick one at random for each scan from a file with one user "

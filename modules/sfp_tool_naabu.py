@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.scan_pace import GENTLE_RATE, answering, rate_for
@@ -249,7 +250,7 @@ class sfp_tool_naabu(SpiderFootAsyncPlugin):
         started = time.monotonic()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=self.opts["timeout"],
                 )

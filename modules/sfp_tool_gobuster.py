@@ -27,7 +27,7 @@ import paramiko
 import io
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot import refused_paths, target_rate
+from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import directory_base
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
@@ -298,7 +298,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
 
         try:
             full_cmd = cmd + ["-o", output_file.name]
-            result = subprocess.run(
+            result = capacity.run(self, subprocess.run, 
                 full_cmd,
                 stdin=subprocess.DEVNULL, capture_output=True,
                 text=True,

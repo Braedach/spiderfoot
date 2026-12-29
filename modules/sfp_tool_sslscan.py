@@ -13,6 +13,7 @@ import re
 import subprocess
 import time
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.scan_pace import answering
@@ -159,7 +160,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
         started = time.monotonic()
         try:
             try:
-                proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+                proc = capacity.run(self, subprocess.run, cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
             except subprocess.TimeoutExpired as e:
                 if first:
                     self._again_later(event, f"did not finish in {timeout} seconds", e.output)

@@ -18,7 +18,7 @@ import threading
 import time
 import urllib.parse
 
-from spiderfoot import refused_paths, target_rate
+from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import directory_base
@@ -420,7 +420,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         started = time.monotonic()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=seconds + 30,
                 )

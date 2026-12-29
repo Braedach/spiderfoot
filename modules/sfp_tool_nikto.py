@@ -17,6 +17,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.scan_pace import answering
 from spiderfoot.url_targets import TLS_PORTS
@@ -335,7 +336,7 @@ class sfp_tool_nikto(SpiderFootAsyncPlugin):
         started = time.monotonic()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=maxtime + 60,
                 )

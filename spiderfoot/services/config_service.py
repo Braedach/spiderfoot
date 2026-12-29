@@ -65,6 +65,7 @@ ENV_MAP: dict[str, str] = {
     "SF_DEBUG": "_debug",
     "SF_LOG_LEVEL": "_loglevel",
     "SF_MAX_THREADS": "_maxthreads",
+    "SF_TOOLS_AT_ONCE": "_toolsatonce",
     "SF_USER_AGENT": "_useragent",
     "SF_PRODUCTION": "_production",
 
@@ -284,6 +285,7 @@ class ConfigService:
         # Was 3 - see AppConfig's CoreConfig.max_threads for why. The default
         # is written in both places: keep them in step.
         v.add_rule("_maxthreads", type=int, default=24, min_value=1, max_value=100)
+        v.add_rule("_toolsatonce", type=int, default=0, min_value=0, max_value=64)
         v.add_rule("_fetchtimeout", type=int, default=15, min_value=1, max_value=300)
         v.add_rule("_targetrate", type=int, default=100, min_value=0, max_value=10000)
         v.add_rule("_dnstimeout", type=int, default=10, min_value=1, max_value=60)
