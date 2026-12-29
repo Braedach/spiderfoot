@@ -1,15 +1,15 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.23.2
+# Version: 2.24.0
 # Created: 2026-08-06
-# Updated: 2026-12-25
+# Updated: 2026-12-29
 #
 # Summary:
 #   Purpose:
 #     Self-hosted OSINT platform: this fork of poppopjmp/spiderfoot v6.1.0 (the microservices SpiderFoot).
 #     A standalone, manual investigation dashboard.
-#     This is the Podman PRODUCTION deployment. The Docker development/sandbox deployment is
-#     deploy/stack-docker.yml; the two files describe the same stack and are kept in step. This file only ever
+#     This is the Podman deployment. A Docker host uses deploy/stack-docker.yml instead; the two files describe the
+#     same stack and are kept in step (test/unit/test_stack_files.py). This file only ever
 #     PULLS the published images - it never builds anything. See deploy/README.md for the build, test and release flow.
 #
 #   Services (10; all on the internal network spiderfoot-net, only the UI publishes a port):
@@ -83,8 +83,8 @@
 #
 #   Warnings:
 #     - SPIDERFOOT_TAG is REQUIRED and has no default; -rc tags never move :latest, and this stack does not use :latest.
-#     - Keep this file and deploy/stack-docker.yml in step: a change made in one that is not made in the other defeats
-#       the point of a development stack. The one deliberate exception is sf-juiceshop, which exists only there.
+#     - Keep this file and deploy/stack-docker.yml in step. The deliberate differences are: sf-juiceshop (only there),
+#       the default sf-dns subnet (10.89.253.0/24 here, 172.30.253.0/24 there) and how llm-net is made external.
 #     - Qdrant holds nothing that cannot be rebuilt from Postgres. A Qdrant upgrade that skips minor versions cannot
 #       reuse its data directory: stop sf-qdrant, clear /srv/spiderfoot/qdrant, start it and re-index (Changelog 2.3.0).
 #     - The embedding provider is fastembed, and every service that has SF_EMBEDDING_* must have the same values. Changing
@@ -98,6 +98,8 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.24.0 (2026-12-29) - Comments only: this is no longer called the production file; stack-docker.yml 2.14.0 is now in
+#     step with it. No redeploy is needed.
 #   2.23.2 (2026-12-25) - Comment only: the module counts, the example tags and the release status in the header are
 #     corrected for 6.3.0. No redeploy is needed for this change alone.
 #   2.23.1 (2026-12-24) - Comment only: the warning about SF_EMBEDDING_* is corrected (sentence_transformer is removed, and an embedding
@@ -196,7 +198,7 @@ services:
       - spiderfoot-net
 
   sf-api:
-    # The base image, started as the API (until 2.23.0 this was the spiderfoot-api image: the same files plus this command).
+    # The base image, started as the API (until the 3-image release this was the spiderfoot-api image: the same files plus this command).
     image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
     command: ["python", "-m", "spiderfoot.service_runner", "--service", "api", "--port", "8001"]
@@ -263,7 +265,7 @@ services:
       llm-net:
 
   sf-celery-worker:
-    # The base image, started as the general Celery worker (until 2.23.0 this was the spiderfoot-scanner image: the same
+    # The base image, started as the general Celery worker (until the 3-image release this was the spiderfoot-scanner image: the same
     # files plus this command and healthcheck).
     image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
@@ -493,7 +495,7 @@ services:
     user: "1000:1000"
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
     command: ["python", "-m", "spiderfoot.agents.service"]
-    # No GPU device here, deliberately (as in stack-docker.yml). The base image
+    # No GPU device here, deliberately. The base image
     # is CPU-only (fastembed), so a GPU buys nothing, and the Podman CDI device
     # (nvidia.com/gpu=all) failed to resolve on a compose redeploy, forcing a
     # hand-edited workaround on every deploy. Add it back only alongside a

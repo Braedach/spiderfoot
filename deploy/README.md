@@ -7,8 +7,8 @@ How SpiderFoot is built, released and run. The detail (memory, DNS, Tor, AI, sup
 deploy/
   publish.sh                    build the 3 images, scan them, push to GHCR, create the GitHub release (build host only)
   scan-gate.sh                  the Trivy + Grype gate publish.sh runs on every image
-  stack-docker.yml              Docker Compose stack (development and general use)
-  stack-podman.yml              Podman stack (production, run with podman-compose)
+  stack-docker.yml              Docker Compose stack (production, development and general use)
+  stack-podman.yml              the same stack for Podman (run with podman-compose)
   stack-*.env.example           environment templates, names only, no secrets
   bootstrap-spiderfoot-env.sh   generates the real env file and its secrets, once per deployment
   docker/                       every Dockerfile (base, active-scanner, frontend, test) and the entrypoint

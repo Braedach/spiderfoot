@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the Docker and Podman stack files are in step again
+
+- **`stack-docker.yml` 2.14.0 can reach Ollama.** `sf-api` and `sf-agents` now join `llm-net`; the file was missing it.
+- **Join an existing Ollama network from the environment** (Docker): `SF_LLM_NETWORK` and `SF_LLM_NETWORK_EXTERNAL=true`.
+  No hand edit of the file.
+- **Docker's default sf-dns network is `172.30.253.0/24`** (sf-dns at `172.30.253.53`); Podman keeps `10.89.253.0/24`.
+- The Homepage labels (`SF_HOMEPAGE_URL`) are in both files. `stack-docker.yml` is for production as well as
+  development. A test keeps the two files in step.
+
 ## Unreleased: Quad9 `9.9.9.10` is the default DNS server
 
 - **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is
