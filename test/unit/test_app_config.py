@@ -86,7 +86,7 @@ class TestSectionDefaults:
 
     def test_network_defaults(self):
         n = NetworkConfig()
-        assert n.dns_server == "9.9.9.10"
+        assert n.dns_server == "94.140.14.140#unfiltered.adguard-dns.com"
         assert n.dns_timeout == 10
         assert n.fetch_timeout == 5
         assert "publicsuffix.org" in n.internet_tlds_url

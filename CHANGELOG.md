@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: AdGuard unfiltered is the default DNS server
+
+- **The default of DNS Server is `94.140.14.140#unfiltered.adguard-dns.com`** (DNS over TLS), no longer `9.9.9.10`
+  (Quad9). In tests from one network on 2026-12-29, Quad9 failed many lookups under and after scan load (cause not proven)
+  and AdGuard did not. AdGuard's public rate limit was not found published.
+- A setting you saved, or saved empty, is kept. An unchanged setting follows the new default.
+- How sf-dns resolves is unchanged.
+- **A DNS Server value that cannot be read is now refused on save** (Settings and the API), with the reason. It was
+  saved as typed before. A wrong name after `#` can still only show when it is used.
+
 ## Unreleased: Settings > Network Tuning
 
 - **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's

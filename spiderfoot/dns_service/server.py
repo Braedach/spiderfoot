@@ -35,7 +35,7 @@ WORKERS = 96
 REFRESH_SECONDS = 60
 STATS_SECONDS = 600
 # The default of the DNS server setting (NetworkConfig.dns_server); this container does not load the spiderfoot package
-DEFAULT_UPSTREAM = "9.9.9.10"
+DEFAULT_UPSTREAM = "94.140.14.140#unfiltered.adguard-dns.com"
 
 
 def configured_upstream() -> str:
