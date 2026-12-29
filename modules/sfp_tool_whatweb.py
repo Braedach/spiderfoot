@@ -20,6 +20,7 @@ import json
 import os.path
 from subprocess import PIPE, Popen, TimeoutExpired
 
+from spiderfoot import capacity
 from spiderfoot import SpiderFootEvent
 from spiderfoot import SpiderFootHelpers
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -143,17 +144,20 @@ class sfp_tool_whatweb(SpiderFootAsyncPlugin):
             "--follow-redirect=never",
             eventData
         ]
-        try:
-            p = Popen(args, stdout=PIPE, stderr=PIPE)
-            stdout, stderr = p.communicate(input=None, timeout=self.toolTime(300))
-        except TimeoutExpired as e:
-            p.kill()
-            p.communicate()
-            self.toolStopped("WhatWeb", eventData, e, again=True)
-            return
-        except Exception as e:
-            self.noteToolRun("WhatWeb", eventData, str(e))
-            return
+        with capacity.slot(self) as free:
+            if not free:
+                return
+            try:
+                p = Popen(args, stdout=PIPE, stderr=PIPE)
+                stdout, stderr = p.communicate(input=None, timeout=self.toolTime(300))
+            except TimeoutExpired as e:
+                p.kill()
+                p.communicate()
+                self.toolStopped("WhatWeb", eventData, e, again=True)
+                return
+            except Exception as e:
+                self.noteToolRun("WhatWeb", eventData, str(e))
+                return
 
         if p.returncode != 0:
             self.noteToolRun("WhatWeb", eventData, self.exitText(p.returncode, stderr, stdout))

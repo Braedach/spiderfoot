@@ -13,6 +13,7 @@ import os
 import subprocess
 import tempfile
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import endpoint_key, web_url
@@ -157,7 +158,7 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=self.opts["timeout"] + 30,
                 )

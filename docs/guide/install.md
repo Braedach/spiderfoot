@@ -85,7 +85,7 @@ Ten containers, but only three SpiderFoot images: five containers share `spiderf
 command from the stack file, so it is downloaded and stored once. What is in each image, and what is left out, is in
 [Building and releasing](../development/building.md#the-images).
 
-`sf-dns` has a fixed address (`10.89.253.53` in `10.89.253.0/24` by default). If that range is already used on your
+`sf-dns` has a fixed address (`172.30.253.53` in `172.30.253.0/24` by default with Docker). If that range is already used on your
 network, set `SF_DNS_SUBNET` and `SF_DNS_ADDRESS` together in the settings file before starting.
 
 ## 6. Sign in
@@ -95,8 +95,8 @@ For access from other machines, put a reverse proxy with HTTPS in front of it. D
 
 ## 7. Set the DNS server
 
-**Settings > System > Network & Proxy > DNS Server**. The default is `9.9.9.10` (Quad9 without
-threat blocking), so a new installation needs no change. Every public name a scan and its tools look up goes to this
+**Settings > System > Network & Proxy > DNS Server**. The default is
+`94.140.14.140#unfiltered.adguard-dns.com` (AdGuard's unfiltered resolver), so a new installation needs no change. Every public name a scan and its tools look up goes to this
 server, encrypted, so a router or firewall that rewrites DNS cannot change what a scan sees, and the operator of the
 server sees those names. Do not use a filtering resolver such as `9.9.9.9` or `1.1.1.2`: it hides malicious domains from
 scans. Left empty, scans use your network's own DNS. [Which server to choose](../design/dns.md#which-dns-server-to-choose).

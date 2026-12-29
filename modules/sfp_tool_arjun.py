@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from urllib.parse import urlsplit
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import endpoint_key, web_url
@@ -172,7 +173,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         if auth_headers.from_opts(self.opts):
             cmd.extend(["--headers", auth_headers.joined(self.opts)])  # authenticated test, never logged
         try:
-            proc = subprocess.run(
+            proc = capacity.run(self, subprocess.run, 
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.toolTime(self.opts["run_timeout"]),
             )

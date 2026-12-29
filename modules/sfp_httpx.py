@@ -16,6 +16,7 @@ import tempfile
 import urllib.parse
 from typing import Any
 
+from spiderfoot import capacity, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
@@ -333,17 +334,24 @@ class sfp_httpx(SpiderFootAsyncPlugin):
             # Header values (an authenticated test) are a credential: never put the command line in the log.
             self.debug(f"Running httpx ({len(cmd)} arguments) on {label}")
 
-            try:
-                proc = subprocess.run(
-                    cmd,
-                    stdin=subprocess.DEVNULL, capture_output=True,
-                    text=True,
-                    timeout=120 + 10 * (len(sources) - 1),
-                )
-                if self.toolFailed("httpx", proc, label, output_path):
-                    return
-            except subprocess.TimeoutExpired as e:
-                self.toolStopped("httpx", label, e)
+            with target_rate.share(sources, self.opts.get("_targetrate"), self.opts["rate_limit"], self.checkForStop,
+                                   lambda: self.info(f"httpx: waiting for a share of the request ceiling for {label}")
+                                   ) as granted:
+                seconds = 120 + 10 * (len(sources) - 1)
+                if granted:
+                    cmd[cmd.index("-rate-limit") + 1] = str(granted)
+                    seconds = target_rate.stretched(seconds, self.opts["rate_limit"], granted)
+                try:
+                    proc = capacity.run(self, subprocess.run, 
+                        cmd,
+                        stdin=subprocess.DEVNULL, capture_output=True,
+                        text=True,
+                        timeout=seconds,
+                    )
+                    if self.toolFailed("httpx", proc, label, output_path):
+                        return
+                except subprocess.TimeoutExpired as e:
+                    self.toolStopped("httpx", label, e)
 
             # Parse output
             if os.path.exists(output_path):

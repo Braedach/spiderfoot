@@ -28,6 +28,7 @@ import urllib.parse
 from pathlib import Path
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot import capacity, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import auth_headers
@@ -128,6 +129,8 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
     _nuclei_checked = False
     _nuclei_available = False
     _runs = 0
+    _granted = 0       # requests a second this run may send, out of the ceiling for its targets (0 = no ceiling)
+    _not_counted = 0.0 # seconds of the last run that total_budget does not count: waiting, and running slower
     _spent = 0.0       # seconds of nuclei time used so far this scan
     _skipped = ()      # targets not tested because the limit or budget was spent
     _reported = 0      # how many of _skipped finish() has already put in the log
@@ -245,7 +248,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
             '-silent',                  # Suppress banner
             '-nc',                      # No color
             '-duc',                     # No update check: the templates are pinned, and a scan must not fetch code
-            '-rl', str(self.opts.get('rate_limit', 50)),
+            '-rl', str(self._granted or self.opts.get('rate_limit', 50)),
             '-bs', str(self.opts.get('bulk_size', 25)),
             '-c', str(self.opts.get('concurrency', 10)),
             '-timeout', str(self.opts.get('timeout', 10)),
@@ -339,40 +342,50 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
         seen: set[tuple] = set()
         max_duration = max_duration or self.opts.get('max_scan_duration', 600)
 
+        began = time.monotonic()
         try:
-            for selection in self._selections():
-                if self.errorState or self.checkForStop():
-                    break
-                cmd = self._build_cmd(targets_file, selection)
-                label = " ".join(selection) or "all templates"
-                self.info(f"Running Nuclei ({label}) against {len(targets)} target(s)...")
-                try:
-                    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max_duration)
-                    found = self._parse_jsonl(proc.stdout)
+            with target_rate.share(targets, self.opts.get('_targetrate'), self.opts.get('rate_limit', 50), self.checkForStop,
+                                   lambda: self.info("Nuclei: waiting for a share of the request ceiling")) as granted:
+                waited = time.monotonic() - began
+                self._granted = granted
+                duration = target_rate.stretched(max_duration, self.opts.get('rate_limit', 50), granted)
+                ran = time.monotonic()
+                slot_waited = capacity.waited()
+                for selection in self._selections():
+                    if self.errorState or self.checkForStop():
+                        break
+                    cmd = self._build_cmd(targets_file, selection)
+                    label = " ".join(selection) or "all templates"
+                    self.info(f"Running Nuclei ({label}) against {len(targets)} target(s)...")
+                    try:
+                        proc = capacity.run(self, subprocess.run, cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=duration)
+                        found = self._parse_jsonl(proc.stdout)
 
-                    if proc.returncode != 0 and not found:
-                        fatal = self._fatal_message(proc.stderr)
-                        if fatal:
-                            # Every later run would fail the same way, and reporting "0 findings" hid it for a
-                            # whole stack
-                            self.error(f"Nuclei could not run: {fatal}")
-                            self.errorState = True
+                        if proc.returncode != 0 and not found:
+                            fatal = self._fatal_message(proc.stderr)
+                            if fatal:
+                                # Every later run would fail the same way, and reporting "0 findings" hid it for a
+                                # whole stack
+                                self.error(f"Nuclei could not run: {fatal}")
+                                self.errorState = True
+                            else:
+                                self.debug(f"Nuclei stderr: {(proc.stderr or '')[:500]}")
+                                self.noteToolRun("Nuclei", label)
                         else:
-                            self.debug(f"Nuclei stderr: {(proc.stderr or '')[:500]}")
                             self.noteToolRun("Nuclei", label)
-                    else:
-                        self.noteToolRun("Nuclei", label)
-                except subprocess.TimeoutExpired as e:
-                    partial = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-                    found = self._parse_jsonl(partial)
-                    self.toolStopped(f"Nuclei ({label})", f"{len(targets)} target(s)", e)
-                    self.info(f"{len(found)} finding(s) from before the limit are kept.")
+                    except subprocess.TimeoutExpired as e:
+                        partial = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+                        found = self._parse_jsonl(partial)
+                        self.toolStopped(f"Nuclei ({label})", f"{len(targets)} target(s)", e)
+                        self.info(f"{len(found)} finding(s) from before the limit are kept.")
 
-                for f in found:
-                    key = (f.get("template-id", f.get("templateID")), f.get("matched-at", f.get("host")), f.get("matcher-name"))
-                    if key not in seen:
-                        seen.add(key)
-                        findings.append(f)
+                    for f in found:
+                        key = (f.get("template-id", f.get("templateID")), f.get("matched-at", f.get("host")), f.get("matcher-name"))
+                        if key not in seen:
+                            seen.add(key)
+                            findings.append(f)
+                slot_waited = capacity.waited() - slot_waited
+                self._not_counted = waited + slot_waited + (time.monotonic() - ran - slot_waited) * (1 - max_duration / duration)
         except Exception as e:
             self.error(f"Nuclei execution failed: {e}")
         finally:
@@ -611,7 +624,7 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
             findings = self._run_nuclei(list(sources), allowance)
         finally:
             with self._lock:
-                self._spent += time.monotonic() - started
+                self._spent += max(0.0, time.monotonic() - started - self._not_counted)
                 self._done += len(sources)
 
         for finding in findings:

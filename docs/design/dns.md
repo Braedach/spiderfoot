@@ -17,7 +17,7 @@ Many home and small-office gateways intercept every plain DNS query on port 53 a
 | ... and this network's DNS answers `0.0.0.0` or `::` | the public answer: the name does not exist, or has no address. A filtering DNS service gives these addresses for every name on its block list, also for one that is gone. sf-dns's own log names it |
 | The public DNS cannot be reached | an error (SERVFAIL). There is no silent fallback, because this network's answer for a public name may be a rewritten one |
 
-A DNS server setting that was never changed is the default, `9.9.9.10`. With the setting saved empty, sf-dns forwards everything to this network's DNS, and the scan log says its answers may be rewritten.
+A DNS server setting that was never changed is the default, `94.140.14.140#unfiltered.adguard-dns.com`. With the setting saved empty, sf-dns forwards everything to this network's DNS, and the scan log says its answers may be rewritten.
 
 A name only this network knows is **refused by the scope guard in an External scan**, whatever its address: private IPv4, IPv6 ULA, or a global IPv6 address on your LAN. You do not list your internal names or ranges anywhere. Whether a name is internal is decided by what the internet says about it. A scan marked **Internal** on New Scan keeps those names ([Scope guard](scope-guard.md)). A name with both a public and an internal answer (split-horizon DNS) gets its public answer, in an internal scan too.
 
@@ -41,11 +41,14 @@ Internal scan leaves the mark out, because there it is what every name is expect
 
 | Form | Meaning |
 |---|---|
-| `9.9.9.10` (the default) | DNS over TLS on port 853. The certificate chain is checked; the name is not |
-| `tls://9.9.9.10#dns10.quad9.net` | DNS over TLS, with the certificate also checked against that name |
+| `94.140.14.140#unfiltered.adguard-dns.com` (the default) | DNS over TLS on port 853. The certificate chain is checked, and the certificate against that name |
+| `9.9.9.10` | DNS over TLS on port 853. The certificate chain is checked; the name is not |
+| `tls://9.9.9.10#dns10.quad9.net` | DNS over TLS, with the certificate also checked against that name. `tls://` may be left out |
 | `tls://192.0.2.1:8853` | DNS over TLS on another port |
 | `https://cloudflare-dns.com/dns-query` | DNS over HTTPS on port 443. Use it where outbound 853 is blocked |
 | empty | everything goes to this network's DNS (rewritable by a gateway) |
+
+A value in none of these forms is refused when it is saved. Whether the server answers, and whether the name after `#` is right, only shows when it is used.
 
 The server must be given by address for DNS over TLS. DNS over HTTPS takes a URL, and that host name is itself looked up by this network's DNS.
 
@@ -53,8 +56,8 @@ sf-dns itself listens with plain DNS on the stack's own networks only. No port i
 
 ## Which DNS server to choose
 
-The default, and the recommendation, is Quad9's service without threat blocking: `9.9.9.10`. With
-`tls://9.9.9.10#dns10.quad9.net` the certificate is also checked against the host name.
+The default, and the recommendation, is AdGuard's unfiltered resolver:
+`94.140.14.140#unfiltered.adguard-dns.com`. The name after `#` is checked against the certificate.
 
 - **Use a resolver that does not filter.** A filtering resolver such as Quad9's `9.9.9.9` or Cloudflare's `1.1.1.2` hides
   domains on its block list, and those are domains a scan should see. SpiderFoot asks the filtering services through its own
@@ -74,17 +77,29 @@ SURBL's public test names were looked up over DNS over HTTPS from a cloud host o
 This covers SURBL only, over DNS over HTTPS, from one place on one day. DNS over TLS, other networks and how other
 blocklists answer each of these resolvers were not tested. Spamhaus needs a DQS key whichever public resolver is set.
 
-For `9.9.9.10`, Quad9 [publishes](https://docs.quad9.net/services/) the DNS over TLS host name `dns10.quad9.net`. The
-certificate that host presented on port 443 on 2026-12-26 lists both `dns10.quad9.net` and `9.9.9.10`. Port 853 was not
-tested. After changing the setting, start a scan: its log says `Names are resolved by ... over encrypted DNS`, or the scan
-stops and says why. Where outbound port 853 is blocked, use `https://dns10.quad9.net/dns-query`.
+### Why the default is AdGuard unfiltered
+
+The default was Quad9's `9.9.9.10` until 2026-12-29. In tests on that day, from one network:
+
+| Server | Result over DNS over TLS |
+|---|---|
+| AdGuard unfiltered `94.140.14.140` | 20 of 20 lookups answered, then a burst of 600 with none failed. SURBL's test names were answered. Scans started afterwards had no failed lookups while they ran |
+| Quad9 `9.9.9.10` | under and after scan load, up to 18 of 20 lookups failed |
+
+The cause of the Quad9 failures is not proven, and other networks may see something else. This is a short test, not a
+long-term measurement. AdGuard [publishes](https://adguard-dns.io/en/public-dns.html) the address and the host name of its
+non-filtering server; no rate limit for the public service was found there, so a heavier load could still meet one.
+
+After changing the setting, start a scan: its log says `Names are resolved by ... over encrypted DNS`, or the scan stops
+and says why. Where outbound port 853 is blocked, use an `https://` DNS over HTTPS address, for example
+`https://unfiltered.adguard-dns.com/dns-query`.
 
 ## Address
 
 The workers' `dns:` needs an IP address, so sf-dns has a fixed one on its own network `spiderfoot-dns-net`:
 
-- the subnet defaults to `10.89.253.0/24`, set by `SF_DNS_SUBNET`;
-- the address defaults to `10.89.253.53`, set by `SF_DNS_ADDRESS`.
+- the subnet is set by `SF_DNS_SUBNET`: `172.30.253.0/24` by default with Docker, `10.89.253.0/24` with Podman;
+- the address is set by `SF_DNS_ADDRESS`: `172.30.253.53` by default with Docker, `10.89.253.53` with Podman.
 
 If that subnet is used on your network, set both variables in the stack's environment and change them together.
 

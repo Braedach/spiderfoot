@@ -10,6 +10,61 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   log when searches are refused, and in the settings, upgrading and troubleshooting guides.
 - Text only: no new settings, routes or database changes.
 
+## Unreleased: AdGuard unfiltered is the default DNS server
+
+- **The default of DNS Server is `94.140.14.140#unfiltered.adguard-dns.com`** (DNS over TLS), no longer `9.9.9.10`
+  (Quad9). In tests from one network on 2026-12-29, Quad9 failed many lookups under and after scan load (cause not proven)
+  and AdGuard did not. AdGuard's public rate limit was not found published.
+- A setting you saved, or saved empty, is kept. An unchanged setting follows the new default.
+- How sf-dns resolves is unchanged.
+- **A DNS Server value that cannot be read is now refused on save** (Settings and the API), with the reason. It was
+  saved as typed before. A wrong name after `#` can still only show when it is used.
+
+## Unreleased: Settings > Network Tuning
+
+- **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's
+  cores and memory, lowered ceilings and recent slowdowns.
+- New route `GET /api/v1/tuning/status` (needs `config:read`).
+
+## Unreleased: scans slow down on signs of trouble
+
+- **A target that refuses requests gets a lower ceiling for ten minutes,** for all tools and scans.
+- **DNSTwist and TLD Searcher open fewer DNS lookups at once while many of them fail.** Nothing is dropped: failed names
+  are tried again as before.
+
+## Unreleased: scanning tools wait for room
+
+- **Only so many scanning tools run at once,** worked out from the CPU cores of the scan worker and its memory (2 GB kept for the worker itself, so 4 on a 6 GB worker), over all
+  running scans. With little memory free, the next tool waits. Nothing is skipped; large scans can take longer.
+- New setting, Network > Scanning Tools at Once (0 = automatic).
+
+## Unreleased: one request ceiling per target
+
+- **New setting, Network > Requests a Second per Target (default 100).** ffuf, gobuster, nuclei, httpx and katana share
+  it for each target address, across all running scans. 0 removes it.
+- **Scans of one server take longer.** A slower tool gets more time, so nothing is cut from its list.
+- Other tools and SpiderFoot's own page requests are not counted.
+
+## Unreleased: paths a proxy or WAF refused are no longer lost
+
+- **ffuf and gobuster took a refused request for a path that does not exist.** A proxy or WAF that limits requests answers
+  HTTP 429, and both tools report only the status codes they are told to. Pages were missed with nothing in the scan log.
+- **Refused and unanswered paths are now asked again, more slowly.** The pace comes from what the server accepted.
+  The limit is obeyed, not worked around. A scan of a limited site takes longer.
+- **What still could not be checked is named** in the scan log and under "Sources not fully checked".
+- Two new settings per module: `retry_seconds` (900 per folder) and `retry_total_seconds` (7200 per scan).
+- **ffuf file extensions work as documented.** `php` asked for `adminphp`; it now asks for `admin.php`.
+
+## Unreleased: the Docker and Podman stack files are in step again
+
+- **`stack-docker.yml` 2.14.0 can reach Ollama.** `sf-api` and `sf-agents` now join `llm-net`; the file was missing it.
+- **Join an existing Ollama network from the environment** (Docker): `SF_LLM_NETWORK` and `SF_LLM_NETWORK_EXTERNAL=true`.
+  No hand edit of the file.
+- **Docker's default sf-dns network is `172.30.253.0/24`** (sf-dns at `172.30.253.53`); Podman keeps `10.89.253.0/24`.
+- The Homepage labels (`SF_HOMEPAGE_URL`) are in both files. `stack-docker.yml` is for production as well as
+  development. A test keeps the two files in step.
+- `stack-podman.yml` 2.24.0 gets `sf-juiceshop` behind the `testing` profile.
+
 ## Unreleased: Quad9 `9.9.9.10` is the default DNS server
 
 - **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is

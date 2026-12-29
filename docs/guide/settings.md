@@ -22,11 +22,21 @@ Export, Import and Reset need an administrator account.
 
 ## System
 
+**Network Tuning**
+
+The page shows the scan worker's CPU cores and memory, how many tools may run at once, targets with a lowered ceiling and
+the latest slowdowns. The figures appear after the first scanning tool has run.
+
+| Setting | What it does |
+|---|---|
+| **Requests a Second per Target** | [One ceiling](../design/target-rate.md) for each target address, shared by the web tools of all scans. Default 100; 0 removes it |
+| **Scanning Tools at Once** | [Tools running at the same time](../design/tool-capacity.md). 0 (default) works it out from cores and memory |
+
 **Network & Proxy**
 
 | Option | What it does |
 |---|---|
-| **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. Default: `9.9.9.10`; avoid filtering resolvers. [Which server to choose](../design/dns.md#which-dns-server-to-choose) |
+| **DNS Server** | The DNS server every scan uses, reached over DNS over TLS (port 853), or DNS over HTTPS for an `https://` address. Set it: a router or firewall that rewrites plain DNS then cannot change what a scan sees. Empty means your network's own DNS. Default: `94.140.14.140#unfiltered.adguard-dns.com`; avoid filtering resolvers. [Which server to choose](../design/dns.md#which-dns-server-to-choose) |
 | DNS Timeout, Fetch Timeout | seconds before a DNS lookup or a request for a web page gives up. The services modules depend on get longer, at least 30 seconds, whatever is set here ([Second chances](../design/second-chances.md)) |
 | Outbound Proxy Type, Host, Port, User, Password | send module web requests through a SOCKS4, SOCKS5 or HTTP proxy. Empty means a direct connection |
 | User-Agent | the browser name modules send; start it with `@` to pick one at random for each scan from a file (one per line), or give the URL of such a list |
@@ -41,11 +51,14 @@ dark-web modules then report that they could not check.
 server. Set its address, and keep the number of searches and the delay between them modest: search engines block a
 server that asks too often. The number of searches is for each module, so a person or email search can use up to three times as many.
 The delay counts over all running scans, and grows for a while when a search engine refuses. Engines that refused are asked again
-later in the scan, and what is still missing is named on the scan page. **Rate limits.** If a rate limit is set in front of SearXNG, for example on a reverse proxy, set it **above 300 requests a
+later in the scan, and what is still missing is named on the scan page.
+
+**Rate limits.** If a rate limit is set in front of SearXNG, for example on a reverse proxy, set it **above 300 requests a
 second** for each address, or intensive scans will have their web searches refused. SpiderFoot sends only a few searches a
-second, but a proxy may count all requests from one address together, over every host it limits (Zoraxy does), so the scan's
-own traffic to those hosts uses up the count. A very busy scan can send thousands of requests a second, so 300 does not rule
-out refusals. If you set no limit, there is nothing to do.
+second, but a proxy may count all requests from one address together, over every host it limits (Zoraxy does), so the
+scan's own traffic to those hosts uses up the count. **Requests a Second per Target** (Network Tuning) holds the web tools
+to 100 by default, but other tools, SpiderFoot's own page requests and anything else from your address are not counted in
+it, so 300 does not rule out refusals. If you set no limit, there is nothing to do.
 
 SearXNG's own defaults search the web with few engines: which to add is in [Upgrading](../../UPGRADING.md#searxng).
 

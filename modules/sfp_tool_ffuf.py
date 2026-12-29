@@ -9,12 +9,16 @@ Install: go install -v github.com/ffuf/ffuf/v2@latest
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
 import tempfile
+import threading
+import time
 import urllib.parse
 
+from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import directory_base
@@ -34,6 +38,63 @@ def _is_windows_device_name(url: str) -> bool:
         return False
     leaf = path.rstrip("/").rsplit("/", 1)[-1].lower()
     return leaf.split(".", 1)[0] in _WINDOWS_DEVICES
+
+
+class _AuditReader:
+    """Reads ffuf's audit log while it runs, for the status of every request: its filters can not hide a refusal there.
+
+    A named pipe, so that nothing is written to disk: the log holds every answer in full, and the headers of a sign-in.
+    """
+
+    def __init__(self) -> None:
+        self.asked = 0
+        self.answered: set[str] = set()
+        self.refused: set[str] = set()
+        self.wait = 0.0
+        self.seconds = 0.0
+        self.path = ""
+        self._folder = tempfile.mkdtemp(prefix="sf-ffuf-")
+        if not hasattr(os, "mkfifo"):
+            return
+        self.path = os.path.join(self._folder, "audit")
+        os.mkfifo(self.path, 0o600)
+        reader = os.open(self.path, os.O_RDONLY | os.O_NONBLOCK)
+        self._writer = os.open(self.path, os.O_WRONLY)      # held until ffuf has ended, so the reader sees no early end
+        os.set_blocking(reader, True)
+        self._thread = threading.Thread(target=self._read, args=(reader,), daemon=True)
+        self._thread.start()
+
+    def _read(self, reader: int) -> None:
+        with os.fdopen(reader, "rb") as pipe:
+            for line in pipe:
+                try:
+                    self._line(line)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+
+    def _line(self, line: bytes) -> None:
+        if line.startswith(b'{"Type":"*ffuf.Request"'):
+            self.asked += 1
+            return
+        if not line.startswith(b'{"Type":"*ffuf.Response"'):
+            return
+        data = json.loads(line)["Data"]
+        word = base64.b64decode(data["Request"]["Input"]["FUZZ"]).decode("utf-8", "replace")
+        headers = {k.lower(): v for k, v in (data.get("Headers") or {}).items()}
+        retry = (headers.get("retry-after") or [""])[0]
+        if data["StatusCode"] == 429 or (data["StatusCode"] == 503 and retry):
+            self.refused.add(word)
+            if retry.isdigit():
+                self.wait = max(self.wait, float(retry))
+        else:
+            self.answered.add(word)
+
+    def close(self) -> None:
+        if self.path:
+            os.close(self._writer)
+            self._thread.join(timeout=60)
+            os.unlink(self.path)
+        os.rmdir(self._folder)
 
 
 class sfp_tool_ffuf(SpiderFootAsyncPlugin):
@@ -67,6 +128,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         },
     }
 
+    _refused = None     # refused_paths.RefusedPaths of this scan
     _runs = 0  # runs started so far this scan (reset in setup); the cap counts these, not URLs seen
 
     opts = {
@@ -86,6 +148,8 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "catchall_threshold": 300,
         "run_timeout": 600,
         "auto_calibrate": True,
+        "retry_seconds": 900,
+        "retry_total_seconds": 7200,
     }
 
     optdescs = {
@@ -110,6 +174,9 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "before matching. Without it, a single-page app that serves its index page for any path "
         "(Angular/React/Vue client-side routing) makes EVERY wordlist entry match -mc 200 - confirmed "
         "live against OWASP Juice Shop: 4,740 false hits without -ac, 9 real ones with it.",
+        "retry_seconds": "Most extra seconds for one folder to ask again, more slowly, for paths the server refused"
+        " (HTTP 429, or 503 with Retry-After) or did not answer. 0 asks only once. What stays unchecked is named.",
+        "retry_total_seconds": "The same, for all folders of one scan together.",
     }
 
     results = None
@@ -121,6 +188,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         self._runs = 0
         self._subdirs = {}
         self._cap_noted = False
+        self._refused = refused_paths.RefusedPaths()
 
     def _note_cap(self, message: str) -> None:
         """Say once per scan that the site limit was reached."""
@@ -195,20 +263,142 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             return
 
         base_url = directory + "FUZZ"
+        try:
+            with target_rate.share([base_url], self.opts.get("_targetrate"), self.opts["rate_limit"], self.checkForStop,
+                                   lambda: self.info(f"ffuf: waiting for a share of the request ceiling for {base_url}")
+                                   ) as granted:
+                results = self._fuzz(binary, base_url, wordlist, granted)
+            if results is None:
+                return
 
-        output_path = tempfile.mktemp(suffix=".json")
+            limit = int(self.opts.get("catchall_threshold", 300) or 0)
+            if limit and len(results) > limit:
+                # rc.61 kept 908 such "paths" from one single-page app (/ac, /abuse, /academic ...)
+                self.info(f"ffuf matched {len(results)} paths on {base_url}: the site appears to answer every"
+                          " path, so these matches are not kept.")
+                return
+            skipped = 0
+            for result in results:
+                url = result.get("url", "")
+                status = result.get("status", 0)
+                length = result.get("length", 0)
 
+                if not url or url in self.results:
+                    continue
+                self.results[url] = True
+                if _is_windows_device_name(url):
+                    # A Windows-hosted server answers "200, 0 bytes" for the reserved device
+                    # names (con, aux, nul, com1...) in EVERY directory. They are not pages.
+                    skipped += 1
+                    continue
+
+                evt = SpiderFootEvent(
+                    "LINKED_URL_INTERNAL", url, self.__name__, event
+                )
+                self.notifyListeners(evt)
+
+                code_info = f"{url} [{status}] [Size: {length}]"
+                evt = SpiderFootEvent(
+                    "HTTP_CODE", code_info, self.__name__, event
+                )
+                self.notifyListeners(evt)
+
+            self.info(f"ffuf found {len(results) - skipped} paths on {base_url}"
+                      + (f" ({skipped} Windows device names ignored)" if skipped else ""))
+
+        except Exception as e:
+            self.error(f"ffuf error: {e}")
+
+    def _fuzz(self, binary: str, base_url: str, wordlist: str, granted: int = 0) -> list | None:
+        """Run ffuf on one folder, and again for the paths that were refused. None when there is nothing to report."""
+        if self._refused is None:
+            self._refused = refused_paths.RefusedPaths()
+        pace = refused_paths.pace_of(base_url)
+        own = float(granted or self.opts["rate_limit"] or 0)    # the share is never above the module's own limit
+        if pace and own:
+            pace = min(pace, own)
+        limit = int(self.opts["run_timeout"])
+        spare = max(0.0, min(float(self.opts.get("retry_seconds", 0) or 0),
+                             float(self.opts.get("retry_total_seconds", 0) or 0) - self._refused.seconds_used))
+        try:
+            paths = refused_paths.candidates(wordlist, self.opts["extensions"])
+        except OSError as e:      # ffuf will say so itself; refused paths can not be followed up without the list
+            self.debug(f"ffuf: cannot read the wordlist {wordlist}: {e}")
+            paths = []
+        if pace:        # a site that is known to limit requests gets its pace from the start, and the time that takes
+            limit = int(max(limit, min(len(paths) / pace * 1.1, limit + spare)))
+        if granted:     # a lower ceiling must mean a longer run, never a shorter list
+            limit = max(limit, int(len(paths) / own * 1.5))
+
+        run = self._run_once(binary, base_url, wordlist, self.opts["extensions"], pace or own, limit)
+        if run is None:
+            return None
+        results, audit = run
+        if not audit.asked:
+            return results      # nothing to tell from: ffuf did not send a request
+        left = [path for path in paths if path not in audit.answered]
+        if not left:
+            self._refused.note(self, "ffuf", base_url, [], 0)
+            return results
+        refused = len(audit.refused)
+        if not audit.answered and not refused:
+            self._refused.note(self, "ffuf", base_url, left, 0)    # nothing answers there at all
+            return results
+        rate = pace
+        if refused:
+            rate = refused_paths.slower(audit.asked, refused, min(limit, audit.seconds), pace or own or None)
+            if own:
+                rate = min(rate, own)
+            self.info(f"ffuf: {base_url} refused {refused} requests (too many requests).")
+            refused_paths.remember_pace(base_url, rate)
+            self.targetRefused(base_url)
+        if spare:
+            self.info(f"ffuf: {len(left)} paths on {base_url} have no answer yet; asking again"
+                      + (f" at {rate:.0f} requests a second." if rate else "."))
+
+        def again(batch: list, speed: float | None, seconds: int):
+            handle, part = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
+            try:
+                with os.fdopen(handle, "w", encoding="utf-8") as out:
+                    out.write("\n".join(batch) + "\n")
+                more = self._run_once(binary, base_url, part, "", speed or own, seconds)
+            finally:
+                os.unlink(part)
+            if more is None:
+                return None
+            found, log = more
+            results.extend(found)
+            still = [path for path in batch if path not in log.answered]
+            if log.refused and speed:
+                refused_paths.remember_pace(base_url, speed / 2)
+            elif speed:
+                refused_paths.remember_pace(base_url, speed)
+            return still, len(log.refused), log.wait
+
+        left, refused, used = refused_paths.ask_again(left, refused, rate, again, spare, audit.wait, self.checkForStop)
+        self._refused.seconds_used += used
+        self._refused.note(self, "ffuf", base_url, left, refused)
+        return results
+
+    def _run_once(self, binary: str, base_url: str, wordlist: str, extensions: str, rate: float,
+                  seconds: int) -> tuple[list, _AuditReader] | None:
+        """One ffuf run: what it matched, and what became of every request. None when ffuf failed."""
+        handle, output_path = tempfile.mkstemp(suffix=".json")
+        os.close(handle)
+        audit = _AuditReader()
         cmd = [
             binary,
             "-u", base_url,
             "-w", wordlist,
             "-t", str(self.opts["threads"]),
             "-timeout", str(self.opts["timeout"]),
-            "-maxtime", str(self.opts["run_timeout"]),     # it ends by itself, and so writes what it found
+            "-maxtime", str(seconds),     # it ends by itself, and so writes what it found
             "-o", output_path,
             "-of", "json",
             "-s",  # silent
         ]
+        if audit.path:
+            cmd.extend(["-audit-log", audit.path])
 
         if self.opts["match_codes"]:
             cmd.extend(["-mc", self.opts["match_codes"]])
@@ -218,72 +408,36 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             cmd.extend(["-fc", self.opts["filter_codes"]])
         if self.opts["filter_size"]:
             cmd.extend(["-fs", self.opts["filter_size"]])
-        if self.opts["rate_limit"] > 0:
-            cmd.extend(["-rate", str(self.opts["rate_limit"])])
+        if rate and rate > 0:
+            cmd.extend(["-rate", str(max(1, int(rate)))])
         if self.opts["follow_redirects"]:
             cmd.append("-r")
-        if self.opts["extensions"]:
-            cmd.extend(["-e", self.opts["extensions"]])
+        if extensions:     # ffuf appends these as they stand: without the dot "php" asks for "adminphp"
+            cmd.extend(["-e", ",".join("." + e.strip().lstrip(".") for e in extensions.split(",") if e.strip())])
         if self.opts["method"] != "GET":
             cmd.extend(["-X", self.opts["method"]])
 
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                    timeout=int(self.opts["run_timeout"]) + 30,
+                    timeout=seconds + 30,
                 )
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("ffuf", base_url, e)
+            finally:
+                audit.seconds = time.monotonic() - started - (capacity.waited() - queued)
+                audit.close()
             if self.toolFailed("ffuf", proc, base_url, output_path):
-                return
-
-            if os.path.exists(output_path):
+                return None
+            try:
                 with open(output_path, "r") as f:
-                    try:
-                        data_json = json.load(f)
-                    except json.JSONDecodeError:
-                        return
-
-                results = data_json.get("results", [])
-                limit = int(self.opts.get("catchall_threshold", 300) or 0)
-                if limit and len(results) > limit:
-                    # rc.61 kept 908 such "paths" from one single-page app (/ac, /abuse, /academic ...)
-                    self.info(f"ffuf matched {len(results)} paths on {base_url}: the site appears to answer every"
-                              " path, so these matches are not kept.")
-                    return
-                skipped = 0
-                for result in results:
-                    url = result.get("url", "")
-                    status = result.get("status", 0)
-                    length = result.get("length", 0)
-
-                    if not url or url in self.results:
-                        continue
-                    self.results[url] = True
-                    if _is_windows_device_name(url):
-                        # A Windows-hosted server answers "200, 0 bytes" for the reserved device
-                        # names (con, aux, nul, com1...) in EVERY directory. They are not pages.
-                        skipped += 1
-                        continue
-
-                    evt = SpiderFootEvent(
-                        "LINKED_URL_INTERNAL", url, self.__name__, event
-                    )
-                    self.notifyListeners(evt)
-
-                    code_info = f"{url} [{status}] [Size: {length}]"
-                    evt = SpiderFootEvent(
-                        "HTTP_CODE", code_info, self.__name__, event
-                    )
-                    self.notifyListeners(evt)
-
-                self.info(f"ffuf found {len(results) - skipped} paths on {base_url}"
-                          + (f" ({skipped} Windows device names ignored)" if skipped else ""))
-
-        except Exception as e:
-            self.error(f"ffuf error: {e}")
+                    found = json.load(f).get("results", [])
+            except (OSError, json.JSONDecodeError):
+                found = []
+            return [r for r in found if r.get("status") != 429], audit
         finally:
             try:
                 os.unlink(output_path)
