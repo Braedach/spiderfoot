@@ -146,6 +146,9 @@ More: [Scanning your own address](docs/design/scanned-from-inside.md).
 Allow the `json` format in SearXNG's `settings.yml` (`search.formats`), then turn on **Settings > System > Web Search** and enter the
 server's address.
 
+**If a rate limit is set in front of SearXNG** (on a reverse proxy, for example), it must be **above 300 requests a second**
+for each address, or intensive scans will have their web searches refused. [Why](docs/guide/settings.md).
+
 **Consider giving it more search engines.** Its current default settings use only DuckDuckGo and Wikipedia for a general
 search, and `use_default_settings` follows them. When the few engines you have refuse ("too many requests", CAPTCHA), a
 scan finds little. SpiderFoot asks them again later and says what was missed, but more engines help more. Under

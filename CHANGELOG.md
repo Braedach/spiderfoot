@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the SearXNG rate limit is explained
+
+- **A rate limit set in front of SearXNG must be above 300 requests a second** for each address, or intensive scans have
+  their web searches refused. This is now said on Settings > Web Search, on the in-app Documentation page, in the scan
+  log when searches are refused, and in the settings, upgrading and troubleshooting guides.
+- Text only: no new settings, routes or database changes.
+
 ## Unreleased: Quad9 `9.9.9.10` is the default DNS server
 
 - **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is
