@@ -19,7 +19,7 @@ from .routers import (
     ai_scan_config,
     data_retention, scan_comparison,
     report_templates, tag_group, notifications,
-    frontend_data, ai_providers, websearch, target_check, api_key_transfer,
+    frontend_data, ai_providers, websearch, target_check, api_key_transfer, tuning,
 )
 from spiderfoot import __version__
 
@@ -208,6 +208,7 @@ _VERSIONED_ROUTERS = [
     (ai_providers.router,     "/api", ["ai-providers"]),
     (websearch.router,        "/api", ["websearch"]),
     (target_check.router,     "/api", ["target-check"]),
+    (tuning.router,           "/api", ["tuning"]),
     (api_key_transfer.router, "/api", ["api-key-transfer"]),
     (data_retention.router,   "/api", ["data-retention"]),
     (scan_comparison.router,  "/api", ["scan-comparison"]),

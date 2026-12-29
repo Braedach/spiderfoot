@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Settings > Network Tuning
+
+- **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's
+  cores and memory, lowered ceilings and recent slowdowns.
+- New route `GET /api/v1/tuning/status` (needs `config:read`).
+
 ## Unreleased: scans slow down on signs of trouble
 
 - **A target that refuses requests gets a lower ceiling for ten minutes,** for all tools and scans.

@@ -403,6 +403,19 @@ export const ragApi = {
   status: (signal?: AbortSignal) => api.get<SearchStatus>('/api/v1/rag/status', { signal }).then((r) => r.data),
 };
 
+export interface TuningStatus {
+  available: boolean;
+  worker: { cores: number; memory_limit: number; memory_free: number | null; tools_at_once: number; automatic: boolean; at: number } | null;
+  tools_running: number;
+  lowered: { address: string; ceiling: number }[];
+  recent: { at: number; text: string }[];
+}
+
+export const tuningApi = {
+  /** What the scan worker found about its machine, and how scans slowed down lately. */
+  status: (signal?: AbortSignal) => api.get<TuningStatus>('/api/v1/tuning/status', { signal }).then((r) => r.data),
+};
+
 export const webSearchApi = {
   /** Test a SearXNG address (the saved one when none is given). The answer is a verdict, never the server's response. */
   test: (url?: string, signal?: AbortSignal) =>

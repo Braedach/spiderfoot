@@ -232,6 +232,9 @@ def slow_down(url: str, ceiling: Any) -> int | None:
             client.set(f"sf:slow:{place}", f"{lowered} {at}", ex=SLOWED_SECONDS)
     except Exception as e:
         log.debug("A lowered ceiling was not shared: %s", e)
+    if news:
+        from spiderfoot import tuning
+        tuning.note(f"{place} refused requests: its ceiling went to {lowered} a second.")
     return lowered if news else None
 
 

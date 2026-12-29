@@ -18,6 +18,7 @@ from typing import Any
 import dns.name
 import dns.resolver
 
+from .. import tuning
 from .dns_override import scan_resolver
 
 log = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ class _Gate:
                     self.limit = min(MAX_LOOKUPS, self.limit + GROWS_BY)
                 if self.limit < before:
                     log.warning("%d of %d DNS lookups failed: %d at a time now", self.failed, self.seen, self.limit)
+                    tuning.note(f"{self.failed} of {self.seen} DNS lookups failed: {self.limit} open at a time.")
                 self.seen = self.failed = 0
             self.changed.notify_all()
 
