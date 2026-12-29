@@ -3,6 +3,19 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: one failed DNS check no longer fails a scan
+
+- **A scan asked the DNS server once before starting, and failed if that try was lost.** A scan on a busy network
+  collected nothing. The check is now tried four times, after pauses of 5, 15 and 30 seconds, for sf-dns and for the DNS
+  server in Settings. Each failed try is in the scan log. A server that really cannot be reached still stops the scan,
+  about a minute to a minute and a half later. How sf-dns resolves names is unchanged.
+
+## Unreleased: Quad9 and load findings are written down
+
+- **[Quad9 and scanning under load](docs/design/dns-under-load.md):** Quad9 was found unreliable on one
+  network under scan load and was replaced by AdGuard unfiltered. The page records the failures, the load measured and
+  what is not proven, the cause included.
+
 ## Unreleased: the SearXNG rate limit is explained
 
 - **A rate limit set in front of SearXNG must be above 300 requests a second** for each address, or intensive scans have

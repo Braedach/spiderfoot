@@ -21,7 +21,8 @@ A DNS server setting that was never changed is the default, `94.140.14.140#unfil
 
 A name only this network knows is **refused by the scope guard in an External scan**, whatever its address: private IPv4, IPv6 ULA, or a global IPv6 address on your LAN. You do not list your internal names or ranges anywhere. Whether a name is internal is decided by what the internet says about it. A scan marked **Internal** on New Scan keeps those names ([Scope guard](scope-guard.md)). A name with both a public and an internal answer (split-horizon DNS) gets its public answer, in an internal scan too.
 
-The setting is read from the database every 60 seconds, so changing it in Settings needs no restart. Each scan also checks at start that sf-dns answers and that the DNS server can be reached. If either fails, the scan stops and says why.
+The setting is read from the database every 60 seconds, so changing it in Settings needs no restart. Each scan also checks at start that sf-dns answers and that the DNS server can be reached. Each is tried four times, after pauses of 5, 15 and 30 seconds, with every failed try in the scan log. If one still
+fails, the scan stops and says why.
 
 ### A private address in the results
 
@@ -93,6 +94,12 @@ non-filtering server; no rate limit for the public service was found there, so a
 After changing the setting, start a scan: its log says `Names are resolved by ... over encrypted DNS`, or the scan stops
 and says why. Where outbound port 853 is blocked, use an `https://` DNS over HTTPS address, for example
 `https://unfiltered.adguard-dns.com/dns-query`.
+
+## Failures under load
+
+On one installation, many connections to Quad9 on port 853 failed while several scans ran, and Quad9 was replaced. The
+cause is not proven:
+[Quad9 and scanning under load](dns-under-load.md).
 
 ## Address
 
