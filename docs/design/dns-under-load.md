@@ -92,6 +92,9 @@ in sf-dns failures began before the core was added, so the core did not cause it
 
 ## Next checks
 
+Changes merged after these tests make scans open fewer DNS lookups while many fail, and add
+**Settings > Network Tuning**. A later test therefore does not put the same load on the server.
+
 1. Run a load like the morning's with Quad9 set, repeating the port 853 test during it. If it fails only then, the
    failures follow load.
 2. If it fails when idle, try from another internet connection, and read the gateway's logs for blocked or intercepted

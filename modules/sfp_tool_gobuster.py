@@ -27,7 +27,7 @@ import paramiko
 import io
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot import refused_paths
+from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import directory_base
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
@@ -298,7 +298,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
 
         try:
             full_cmd = cmd + ["-o", output_file.name]
-            result = subprocess.run(
+            result = capacity.run(self, subprocess.run, 
                 full_cmd,
                 stdin=subprocess.DEVNULL, capture_output=True,
                 text=True,
@@ -524,7 +524,10 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             proxy = f"{self.sf.opts.get('_socks1type')}://{self.sf.opts.get('_socks2addr')}:{self.sf.opts.get('_socks3port')}"
             cmd.extend(["--proxy", proxy])
 
-        found = self._brute_force(cmd, eventData, wordlist)
+        with target_rate.share([eventData], self.opts.get("_targetrate"), 0, self.checkForStop,
+                               lambda: self.info(f"gobuster: waiting for a share of the request ceiling for {eventData}")
+                               ) as granted:
+            found = self._brute_force(cmd, eventData, wordlist, granted)
         if found is None:
             return
 
@@ -585,7 +588,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         """The words gobuster says it got no answer for."""
         return re.findall(r"error on word (.+?): ", str(stderr or ""))
 
-    def _brute_force(self, cmd: list, url: str, wordlist: str) -> list | None:
+    def _brute_force(self, cmd: list, url: str, wordlist: str, granted: int = 0) -> list | None:
         """Every hit of one directory, asking again for what was refused. None when gobuster could not work."""
         if self._refused is None:
             self._refused = refused_paths.RefusedPaths()
@@ -604,25 +607,33 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
 
         if pace:    # a site that is known to limit requests is asked slowly from the start, with the time that takes
             left = paths
-            spare += int(self.opts.get("max_runtime", 300))
+            pace = min(pace, granted) if granted else pace
+            spare += max(int(self.opts.get("max_runtime", 300)), int(2 * len(paths) / granted) if granted else 0)
         else:
-            full = cmd + ["-w", wordlist, "-t", str(self.opts["threads"])]
+            threads, seconds = int(self.opts["threads"]), ()
+            full = cmd + ["-w", wordlist]
+            if granted:     # no rate option: each thread waits between its requests, and the run gets the time it needs
+                threads = max(1, min(threads, granted))
+                full += ["--delay", f"{int(1000 * threads / granted)}ms"]
+                seconds = (max(int(self.opts.get("max_runtime", 300)), int(2 * len(paths) / granted)),)
+            full += ["-t", str(threads)]
             if extensions:
                 full += ["-x", extensions]
-            started = time.monotonic()
+            started, queued = time.monotonic(), capacity.waited()
             self._last_wildcard_length = None
-            output_file = self.execute_command(full)
+            output_file = self.execute_command(full, *seconds)
             if not output_file and self._last_wildcard_length is not None and "--exclude-length" not in cmd:
                 # the site answers every path with the same page: run again, excluding that page's length
                 self.info(f"gobuster: {url} answers every path with a {self._last_wildcard_length}-byte page;"
                           " running again with that length excluded.")
                 cmd += ["--exclude-length", str(self._last_wildcard_length)]
-                output_file = self.execute_command(full + ["--exclude-length", str(self._last_wildcard_length)])
+                output_file = self.execute_command(full + ["--exclude-length", str(self._last_wildcard_length)], *seconds)
                 if not output_file and self._last_wildcard_length is not None:
                     self.error(f"gobuster: {url} answers every path in more than one way; it was not brute-forced.")
             if self._precheck_refused:
                 left, refused = paths, len(paths)
                 self.info(f"gobuster: {url} refused the first request (too many requests).")
+                self.targetRefused(url)
             elif not output_file:
                 return None
             else:
@@ -632,9 +643,11 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                 refused = len(turned_away)
                 left = turned_away + self._unanswered_words(self._last_stderr)
                 if refused:
-                    pace = refused_paths.slower(len(paths), refused, time.monotonic() - started, None)
+                    pace = refused_paths.slower(len(paths), refused, time.monotonic() - started - (capacity.waited() - queued),
+                                                granted or None)
                     refused_paths.remember_pace(url, pace)
                     self.info(f"gobuster: {url} refused {refused} requests (too many requests).")
+                    self.targetRefused(url)
         if not left:
             self._refused.note(self, "gobuster", url, [], 0)
             return hits
@@ -643,6 +656,8 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                       + (f"at {pace:.0f} requests a second." if pace else "again."))
 
         def again(batch: list, rate: float | None, seconds: int):
+            if granted:
+                rate = min(rate or granted, granted)
             handle, part = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
             try:
                 with os.fdopen(handle, "w", encoding="utf-8") as out:

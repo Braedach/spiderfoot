@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import tempfile
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import web_url
 from spiderfoot import SpiderFootEvent
@@ -187,7 +188,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             env["HOME"] = output_dir
             env["CHROMIUM_FLAGS"] = "--no-sandbox --disable-gpu --disable-dev-shm-usage"
 
-            proc = subprocess.run(
+            proc = capacity.run(self, subprocess.run, 
                 cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=self.toolTime(self.opts["run_timeout"]),
                 env=env,

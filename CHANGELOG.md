@@ -15,6 +15,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **[Quad9 and scanning under load](docs/design/dns-under-load.md)** (interim): lookups to Quad9 that failed while
   several scans ran, the load measured, what is not proven and what to check next. Documentation only.
 
+## Unreleased: Settings > Network Tuning
+
+- **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's
+  cores and memory, lowered ceilings and recent slowdowns.
+- New route `GET /api/v1/tuning/status` (needs `config:read`).
+
+## Unreleased: scans slow down on signs of trouble
+
+- **A target that refuses requests gets a lower ceiling for ten minutes,** for all tools and scans.
+- **DNSTwist and TLD Searcher open fewer DNS lookups at once while many of them fail.** Nothing is dropped: failed names
+  are tried again as before.
+
+## Unreleased: scanning tools wait for room
+
+- **Only so many scanning tools run at once,** worked out from the CPU cores of the scan worker and its memory (2 GB kept for the worker itself, so 4 on a 6 GB worker), over all
+  running scans. With little memory free, the next tool waits. Nothing is skipped; large scans can take longer.
+- New setting, Network > Scanning Tools at Once (0 = automatic).
+
+## Unreleased: one request ceiling per target
+
+- **New setting, Network > Requests a Second per Target (default 100).** ffuf, gobuster, nuclei, httpx and katana share
+  it for each target address, across all running scans. 0 removes it.
+- **Scans of one server take longer.** A slower tool gets more time, so nothing is cut from its list.
+- Other tools and SpiderFoot's own page requests are not counted.
+
 ## Unreleased: paths a proxy or WAF refused are no longer lost
 
 - **ffuf and gobuster took a refused request for a path that does not exist.** A proxy or WAF that limits requests answers

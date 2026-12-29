@@ -18,6 +18,7 @@ from typing import Any
 import dns.name
 import dns.resolver
 
+from .. import tuning
 from .dns_override import scan_resolver
 
 log = logging.getLogger(__name__)
@@ -27,8 +28,58 @@ LOOKUP_SECONDS = 5.0            # one query
 RETRY_LOOKUPS = 8               # open lookups while names that failed are tried again
 RETRY_PAUSES = (5.0, 20.0)      # seconds to wait before each new try, so a busy DNS server can recover
 PROGRESS_SECONDS = 60.0
+FEWEST_LOOKUPS = 4              # open lookups never drop below this
+JUDGED = 100                    # lookups that are looked at together
+TOO_MANY_FAILED = 0.2           # share of them that halves the number of open lookups
+FEW_FAILED = 0.02               # share under which it grows again
+GROWS_BY = 4
 
-_slots = threading.BoundedSemaphore(MAX_LOOKUPS)
+
+
+class _Gate:
+    """At most ``limit`` lookups at a time; the limit falls while many fail and comes back when few do."""
+
+    def __init__(self) -> None:
+        self.changed = threading.Condition()
+        self.reset()
+
+    def reset(self) -> None:
+        self.limit, self.open, self.seen, self.failed = MAX_LOOKUPS, 0, 0, 0
+
+    def __enter__(self) -> None:
+        with self.changed:
+            while self.open >= self.limit:
+                self.changed.wait(1.0)
+            self.open += 1
+
+    def __exit__(self, kind, value, trace) -> None:
+        with self.changed:
+            self.open -= 1
+            self.seen += 1
+            # a name that does not exist is an answer; only no usable answer counts as a failure
+            if kind is not None and not issubclass(kind, _ANSWERS):
+                self.failed += 1
+            if self.seen >= JUDGED:
+                before = self.limit
+                if self.failed > self.seen * TOO_MANY_FAILED:
+                    self.limit = max(FEWEST_LOOKUPS, self.limit // 2)
+                elif self.failed < self.seen * FEW_FAILED:
+                    self.limit = min(MAX_LOOKUPS, self.limit + GROWS_BY)
+                if self.limit < before:
+                    log.warning("%d of %d DNS lookups failed: %d at a time now", self.failed, self.seen, self.limit)
+                    tuning.note(f"{self.failed} of {self.seen} DNS lookups failed: {self.limit} open at a time.")
+                self.seen = self.failed = 0
+            self.changed.notify_all()
+
+
+_ANSWERS = (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.name.LabelTooLong, dns.name.NameTooLong,
+            dns.name.EmptyLabel, dns.name.IDNAException)
+_gate = _Gate()
+
+
+def open_lookups() -> int:
+    """How many lookups may be open now."""
+    return _gate.limit
 _wildcards: dict[str, frozenset[str]] = {}
 
 
@@ -38,7 +89,7 @@ class LookupFailed(Exception):
 
 def _ask(resolver: dns.resolver.Resolver, name: str, rdtype: str) -> list[str] | None:
     """The records of a name: [] when it has none of this type, None when the name does not exist."""
-    with _slots:
+    with _gate:
         try:
             return [r.to_text() for r in resolver.resolve(name, rdtype, search=False)]
         except (dns.resolver.NXDOMAIN, dns.name.LabelTooLong, dns.name.NameTooLong, dns.name.EmptyLabel,
@@ -73,9 +124,11 @@ def new_resolver() -> dns.resolver.Resolver:
 
 def check_names(names: Iterable[str], check: Callable[[dns.resolver.Resolver, str], Any], *, seconds: float,
                 stop: Callable[[], bool] = lambda: False, threads: int = MAX_LOOKUPS,
-                progress: Callable[[int, int], None] | None = None) -> dict[str, Any]:
+                progress: Callable[[int, int], None] | None = None,
+                slowed: Callable[[int], None] | None = None) -> dict[str, Any]:
     """Run ``check`` on every name. The value is None for a name without an answer when the tries or ``seconds`` ran out.
 
+    ``slowed`` is called with the number of lookups open at a time when failures have lowered it.
     ``progress`` is called with (names looked up, all names) about once a minute during the first round.
     """
     answers: dict[str, Any] = dict.fromkeys(names)
@@ -107,6 +160,8 @@ def check_names(names: Iterable[str], check: Callable[[dns.resolver.Resolver, st
             list(pool.map(one, todo))
 
     run(list(answers), threads)
+    if slowed is not None and open_lookups() < MAX_LOOKUPS:
+        slowed(open_lookups())
     progress = None
     for pause in RETRY_PAUSES:
         failed = [name for name, answer in answers.items() if answer is None]

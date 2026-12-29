@@ -14,6 +14,7 @@ import os
 import subprocess
 import tempfile
 
+from spiderfoot import capacity
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
@@ -138,7 +139,7 @@ class sfp_tool_masscan(SpiderFootAsyncPlugin):
 
         try:
             try:
-                proc = subprocess.run(
+                proc = capacity.run(self, subprocess.run, 
                     cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=self.opts["timeout"],
                 )
