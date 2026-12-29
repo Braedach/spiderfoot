@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from spiderfoot import target_rate
+from spiderfoot import target_rate, tuning
 
 SLOTS_KEY = "sf:tools"
 FEWEST = 2
@@ -85,6 +85,9 @@ def slot(module: Any) -> Iterator[bool]:
         # one tool may always run: waiting for memory that no other tool holds would never end
         return free is None or free >= LOW_MEMORY or not target_rate.held(SLOTS_KEY)
 
+    free = memory_free()
+    tuning.publish_worker({"cores": cores(), "memory_limit": memory_limit(), "memory_free": free, "tools_at_once": slots,
+                           "automatic": not int(float(setting or 0))})
     started = time.monotonic()
     with target_rate.lease([SLOTS_KEY], slots, 1, 1, module.checkForStop,
                            lambda: module.info("Waiting for a free tool slot."), enough_memory) as got:
