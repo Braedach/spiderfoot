@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.4.0
+# Version: 1.4.1
 # Created: 2026-10-23
 #
 # Summary:
@@ -40,7 +40,7 @@
 #       reach, private ones included. Use a token created only for this, kept
 #       only on the build host, and rotate it. See deploy/REFERENCE.md "Token
 #       scope". Read from $GHCR_TOKEN_FILE (default
-#       /etc/spiderfoot/ghcr-token; root-only, chmod 600, OUTSIDE the repo). Prompted for when that file is missing. When GitHub
+#       /etc/davros/ghcr-token; root-only, chmod 600, OUTSIDE the repo). Prompted for when that file is missing. When GitHub
 #       rejects it, a replacement is prompted for and the file is overwritten
 #       only once the new token is accepted: it is NEVER deleted first, because
 #       every project on this host relies on it. Never pass it as an argument
@@ -73,6 +73,8 @@
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.4.1 (2026-12-29) - The token file defaults to /etc/davros/ghcr-token, the one file
+#       the build host keeps for every project.
 #   1.4.0 (2026-12-24) - Builds 3 images, not 5: spiderfoot-api and spiderfoot-scanner are gone (the stacks run
 #     spiderfoot-base with their commands, stack-podman.yml 2.23.0). Tags published before this keep all five.
 #   1.3.1 (2026-12-20) - The npm audit runs on node:26-alpine, the same pin as the frontend build.
@@ -115,7 +117,7 @@ case "$(realpath -m "$STATE_ROOT")/" in
 esac
 LOG_FILE="${STATE_ROOT}/publish.log"
 # The build token. Root-only, outside every repo and Docker build context. Override with GHCR_TOKEN_FILE.
-GHCR_TOKEN_FILE="${GHCR_TOKEN_FILE:-/etc/spiderfoot/ghcr-token}"
+GHCR_TOKEN_FILE="${GHCR_TOKEN_FILE:-/etc/davros/ghcr-token}"
 STATE_FILE="${STATE_ROOT}/.publish-state"
 
 GHCR_REGISTRY="ghcr.io"

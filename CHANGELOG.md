@@ -12,6 +12,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   HTTP 403 is waited out like any other. Account Finder now lists more sites as not checked.
 - See [failed checks](docs/design/failed-checks.md).
 
+## Unreleased: the build reads the shared token file
+
+- **`deploy/publish.sh` reads the build token from `/etc/davros/ghcr-token` by default**, the one file the build host
+  keeps for every project. It read `/etc/spiderfoot/ghcr-token`, which does not exist there, so a build asked for the
+  token. `GHCR_TOKEN_FILE` still changes the path.
+
 ## Unreleased: one failed DNS check no longer fails a scan
 
 - **A scan asked the DNS server once before starting, and failed if that try was lost.** A scan on a busy network
