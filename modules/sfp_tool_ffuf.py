@@ -351,6 +351,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
                 rate = min(rate, own)
             self.info(f"ffuf: {base_url} refused {refused} requests (too many requests).")
             refused_paths.remember_pace(base_url, rate)
+            self.targetRefused(base_url)
         if spare:
             self.info(f"ffuf: {len(left)} paths on {base_url} have no answer yet; asking again"
                       + (f" at {rate:.0f} requests a second." if rate else "."))

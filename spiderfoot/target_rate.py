@@ -28,6 +28,9 @@ LEAST = 0.25        # a run waits rather than start with less than this
 HELD_SECONDS = 60   # a share not renewed for this long belongs to a process that died
 RENEW_SECONDS = 15.0
 WAIT_SECONDS = 1.0
+SLOWED_SECONDS = 600    # how long a lowered ceiling lasts after the last refusal
+SLOWED_STEP = 30        # refusals within this time of a halving are the same burst, and halve nothing more
+SLOWEST = 0.1           # of the ceiling: the lowest it is taken
 
 # KEYS: one hash per address, {lease id: "rate expiry"}. All addresses are taken in one step, or none.
 _TAKE = """
@@ -54,6 +57,7 @@ return grant
 _lock = threading.Lock()
 _local: dict[str, dict[str, int]] = {}
 _redis: Any = None
+_slowed: dict[str, tuple[int, float, float]] = {}       # place: (ceiling, halved at, lasts until)
 
 
 def _client() -> Any:
@@ -188,6 +192,49 @@ def lease(keys: list[str], ceiling: int, want: int, least: int, stopped: Callabl
         _give_back(name, keys)
 
 
+def _lowered(place: str) -> tuple[int, float] | None:
+    """(ceiling, when it was halved) of an address that refused lately, else None."""
+    try:
+        client = _client()
+        if client is not None:
+            value = client.get(f"sf:slow:{place}")
+            return (int(value.split()[0]), float(value.split()[1])) if value else None
+    except Exception as e:
+        log.debug("Redis is not available for shared limits: %s", e)
+    with _lock:
+        ceiling, at, until = _slowed.get(place, (0, 0.0, 0.0))
+        return (ceiling, at) if time.time() < until else None
+
+
+def slow_down(url: str, ceiling: Any) -> int | None:
+    """The target refused requests: halve the ceiling of its address for ten minutes.
+
+    Returns the new ceiling when it was lowered now, else None (no ceiling, at the lowest, or just lowered).
+    """
+    ceiling = int(float(ceiling or 0))
+    places = addresses([url]) if ceiling > 0 else []
+    if not places:
+        return None
+    place, now = places[0], time.time()
+    before = _lowered(place)
+    lowest = max(1, int(ceiling * SLOWEST))
+    if before and now - before[1] < SLOWED_STEP:
+        lowered, at, news = before[0], before[1], False
+    else:
+        current = before[0] if before else ceiling
+        lowered, at = max(lowest, current // 2), now
+        news = lowered < current
+    with _lock:
+        _slowed[place] = (lowered, at, now + SLOWED_SECONDS)
+    try:
+        client = _client()
+        if client is not None:
+            client.set(f"sf:slow:{place}", f"{lowered} {at}", ex=SLOWED_SECONDS)
+    except Exception as e:
+        log.debug("A lowered ceiling was not shared: %s", e)
+    return lowered if news else None
+
+
 @contextmanager
 def share(targets: Iterable[str], ceiling: Any, want: Any = 0, stopped: Callable[[], bool] = lambda: False,
           waiting: Callable[[], None] = lambda: None) -> Iterator[int]:
@@ -201,6 +248,7 @@ def share(targets: Iterable[str], ceiling: Any, want: Any = 0, stopped: Callable
     if not places:
         yield 0
         return
+    ceiling = min([ceiling] + [found[0] for found in map(_lowered, places) if found])
     most = max(1, int(ceiling * SHARE))
     most = min(most, int(float(want))) if float(want or 0) >= 1 else most
     least = max(1, min(most, int(ceiling * LEAST)))
@@ -219,4 +267,5 @@ def reset() -> None:
     global _redis
     with _lock:
         _local.clear()
+        _slowed.clear()
     _redis = None

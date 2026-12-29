@@ -108,6 +108,7 @@ class sfp_tldsearch(SpiderFootAsyncPlugin):
         keyword = next(iter(names)).split(".")[0]
         self.info(f"Looking for {keyword} under {len(names)} TLDs, which can take several minutes")
         answers = check_names(names, addresses, seconds=self.TOTAL_SECONDS, stop=self.checkForStop,
+                              slowed=lambda n: self.info(f"Many DNS lookups failed, so only {n} are open at a time for now."),
                               threads=int(self.opts['batch_size']),
                               progress=lambda done, total: self.info(f"Looked for {keyword} under {done} of {total} TLDs"))
         if self.checkForStop():

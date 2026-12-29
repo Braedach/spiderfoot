@@ -238,6 +238,7 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         if target in self._refused:
             return
         self._refused[target] = (event, domain)
+        self.targetRefused(target)
         self.info(f"katana: {target} refused pages (HTTP {REFUSED}), so the links on them are missing. It is crawled again more "
                   "slowly at the end of the scan.")
         self.noteGap("refused", f"{len(self._refused)} site(s) refused part of katana's crawl (HTTP {REFUSED}), so links are missing: "

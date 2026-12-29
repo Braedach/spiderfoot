@@ -732,6 +732,14 @@ class SpiderFootPlugin:
         self.not_checked = " ".join(said for said, _ in found)
         self.not_checked_reason = found[0][1] if found else "unreachable"
 
+    def targetRefused(self, url: str) -> None:  # noqa: N802
+        """A target said "too many requests": every tool gets a lower ceiling for its address for a while."""
+        from spiderfoot import target_rate
+        lowered = target_rate.slow_down(url, getattr(self, "opts", {}).get("_targetrate"))
+        if lowered:
+            self.info(f"{url} refuses requests: the ceiling for its address is {lowered} requests a second for "
+                      f"{target_rate.SLOWED_SECONDS // 60} minutes.")
+
     @staticmethod
     def someOf(items: Any, most: int = 5) -> str:  # noqa: N802
         """The first few of a list, for a sentence: ``a, b, c and 12 more``."""

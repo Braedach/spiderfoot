@@ -420,6 +420,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         # Refused again with nobody waiting for it: keep the slower pace, but do not hold up the other sites there
         pause = max(0.5, wait) if again else 0.0
         shared_rate.limited(site, pause, self.SITE_GAPS[0], self.SITE_GAPS[1])
+        self.targetRefused(url)
         if host not in self.__dict__.setdefault("_sites_limiting", set()):
             self._sites_limiting.add(host)
             self.info(f"{host} limits requests (HTTP 429). It is asked more slowly from now on.")

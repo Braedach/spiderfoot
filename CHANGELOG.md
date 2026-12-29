@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: scans slow down on signs of trouble
+
+- **A target that refuses requests gets a lower ceiling for ten minutes,** for all tools and scans.
+- **DNSTwist and TLD Searcher open fewer DNS lookups at once while many of them fail.** Nothing is dropped: failed names
+  are tried again as before.
+
 ## Unreleased: scanning tools wait for room
 
 - **Only so many scanning tools run at once,** worked out from the CPU cores of the scan worker and its memory (2 GB kept for the worker itself, so 4 on a 6 GB worker), over all
