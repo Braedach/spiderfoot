@@ -53,9 +53,14 @@ the table only as a control: it answers "can this network make these connections
 | 09:24 | Quad9 `9.9.9.10` | 11 of 20 | |
 | about 09:30 | AdGuard's unfiltered service | 20 of 20 | it also answered SURBL's test names |
 | 10:13 | Quad9 `9.9.9.10` | 20 of 20 | one external scan still running |
+| about 13:05 | Quad9 `9.9.9.10` | 20 of 20 | idle: all scans finished |
 
-The 10:13 run is one clean sample. It does not show that the recovery lasts, and it is not an idle test. The AdGuard
-result is one sample too, not a recommendation to change the server.
+Quad9 passed when idle. That fits failures that follow load, but does not prove it: it is one run, hours after the
+failures, and Quad9 was not tried again during a large scan.
+
+From 10:21 this installation used AdGuard's unfiltered service (`94.140.14.140`) instead, and four scans ran with no DNS
+failures. Those scans were not compared like for like with the morning's load, so this does not show that AdGuard would
+hold up where Quad9 did not.
 
 ### Seen in the first tests
 
@@ -87,14 +92,15 @@ in sf-dns failures began before the core was added, so the core did not cause it
 
 ## Next checks
 
-1. When all scans have finished, repeat the port 853 test several times, and again during a large scan. If it fails only
-   under load, the failures follow load.
-2. If it still fails, try from another internet connection, and read the gateway's logs for blocked or intercepted
+1. Run a load like the morning's with Quad9 set, repeating the port 853 test during it. If it fails only then, the
+   failures follow load.
+2. If it fails when idle, try from another internet connection, and read the gateway's logs for blocked or intercepted
    traffic on port 853 or to `9.9.9.10`, and its CPU, memory and session count.
-3. Run one large scan at a time until the cause is known, and repeat any scan that ran while lookups failed.
+3. With Quad9 set, run one large scan at a time until the cause is known, and repeat any scan that ran while lookups
+   failed.
 
-The default DNS server is unchanged: [why it is Quad9 without threat blocking](dns.md#which-dns-server-to-choose). For
-this installation Cloudflare is a test control only, not a replacement.
+The default DNS server is unchanged: [why it is Quad9 without threat blocking](dns.md#which-dns-server-to-choose).
+Cloudflare was a test control only, not a replacement.
 
 ## The reverse proxy's rate limit
 
