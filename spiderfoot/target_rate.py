@@ -1,0 +1,196 @@
+"""One request ceiling for each target address, shared by the web tools of all running scans
+(docs/design/target-rate.md).
+
+Each tool had its own limit, several ran at once, and ffuf and gobuster had none, so together they could ask a single
+proxy for far more than any of them meant to. A tool now takes a share of the ceiling before it starts, gives it back
+when it ends, and waits when no useful share is left. The shares are in Redis, because every scan has its own process;
+without Redis they cover this process only.
+"""
+from __future__ import annotations
+
+import ipaddress
+import logging
+import os
+import socket
+import threading
+import time
+import urllib.parse
+import uuid
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from typing import Any
+
+log = logging.getLogger("spiderfoot.target_rate")
+
+SHARE = 0.5         # the most one run takes, so that a second tool can work on the same address
+LEAST = 0.25        # a run waits rather than start with less than this
+HELD_SECONDS = 60   # a share not renewed for this long belongs to a process that died
+RENEW_SECONDS = 15.0
+WAIT_SECONDS = 1.0
+
+# KEYS: one hash per address, {lease id: "rate expiry"}. All addresses are taken in one step, or none.
+_TAKE = """
+local now, ceiling, want, least, ttl = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4]), tonumber(ARGV[5]), tonumber(ARGV[6])
+local free = ceiling
+for _, key in ipairs(KEYS) do
+  local used = 0
+  local all = redis.call('HGETALL', key)
+  for i = 1, #all, 2 do
+    local rate, expiry = string.match(all[i + 1], '(%S+) (%S+)')
+    if tonumber(expiry) < now then redis.call('HDEL', key, all[i]) else used = used + tonumber(rate) end
+  end
+  free = math.min(free, ceiling - used)
+end
+local grant = math.floor(math.min(want, free))
+if grant < least then return 0 end
+for _, key in ipairs(KEYS) do
+  redis.call('HSET', key, ARGV[1], grant .. ' ' .. (now + ttl))
+  redis.call('EXPIRE', key, ttl)
+end
+return grant
+"""
+
+_lock = threading.Lock()
+_local: dict[str, dict[str, int]] = {}
+_redis: Any = None
+
+
+def _client() -> Any:
+    global _redis
+    url = os.environ.get("SF_REDIS_URL", "")
+    if not url:
+        return None
+    if _redis is None:
+        import redis
+        _redis = redis.Redis.from_url(url, socket_connect_timeout=2, socket_timeout=2, decode_responses=True)
+    return _redis
+
+
+def _host_of(target: str) -> str:
+    text = str(target or "").strip()
+    try:
+        return (urllib.parse.urlsplit(text if "//" in text else "//" + text).hostname or "").lower()
+    except ValueError:
+        return text.lower()
+
+
+def _address_of(host: str) -> str:
+    """The address the host's requests go to; its name when that can not be found out."""
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        pass
+    try:
+        found = {info[4][0] for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)}
+    except (OSError, UnicodeError):
+        return host
+    # one of them stands for the host: the lowest IPv4 address, so that every name of one proxy gives the same
+    return min(found, key=lambda a: (":" in a, a)) if found else host
+
+
+def addresses(targets: Iterable[str]) -> list[str]:
+    hosts = sorted({h for h in map(_host_of, targets) if h})
+    if not hosts:
+        return []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return sorted(set(pool.map(_address_of, hosts)))
+
+
+def _take(lease: str, places: list[str], ceiling: int, want: int, least: int) -> int:
+    keys = [f"sf:target:{place}" for place in places]
+    try:
+        client = _client()
+        if client is not None:
+            return int(client.eval(_TAKE, len(keys), *keys, lease, time.time(), ceiling, want, least, HELD_SECONDS))
+    except Exception as e:
+        log.debug("Redis is not available for the request ceiling: %s", e)
+    with _lock:
+        free = min(ceiling - sum(_local.get(key, {}).values()) for key in keys)
+        grant = min(want, free)
+        if grant < least:
+            return 0
+        for key in keys:
+            _local.setdefault(key, {})[lease] = grant
+        return grant
+
+
+def _renew(lease: str, places: list[str], grant: int) -> None:
+    try:
+        client = _client()
+        if client is None:
+            return
+        for place in places:
+            client.hset(f"sf:target:{place}", lease, f"{grant} {time.time() + HELD_SECONDS}")
+            client.expire(f"sf:target:{place}", HELD_SECONDS)
+    except Exception as e:
+        log.debug("A share of the request ceiling was not renewed: %s", e)
+
+
+def _give_back(lease: str, places: list[str]) -> None:
+    keys = [f"sf:target:{place}" for place in places]
+    with _lock:
+        for key in keys:
+            _local.get(key, {}).pop(lease, None)
+    try:
+        client = _client()
+        if client is not None:
+            for key in keys:
+                client.hdel(key, lease)
+    except Exception as e:
+        log.debug("A share of the request ceiling was not given back: %s", e)
+
+
+@contextmanager
+def share(targets: Iterable[str], ceiling: Any, want: Any = 0, stopped: Callable[[], bool] = lambda: False,
+          waiting: Callable[[], None] = lambda: None) -> Iterator[int]:
+    """Requests a second the tool may send to ``targets`` while the block runs; 0 means no ceiling applies.
+
+    ``ceiling`` is the setting (0 or nothing turns it off) and ``want`` the tool's own limit (0 = none). Waits for a
+    share of at least a quarter of the ceiling; ``waiting`` is called once when it has to.
+    """
+    ceiling = int(float(ceiling or 0))
+    places = addresses(targets) if ceiling > 0 else []
+    if not places:
+        yield 0
+        return
+    most = max(1, int(ceiling * SHARE))
+    most = min(most, int(float(want))) if float(want or 0) >= 1 else most
+    least = max(1, min(most, int(ceiling * LEAST)))
+    lease, told = uuid.uuid4().hex, False
+    grant = _take(lease, places, ceiling, most, least)
+    while not grant and not stopped():
+        if not told:
+            told = True
+            waiting()
+        time.sleep(WAIT_SECONDS)
+        grant = _take(lease, places, ceiling, most, least)
+    if not grant:           # the scan is stopping: nothing more is meant to be sent
+        yield least
+        return
+    done = threading.Event()
+
+    def keep() -> None:
+        while not done.wait(RENEW_SECONDS):
+            _renew(lease, places, grant)
+
+    threading.Thread(target=keep, daemon=True).start()
+    try:
+        yield grant
+    finally:
+        done.set()
+        _give_back(lease, places)
+
+
+def stretched(seconds: float, usual: Any, granted: int) -> int:
+    """A tool's time limit at the pace it was given: longer by as much as it is slower than ``usual``."""
+    usual = float(usual or 0)
+    return int(seconds * max(1.0, usual / granted)) if granted and usual else int(seconds)
+
+
+def reset() -> None:
+    """Forget what this process remembers (tests)."""
+    global _redis
+    with _lock:
+        _local.clear()
+    _redis = None

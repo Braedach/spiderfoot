@@ -124,6 +124,7 @@ class NetworkConfig:
     dns_server: str = "9.9.9.10"
     dns_timeout: int = 10
     fetch_timeout: int = 5
+    target_rate: int = 100     # requests a second for one target address, all web tools together (0 = no ceiling)
     internet_tlds_url: str = (
         "https://publicsuffix.org/list/effective_tld_names.dat"
     )
@@ -251,6 +252,7 @@ _KEY_TO_FIELD: dict[str, tuple[str, str]] = {
     "_dnsserver": ("network", "dns_server"),
     "_dnstimeout": ("network", "dns_timeout"),
     "_fetchtimeout": ("network", "fetch_timeout"),
+    "_targetrate": ("network", "target_rate"),
     "_internettlds": ("network", "internet_tlds_url"),
     "_internettlds_cache": ("network", "internet_tlds_cache_hours"),
     "_socks1type": ("network", "proxy_type"),
@@ -342,6 +344,7 @@ _ENV_TO_KEY: dict[str, str] = {
     "SF_USER_AGENT": "_useragent",
     "SF_PRODUCTION": "_production",
     "SF_FETCH_TIMEOUT": "_fetchtimeout",
+    "SF_TARGET_RATE": "_targetrate",
     "SF_SOCKS_TYPE": "_socks1type",
     "SF_SOCKS_HOST": "_socks2addr",
     "SF_SOCKS_PORT": "_socks3port",
@@ -418,6 +421,7 @@ FIELD_DESCRIPTIONS: dict[str, str] = {
         "Scans of a private address or range always use this network's own "
         "resolver. Leave empty to use this network's own resolver for every scan."
     ),
+    "_targetrate": "Most requests a second for one target address, shared by the web tools of all running scans (0 = no ceiling).",
     "_fetchtimeout": "Number of seconds before giving up on a web page. A page that does not come is asked for once more, "
                      "with at least 20 seconds; the services that modules ask always get at least 30.",
     "_internettlds": "List of Internet TLDs.",
@@ -692,6 +696,8 @@ class AppConfig:
                 "Must be <= 300 seconds",
                 self.network.fetch_timeout,
             ))
+        if self.network.target_rate < 0:
+            errors.append(ValidationError("_targetrate", "Must be 0 (no ceiling) or more", self.network.target_rate))
         if self.network.dns_timeout < 1:
             errors.append(ValidationError(
                 "_dnstimeout",
