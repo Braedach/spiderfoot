@@ -417,7 +417,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             cmd.extend(["-X", self.opts["method"]])
 
         cmd.extend(auth_headers.flag_args(self.opts, "-H"))  # authenticated test: the target only, never logged
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
                 proc = capacity.run(self, subprocess.run, 
@@ -427,7 +427,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             except subprocess.TimeoutExpired as e:
                 proc = self.toolStopped("ffuf", base_url, e)
             finally:
-                audit.seconds = time.monotonic() - started
+                audit.seconds = time.monotonic() - started - (capacity.waited() - queued)
                 audit.close()
             if self.toolFailed("ffuf", proc, base_url, output_path):
                 return None

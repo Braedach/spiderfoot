@@ -1,14 +1,15 @@
 """How many scanning tools run at once, worked out from the machine (docs/design/tool-capacity.md).
 
 Every module runs on its own thread, so a large scan could start all of its tools together, two scans twice as many. A
-tool now takes a slot first. There are as many slots as the scan worker has CPU cores and gigabytes of memory, the fewer
-of the two, and when memory runs low the next tool waits for one that runs to end. Waiting is never counted against a
-tool's time limit, and nothing is skipped.
+tool now takes a slot first. There are as many slots as the scan worker has CPU cores, or gigabytes of memory beyond
+what the worker itself needs, the fewer of the two, and when memory runs low the next tool waits for one that runs to
+end. Waiting is never counted against a tool's time limit or a module's time budget (``waited``).
 """
 from __future__ import annotations
 
 import os
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -18,13 +19,32 @@ from spiderfoot import target_rate
 
 SLOTS_KEY = "sf:tools"
 FEWEST = 2
-LOW_MEMORY = 768 * 1024 * 1024      # with less than this free, the next tool waits for a running one
+WORKER_GIGABYTES = 2                # kept for the worker itself: its scan processes and their modules
+LOW_MEMORY = 1024 * 1024 * 1024     # with less than this free, the next tool waits for a running one
 _CGROUP = "/sys/fs/cgroup"
+_PROC_CGROUP = "/proc/self/cgroup"
+_waits = threading.local()
+
+
+def waited() -> float:
+    """Seconds this thread has spent waiting for a slot, ever. Time budgets take the difference off what they used."""
+    return getattr(_waits, "seconds", 0.0)
+
+
+def _directory() -> str:
+    """This process's own control group, else the root (which is the container's in a private cgroup namespace)."""
+    try:
+        with open(_PROC_CGROUP, encoding="ascii") as handle:
+            own = next((line[3:].strip() for line in handle if line.startswith("0::")), "")
+    except OSError:
+        own = ""
+    path = os.path.join(_CGROUP, own.strip("/"))
+    return path if own.strip("/") and os.path.exists(os.path.join(path, "memory.max")) else _CGROUP
 
 
 def _read(name: str) -> str:
     try:
-        with open(os.path.join(_CGROUP, name), encoding="ascii") as handle:
+        with open(os.path.join(_directory(), name), encoding="ascii") as handle:
             return handle.read()
     except OSError:
         return ""
@@ -64,8 +84,10 @@ def memory_free() -> int | None:
 
 
 def automatic() -> int:
-    gigabytes = memory_limit() // (1024 ** 3)
-    return max(FEWEST, min(cores(), gigabytes) if gigabytes else cores())
+    limit = memory_limit()
+    if not limit:
+        return max(FEWEST, cores())
+    return max(FEWEST, min(cores(), limit // (1024 ** 3) - WORKER_GIGABYTES))
 
 
 @contextmanager
@@ -88,7 +110,7 @@ def slot(module: Any) -> Iterator[bool]:
     started = time.monotonic()
     with target_rate.lease([SLOTS_KEY], slots, 1, 1, module.checkForStop,
                            lambda: module.info("Waiting for a free tool slot."), enough_memory) as got:
-        module._slot_waited = getattr(module, "_slot_waited", 0.0) + time.monotonic() - started
+        _waits.seconds = waited() + time.monotonic() - started
         yield bool(got)
 
 

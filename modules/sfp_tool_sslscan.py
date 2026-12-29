@@ -157,7 +157,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
                f"--connect-timeout={self.CONNECT_SECONDS * patience}", f"--timeout={self.ANSWER_SECONDS * patience}",
                "--no-groups", "--no-fallback", "--no-renegotiation",
                f"{data}:{self.opts['port']}"]
-        started = time.monotonic()
+        started, queued = time.monotonic(), capacity.waited()
         try:
             try:
                 proc = capacity.run(self, subprocess.run, cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
@@ -181,7 +181,7 @@ class sfp_tool_sslscan(SpiderFootAsyncPlugin):
                 # A server that accepts connections and then says nothing looks like one with every protocol switched off
                 if proc.returncode is None:
                     output = ""
-                elif time.monotonic() - started >= self.ANSWER_SECONDS * patience:
+                elif time.monotonic() - started - (capacity.waited() - queued) >= self.ANSWER_SECONDS * patience:
                     if first:
                         self._again_later(event, "got no answer")
                     else:
