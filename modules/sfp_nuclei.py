@@ -342,18 +342,18 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
         seen: set[tuple] = set()
         max_duration = max_duration or self.opts.get('max_scan_duration', 600)
 
-        began = time.monotonic()
         try:
-            with target_rate.share(targets, self.opts.get('_targetrate'), self.opts.get('rate_limit', 50), self.checkForStop,
-                                   lambda: self.info("Nuclei: waiting for a share of the request ceiling")) as granted:
-                waited = time.monotonic() - began
-                self._granted = granted
-                duration = target_rate.stretched(max_duration, self.opts.get('rate_limit', 50), granted)
-                ran = time.monotonic()
-                slot_waited = capacity.waited()
-                for selection in self._selections():
-                    if self.errorState or self.checkForStop():
-                        break
+            queued, extra = capacity.waited(), 0.0
+            for selection in self._selections():
+                if self.errorState or self.checkForStop():
+                    break
+                # a share for each pass, so that the next one takes what has become free meanwhile
+                with target_rate.share(targets, self.opts.get('_targetrate'), self.opts.get('rate_limit', 50),
+                                       self.checkForStop,
+                                       lambda: self.info("Nuclei: waiting for a share of the request ceiling")) as granted:
+                    self._granted = granted
+                    duration = target_rate.stretched(max_duration, self.opts.get('rate_limit', 50), granted)
+                    ran, slot_waited = time.monotonic(), capacity.waited()
                     cmd = self._build_cmd(targets_file, selection)
                     label = " ".join(selection) or "all templates"
                     self.info(f"Running Nuclei ({label}) against {len(targets)} target(s)...")
@@ -384,8 +384,9 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
                         if key not in seen:
                             seen.add(key)
                             findings.append(f)
-                slot_waited = capacity.waited() - slot_waited
-                self._not_counted = waited + slot_waited + (time.monotonic() - ran - slot_waited) * (1 - max_duration / duration)
+                    slot_waited = capacity.waited() - slot_waited
+                    extra += (time.monotonic() - ran - slot_waited) * (1 - max_duration / duration)
+            self._not_counted = capacity.waited() - queued + extra
         except Exception as e:
             self.error(f"Nuclei execution failed: {e}")
         finally:

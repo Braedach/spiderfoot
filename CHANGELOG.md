@@ -3,6 +3,22 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: a slow site no longer holds up the whole scan
+
+On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more than 11.
+
+- **ffuf and gobuster work in runs of about a minute.** Each takes its share of the request ceiling at the start and
+  gives it back at the end, so a scan already running picks up capacity that has become free.
+- **A tool working alone on an address gets the whole ceiling** (ffuf and gobuster), not half.
+- **The pace recovers while the bulk of requests succeed.** A few refused or unanswered paths no longer hold it back;
+  they are asked again. A lowered ceiling doubles with each good run instead of staying down.
+- **A tool that is waiting for a share gets its turn.** Room is kept for it, so a tool that starts run after run can not
+  keep another one out.
+- **Slow folders obey the retry time.** A folder on a site that limits requests gets its usual run time and the retry
+  time, no more. What could not be checked is counted and named. Time spent waiting for a share is not counted.
+- **Nuclei takes a new share for each of its passes.**
+- **The time estimate respects tool limits.** Targets past a tool's limit no longer count as hours of work.
+
 ## Unreleased: the GitHub module asks for less when GitHub refuses requests
 
 - **For a user name, only that account's repository list is asked for.** The module used to ask for the list of every

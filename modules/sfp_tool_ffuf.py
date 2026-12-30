@@ -264,10 +264,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
         base_url = directory + "FUZZ"
         try:
-            with target_rate.share([base_url], self.opts.get("_targetrate"), self.opts["rate_limit"], self.checkForStop,
-                                   lambda: self.info(f"ffuf: waiting for a share of the request ceiling for {base_url}")
-                                   ) as granted:
-                results = self._fuzz(binary, base_url, wordlist, granted)
+            results = self._fuzz(binary, base_url, wordlist)
             if results is None:
                 return
 
@@ -309,74 +306,86 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         except Exception as e:
             self.error(f"ffuf error: {e}")
 
-    def _fuzz(self, binary: str, base_url: str, wordlist: str, granted: int = 0) -> list | None:
-        """Run ffuf on one folder, and again for the paths that were refused. None when there is nothing to report."""
+    def _share(self, url: str, want: float = 0):
+        """A share of the request ceiling for one run of ffuf, given back when the run ends."""
+        return target_rate.share([url], self.opts.get("_targetrate"), want, self.checkForStop,
+                                 lambda: self.info(f"ffuf: waiting for a share of the request ceiling for {url}"),
+                                 alone=True)
+
+    def runs_left(self) -> int:
+        most = int(self.opts["max_targets"]) * (1 + int(self.opts.get("max_subdirs_per_host", 2)))
+        return max(0, most - self._runs - sum(self.__dict__.get("_subdirs", {}).values()))
+
+    def _fuzz(self, binary: str, base_url: str, wordlist: str) -> list | None:
+        """Run ffuf on one folder, in runs of about a minute so that each takes the pace of the moment. None when
+        there is nothing to report."""
         if self._refused is None:
             self._refused = refused_paths.RefusedPaths()
-        pace = refused_paths.pace_of(base_url)
-        own = float(granted or self.opts["rate_limit"] or 0)    # the share is never above the module's own limit
-        if pace and own:
-            pace = min(pace, own)
-        limit = int(self.opts["run_timeout"])
-        spare = max(0.0, min(float(self.opts.get("retry_seconds", 0) or 0),
-                             float(self.opts.get("retry_total_seconds", 0) or 0) - self._refused.seconds_used))
+        extensions = self.opts["extensions"]
         try:
-            paths = refused_paths.candidates(wordlist, self.opts["extensions"])
+            paths = refused_paths.candidates(wordlist, extensions)
         except OSError as e:      # ffuf will say so itself; refused paths can not be followed up without the list
             self.debug(f"ffuf: cannot read the wordlist {wordlist}: {e}")
             paths = []
-        if pace:        # a site that is known to limit requests gets its pace from the start, and the time that takes
-            limit = int(max(limit, min(len(paths) / pace * 1.1, limit + spare)))
-        if granted:     # a lower ceiling must mean a longer run, never a shorter list
-            limit = max(limit, int(len(paths) / own * 1.5))
+        listed = bool(paths)
+        paths = paths or [wordlist]     # nothing to divide: one run with the list as it is
+        spare = max(0.0, min(float(self.opts.get("retry_seconds", 0) or 0),
+                             float(self.opts.get("retry_total_seconds", 0) or 0) - self._refused.seconds_used))
+        pace = refused_paths.pace_of(base_url)
+        own = float(self.opts["rate_limit"] or 0)
+        usual = int(self.opts["run_timeout"])
+        least = float(self.opts.get("_targetrate") or 0) * target_rate.LEAST
+        least = min(least, own) if least and own else least
+        whole = max(usual, int(1.5 * len(paths) / least)) if least else usual      # one pass at the smallest usual share
 
-        run = self._run_once(binary, base_url, wordlist, self.opts["extensions"], pace or own, limit)
-        if run is None:
-            return None
-        results, audit = run
-        if not audit.asked:
-            return results      # nothing to tell from: ffuf did not send a request
-        left = [path for path in paths if path not in audit.answered]
-        if not left:
-            self._refused.note(self, "ffuf", base_url, [], 0)
-            return results
-        refused = len(audit.refused)
-        if not audit.answered and not refused:
-            self._refused.note(self, "ffuf", base_url, left, 0)    # nothing answers there at all
-            return results
-        rate = pace
-        if refused:
-            rate = refused_paths.slower(audit.asked, refused, min(limit, audit.seconds), pace or own or None)
-            if own:
-                rate = min(rate, own)
-            self.info(f"ffuf: {base_url} refused {refused} requests (too many requests).")
-            refused_paths.remember_pace(base_url, rate)
-            self.targetRefused(base_url)
-        if spare:
-            self.info(f"ffuf: {len(left)} paths on {base_url} have no answer yet; asking again"
-                      + (f" at {rate:.0f} requests a second." if rate else "."))
+        def base(refused: int) -> int:      # a site that limits requests gets no more than the usual and the retry time
+            return usual if refused or pace or target_rate.is_lowered(base_url) else whole
 
-        def again(batch: list, speed: float | None, seconds: int):
-            handle, part = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
-            try:
-                with os.fdopen(handle, "w", encoding="utf-8") as out:
-                    out.write("\n".join(batch) + "\n")
-                more = self._run_once(binary, base_url, part, "", speed or own, seconds)
-            finally:
-                os.unlink(part)
-            if more is None:
+        results: list = []
+        done_any, broken = False, False
+
+        def one_run(left: list, rate: float | None, seconds: int):
+            nonlocal done_any, broken
+            want = min(rate, own) if rate and own else (rate or own)
+            part = ""
+            # only what this run sends is reserved, so a slow site leaves the ceiling to the others
+            with self._share(base_url, want) as granted:
+                at = float(granted or want) or None
+                batch = left[:refused_paths.fits(len(left), at)]
+                try:
+                    if batch == paths:
+                        words, ends = wordlist, extensions
+                    else:
+                        handle, part = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
+                        with os.fdopen(handle, "w", encoding="utf-8") as out:
+                            out.write("\n".join(batch) + "\n")
+                        words, ends = part, ""
+                    run = self._run_once(binary, base_url, words, ends, at or 0, seconds)
+                finally:
+                    if part:
+                        os.unlink(part)
+            if run is None:
+                broken = True
                 return None
-            found, log = more
+            done_any = True
+            found, audit = run
             results.extend(found)
-            still = [path for path in batch if path not in log.answered]
-            if log.refused and speed:
-                refused_paths.remember_pace(base_url, speed / 2)
-            elif speed:
-                refused_paths.remember_pace(base_url, speed)
-            return still, len(log.refused), log.wait
+            if not audit.asked or not listed:
+                return len(batch), [], 0, 0.0, at      # nothing to tell from: ffuf did not send a request
+            still = [path for path in batch if path not in audit.answered]
+            refused = len(audit.refused)
+            if refused and not rate:
+                self.info(f"ffuf: {base_url} refused {refused} requests (too many requests).")
+                if not refused_paths.bulk_answered(len(batch), refused):
+                    self.targetRefused(base_url)
+            return len(batch), still, refused, audit.wait, at
 
-        left, refused, used = refused_paths.ask_again(left, refused, rate, again, spare, audit.wait, self.checkForStop)
-        self._refused.seconds_used += used
+        left, refused, used = refused_paths.work_through(
+            paths, one_run, lambda refused: base(refused) + spare, rate=pace, url=base_url, ceiling=self.opts.get("_targetrate"), retry=spare > 0,
+            stopped=self.checkForStop)
+        self._refused.seconds_used += min(spare, max(0.0, used - base(refused)))
+        if broken and not done_any:
+            return None
         self._refused.note(self, "ffuf", base_url, left, refused)
         return results
 

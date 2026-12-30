@@ -11,14 +11,16 @@ import time
 import urllib.parse
 from collections.abc import Callable
 
-from spiderfoot import capacity
+from spiderfoot import capacity, target_rate
 
 
 PAUSE = 10.0            # seconds before refused paths are asked again
 LONGEST_PAUSE = 60.0    # the most a Retry-After is waited for at once
 START_RATE = 20.0       # requests a second when not one got through, so nothing was measured
 LOWEST_RATE = 2.0
-ROUND_SECONDS = 300.0   # one round asks for no more than fits into this time at its pace
+ROUND_SECONDS = 60.0    # one run asks for no more than fits into this time at its pace, so that the next one can go faster
+STRAY_SHARE = 0.05      # up to this part of a run may be refused or unanswered while the pace still goes up
+STRAY_FEW = 3           # and this many of a small run, but never more than a quarter of it
 SHORTEST_ROUND = 5.0
 PACE_LASTS = 600.0      # how long a site's pace is remembered
 
@@ -59,6 +61,21 @@ def slower(sent: int, refused: int, seconds: float, previous: float | None) -> f
     return max(LOWEST_RATE, rate)
 
 
+def bulk_answered(taken: int, without: int) -> bool:
+    """True when the bulk of a run got answers: the few refused or unanswered paths do not hold the pace back."""
+    return without <= max(taken * STRAY_SHARE, min(STRAY_FEW, taken // 4))
+
+
+def forget_pace(url: str) -> None:
+    with _lock:
+        _paces.pop(_site(url), None)
+
+
+def fits(left: int, rate: float | None) -> int:
+    """How many of ``left`` paths one run asks for at ``rate``; all of them when nothing limits it."""
+    return min(left, max(1, int(rate * ROUND_SECONDS))) if rate else left
+
+
 def candidates(wordlist: str, extensions: str) -> list[str]:
     """Every path a run asks for: each word of the list, and each word with each extension."""
     ends = [""] + ["." + e.strip().lstrip(".") for e in str(extensions or "").split(",") if e.strip()]
@@ -67,44 +84,62 @@ def candidates(wordlist: str, extensions: str) -> list[str]:
     return list(dict.fromkeys(word + end for word in words if word for end in ends))
 
 
-Round = Callable[[list, "float | None", int], "tuple[list, int, float] | None"]
+Round = Callable[[list, "float | None", int], "tuple[int, list, int, float, float | None] | None"]
 
 
-def ask_again(left: list[str], refused: int, rate: float | None, run: Round, seconds: float,
-              wait: float = 0.0, stopped: Callable[[], bool] = lambda: False) -> tuple[list[str], int, float]:
-    """Ask for ``left`` again until every path has an answer, the time is used up, or two rounds gained nothing.
+def work_through(left: list[str], run: Round, seconds: float | Callable[[int], float], *, rate: float | None = None,
+                 refused: int = 0, url: str = "", ceiling: float = 0, retry: bool = True,
+                 stopped: Callable[[], bool] = lambda: False) -> tuple[list[str], int, float]:
+    """Ask for every path of ``left``, one run after the other, so that each run can take the pace of the moment.
 
-    ``run(paths, rate, seconds)`` asks for them and returns ``(still without an answer, how many of those were refused,
-    Retry-After)``, or None when the tool could not run. ``rate`` is None while nothing was refused.
-    Returns ``(paths still without an answer, how many were refused in all, seconds used)``.
+    ``run(left, rate, seconds)`` asks for as many as ``fits`` at its speed and returns ``(how many it asked for, those of
+    them without an answer, how many of these were refused, Retry-After, the speed it ran at)``, or None when the tool
+    could not run. ``rate`` is None while the site is not held back. While the bulk of a run is answered the pace
+    doubles, until the share of the request ceiling is what limits it. Otherwise it slows down: to what got through
+    after refusals, to half after unanswered paths. What has no answer is asked again at the end
+    when ``retry`` is set. ``seconds`` is the time for all of it, or gives it from the number refused so far.
+    Returns ``(paths without an answer, how many were refused in all, seconds used)``.
     """
     started, queued = time.monotonic(), capacity.waited()
 
-    def used() -> float:      # waiting for a tool slot is not time spent on the site
+    def used() -> float:      # waiting for a tool slot or a share is not time spent on the site
         return time.monotonic() - started - (capacity.waited() - queued)
 
-    empty_rounds = 0
+    empty_rounds, wait, given_up = 0, 0.0, []
+    hold_back = bool(refused)      # pause only after a refusal or a run that gained nothing
     while left and empty_rounds < 2 and not stopped():
-        pause = min(LONGEST_PAUSE, max(PAUSE * (empty_rounds + 1), wait)) if (refused or rate) else 0.0
-        remaining = seconds - used() - pause
+        pause = min(LONGEST_PAUSE, max(PAUSE * (empty_rounds + 1), wait)) if hold_back else 0.0
+        remaining = (seconds(refused) if callable(seconds) else seconds) - used() - pause
         if remaining < SHORTEST_ROUND:
             break
         until = time.monotonic() + pause
         while time.monotonic() < until and not stopped():
             time.sleep(min(1.0, max(0.0, until - time.monotonic())))
-        fits = len(left) if rate is None else max(1, int(rate * min(remaining, ROUND_SECONDS)))
-        batch, later = left[:fits], left[fits:]
         began, waiting = time.monotonic(), capacity.waited()
-        outcome = run(batch, rate, max(1, int(remaining)))
+        outcome = run(left, rate, max(1, int(remaining)))
         if outcome is None:
             break
-        still, now_refused, wait = outcome
-        empty_rounds = empty_rounds + 1 if len(still) >= len(batch) else 0
-        if now_refused:
-            rate = slower(len(batch), now_refused, time.monotonic() - began - (capacity.waited() - waiting), rate)
+        taken, still, now_refused, wait, at = outcome
+        empty_rounds = empty_rounds + 1 if len(still) >= taken else 0
+        good = bulk_answered(taken, len(still))
+        hold_back = bool((now_refused and (wait or not good)) or (empty_rounds and (refused or rate)))
+        if good:
+            # a run that got less than it asked for is limited by the shared ceiling: the site holds nothing back then
+            rate = rate * 2 if rate and (at is None or at >= rate) else None
+        elif now_refused:
+            rate = slower(taken, now_refused, time.monotonic() - began - (capacity.waited() - waiting), at)
+        elif at:
+            rate = max(LOWEST_RATE, at / 2)
+        if url:
+            remember_pace(url, rate) if rate else forget_pace(url)
+            if good and ceiling:
+                target_rate.succeeded(url, ceiling)
         refused += now_refused
-        left = later + still
-    return left, refused, used()
+        if retry:
+            left = left[taken:] + still
+        else:
+            left, given_up = left[taken:], given_up + still
+    return given_up + left, refused, used()
 
 
 class RefusedPaths:

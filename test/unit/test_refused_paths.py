@@ -45,16 +45,16 @@ def test_the_pace_drops_under_what_got_through():
 def test_it_gives_up_after_two_rounds_without_an_answer():
     rounds = []
 
-    def run(batch, rate, seconds):
-        rounds.append(batch)
-        return batch, len(batch), 0.0
+    def run(left, rate, seconds):
+        rounds.append(left)
+        return len(left), left, len(left), 0.0, rate
 
-    left, refused, _ = refused_paths.ask_again(["a", "b"], 2, None, run, 900)
+    left, refused, _ = refused_paths.work_through(["a", "b"], run, 900, refused=2)
     assert (left, len(rounds), refused) == (["a", "b"], 2, 6)
 
 
-def test_no_time_means_no_second_round():
-    left, _, _ = refused_paths.ask_again(["a"], 1, 10.0, lambda *a: pytest.fail("asked"), 0)
+def test_no_time_means_no_run():
+    left, _, _ = refused_paths.work_through(["a"], lambda *a: pytest.fail("asked"), 0, rate=10.0)
     assert left == ["a"]
 
 

@@ -310,7 +310,7 @@ class TestGobusterBehaviour(TestModuleBase):
         m.setup(_SF(self.default_options), {"gobuster_path": "/usr/bin/gobuster", "wordlist": "/tmp/w.txt",
                                             "soft_404_detection": False, **opts})
         self.commands = []
-        m.execute_command = lambda cmd: self.commands.append(cmd) or None       # None: nothing to parse
+        m.execute_command = lambda cmd, seconds=0: self.commands.append(cmd)      # None: nothing to parse
         m.fetch_url = lambda url, **kw: (pages or {}).get(url, self.PAGE)
         m.notifyListeners = lambda e: None
         m.checkForStop = lambda: False

@@ -524,10 +524,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             proxy = f"{self.sf.opts.get('_socks1type')}://{self.sf.opts.get('_socks2addr')}:{self.sf.opts.get('_socks3port')}"
             cmd.extend(["--proxy", proxy])
 
-        with target_rate.share([eventData], self.opts.get("_targetrate"), 0, self.checkForStop,
-                               lambda: self.info(f"gobuster: waiting for a share of the request ceiling for {eventData}")
-                               ) as granted:
-            found = self._brute_force(cmd, eventData, wordlist, granted)
+        found = self._brute_force(cmd, eventData, wordlist)
         if found is None:
             return
 
@@ -588,8 +585,18 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         """The words gobuster says it got no answer for."""
         return re.findall(r"error on word (.+?): ", str(stderr or ""))
 
-    def _brute_force(self, cmd: list, url: str, wordlist: str, granted: int = 0) -> list | None:
-        """Every hit of one directory, asking again for what was refused. None when gobuster could not work."""
+    def _share(self, url: str, want: float = 0):
+        """A share of the request ceiling for one run of gobuster, given back when the run ends."""
+        return target_rate.share([url], self.opts.get("_targetrate"), want, self.checkForStop,
+                                 lambda: self.info(f"gobuster: waiting for a share of the request ceiling for {url}"),
+                                 alone=True)
+
+    def runs_left(self) -> int:
+        return max(0, int(self.opts["max_targets"]) - self._runs)
+
+    def _brute_force(self, cmd: list, url: str, wordlist: str) -> list | None:
+        """Every hit of one directory, in runs of about a minute so that each takes the pace of the moment. None when
+        gobuster could not work."""
         if self._refused is None:
             self._refused = refused_paths.RefusedPaths()
         extensions = str(self.opts["extensions"] or "")
@@ -598,93 +605,87 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         except OSError as e:      # gobuster will say so itself
             self.debug(f"gobuster: cannot read the wordlist {wordlist}: {e}")
             paths = []
+        listed = bool(paths)
+        paths = paths or [wordlist]     # nothing to divide: one run with the list as it is
         spare = max(0.0, min(float(self.opts.get("retry_seconds", 0) or 0),
                              float(self.opts.get("retry_total_seconds", 0) or 0) - self._refused.seconds_used))
         pace = refused_paths.pace_of(url)
+        usual = int(self.opts.get("max_runtime", 300))
+        least = int(float(self.opts.get("_targetrate") or 0) * target_rate.LEAST)
+        whole = max(usual, int(2 * len(paths) / least)) if least else usual      # one pass at the smallest usual share
+
+        def base(refused: int) -> int:      # a site that limits requests gets no more than the usual and the retry time
+            return usual if refused or pace or target_rate.is_lowered(url) else whole
+
         hits: list = []
-        refused = 0
-        wait = 0.0
+        done_any, broken = False, False
 
-        if pace:    # a site that is known to limit requests is asked slowly from the start, with the time that takes
-            left = paths
-            pace = min(pace, granted) if granted else pace
-            spare += max(int(self.opts.get("max_runtime", 300)), int(2 * len(paths) / granted) if granted else 0)
-        else:
-            threads, seconds = int(self.opts["threads"]), ()
-            full = cmd + ["-w", wordlist]
-            if granted:     # no rate option: each thread waits between its requests, and the run gets the time it needs
-                threads = max(1, min(threads, granted))
-                full += ["--delay", f"{int(1000 * threads / granted)}ms"]
-                seconds = (max(int(self.opts.get("max_runtime", 300)), int(2 * len(paths) / granted)),)
-            full += ["-t", str(threads)]
-            if extensions:
-                full += ["-x", extensions]
-            started, queued = time.monotonic(), capacity.waited()
-            self._last_wildcard_length = None
-            output_file = self.execute_command(full, *seconds)
-            if not output_file and self._last_wildcard_length is not None and "--exclude-length" not in cmd:
-                # the site answers every path with the same page: run again, excluding that page's length
-                self.info(f"gobuster: {url} answers every path with a {self._last_wildcard_length}-byte page;"
-                          " running again with that length excluded.")
-                cmd += ["--exclude-length", str(self._last_wildcard_length)]
-                output_file = self.execute_command(full + ["--exclude-length", str(self._last_wildcard_length)], *seconds)
-                if not output_file and self._last_wildcard_length is not None:
-                    self.error(f"gobuster: {url} answers every path in more than one way; it was not brute-forced.")
-            if self._precheck_refused:
-                left, refused = paths, len(paths)
-                self.info(f"gobuster: {url} refused the first request (too many requests).")
-                self.targetRefused(url)
-            elif not output_file:
-                return None
-            else:
-                rows = self._read_hits(output_file)
-                hits = [row for row in rows if row.get("status") != 429]
-                turned_away = [row["path"].lstrip("/") for row in rows if row.get("status") == 429]
-                refused = len(turned_away)
-                left = turned_away + self._unanswered_words(self._last_stderr)
-                if refused:
-                    pace = refused_paths.slower(len(paths), refused, time.monotonic() - started - (capacity.waited() - queued),
-                                                granted or None)
-                    refused_paths.remember_pace(url, pace)
-                    self.info(f"gobuster: {url} refused {refused} requests (too many requests).")
-                    self.targetRefused(url)
-        if not left:
-            self._refused.note(self, "gobuster", url, [], 0)
-            return hits
-        if spare:
-            self.info(f"gobuster: {len(left)} paths on {url} are not checked yet; asking "
-                      + (f"at {pace:.0f} requests a second." if pace else "again."))
-
-        def again(batch: list, rate: float | None, seconds: int):
-            if granted:
-                rate = min(rate or granted, granted)
-            handle, part = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
-            try:
-                with os.fdopen(handle, "w", encoding="utf-8") as out:
-                    out.write("\n".join(batch) + "\n")
+        def one_run(left: list, rate: float | None, seconds: int):
+            nonlocal done_any, broken
+            part = ""
+            # only what this run sends is reserved, so a slow site leaves the ceiling to the others
+            with self._share(url, rate or 0) as granted:
+                at = min(rate, granted) if rate and granted else (rate or granted or None)
+                batch = left[:refused_paths.fits(len(left), at)]
                 threads = int(self.opts["threads"])
-                run = cmd + ["-w", part]
-                if rate:    # gobuster has no rate option: each thread waits between its requests
-                    threads = max(1, min(threads, int(rate)))
-                    run += ["--delay", f"{int(1000 * threads / rate)}ms"]
-                output_file = self.execute_command(run + ["-t", str(threads)], seconds)
-            finally:
-                os.unlink(part)
+                run = list(cmd)
+                if at:      # gobuster has no rate option: each thread waits between its requests
+                    threads = max(1, min(threads, int(at)))
+                    run += ["--delay", f"{int(1000 * threads / at)}ms"]
+                try:
+                    if batch == paths:
+                        run += ["-w", wordlist] + (["-x", extensions] if extensions else [])
+                    else:
+                        handle, part = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
+                        with os.fdopen(handle, "w", encoding="utf-8") as out:
+                            out.write("\n".join(batch) + "\n")
+                        run += ["-w", part]
+                    run += ["-t", str(threads)]
+                    self._last_wildcard_length = None
+                    output_file = self.execute_command(run, seconds)
+                    if not output_file and self._last_wildcard_length is not None and "--exclude-length" not in cmd:
+                        # the site answers every path with the same page: run again, excluding that page's length
+                        self.info(f"gobuster: {url} answers every path with a {self._last_wildcard_length}-byte page;"
+                                  " running again with that length excluded.")
+                        exclude = ["--exclude-length", str(self._last_wildcard_length)]
+                        cmd.extend(exclude)
+                        output_file = self.execute_command(run + exclude, seconds)
+                        if not output_file and self._last_wildcard_length is not None:
+                            self.error(f"gobuster: {url} answers every path in more than one way; "
+                                       "it was not brute-forced.")
+                finally:
+                    if part:
+                        os.unlink(part)
             if self._precheck_refused:
-                return batch, len(batch), 0.0
+                done_any = True
+                if not rate:
+                    self.info(f"gobuster: {url} refused the first request (too many requests).")
+                    self.targetRefused(url)
+                return len(batch), batch, len(batch), 0.0, at
             if not output_file and not self._last_stopped:
+                broken = True
                 return None
+            done_any = True
             rows = self._read_hits(output_file)
-            hits.extend(row for row in rows if row.get("status") != 429)
+            found = [row for row in rows if row.get("status") != 429]
+            hits.extend(found)
+            if not listed:
+                return len(batch), [], 0, 0.0, at
             if self._last_stopped:      # how far it got is not known: all of it without a hit counts as unchecked
-                answered = {row["path"].strip("/") for row in rows if row.get("status") != 429}
-                return [path for path in batch if path.strip("/") not in answered], 0, 0.0
+                answered = {row["path"].strip("/") for row in found}
+                return len(batch), [path for path in batch if path.strip("/") not in answered], 0, 0.0, at
             turned_away = [row["path"].lstrip("/") for row in rows if row.get("status") == 429]
-            if rate:
-                refused_paths.remember_pace(url, rate / 2 if turned_away else rate)
-            return turned_away + self._unanswered_words(self._last_stderr), len(turned_away), 0.0
+            if turned_away and not rate:
+                self.info(f"gobuster: {url} refused {len(turned_away)} requests (too many requests).")
+                if not refused_paths.bulk_answered(len(batch), len(turned_away)):
+                    self.targetRefused(url)
+            return len(batch), turned_away + self._unanswered_words(self._last_stderr), len(turned_away), 0.0, at
 
-        left, refused, used = refused_paths.ask_again(left, refused, pace, again, spare, wait, self.checkForStop)
-        self._refused.seconds_used += used
+        left, refused, used = refused_paths.work_through(
+            paths, one_run, lambda refused: base(refused) + spare, rate=pace, url=url, ceiling=self.opts.get("_targetrate"), retry=spare > 0,
+            stopped=self.checkForStop)
+        self._refused.seconds_used += min(spare, max(0.0, used - base(refused)))
+        if broken and not done_any:
+            return None
         self._refused.note(self, "gobuster", url, left, refused)
         return hits
