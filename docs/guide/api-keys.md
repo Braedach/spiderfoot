@@ -33,6 +33,9 @@ longer work. **Test key** reads your credit balance and costs no credit. **Googl
 must have Google Cloud billing set up. Google lists it as an Essentials service: 10,000 free requests a month, then US$5
 per 1,000 ([Google's price list](https://developers.google.com/maps/billing-and-pricing/pricing), December 2026).
 
+**GitHub** works without a key, at 60 requests an hour. A key raises that: create a fine-grained personal access token
+in your GitHub settings with read-only access to public repositories and nothing else.
+
 **Have I Been Pwned** needs a key for anything beyond breaches of the target's own website. Core plans check e-mail
 addresses and, for domains verified on your HIBP dashboard, list every breached address on the domain. A Pro plan (Pro
 1 or higher) adds stealer logs: the addresses on a verified domain whose logins were captured by infostealer malware,
