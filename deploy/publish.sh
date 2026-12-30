@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Script: deploy/publish.sh
-# Version: 1.4.1
+# Version: 1.5.0
 # Created: 2026-10-23
 #
 # Summary:
@@ -39,12 +39,11 @@
 #       to one repository - it can read and write every repo the account can
 #       reach, private ones included. Use a token created only for this, kept
 #       only on the build host, and rotate it. See deploy/REFERENCE.md "Token
-#       scope". Read from $GHCR_TOKEN_FILE (default
-#       /etc/davros/ghcr-token; root-only, chmod 600, OUTSIDE the repo). Prompted for when that file is missing. When GitHub
-#       rejects it, a replacement is prompted for and the file is overwritten
-#       only once the new token is accepted: it is NEVER deleted first, because
-#       every project on this host relies on it. Never pass it as an argument
-#       or env var.
+#       scope". Read from $GHCR_TOKEN_FILE (default /etc/davros/ghcr-token;
+#       root-only, chmod 600, OUTSIDE the repo). This script never asks for a
+#       token and never writes, replaces or deletes that file: every project on
+#       the host relies on it. File missing, or token refused: it stops with
+#       nothing built. Never pass the token as an argument or env var.
 #     - the tag must already exist on origin (create it on the commit you
 #       mean to ship: the tip of the tested branch for -rc, the merged
 #       commit for a release).
@@ -61,7 +60,12 @@
 #     - active-scanner compiles Go and C tools from source: needs roughly
 #       30GB free disk and 6GB RAM, and a cache-cold build can run past 20
 #       minutes. Build cache is pruned before and after to stop it filling
-#       the disk (found the hard way, 2026-08-06).
+#       the disk (found the hard way, 2026-08-06). The cache is shared by every
+#       project on the host, so it is left alone while another build is running.
+#     - Runs unattended: standard input is closed and nothing prompts. Docker
+#       sign-ins go to a private temporary DOCKER_CONFIG, deleted on exit, so
+#       settings in ~/.docker (contexts, proxies) are not used. A `kill -9` or
+#       a power cut skips the clean-up.
 #     - The 3 patches an older build script applied at build time (nginx
 #       DNS resolver, nginx /api/v1/agents/ timeout, frontend client timeout)
 #       are committed in the fork's source now. Nothing is patched here.
@@ -73,6 +77,10 @@
 #       disabled in the fork's Actions settings.
 #
 # Changelog:
+#   1.5.0 (2026-12-30) - Never asks for a token and never writes the token file (prompts and save_ghcr_token removed);
+#       standard input is closed. Sign-in is tried 3 times, then stops with nothing built. Docker sign-ins live in a
+#       temporary DOCKER_CONFIG deleted on every exit. The build cache is cleared only when no other build is running,
+#       and only this project's dangling images are pruned.
 #   1.4.1 (2026-12-29) - The token file defaults to /etc/davros/ghcr-token, the one file
 #       the build host keeps for every project.
 #   1.4.0 (2026-12-24) - Builds 3 images, not 5: spiderfoot-api and spiderfoot-scanner are gone (the stacks run
@@ -101,18 +109,20 @@
 
 set -euo pipefail
 
+# Unattended: nothing below may wait for an answer.
+exec </dev/null
+export GIT_TERMINAL_PROMPT=0 GH_PROMPT_DISABLED=1
+
 # ---- configuration ----------------------------------------------------------
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# State (log, cached GitHub token, digests) lives BESIDE the clone, never inside
-# it: the clone is the Docker build context, and this directory holds a token
-# that can write to this account's repositories. Nothing in the Dockerfiles
-# copies the whole context today (checked 2026-10-23), but one future
-# `COPY . .` would bake the token into a PUBLIC image.
+# State (log, digests, scan reports) lives BESIDE the clone, never inside it: the
+# clone is the Docker build context, and one future `COPY . .` would bake this
+# directory into a PUBLIC image. It holds no token.
 STATE_ROOT="${PUBLISH_STATE_ROOT:-$(dirname "$REPO_ROOT")/.spiderfoot-publish}"
 case "$(realpath -m "$STATE_ROOT")/" in
   "$(realpath -m "$REPO_ROOT")/"*)
     echo "[ERROR] STATE_ROOT (${STATE_ROOT}) is inside the repo / Docker build context (${REPO_ROOT})." >&2
-    echo "[ERROR] It holds the GitHub token; refusing to run. Set PUBLISH_STATE_ROOT outside the clone." >&2
+    echo "[ERROR] It holds build logs and scan reports; refusing to run. Set PUBLISH_STATE_ROOT outside the clone." >&2
     exit 1 ;;
 esac
 LOG_FILE="${STATE_ROOT}/publish.log"
@@ -194,73 +204,61 @@ if [[ -n "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ]]; th
   exit 1
 fi
 
-# ---- GHCR + GitHub auth (mandatory) -----------------------------------------
-# Write the token to the one shared file atomically (temp file in the same directory, then rename), so a failed write
-# can never leave it empty or half-written, and never delete it first.
-save_ghcr_token() {   # $1 = token
-  local tmp=""
-  if install -d -m 700 -o root -g root "$(dirname "$GHCR_TOKEN_FILE")" \
-      && tmp=$(umask 077; mktemp "${GHCR_TOKEN_FILE}.XXXXXX") \
-      && printf '%s\n' "$1" > "$tmp" \
-      && chown root:root "$tmp" && chmod 600 "$tmp" \
-      && mv -f "$tmp" "$GHCR_TOKEN_FILE"; then
-    info "Saved to ${GHCR_TOKEN_FILE}"
-  else
-    [[ -n "$tmp" ]] && rm -f "$tmp"
-    warn "Could not write ${GHCR_TOKEN_FILE}; the token was used for this run only."
-  fi
+# ---- clean-up on every exit -------------------------------------------------
+# Local images of this project (every tag, including the old repo-scoped names). A run that stops at
+# the scan gate or the push never reaches the cleanup at the end, and each one leaves about 4 GB
+# (active-scanner alone is 3.2 GB), so they are removed before a build and again on ANY exit.
+# Other projects' images on this host are never touched.
+remove_local_images() {
+  docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
+    | grep -E '^(ghcr\.io/braedach/)?spiderfoot(-(base|api|scanner|active-scanner|frontend)|/spiderfoot-[a-z-]+):' \
+    | xargs -r docker rmi >/dev/null 2>&1 || true
 }
-ghcr_login() {   # $1 = token
-  echo "$1" | docker login "${GHCR_REGISTRY}" --username "${GHCR_NAMESPACE}" --password-stdin >/dev/null
+# A script has one EXIT trap, so everything to undo is in here. The sign-in goes first: it matters most.
+BUILD_STARTED=0
+cleanup() {
+  rm -rf "$DOCKER_CONFIG"
+  if [[ "$BUILD_STARTED" -eq 1 ]]; then remove_local_images; fi
 }
 
-GH_TOKEN_VAL=""
-FROM_FILE=0
-NEW_TOKEN=0
-if [[ -s "$GHCR_TOKEN_FILE" ]]; then
-  GH_TOKEN_VAL=$(cat "$GHCR_TOKEN_FILE")
-  FROM_FILE=1
-elif [[ -t 0 ]]; then
-  read -srp "GitHub token (classic PAT, write:packages + repo scope): " GH_TOKEN_VAL
-  echo
-  NEW_TOKEN=1
-else
-  error "No ${GHCR_TOKEN_FILE} and no TTY to prompt."
-  error "Create it (root, chmod 600) with the Davros build token, or run this once interactively."
+# The build cache belongs to every project on this host, and Docker cannot limit a prune to one project. So it is
+# cleared only when BuildKit reports no running build; if that cannot be read, it is left alone.
+prune_build_cache() {
+  local running
+  if ! running=$(docker buildx history ls --filter status=running --format '{{.Ref}}' 2>>"$LOG_FILE"); then
+    warn "Could not tell whether another build is running: the shared build cache is left alone."
+  elif [[ -n "$running" ]]; then
+    warn "Another build is running on this host: the shared build cache is left alone."
+  else
+    docker builder prune -af >>"$LOG_FILE" 2>&1 || true
+  fi
+}
+
+# ---- GHCR + GitHub auth (mandatory) -----------------------------------------
+# The one token file is only read here, never written or deleted: every project on the host relies on it.
+if [[ ! -s "$GHCR_TOKEN_FILE" || ! -r "$GHCR_TOKEN_FILE" ]]; then
+  error "No readable build token in ${GHCR_TOKEN_FILE}. Nothing was built."
+  error "Create the file on the build host (root, chmod 600), then run this again."
   exit 1
 fi
+# Docker writes a sign-in, token included, to its config directory. A private temporary one keeps it out of
+# ~/.docker, where every other build on the host could use it.
+DOCKER_CONFIG="$(mktemp -d)"; export DOCKER_CONFIG
+trap cleanup EXIT
 
 info "Logging in to ${GHCR_REGISTRY} as ${GHCR_NAMESPACE}..."
-LOGIN_OK=0
-if ghcr_login "$GH_TOKEN_VAL"; then
-  LOGIN_OK=1
-elif [[ "$FROM_FILE" -eq 1 ]]; then
-  # Never delete ${GHCR_TOKEN_FILE} here: it is the one token every project relies on, and a rejected login can be
-  # transient (network, a GitHub incident). Only a replacement that GitHub accepts overwrites it, below.
-  warn "${GHCR_REGISTRY} login failed with the token in ${GHCR_TOKEN_FILE} - expired, revoked, or a transient error. The file is left untouched."
-  if [[ -t 0 ]]; then
-    read -srp "Replacement GitHub token (classic PAT, write:packages + repo scope): " GH_TOKEN_VAL
-    echo
-    if ghcr_login "$GH_TOKEN_VAL"; then
-      LOGIN_OK=1
-      NEW_TOKEN=1
-    fi
+LOGIN_TRIES=3
+for (( try = 1; ; try++ )); do
+  docker login "${GHCR_REGISTRY}" --username "${GHCR_NAMESPACE}" --password-stdin <"$GHCR_TOKEN_FILE" >/dev/null && break
+  if [[ "$try" -ge "$LOGIN_TRIES" ]]; then
+    error "${GHCR_REGISTRY} refused the token in ${GHCR_TOKEN_FILE}, or cannot be reached (${LOGIN_TRIES} tries). Nothing was built."
+    error "The file is unchanged. It needs a classic PAT with write:packages + repo."
+    exit 1
   fi
-fi
-if [[ "$LOGIN_OK" -ne 1 ]]; then
-  error "${GHCR_REGISTRY} login failed - check the token (classic PAT, write:packages + repo)."
-  exit 1
-fi
+  warn "${GHCR_REGISTRY} login failed (try ${try} of ${LOGIN_TRIES}); trying again in 10 seconds."
+  sleep 10
+done
 ok "${GHCR_REGISTRY} login successful"
-
-if [[ "$NEW_TOKEN" -eq 1 && -t 0 ]]; then
-  read -rp "Save at ${GHCR_TOKEN_FILE} for every project on this host? [y/N] " save_answer
-  if [[ "$save_answer" =~ ^[Yy] ]]; then
-    save_ghcr_token "$GH_TOKEN_VAL"
-  fi
-fi
-GH_PAT="$GH_TOKEN_VAL"
-unset GH_TOKEN_VAL
 
 if [[ -n "${DOCKER_IO_USERNAME:-}" && -n "${DOCKER_IO_RAT:-}" ]]; then
   if echo "${DOCKER_IO_RAT}" | docker login --username "${DOCKER_IO_USERNAME}" --password-stdin >/dev/null; then
@@ -290,19 +288,10 @@ if [[ "$SRC_VERSION" != "$TAG_VERSION" ]]; then
 fi
 
 # ---- build ------------------------------------------------------------------
-# Local images of this project (every tag, including the old repo-scoped names). A run that stops at
-# the scan gate or the push never reaches the cleanup at the end, and each one leaves about 4 GB
-# (active-scanner alone is 3.2 GB), so they are removed before a build and again on ANY exit.
-# Other projects' images on this host are never touched.
-remove_local_images() {
-  docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
-    | grep -E '^(ghcr\.io/braedach/)?spiderfoot(-(base|api|scanner|active-scanner|frontend)|/spiderfoot-[a-z-]+):' \
-    | xargs -r docker rmi >/dev/null 2>&1 || true
-}
 info "Removing local SpiderFoot images left by earlier runs, and pruning stale build cache"
+BUILD_STARTED=1
 remove_local_images
-docker builder prune -af >>"$LOG_FILE" 2>&1 || true
-trap remove_local_images EXIT
+prune_build_cache
 
 # A build needs room for the images, their layers, and the tar the scan gate saves each image to.
 MIN_FREE_GB=12
@@ -419,12 +408,12 @@ RELEASE_ASSETS=("$DIGEST_FILE#Image digests")
 for sbom in "$SCAN_DIR"/sbom-*.cdx.json; do
   [[ -s "$sbom" ]] && RELEASE_ASSETS+=("${sbom}#SBOM $(basename "$sbom" .cdx.json | sed 's/^sbom-//') (CycloneDX)")
 done
-if GH_TOKEN="$GH_PAT" gh release view "$TAG" --repo "$GH_REPO_SLUG" >/dev/null 2>&1; then
+if GH_TOKEN="$(<"$GHCR_TOKEN_FILE")" gh release view "$TAG" --repo "$GH_REPO_SLUG" >/dev/null 2>&1; then
   info "Release ${TAG} exists - refreshing its image list"
-  GH_TOKEN="$GH_PAT" gh release upload "$TAG" "${RELEASE_ASSETS[@]}" --repo "$GH_REPO_SLUG" --clobber
+  GH_TOKEN="$(<"$GHCR_TOKEN_FILE")" gh release upload "$TAG" "${RELEASE_ASSETS[@]}" --repo "$GH_REPO_SLUG" --clobber
 else
   info "Creating GitHub Release ${TAG} on ${GH_REPO_SLUG}..."
-  GH_TOKEN="$GH_PAT" gh release create "$TAG" "${RELEASE_ASSETS[@]}" \
+  GH_TOKEN="$(<"$GHCR_TOKEN_FILE")" gh release create "$TAG" "${RELEASE_ASSETS[@]}" \
     --repo "$GH_REPO_SLUG" --title "SpiderFoot ${TAG}" --generate-notes ${REL_FLAGS[@]+"${REL_FLAGS[@]}"}
 fi
 ok "Release: https://github.com/${GH_REPO_SLUG}/releases/tag/${TAG}"
@@ -441,8 +430,9 @@ for svc in "${SERVICES[@]}"; do
   docker rmi "spiderfoot-${svc}:${TAG}" >/dev/null 2>&1 || true
 done
 for ref in "${PUSHED[@]}"; do docker rmi "$ref" >/dev/null 2>&1 || true; done
-docker builder prune -af >/dev/null 2>&1 || true
-docker image prune -f >>"$LOG_FILE" 2>&1 || true
+prune_build_cache
+# Only this project's untagged images (build_service sets the label).
+docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/${GH_REPO_SLUG}" >>"$LOG_FILE" 2>&1 || true
 
 ok "Build and publish complete for ${TAG}"
 echo ""

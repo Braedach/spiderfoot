@@ -4,5 +4,5 @@
 # PUBLIC repo. Only the *.env.example templates are tracked.
 *.env
 .env
-# publish.sh state: log, cached GHCR token, image digest lists
+# publish.sh state: log, scan reports, image digest lists
 /build/

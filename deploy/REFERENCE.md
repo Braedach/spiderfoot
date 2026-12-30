@@ -213,15 +213,26 @@ verifies each image's revision label equals the commit being shipped, pushes
   from source, and a cache-cold build can take over 20 minutes. `publish.sh` refuses to start with under 12 GB
   free under Docker's root, and removes this project's local images (`spiderfoot-*` and the `ghcr.io/braedach/...`
   tags of the project's services) before a build and again on any exit, so a run that stops at the scan gate or the
-  push no longer leaves about 4 GB behind. Other projects' images are never touched.
+  push no longer leaves about 4 GB behind. Other projects' images are never touched. The build cache is shared by every
+  project on the host and cannot be pruned for one of them, so it is cleared (before a build and after a successful
+  one) only when BuildKit reports no other running build. Otherwise a `[WARN]` line says it was left alone.
 
 The build token lives in one file, `/etc/davros/ghcr-token` by default (`GHCR_TOKEN_FILE` changes it; root-only, `chmod 600`, outside every repository
 and Docker build context, shared by every project built on that host), and `publish.sh` reads it directly: no
-per-project copy and no symlink. If the file is missing it prompts for the token. If GitHub rejects the token it
-prompts for a replacement and overwrites the file only once the new token is accepted and you confirm saving it; it
-never deletes the shared file, because every project relies on it and a rejected login can be transient. It still
-refuses to run if its state directory (log and publish state) is inside the repo. Never pass the token as an argument
-or env var, and never commit it.
+per-project copy and no symlink. The script only reads the file. It never asks for a token (standard input is closed, so
+it runs unattended), and never writes, replaces or deletes the file, because every project relies on it. Create or
+replace the token on the build host, outside this script. Never pass it as an argument or env var, and never commit it.
+
+It signs in before building. A failed sign-in is tried 3 times, 10 seconds apart, to get past a short network fault;
+then, or at once if the file is missing, the script stops with nothing built and names the file.
+
+Docker saves a sign-in, token included, in its config directory. The script uses a private temporary `DOCKER_CONFIG`
+and deletes it on every exit, so no sign-in is left in `~/.docker/config.json`. Settings in `~/.docker` (contexts,
+proxies, plugins installed for one user) are therefore not used; plugins installed system-wide are. `kill -9` or a power
+cut skips the clean-up. Versions before 1.5.0 did leave a sign-in: remove it once with `docker logout ghcr.io`
+(and `docker logout` if you used the docker.io variables).
+
+The script refuses to run if its state directory (log, scan reports and publish state) is inside the repo.
 
 **Token scope.** A classic PAT with `repo` can read and write *every*
 repository the account can reach, private ones included; it cannot be narrowed

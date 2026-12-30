@@ -70,8 +70,9 @@ stack files.
 
 - **Needs:** `git`, `docker`, the `gh` CLI, a **classic** GitHub token with `write:packages` and `repo` (GHCR pushes
   do not work with fine-grained tokens), and 12 GB free under Docker's root.
-- **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/davros/ghcr-token`; root-only, `chmod 600`) or prompted for. Never pass it as an
-  argument or commit it. A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
+- **Token:** read from `$GHCR_TOKEN_FILE` (default `/etc/davros/ghcr-token`; root-only, `chmod 600`). Create that file
+  first: the script never asks for a token and never writes the file. Never pass the token as an argument or commit it.
+  A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<version>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc`
   never moves `:latest`. The version must match `VERSION` at that commit, now 6.3.0: its first candidate is
   `v6.3.0-bd.1-rc.1`, and its release will be `v6.3.0-bd.1`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
@@ -84,7 +85,8 @@ tail -f build-rcN.log                              # healthy run ends: Scan gate
 ./deploy/publish.sh v6.3.0-bd.1-rc.N --check       # status only
 ```
 
-Run it in a login shell on a dedicated build host. If the gate fails, nothing is pushed: fix the cause in a pull
+Run it in a login shell on a dedicated build host. It runs unattended, stops before building if it cannot sign in, and
+leaves no sign-in behind. If the gate fails, nothing is pushed: fix the cause in a pull
 request and cut the **next** rc, never change a published tag. A brand-new image name is created private on GHCR; set it
 to public once.
 
