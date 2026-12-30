@@ -70,6 +70,23 @@ class sfp_company(SpiderFootAsyncPlugin):
         """Return the list of events this module produces."""
         return ["COMPANY_NAME", "AFFILIATE_COMPANY_NAME"]
 
+    @staticmethod
+    def _chunk_start(text: str, found: int) -> int:
+        """Where the text around a company suffix starts: never in the middle of a name.
+
+        A cut inside "Tucows Domains Inc." read it as a second company, "Domains Inc.". From 50 characters before the
+        suffix, go back to where no name can continue (a new line, a quote, colon, semicolon or angle bracket), or, in
+        a long run of text without one, 200 characters further and then to the start of that word.
+        """
+        start = max(found - 50, 0)
+        lowest = max(start - 200, 0)
+        while start > lowest and text[start - 1] not in "\n\r\"';:<>":
+            start -= 1
+        while start > 0 and start == lowest and not text[start - 1].isspace():
+            start -= 1
+            lowest = start
+        return start
+
     # Handle events sent to this module
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -131,9 +148,7 @@ class sfp_company(SpiderFootAsyncPlugin):
             start = 0
             m = eventData.find(pat, start)
             while m > 0:
-                start = m - 50
-                if start < 0:
-                    start = 0
+                start = self._chunk_start(eventData, m)
                 end = m + 10
                 if end >= len(eventData):
                     end = len(eventData) - 1

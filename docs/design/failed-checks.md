@@ -31,3 +31,6 @@ empty result, as before, but the module now remembers the name (`spiderfoot/plug
   unless the site's list entry uses that code to mean "exists" or "missing". The site is asked again before the scan ends,
   and what is still refused is listed. Some sites block automated requests from some addresses for good, so expect
   Account Finder to list a number of sites that older versions counted as "no account".
+- **Maigret** leaves a site that blocked or did not answer it out of its results. The module reads those sites from
+  Maigret's CSV report, names them in the scan log and counts them in the outcome ("Request refused" when any site turned
+  the request away, otherwise "Service not reachable"). Expect some on every search.
