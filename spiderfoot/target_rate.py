@@ -38,9 +38,10 @@ WAITER_SECONDS = 5      # a waiting run that stopped asking for this long has gi
 # left free, so that a tool which starts run after run can not keep another one out for good.
 _TAKE = """
 local now, ceiling, want, least, ttl = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4]), tonumber(ARGV[5]), tonumber(ARGV[6])
-local since, patience = tonumber(ARGV[7]), tonumber(ARGV[8])
+local since, patience, alone = tonumber(ARGV[7]), tonumber(ARGV[8]), tonumber(ARGV[9])
 local n = #KEYS / 2
 local free = ceiling
+local taken = 0
 for k = 1, n do
   local used = 0
   local all = redis.call('HGETALL', KEYS[k])
@@ -55,7 +56,9 @@ for k = 1, n do
     elseif waiters[i] ~= ARGV[1] and tonumber(first) < since then used = used + tonumber(needs) end
   end
   free = math.min(free, ceiling - used)
+  taken = taken + used
 end
+if taken == 0 and alone > want then want = alone end
 local grant = math.floor(math.min(want, free))
 if grant < least then
   for k = 1, n do
@@ -126,13 +129,13 @@ def waited() -> float:
     return getattr(_waits, "seconds", 0.0)
 
 
-def _take(lease: str, keys: list[str], ceiling: int, want: int, least: int, since: float) -> int:
+def _take(lease: str, keys: list[str], ceiling: int, want: int, least: int, since: float, alone: int = 0) -> int:
     try:
         client = _client()
         if client is not None:
             every = keys + [f"{key}:waiting" for key in keys]
             return int(client.eval(_TAKE, len(every), *every, lease, time.time(), ceiling, want, least, HELD_SECONDS,
-                                   since, WAITER_SECONDS))
+                                   since, WAITER_SECONDS, alone))
     except Exception as e:
         log.debug("Redis is not available for shared limits: %s", e)
     now = time.time()
@@ -143,7 +146,10 @@ def _take(lease: str, keys: list[str], ceiling: int, want: int, least: int, sinc
                 del queue[name]
             return sum(needs for name, (first, needs, _) in queue.items() if name != lease and first < since)
 
-        free = min(ceiling - sum(_local.get(key, {}).values()) - ahead(key) for key in keys)
+        taken = [sum(_local.get(key, {}).values()) + ahead(key) for key in keys]
+        free = ceiling - max(taken)
+        if not any(taken):
+            want = max(want, alone)
         grant = min(want, free)
         if grant < least:
             for key in keys:
@@ -198,17 +204,18 @@ def held(key: str) -> bool:
 @contextmanager
 def lease(keys: list[str], ceiling: int, want: int, least: int, stopped: Callable[[], bool] = lambda: False,
           waiting: Callable[[], None] = lambda: None,
-          may_take: Callable[[], bool] = lambda: True) -> Iterator[int]:
+          may_take: Callable[[], bool] = lambda: True, alone: int = 0) -> Iterator[int]:
     """Hold up to ``want`` of the ``ceiling`` of every key while the block runs, at least ``least``; waits for that.
 
     Gives 0 when the scan stopped before there was room. ``waiting`` is called once when it has to wait, and
-    ``may_take`` can put the taking off for a reason of its own.
+    ``may_take`` can put the taking off for a reason of its own. ``alone`` is what
+    may be taken instead of ``want`` when nothing else holds or waits.
     """
     name, told, grant = uuid.uuid4().hex, False, 0
     since, began = time.time(), time.monotonic()
     while True:
         if may_take():
-            grant = _take(name, keys, ceiling, want, least, since)
+            grant = _take(name, keys, ceiling, want, least, since, alone)
         if grant or stopped():
             break
         if not told:
@@ -249,6 +256,30 @@ def _lowered(place: str) -> tuple[int, float] | None:
         return (ceiling, at) if time.time() < until else None
 
 
+def succeeded(url: str, ceiling: Any) -> None:
+    """The bulk of a run on ``url`` was answered: a lowered ceiling of its address doubles, up to the full one."""
+    ceiling = int(float(ceiling or 0))
+    for place in addresses([url]) if ceiling > 0 else []:
+        found = _lowered(place)
+        if not found:
+            continue
+        raised, at = min(ceiling, found[0] * 2), found[1]
+        with _lock:
+            if raised >= ceiling:
+                _slowed.pop(place, None)
+            elif place in _slowed:
+                _slowed[place] = (raised, at, _slowed[place][2])
+        try:
+            client = _client()
+            if client is not None:
+                if raised >= ceiling:
+                    client.delete(f"sf:slow:{place}")
+                else:       # it ends when it would have ended: only a refusal starts the ten minutes again
+                    client.set(f"sf:slow:{place}", f"{raised} {at}", keepttl=True, xx=True)
+        except Exception as e:
+            log.debug("A raised ceiling was not shared: %s", e)
+
+
 def is_lowered(url: str) -> bool:
     """True while the ceiling of the address of ``url`` is lower because it refused requests."""
     return any(_lowered(place) for place in addresses([url]))
@@ -267,11 +298,11 @@ def slow_down(url: str, ceiling: Any) -> int | None:
     before = _lowered(place)
     lowest = max(1, int(ceiling * SLOWEST))
     if before and now - before[1] < SLOWED_STEP:
-        lowered, at, news = before[0], before[1], False
+        lowered, at, news = min(before[0], ceiling), before[1], False
     else:
-        current = before[0] if before else ceiling
-        lowered, at = max(lowest, current // 2), now
-        news = lowered < current
+        was = min(before[0], ceiling) if before else ceiling
+        lowered, at = max(lowest, was // 2), now
+        news = lowered < was
     with _lock:
         _slowed[place] = (lowered, at, now + SLOWED_SECONDS)
     try:
@@ -288,11 +319,12 @@ def slow_down(url: str, ceiling: Any) -> int | None:
 
 @contextmanager
 def share(targets: Iterable[str], ceiling: Any, want: Any = 0, stopped: Callable[[], bool] = lambda: False,
-          waiting: Callable[[], None] = lambda: None) -> Iterator[int]:
+          waiting: Callable[[], None] = lambda: None, alone: bool = False) -> Iterator[int]:
     """Requests a second the tool may send to ``targets`` while the block runs; 0 means no ceiling applies.
 
     ``ceiling`` is the setting (0 or nothing turns it off) and ``want`` the tool's own limit (0 = none). Waits for a
-    share of at least a quarter of the ceiling; ``waiting`` is called once when it has to.
+    share of at least a quarter of the ceiling; ``waiting`` is called once when it has to. With ``alone`` it gets the whole
+    ceiling (or ``want``) when nothing else works on the address: for a tool whose runs are short.
     """
     ceiling = int(float(ceiling or 0))
     places = addresses(targets) if ceiling > 0 else []
@@ -301,9 +333,11 @@ def share(targets: Iterable[str], ceiling: Any, want: Any = 0, stopped: Callable
         return
     ceiling = min([ceiling] + [found[0] for found in map(_lowered, places) if found])
     most = max(1, int(ceiling * SHARE))
-    most = min(most, int(float(want))) if float(want or 0) >= 1 else most
+    limit = int(float(want)) if float(want or 0) >= 1 else ceiling
+    most = min(most, limit)
     least = max(1, min(most, int(ceiling * LEAST)))
-    with lease([f"sf:target:{place}" for place in places], ceiling, most, least, stopped, waiting) as grant:
+    with lease([f"sf:target:{place}" for place in places], ceiling, most, least, stopped, waiting,
+               alone=min(limit, ceiling) if alone else 0) as grant:
         yield grant or least        # 0: the scan is stopping, and nothing more is meant to be sent
 
 

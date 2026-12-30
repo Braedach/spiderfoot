@@ -125,7 +125,7 @@ def test_waiting_for_a_slot_is_not_taken_from_the_retry_time(monkeypatch):
     def a_round(batch, rate, seconds):      # waits an hour for a slot, then answers one path in 10 s
         clock[0] += 3610
         target_rate._waits.seconds = capacity.waited() + 3600
-        return batch[1:], 0, 0.0
+        return 1, [], 0, 0.0, rate
 
-    left, _, used = refused_paths.ask_again(["a", "b", "c"], 0, None, a_round, 100)
+    left, _, used = refused_paths.work_through(["a", "b", "c"], a_round, 100)
     assert left == [] and used == pytest.approx(30)

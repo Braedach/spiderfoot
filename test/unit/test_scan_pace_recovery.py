@@ -27,24 +27,60 @@ def alone(monkeypatch):
     refused_paths.forget_paces()
 
 
-def test_the_pace_climbs_again_after_rounds_without_a_refusal():
-    paces = []
+def runs(*answers, share=None):
+    """A tool whose every run asks for 100 paths; ``answers`` are (without an answer, of them refused) of each run."""
+    paces, rest = [], list(answers)
 
-    def a_round(batch, rate, seconds):
+    def one_run(left, rate, seconds):
         paces.append(rate)
-        return batch[1:], 0, 0.0
+        without, refused = rest.pop(0) if rest else (0, 0)
+        at = min(rate or share, share) if share else rate
+        return 100, left[:without], refused, 0.0, at
 
-    refused_paths.ask_again(["p"] * 4, 1, 2.0, a_round, 100)
-    assert paces == [2.0, 4.0, 8.0, 16.0]
+    return paces, one_run
 
 
-def test_a_recovered_pace_is_forgotten():
-    refused_paths.settle(URL, 8, False)
-    assert refused_paths.pace_of(URL) == 16
-    refused_paths.settle(URL, 16, True)
-    assert refused_paths.pace_of(URL) == 8
-    refused_paths.settle(URL, 40, False)
+def test_the_pace_doubles_while_the_bulk_is_answered():
+    paces, one_run = runs((0, 0), (5, 5), (2, 0))     # a few refused or unanswered paths do not hold it back
+    left, refused, _ = refused_paths.work_through(["p"] * 393, one_run, 100, rate=2.0)
+    assert paces[:4] == [2.0, 4.0, 8.0, 16.0]
+    assert (left, refused) == ([], 5)                  # and they are asked again
+
+
+def test_the_pace_drops_when_the_bulk_is_not_answered():
+    paces, one_run = runs((60, 0), (100, 100))
+    refused_paths.work_through(["p"] * 300, one_run, 100, rate=40.0)
+    assert paces[1] == 20.0 and paces[2] <= 10.0
+
+
+def test_a_pace_that_outgrows_the_share_is_no_longer_one():
+    paces, one_run = runs(share=25)
+    refused_paths.work_through(["p"] * 500, one_run, 100, rate=10.0, url=URL)
+    assert paces == [10.0, 20.0, 40.0, None, None]
     assert refused_paths.pace_of(URL) is None
+
+
+def test_a_lowered_ceiling_climbs_with_each_good_run():
+    target_rate.slow_down(URL, 100)
+    for expected in (100, 100):
+        target_rate.succeeded(URL, 100)
+        assert not target_rate.is_lowered(URL)
+        with target_rate.share([URL], 100) as rate:
+            assert rate == expected // 2
+    target_rate.reset()
+    for _ in range(3):
+        target_rate.slow_down(URL, 100)
+    with target_rate.share([URL], 100, alone=True) as rate:
+        assert rate == 50
+    target_rate.succeeded(URL, 100)
+    assert not target_rate.is_lowered(URL)
+
+
+def test_alone_a_short_run_gets_the_whole_ceiling_and_leaves_room_for_the_next():
+    with target_rate.share([URL], 100, alone=True) as first:
+        assert first == 100
+    with target_rate.share([URL], 100) as other, target_rate.share([URL], 100, alone=True) as second:
+        assert (other, second) == (50, 50)
 
 
 def gobuster(tmp_path, **opts):
@@ -65,6 +101,7 @@ def test_a_slow_site_reserves_only_what_it_is_sent(tmp_path):
     left_over = []
 
     def run(cmd, seconds=0):
+        module._last_stopped = False
         if not left_over:
             with target_rate.share(["192.0.2.1"], 100) as other, target_rate.share(["192.0.2.1"], 100) as third:
                 left_over.extend([other, third])
@@ -74,15 +111,15 @@ def test_a_slow_site_reserves_only_what_it_is_sent(tmp_path):
 
     module.execute_command = run
     module._brute_force(["gobuster"], URL, wordlist)
-    assert left_over == [50, 47]
+    assert left_over == [50, 47]                   # it holds its 3 a second, no more
 
 
 def test_a_paced_folder_gets_no_more_than_its_run_and_retry_time(tmp_path, monkeypatch):
     module, wordlist = gobuster(tmp_path, max_runtime=300, retry_seconds=900)
     refused_paths.remember_pace(URL, 2)
     given = []
-    monkeypatch.setattr(refused_paths, "ask_again",
-                        lambda left, refused, rate, run, seconds, *rest: (given.append(seconds) or (left, 0, 500.0)))
+    monkeypatch.setattr(refused_paths, "work_through",
+                        lambda left, run, seconds, **kw: (given.append(seconds(0)) or (left, 0, 500.0)))
     module._brute_force(["gobuster"], URL, wordlist)
     assert given == [1200]
     assert module._refused.seconds_used == 200     # only the time beyond the usual run counts as asking again
