@@ -3,6 +3,18 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the build never asks for a token and leaves no sign-in behind
+
+`deploy/publish.sh` 1.5.0:
+
+- **It never asks for a token and never writes the token file.** Create the file first (see
+  [deploy/REFERENCE.md](deploy/REFERENCE.md#build--publish)). Without it, the script stops with nothing built.
+- **A failed sign-in is tried three times**, 10 seconds apart. Then the script stops with nothing built and names the file.
+- **No sign-in is left on the build host.** Docker's sign-ins go to a temporary folder that is deleted on every exit.
+  Earlier versions left one: remove it once with `docker logout ghcr.io`.
+- **Other projects' builds are left alone.** The shared build cache is cleared only when no other build is running, and
+  only this project's untagged images are removed.
+
 ## Unreleased: a slow site no longer holds up the whole scan
 
 On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more than 11.
