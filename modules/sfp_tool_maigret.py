@@ -12,6 +12,7 @@ from __future__ import annotations
 # Licence:      MIT
 # -------------------------------------------------------------------------------
 
+import csv
 import glob
 import json
 import os
@@ -31,6 +32,8 @@ from spiderfoot.module_type import (
 # read as an option.
 _USERNAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$")
 _COUNTRY_TAG = re.compile(r"^[a-z]{2}$")
+# Words in Maigret's error for a site that turned the request away, not one that was only out of reach.
+_REFUSED = re.compile(r"access denied|rate limit|captcha|bot protection|censorship|login required|\b(401|403|429|999)\b", re.I)
 
 
 class sfp_tool_maigret(SpiderFootAsyncPlugin):
@@ -105,12 +108,16 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
     results = None
     errorState = False
 
+    # How many of the sites that could not be checked are named in the scan log
+    SITES_NAMED = 40
+
     def setup(self, sfc, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
         self._searched = 0
+        self._unanswered = {}       # username -> {site: why Maigret could not tell}
         self.__dataSource__ = "Social media and other public profile pages"
 
     def watchedEvents(self) -> list:
@@ -151,6 +158,7 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             '--retries', '0',
             '--top-sites', str(int(self.opts.get('top_sites', 510))),
             '--json', 'simple',
+            '--csv',        # the only report that also lists the sites that gave no answer
             '--folderoutput', folder,
         ]
         exclude = str(self.opts.get('exclude_tags') or '').strip()
@@ -192,6 +200,34 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             found.append({"site": str(site), "url": str(url), "tags": status.get("tags") or [],
                           "ids": status.get("ids") or {}})
         return found
+
+    @staticmethod
+    def _parse_unanswered(path: str) -> dict[str, str]:
+        """Site -> Maigret's reason, for the sites a CSV report says could not be checked (403, captcha, timeout, ...).
+
+        The "simple" JSON report leaves them out, which reads the same as "no account".
+        """
+        with open(path, encoding="utf-8", newline="") as fh:
+            return {str(row.get("name")): str(row.get("error_reason") or "")
+                    for row in csv.DictReader(fh) if row.get("exists") == "Unknown"}
+
+    def _note_unanswered(self, username: str, sites: dict[str, str]) -> None:
+        """Say in the log and in the module's outcome which sites were not checked, over all usernames so far."""
+        if sites:
+            self._unanswered[username] = sites
+            self.warning(f"Maigret got no usable answer from {len(sites)} site(s) for '{username}' (blocked, refused or "
+                         f"not reached), so they were not checked: {self.someOf(sorted(sites), self.SITES_NAMED)}")
+        else:
+            self._unanswered.pop(username, None)        # done again, and every site answered this time
+        if not self._unanswered:
+            self.noteGap("sites", "")
+            return
+        pairs = sum(len(found) for found in self._unanswered.values())
+        names = sorted(set().union(*self._unanswered.values()))
+        refused = any(_REFUSED.search(why) for found in self._unanswered.values() for why in found.values())
+        self.noteGap("sites", f"{len(names)} site(s) blocked, refused or did not answer the search, so {pairs} name and "
+                     f"site pair(s) were not checked and finding nothing there means nothing: {self.someOf(names)}.",
+                     "refused" if refused else "unreachable")
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Look the username up and report the profiles Maigret finds."""
@@ -250,6 +286,13 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             except Exception as e:
                 self.error(f"Could not read Maigret's report for '{username}': {type(e).__name__}: {e}")
                 return
+            try:
+                csv_reports = glob.glob(os.path.join(workdir, "report_*.csv"))
+                if not csv_reports:
+                    raise FileNotFoundError("no CSV report was written")
+                self._note_unanswered(username, self._parse_unanswered(csv_reports[0]))
+            except Exception as e:
+                self.error(f"Could not tell which sites Maigret failed to check for '{username}': {type(e).__name__}: {e}")
 
         self.info(f"Maigret found {len(accounts)} account(s) for '{username}'.")
         for account in accounts:

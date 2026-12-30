@@ -1,6 +1,7 @@
 """sfp_tool_maigret: fixtures have the structure of a real Maigret 0.6.6 "simple" JSON report (captured 2026-11-14; 0.6.7 writes the same)."""
 from __future__ import annotations
 
+import csv
 import json
 import os
 import subprocess
@@ -32,7 +33,7 @@ REPORT = {
 
 class TestMaigretModule(TestModuleBase):
 
-    def _module(self, report=None, returncode=0, **opts):
+    def _module(self, report=None, returncode=0, unanswered=None, **opts):
         m = sfp_tool_maigret()
         m.__name__ = "sfp_tool_maigret"
         m.setup(SpiderFoot(self.default_options), opts)
@@ -50,6 +51,14 @@ class TestMaigretModule(TestModuleBase):
             if report is not None:
                 with open(os.path.join(folder, f"report_{cmd[1]}_simple.json"), "w") as fh:
                     json.dump(report, fh)
+                sites = (unanswered or {}).get(cmd[1], {})
+                with open(os.path.join(folder, f"report_{cmd[1]}.csv"), "w", newline="") as fh:
+                    # the columns of Maigret 0.6.7's CSV report
+                    out = csv.writer(fh)
+                    out.writerow(["username", "name", "url_main", "url_user", "exists", "http_status", "error_reason"])
+                    out.writerow([cmd[1], "Free Name", "", "", "Available", 404, ""])
+                    for site, why in sites.items():
+                        out.writerow([cmd[1], site, "", "", "Unknown", 0, why])
             return MagicMock(returncode=returncode, stdout="", stderr="")
 
         # each call restores what it replaced (a shared self._orig was overwritten by a second call in the same test,
@@ -110,6 +119,34 @@ class TestMaigretModule(TestModuleBase):
         m = self._module(report=REPORT, skip_similar=False)
         m.handleEvent(self._ev("exampleuser"))
         self.assertEqual(len(self._of("ACCOUNT_EXTERNAL_OWNED")), 3)
+
+    # ---- sites that could not be checked
+    def test_a_site_that_blocks_us_is_reported_as_not_checked(self):
+        m = self._module(report=REPORT, unanswered={"exampleuser": {"Velog": "403 status code, use a proxy"}})
+        m.handleEvent(self._ev("exampleuser"))
+        self.assertEqual(m.not_checked_reason, "refused")
+        self.assertIn("Velog", m.not_checked)
+        self.assertIn("1 name and site pair(s) were not checked", m.not_checked)
+        self.assertEqual(len(self._of("ACCOUNT_EXTERNAL_OWNED")), 2)          # what was found is still reported
+
+    def test_unchecked_sites_add_up_over_usernames(self):
+        m = self._module(report=REPORT, unanswered={"firstuser": {"Velog": "403 status code"},
+                                                    "otheruser": {"Velog": "403 status code", "Slow": "Request timeout"}})
+        m.handleEvent(self._ev("firstuser"))
+        m.handleEvent(self._ev("otheruser"))
+        self.assertIn("2 site(s)", m.not_checked)
+        self.assertIn("3 name and site pair(s)", m.not_checked)
+
+    def test_a_site_that_only_timed_out_is_not_called_a_refusal(self):
+        m = self._module(report=REPORT, unanswered={"exampleuser": {"Slow": "Request timeout"}})
+        m.handleEvent(self._ev("exampleuser"))
+        self.assertEqual(m.not_checked_reason, "unreachable")
+
+    def test_nothing_is_noted_when_every_site_answered(self):
+        m = self._module(report=REPORT)
+        m.handleEvent(self._ev("exampleuser"))
+        self.assertEqual(getattr(m, "not_checked", ""), "")
+        self.assertEqual(self.errors, [])
 
     # ---- how it is run
     def test_it_runs_in_a_private_directory_with_no_input_and_a_time_limit(self):

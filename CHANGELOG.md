@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: no company read out of part of a name, and Maigret names the sites it could not check
+
+- **The company name extractor no longer cuts a name in two.** It read "Domains Inc." out of the registrar
+  "Tucows Domains Inc.", which led to GLEIF identifiers and addresses of other firms. Full names are reported as before.
+- **A site that blocks or does not answer Maigret is reported as not checked**, not passed over as "no account". The
+  scan page and the AI report count them, and the scan log names them.
+
 ## Unreleased: the build never asks for a token and leaves no sign-in behind
 
 `deploy/publish.sh` 1.5.0:
