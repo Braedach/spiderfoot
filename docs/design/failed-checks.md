@@ -23,8 +23,10 @@ empty result, as before, but the module now remembers the name (`spiderfoot/plug
 - A provider that sends its rate limit as HTTP 403 (GitHub does) is treated as HTTP 429: the request is waited out or
   asked again later, and the outcome says "Rate limited". A 403 counts as a rate limit when it has a `Retry-After` header,
   `X-RateLimit-Remaining: 0`, or says so in its message.
-- **GitHub** reports "not checked" for every request that did not get HTTP 200 (404 still means that there is no such
-  user).
+- **GitHub** notes every request that did not get HTTP 200 (404 still means that there is no such user) and says in one
+  line at the end of the scan how many were not checked and why. Answered requests are kept for the scan and not sent
+  again. For a user name it only asks for the repository list of the account with that exact name, the only list that
+  can give a result. An API key is optional; it raises GitHub's limit and does not turn on the quota guard.
 - **Account Finder** counts a 401, 403, 406, 429, 451, 500, 999, a Cloudflare error or a robot-check page as not checked,
   unless the site's list entry uses that code to mean "exists" or "missing". The site is asked again before the scan ends,
   and what is still refused is listed. Some sites block automated requests from some addresses for good, so expect
