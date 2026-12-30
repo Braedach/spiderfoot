@@ -19,6 +19,19 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - **Nuclei takes a new share for each of its passes.**
 - **The time estimate respects tool limits.** Targets past a tool's limit no longer count as hours of work.
 
+## Unreleased: the GitHub module asks for less when GitHub refuses requests
+
+- **For a user name, only that account's repository list is asked for.** The module used to ask for the list of every
+  account the search found (up to 30), though only the list of the account with that exact name could give a result.
+  Without an API key GitHub allows 60 requests an hour, so these used the allowance up. Domain targets still ask for
+  every list, because each one can hold a matching repository. No result is lost.
+- **What GitHub already answered is not asked again** when the refused requests are asked later in the scan.
+- **One line in the scan log at the end** says how many requests GitHub never answered and why. It replaces one error
+  for each request, including requests that were never sent. The module is still listed under "Sources not fully
+  checked".
+- **Optional GitHub API key.** A personal access token with read-only access to public repositories raises GitHub's
+  limit. Settings has **Test key** for it. A refused key is reported once and the scan goes on without it.
+
 ## Unreleased: two unused API addresses are removed
 
 - **`/api/v1/config/api-keys` and `/api/v1/config/credentials`, with the addresses below them, are gone.** They could not

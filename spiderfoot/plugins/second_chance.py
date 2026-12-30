@@ -425,5 +425,9 @@ class SecondChance:
             return
         missed, self._missed = self._missed, deque()
         self._give_up(missed)
+        self.sayUnchecked()
+
+    def sayUnchecked(self) -> None:  # noqa: N802
+        """The line in the scan log for that. A module that says it in its own words overrides this."""
         self.error(f"{self._failing_host or 'The service'} did not answer, also not when it was asked again later in the scan: "
                    f"{sum(self._unchecked.values())} result(s) were not checked.")

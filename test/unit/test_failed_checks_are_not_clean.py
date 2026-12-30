@@ -126,7 +126,8 @@ def test_github_does_not_read_a_refused_search_as_no_account():
     mod.error, mod.debug = MagicMock(), MagicMock()
     mod.handleEvent(SpiderFootEvent("USERNAME", "someone", "sfp_accounts", ROOT))
 
-    assert mod.error.call_count == 2 and "not checked" in mod.error.call_args[0][0]
+    mod.finish()
+    assert mod.error.call_count == 1 and "not checked" in mod.error.call_args[0][0]
     assert not any("No Github information" in str(c) for c in mod.debug.call_args_list)
 
 
