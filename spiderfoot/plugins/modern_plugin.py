@@ -898,7 +898,21 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         queued = self.incomingEventQueue.qsize() if isinstance(self.incomingEventQueue, queue.Queue) else 0
         waiting = queued + len(self._missed)
         took = list(self._took)
-        return {"waiting": waiting, "left_s": round(sum(took) / len(took) * waiting) if waiting and len(took) >= 5 else None}
+        if not waiting or len(took) < 5:
+            return {"waiting": waiting, "left_s": None}
+        limit, runs = self.runs_left(), waiting
+        if limit is not None:
+            # A tool with a limit only takes note of what is past it, and of targets it has had: those cost no time.
+            long = [seconds for seconds in took if seconds >= 1]
+            if limit and not long:
+                return {"waiting": waiting, "left_s": None}
+            runs = min(limit, round(waiting * len(long) / len(took)))
+            took = long or [0.0]
+        return {"waiting": waiting, "left_s": round(sum(took) / len(took) * runs)}
+
+    def runs_left(self) -> int | None:
+        """How many more targets the module's limit lets it work on, or None when it has no limit."""
+        return getattr(self, "_targets_left", None)
 
     def threadWorker(self) -> None:
         """Override threadWorker to instrument handleEvent with metrics.

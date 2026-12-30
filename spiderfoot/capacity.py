@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import os
 import subprocess
-import threading
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -23,12 +21,12 @@ WORKER_GIGABYTES = 2                # kept for the worker itself: its scan proce
 LOW_MEMORY = 1024 * 1024 * 1024     # with less than this free, the next tool waits for a running one
 _CGROUP = "/sys/fs/cgroup"
 _PROC_CGROUP = "/proc/self/cgroup"
-_waits = threading.local()
 
 
 def waited() -> float:
-    """Seconds this thread has spent waiting for a slot, ever. Time budgets take the difference off what they used."""
-    return getattr(_waits, "seconds", 0.0)
+    """Seconds this thread has spent waiting for a slot or a share of the request ceiling, ever. Time budgets take the
+    difference off what they used."""
+    return target_rate.waited()
 
 
 def _directory() -> str:
@@ -110,10 +108,8 @@ def slot(module: Any) -> Iterator[bool]:
     free = memory_free()
     tuning.publish_worker({"cores": cores(), "memory_limit": memory_limit(), "memory_free": free, "tools_at_once": slots,
                            "automatic": not int(float(setting or 0))})
-    started = time.monotonic()
     with target_rate.lease([SLOTS_KEY], slots, 1, 1, module.checkForStop,
                            lambda: module.info("Waiting for a free tool slot."), enough_memory) as got:
-        _waits.seconds = waited() + time.monotonic() - started
         yield bool(got)
 
 

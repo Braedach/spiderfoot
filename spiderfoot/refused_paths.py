@@ -18,7 +18,8 @@ PAUSE = 10.0            # seconds before refused paths are asked again
 LONGEST_PAUSE = 60.0    # the most a Retry-After is waited for at once
 START_RATE = 20.0       # requests a second when not one got through, so nothing was measured
 LOWEST_RATE = 2.0
-ROUND_SECONDS = 300.0   # one round asks for no more than fits into this time at its pace
+ROUND_SECONDS = 60.0    # one round asks for no more than fits into this time at its pace, so that the pace can recover
+RECOVERED_RATE = 50.0   # a pace that has climbed back to this is not remembered any more
 SHORTEST_ROUND = 5.0
 PACE_LASTS = 600.0      # how long a site's pace is remembered
 
@@ -59,6 +60,22 @@ def slower(sent: int, refused: int, seconds: float, previous: float | None) -> f
     return max(LOWEST_RATE, rate)
 
 
+def faster(rate: float) -> float:
+    """The pace after a round without a refusal."""
+    return rate * 2
+
+
+def settle(url: str, rate: float, refused: bool) -> None:
+    """Remember what a round at ``rate`` showed: half after a refusal, double without one, nothing once recovered."""
+    if refused:
+        remember_pace(url, rate / 2)
+    elif faster(rate) < RECOVERED_RATE:
+        remember_pace(url, faster(rate))
+    else:
+        with _lock:
+            _paces.pop(_site(url), None)
+
+
 def candidates(wordlist: str, extensions: str) -> list[str]:
     """Every path a run asks for: each word of the list, and each word with each extension."""
     ends = [""] + ["." + e.strip().lstrip(".") for e in str(extensions or "").split(",") if e.strip()]
@@ -84,8 +101,9 @@ def ask_again(left: list[str], refused: int, rate: float | None, run: Round, sec
         return time.monotonic() - started - (capacity.waited() - queued)
 
     empty_rounds = 0
+    hold_back = bool(refused or rate)      # pause first only after a refusal or a round that gained nothing
     while left and empty_rounds < 2 and not stopped():
-        pause = min(LONGEST_PAUSE, max(PAUSE * (empty_rounds + 1), wait)) if (refused or rate) else 0.0
+        pause = min(LONGEST_PAUSE, max(PAUSE * (empty_rounds + 1), wait)) if hold_back else 0.0
         remaining = seconds - used() - pause
         if remaining < SHORTEST_ROUND:
             break
@@ -100,8 +118,11 @@ def ask_again(left: list[str], refused: int, rate: float | None, run: Round, sec
             break
         still, now_refused, wait = outcome
         empty_rounds = empty_rounds + 1 if len(still) >= len(batch) else 0
+        hold_back = bool(now_refused or (empty_rounds and (refused or rate)))
         if now_refused:
             rate = slower(len(batch), now_refused, time.monotonic() - began - (capacity.waited() - waiting), rate)
+        elif rate and not empty_rounds:
+            rate = faster(rate)
         refused += now_refused
         left = later + still
     return left, refused, used()

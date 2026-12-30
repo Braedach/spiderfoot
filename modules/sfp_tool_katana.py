@@ -158,6 +158,10 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         self.seedCount += 1
         return True
 
+    def runs_left(self) -> int:
+        return (max(0, int(self.opts.get("max_seed_urls", 25)) - self.seedCount)
+                + max(0, int(self.opts.get("max_host_seeds", 60)) - len(self.hostSeeds)))
+
     def watchedEvents(self):
         return ["DOMAIN_NAME", "LINKED_URL_INTERNAL"]
 

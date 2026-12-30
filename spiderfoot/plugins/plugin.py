@@ -704,6 +704,7 @@ class SpiderFootPlugin:
         if getattr(self, "_late", False):
             return False            # done again after a passing failure: it was counted the first time
         self._targets_used = getattr(self, "_targets_used", 0) + 1
+        self._targets_left = max(0, limit - self._targets_used) if limit else None
         if not limit or self._targets_used <= limit:
             return False
         self.noteGap("limit", f"{self._targets_used - limit} target(s) were not given to {tool}: its limit of {limit} "

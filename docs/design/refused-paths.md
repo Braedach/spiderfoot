@@ -17,8 +17,10 @@ change addresses, headers or anything else to get past it.
    refuses to start because its first request got a 429, none of the paths count as checked.
 4. What has no answer is asked again, at 70% of the rate that got through and at most half of the pace that was refused,
    never under 2 a second, after a pause of 10 seconds or the server's Retry-After (at most 60). Rounds go on while they
-   gain something.
-5. Later folders on the same site start at that pace. It is forgotten ten minutes after it was last set.
+   gain something. A round lasts about a minute.
+5. After a round without a refusal the pace **doubles**, and the next round starts without a pause.
+6. Later folders on the same site start at that pace. It is forgotten once it is back to 50 a second, or ten minutes after
+   it was last set.
 
 ## Limits
 
@@ -26,6 +28,10 @@ change addresses, headers or anything else to get past it.
 |---|---|---|
 | `retry_seconds` | 900 | Most extra time for one folder |
 | `retry_total_seconds` | 7200 | Most extra time for one module in one scan |
+
+A folder on a site with a remembered pace gets its usual run time (`max_runtime` or `run_timeout`) and the retry time,
+no more. Only the time beyond the usual run counts against the total. Waiting for a share of the
+[request ceiling](target-rate.md) is not counted.
 
 What is left when the time is used up, or after two rounds without an answer, is counted in the scan log (with the first 20
 paths) and under "Sources not fully checked".

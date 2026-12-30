@@ -31,31 +31,51 @@ WAIT_SECONDS = 1.0
 SLOWED_SECONDS = 600    # how long a lowered ceiling lasts after the last refusal
 SLOWED_STEP = 30        # refusals within this time of a halving are the same burst, and halve nothing more
 SLOWEST = 0.1           # of the ceiling: the lowest it is taken
+WAITER_SECONDS = 5      # a waiting run that stopped asking for this long has given up its turn
 
-# KEYS: one hash per address, {lease id: "rate expiry"}. All addresses are taken in one step, or none.
+# KEYS: one hash per address, {lease id: "rate expiry"}, then one per address for those waiting, {lease id: "since
+# least expiry"}. All addresses are taken in one step, or none. Room for the least of everyone who has waited longer is
+# left free, so that a tool which starts run after run can not keep another one out for good.
 _TAKE = """
 local now, ceiling, want, least, ttl = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4]), tonumber(ARGV[5]), tonumber(ARGV[6])
+local since, patience = tonumber(ARGV[7]), tonumber(ARGV[8])
+local n = #KEYS / 2
 local free = ceiling
-for _, key in ipairs(KEYS) do
+for k = 1, n do
   local used = 0
-  local all = redis.call('HGETALL', key)
+  local all = redis.call('HGETALL', KEYS[k])
   for i = 1, #all, 2 do
     local rate, expiry = string.match(all[i + 1], '(%S+) (%S+)')
-    if tonumber(expiry) < now then redis.call('HDEL', key, all[i]) else used = used + tonumber(rate) end
+    if tonumber(expiry) < now then redis.call('HDEL', KEYS[k], all[i]) else used = used + tonumber(rate) end
+  end
+  local waiters = redis.call('HGETALL', KEYS[n + k])
+  for i = 1, #waiters, 2 do
+    local first, needs, expiry = string.match(waiters[i + 1], '(%S+) (%S+) (%S+)')
+    if tonumber(expiry) < now then redis.call('HDEL', KEYS[n + k], waiters[i])
+    elseif waiters[i] ~= ARGV[1] and tonumber(first) < since then used = used + tonumber(needs) end
   end
   free = math.min(free, ceiling - used)
 end
 local grant = math.floor(math.min(want, free))
-if grant < least then return 0 end
-for _, key in ipairs(KEYS) do
-  redis.call('HSET', key, ARGV[1], grant .. ' ' .. (now + ttl))
-  redis.call('EXPIRE', key, ttl)
+if grant < least then
+  for k = 1, n do
+    redis.call('HSET', KEYS[n + k], ARGV[1], ARGV[7] .. ' ' .. least .. ' ' .. (now + patience))
+    redis.call('EXPIRE', KEYS[n + k], patience)
+  end
+  return 0
+end
+for k = 1, n do
+  redis.call('HSET', KEYS[k], ARGV[1], grant .. ' ' .. (now + ttl))
+  redis.call('EXPIRE', KEYS[k], ttl)
+  redis.call('HDEL', KEYS[n + k], ARGV[1])
 end
 return grant
 """
 
 _lock = threading.Lock()
 _local: dict[str, dict[str, int]] = {}
+_waiting: dict[str, dict[str, tuple[float, int, float]]] = {}      # key: {lease id: (since, least, expiry)}
+_waits = threading.local()
 _redis: Any = None
 _slowed: dict[str, tuple[int, float, float]] = {}       # place: (ceiling, halved at, lasts until)
 
@@ -101,20 +121,37 @@ def addresses(targets: Iterable[str]) -> list[str]:
         return sorted(set(pool.map(_address_of, hosts)))
 
 
-def _take(lease: str, keys: list[str], ceiling: int, want: int, least: int) -> int:
+def waited() -> float:
+    """Seconds this thread has spent waiting for a share or a tool slot, ever. Time budgets take off what they used."""
+    return getattr(_waits, "seconds", 0.0)
+
+
+def _take(lease: str, keys: list[str], ceiling: int, want: int, least: int, since: float) -> int:
     try:
         client = _client()
         if client is not None:
-            return int(client.eval(_TAKE, len(keys), *keys, lease, time.time(), ceiling, want, least, HELD_SECONDS))
+            every = keys + [f"{key}:waiting" for key in keys]
+            return int(client.eval(_TAKE, len(every), *every, lease, time.time(), ceiling, want, least, HELD_SECONDS,
+                                   since, WAITER_SECONDS))
     except Exception as e:
         log.debug("Redis is not available for shared limits: %s", e)
+    now = time.time()
     with _lock:
-        free = min(ceiling - sum(_local.get(key, {}).values()) for key in keys)
+        def ahead(key: str) -> int:
+            queue = _waiting.get(key, {})
+            for name in [n for n, (_, _, expiry) in queue.items() if expiry < now]:
+                del queue[name]
+            return sum(needs for name, (first, needs, _) in queue.items() if name != lease and first < since)
+
+        free = min(ceiling - sum(_local.get(key, {}).values()) - ahead(key) for key in keys)
         grant = min(want, free)
         if grant < least:
+            for key in keys:
+                _waiting.setdefault(key, {})[lease] = (since, least, now + WAITER_SECONDS)
             return 0
         for key in keys:
             _local.setdefault(key, {})[lease] = grant
+            _waiting.get(key, {}).pop(lease, None)
         return grant
 
 
@@ -134,11 +171,13 @@ def _give_back(lease: str, keys: list[str]) -> None:
     with _lock:
         for key in keys:
             _local.get(key, {}).pop(lease, None)
+            _waiting.get(key, {}).pop(lease, None)
     try:
         client = _client()
         if client is not None:
             for key in keys:
                 client.hdel(key, lease)
+                client.hdel(f"{key}:waiting", lease)
     except Exception as e:
         log.debug("A shared limit was not given back: %s", e)
 
@@ -166,16 +205,20 @@ def lease(keys: list[str], ceiling: int, want: int, least: int, stopped: Callabl
     ``may_take`` can put the taking off for a reason of its own.
     """
     name, told, grant = uuid.uuid4().hex, False, 0
+    since, began = time.time(), time.monotonic()
     while True:
         if may_take():
-            grant = _take(name, keys, ceiling, want, least)
+            grant = _take(name, keys, ceiling, want, least, since)
         if grant or stopped():
             break
         if not told:
             told = True
             waiting()
         time.sleep(WAIT_SECONDS)
+    if told:
+        _waits.seconds = waited() + time.monotonic() - began
     if not grant:
+        _give_back(name, keys)
         yield 0
         return
     done = threading.Event()
@@ -204,6 +247,11 @@ def _lowered(place: str) -> tuple[int, float] | None:
     with _lock:
         ceiling, at, until = _slowed.get(place, (0, 0.0, 0.0))
         return (ceiling, at) if time.time() < until else None
+
+
+def is_lowered(url: str) -> bool:
+    """True while the ceiling of the address of ``url`` is lower because it refused requests."""
+    return any(_lowered(place) for place in addresses([url]))
 
 
 def slow_down(url: str, ceiling: Any) -> int | None:
@@ -270,5 +318,6 @@ def reset() -> None:
     global _redis
     with _lock:
         _local.clear()
+        _waiting.clear()
         _slowed.clear()
     _redis = None

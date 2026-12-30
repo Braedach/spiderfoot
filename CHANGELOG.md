@@ -3,6 +3,20 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: a slow site no longer holds up the whole scan
+
+On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more than 11.
+
+- **ffuf and gobuster reserve only what they send.** A share of the request ceiling is taken for each run and given back
+  when it ends, at the pace of that run. A site asked at 2 requests a second no longer keeps 50 reserved for hours.
+- **A tool that is waiting for a share gets its turn.** Room is kept for it, so a tool that starts run after run can not
+  keep another one out.
+- **The pace recovers.** After a round without a refusal it doubles, and at 50 a second it is forgotten. Before, it only
+  went down.
+- **Slow folders obey the retry time.** A folder on a site that limits requests gets its usual run time and the retry
+  time, no more. What could not be checked is counted and named. Time spent waiting for a share is not counted.
+- **The time estimate respects tool limits.** Targets past a tool's limit no longer count as hours of work.
+
 ## Unreleased: two unused API addresses are removed
 
 - **`/api/v1/config/api-keys` and `/api/v1/config/credentials`, with the addresses below them, are gone.** They could not
