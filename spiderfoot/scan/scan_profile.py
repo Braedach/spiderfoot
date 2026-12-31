@@ -947,7 +947,7 @@ class ProfileManager:
                 # reputation: blocklists, threat feeds, Tor exit nodes
                 "sfp_alienvaultiprep", "sfp_blocklistde", "sfp_cinsscore", "sfp_cleantalk",
                 "sfp_dronebl", "sfp_emergingthreats", "sfp_fortinet", "sfp_greensnow", "sfp_isc", "sfp_maltiverse",
-                "sfp_multiproxy", "sfp_spamcop", "sfp_spamhaus", "sfp_torexits",
+                "sfp_monosans", "sfp_spamcop", "sfp_spamhaus", "sfp_torexits",
                 "sfp_uceprotect", "sfp_voipbl", "sfp_vxvault", "sfp_zoneh",
                 # names seen on the address (data only: never contacted unless they resolve to it)
                 "sfp_rapiddns", "sfp_hackertarget", "sfp_mnemonic",
