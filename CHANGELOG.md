@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: StopForumSpam replaces CleanTalk
+
+- **`sfp_cleantalk` is removed.** The copy of CleanTalk's list it read has not changed since July 2025.
+- **New module `sfp_stopforumspam`** checks addresses, affiliates, owned netblocks and subnets against the addresses
+  [StopForumSpam](https://www.stopforumspam.com) saw spamming in the last seven days, read from FireHOL's daily copy
+  (free for non-commercial use). The scan says so if that copy stops changing for 30 days.
+- A saved scan setup that names `sfp_cleantalk` logs "Failed to load module" for it and goes on. Add the new module
+  to it.
+
 ## Unreleased: AlienVault IP Reputation is removed
 
 - **`sfp_alienvaultiprep` is removed.** AlienVault's IP reputation file has not changed since November 2021, so its
