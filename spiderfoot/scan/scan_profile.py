@@ -409,8 +409,8 @@ class ScanProfile:
 # that query one address at a time (the DNS blocklists, InternetDB, Shodan, Censys, GreyNoise, VirusTotal) are left out:
 # across a whole AS that is tens of thousands of queries, and the keyed ones would spend the account's quota.
 ASN_FEED_MODULES = (
-    "sfp_blocklistde", "sfp_cinsscore", "sfp_emergingthreats", "sfp_alienvaultiprep", "sfp_greensnow", "sfp_voipbl",
-    "sfp_cleantalk", "sfp_torexits",
+    "sfp_blocklistde", "sfp_c2intelfeeds", "sfp_cinsscore", "sfp_emergingthreats", "sfp_greensnow", "sfp_voipbl",
+    "sfp_stopforumspam", "sfp_torexits",
 )
 
 EXPANSION_OPTION_KEYS = (
@@ -951,10 +951,10 @@ class ProfileManager:
                 "sfp_cve_kev_epss",    # which of the CVEs found are being exploited (CISA KEV, EPSS)
                 "sfp_phishstats",          # phishing pages hosted on the address
                 # reputation: blocklists, threat feeds, Tor exit nodes
-                "sfp_alienvaultiprep", "sfp_blocklistde", "sfp_cinsscore", "sfp_cleantalk",
+                "sfp_blocklistde", "sfp_c2intelfeeds", "sfp_cinsscore",
                 "sfp_customfeed",          # IPsum by default, or the feed set in its url option
                 "sfp_dronebl", "sfp_emergingthreats", "sfp_fortinet", "sfp_greensnow", "sfp_isc", "sfp_maltiverse",
-                "sfp_monosans", "sfp_spamcop", "sfp_spamhaus", "sfp_torexits",
+                "sfp_monosans", "sfp_spamcop", "sfp_spamhaus", "sfp_stopforumspam", "sfp_torexits",
                 "sfp_uceprotect", "sfp_voipbl", "sfp_vxvault", "sfp_zoneh",
                 # names seen on the address (data only: never contacted unless they resolve to it)
                 "sfp_rapiddns", "sfp_hackertarget", "sfp_mnemonic",

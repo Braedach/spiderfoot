@@ -15,6 +15,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -53,7 +54,7 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
     opts = {
         'checkaffiliates': True,
         'checkcohosts': True,
-        'cacheperiod': 18
+        'cacheperiod': 24
     }
 
     optdescs = {
@@ -70,6 +71,7 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+        self._names: set | None = None
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -91,7 +93,12 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
 
     def queryBlacklist(self, target: str) -> bool:
         """Query Blacklist."""
-        blacklist = self.retrieveBlacklist()
+        if self._names is None:
+            self._names = self.retrieveBlacklist()
+            if self._names is None:
+                # Unanswered: asked again later in the scan. Refused or unreadable: not again
+                self.errorState = not self.answerMissing()
+        blacklist = self._names
 
         if not blacklist:
             return False
@@ -102,60 +109,29 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
 
         return False
 
-    def retrieveBlacklist(self) -> list | None:
-        """RetrieveBlacklist."""
-        blacklist = self.cache_get('botvrij', 24)
+    # botvrij.eu's current indicators. The blocklist folder it also serves stopped changing in October 2021.
+    LIST_URLS = (
+        "https://www.botvrij.eu/data/ioclist.domain",
+        "https://www.botvrij.eu/data/ioclist.hostname",
+    )
 
-        if blacklist is not None:
-            return self.parseBlacklist(blacklist)
+    def retrieveBlacklist(self) -> set | None:
+        """The listed names, from the kept copy or downloaded. None if there is no list to compare with."""
+        return kept_list.load(self, "botvrij_ioclist", "The botvrij.eu indicator list", list(self.LIST_URLS),
+                              self.opts["cacheperiod"], 1, parse=self.parseBlacklist, combine=True, halving=False)
 
-        res = self.fetch_url(
-            "https://www.botvrij.eu/data/blocklist/blocklist_full.csv",
-            timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent'],
-        )
-
-        if res['code'] != "200":
-            self.error(
-                f"Unexpected HTTP response code {res['code']} from botvrij.eu.")
-            self.errorState = True
-            return None
-
-        if res['content'] is None:
-            self.error("Received no content from botvrij.eu")
-            self.errorState = True
-            return None
-
-        self.cache_put("botvrij", res['content'])
-
-        return self.parseBlacklist(res['content'])
-
-    def parseBlacklist(self, blacklist: str) -> list:
-        """Parse plaintext blacklist.
+    def parseBlacklist(self, blacklist: str) -> set:
+        """Parse the ioclist files: one name a line, followed by "# type - event".
 
         Args:
-            blacklist (str): plaintext blacklist from botvrij.eu
+            blacklist (str): content of both files
 
         Returns:
-            list: list of blacklisted host names
+            set: the listed host names, empty if either file is not an ioclist
         """
-        hosts = list()
-
-        if not blacklist:
-            return hosts
-
-        for line in blacklist.split('\n'):
-            if not line:
-                continue
-            if line.startswith('#'):
-                continue
-            host = line.strip().split(",")[0].lower()
-            # Note: Validation with sf.validHost() is too slow to use here
-            # if not self.sf.validHost(host, self.opts['_internettlds']):
-            #    continue
-            hosts.append(host)
-
-        return hosts
+        if (blacklist or "").count("# IOClist") < len(self.LIST_URLS):
+            return set()
+        return kept_list.parse_names("\n".join(line.split("#")[0] for line in blacklist.splitlines()))
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
@@ -196,7 +172,7 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
         if not self.queryBlacklist(eventData):
             return
 
-        url = "https://www.botvrij.eu/data/blocklist/blocklist_full.csv"
+        url = self.LIST_URLS[0]
         text = f"botvrij.eu Domain Blocklist [{eventData}]\n<SFURL>{url}</SFURL>"
 
         evt = SpiderFootEvent(malicious_type, text, self.__name__, event)

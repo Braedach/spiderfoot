@@ -300,6 +300,11 @@ compare on your own server.
 
 | Module | Checks | Fetched again after |
 | --- | --- | --- |
+| C2IntelFeeds | Addresses, netblocks and hostnames against command and control servers seen in the last 30 days | 24 hours |
+| StopForumSpam | Addresses and netblocks against spammers seen in the last seven days | 24 hours |
+| abuse.ch | Addresses, netblocks and hostnames against URLhaus's last 30 days (needs the abuse.ch Auth-Key) | 24 hours |
+| botvrij.eu | Hostnames against its current indicator lists | 24 hours |
+| Subdomain Takeover Checker | Hostnames against the subjack and can-i-take-over-xyz fingerprints | 24 hours |
 | Cryptomining domain lists | Hostnames against the University of Toulouse and NoCoin cryptomining lists | 24 hours |
 | ThreatFox | Hostnames against ThreatFox's malware domains of the last six months (needs the abuse.ch Auth-Key) | 24 hours |
 | RansomLook | The target's domain, organisation name and your suppliers against every leak-site listing RansomLook holds | 6 hours |
