@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlencode
 
 from spiderfoot import SpiderFootEvent
-from spiderfoot.key_check import KeyCheck, classify, http_check, no_key, opt
+from spiderfoot.key_check import KeyCheck, classify, http_check, limited, no_key, opt
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service,
     Speed,
@@ -41,6 +42,12 @@ MALICIOUS = {"DOMAIN_NAME": "MALICIOUS_INTERNET_NAME", "INTERNET_NAME": "MALICIO
 
 def _errors(body) -> list:
     return [e for e in (body.get("errors") or []) if isinstance(e, dict)] if isinstance(body, dict) else []
+
+
+def _used_up(errors: list) -> bool:
+    """True when the account's monthly Intel lookups are used up. Cloudflare sends that as HTTP 403 too, with
+    "intel.api_domain_limit exceeded", although the token is good."""
+    return any(re.search(r"intel\..*limit exceeded", str(e.get("message")), re.IGNORECASE) for e in errors)
 
 
 def _names(items) -> list:
@@ -146,11 +153,13 @@ class sfp_cloudflare_intel(SpiderFootAsyncPlugin):
 
     results = None
     errorState = False
+    limitReached = False    # the monthly lookups are used up: only WHOIS, which may still answer, is asked
 
     def setup(self, sfc, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.errorState = False
+        self.limitReached = False
         self.results = self.tempStorage()
 
     def watchedEvents(self) -> list:
@@ -181,12 +190,19 @@ class sfp_cloudflare_intel(SpiderFootAsyncPlugin):
             if isinstance(body, dict) and body.get("success") is False:
                 return classify("Cloudflare", "; ".join(str(e.get("message")) for e in _errors(body)))
             return None
+
+        def used_up(body):    # HTTP 403 is also how Cloudflare says the lookups are used up
+            if _used_up(_errors(body)):
+                return limited("Cloudflare", "the account's monthly Intel lookups are used up")
+            return None
         return http_check(self, f"{self._account()}/asn/13335", headers=self._headers(), service="Cloudflare",
-                          refused_codes=("400", "401", "403"), judge=judge)
+                          refused_codes=("400", "401", "403"), judge=judge, refused_judge=used_up)
 
     def get(self, path: str, what: str, params: dict | None = None):
         """One Intel API request; the answer's result, None when it failed. A refused token or account stops the
-        module."""
+        module. Once the monthly lookups are used up, only WHOIS is still asked."""
+        if self.errorState or (self.limitReached and path != "/whois"):
+            return None
         url = f"{self._account()}{path}" + (f"?{urlencode(params)}" if params else "")
         res = self.fetch_url(url, headers=self._headers(), timeout=self.opts.get("_fetchtimeout", 15),
                              useragent=self.opts.get("_useragent", "SpiderFoot")) or {}
@@ -197,6 +213,9 @@ class sfp_cloudflare_intel(SpiderFootAsyncPlugin):
             body = {}
         errors = _errors(body)
         message = "; ".join(str(e.get("message")) for e in errors) or f"HTTP {code or 'no answer'}"
+        if _used_up(errors):
+            self._lookups_used_up(path, message)
+            return None
         if code in ("401", "403") or any(e.get("code") in AUTH_ERRORS for e in errors):
             self.error(f"Cloudflare refused the API token or account ID ({message}); the token needs Account > "
                        f"Intel > Read on that account. {what} and everything after it were not checked.")
@@ -213,6 +232,20 @@ class sfp_cloudflare_intel(SpiderFootAsyncPlugin):
             self.error(f"Cloudflare Intel answered {message}; {what} was not checked.")
             return None
         return body.get("result")
+
+    def _lookups_used_up(self, path: str, message: str) -> None:
+        """Say once that the monthly lookups are used up. WHOIS has still answered then, so it goes on until it is
+        refused too."""
+        whois_on = bool(self.opts.get("whois")) and path != "/whois"
+        if not self.limitReached:
+            self.limitReached = True
+            self._quota_logged = True    # the module's outcome then says "quota used up"
+            then = ("Only WHOIS records are still asked for." if whois_on
+                    else "No more lookups are made in this scan.")
+            self.error(f"Cloudflare Intel API quota exceeded ({message}): the account's monthly Intel lookups are used "
+                       f"up (100 on the Free, Pro and Business plans). The token is valid. {then}")
+        if not whois_on:
+            self.errorState = True
 
     def emit(self, kind: str, data: str, parent: SpiderFootEvent) -> SpiderFootEvent:
         evt = SpiderFootEvent(kind, data, getattr(self, '__name__', self.__class__.__name__), parent)
