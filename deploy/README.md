@@ -52,7 +52,7 @@ and the stack file runs it unchanged. Allow 30 GB of disk, 6 GB of RAM and 20 to
 compiles Go and C tools).
 
 ```bash
-TAG=v6.2.1-bd.2                                    # or the release candidate you are testing
+TAG=v6.3.0-bd.1                                    # or the release candidate you are testing
 R=ghcr.io/braedach/spiderfoot
 docker build -f deploy/docker/Dockerfile.base -t $R-base:$TAG .
 docker build -f deploy/docker/Dockerfile.active-scanner --build-arg BASE_IMAGE=$R-base:$TAG -t $R-active-scanner:$TAG .
@@ -74,8 +74,8 @@ stack files.
   first: the script never asks for a token and never writes the file. Never pass the token as an argument or commit it.
   A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<version>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc`
-  never moves `:latest`. The version must match `VERSION` at that commit, now 6.3.0: its newest candidate is
-  `v6.3.0-bd.1-rc.5`, and its release will be `v6.3.0-bd.1`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
+  never moves `:latest`. The version must match `VERSION` at that commit, now 6.3.0, released as
+  `v6.3.0-bd.1`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
 
 ```bash
 git checkout main && git pull --ff-only
@@ -96,7 +96,7 @@ to public once.
 2. Tag `main` as a release candidate and build it (section 3).
 3. Deploy the candidate, test it with live scans and watch the database connection count stay flat.
 4. Fixes found go into the next candidate. **A public release takes no new fixes**: it is tagged on the commit of a
-   candidate that passed, as `v<version>-bd.N` (6.2.0 was `v6.2.0-bd.1`; 6.2.1 is at `v6.2.1-bd.2`; 6.3.0 will be `v6.3.0-bd.1`; a rebuild of the same version takes the
+   candidate that passed, as `v<version>-bd.N` (6.2.0 was `v6.2.0-bd.1`; 6.2.1 is at `v6.2.1-bd.2`; 6.3.0 is `v6.3.0-bd.1`; a rebuild of the same version takes the
    next `N`), which also moves `:latest`.
 
 ## Housekeeping

@@ -9,10 +9,8 @@ This is an independent continuation of SpiderFoot. SpiderFoot was created by Ste
 ([poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoot)) turned it into the microservices version 6.1, which
 this project started from (6.1.0). The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
 
-**Status:** the newest release is **6.2.1** (tag `v6.2.1-bd.2`, also `:latest`). The next one, **6.3.0**, is being tested:
-its newest release candidate is the pre-release `v6.3.0-bd.1-rc.5`. It is not for general use yet. **This page and the
-guides in `docs/` on the `main` branch describe 6.3.0**; for 6.2.1, read them at the
-[`v6.2.1-bd.2` tag](https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2). See the [changelog](CHANGELOG.md) for what
+**Status:** the newest release is **6.3.0** (tag `v6.3.0-bd.1`, also `:latest`). This page and the guides in `docs/` on the
+`main` branch describe it; for an older release, read them at its tag. See the [changelog](CHANGELOG.md) for what
 each build changed, and [`UPGRADING.md`](UPGRADING.md) before moving between builds.
 
 Version 6.2.0, the first public release, was an extensive rewrite: the code had aged, the services' APIs had moved on, some
@@ -61,7 +59,7 @@ You need a Linux host with Docker (or Podman) and Compose, 16 GB of RAM, 4 CPU c
 
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git && cd spiderfoot
-git checkout v6.2.1-bd.2                             # the newest release; the Releases page also lists candidates
+git checkout v6.3.0-bd.1                             # the newest release; the Releases page also lists candidates
 
 sudo mkdir -p /srv/spiderfoot/{postgres,redis,qdrant,embeddings-cache}
 sudo chown -R 1000:1000 /srv/spiderfoot/embeddings-cache

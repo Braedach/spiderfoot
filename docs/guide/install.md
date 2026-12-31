@@ -17,7 +17,7 @@ published ones: [Building and releasing](../development/building.md).
 ```bash
 git clone https://github.com/Braedach/spiderfoot.git
 cd spiderfoot
-git checkout <tag>          # the release you are installing, from the Releases page (v6.2.1-bd.2 is the newest)
+git checkout <tag>          # the release you are installing, from the Releases page (v6.3.0-bd.1 is the newest)
 ```
 
 A tag that ends in `-rc.N`, such as `v6.3.0-bd.1-rc.5`, is a release candidate: a test build, marked *Pre-release* on the

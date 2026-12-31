@@ -47,7 +47,7 @@ and has proven itself to be very competant, and is capable of push-back on devel
 | 3. Test build | workstation, then build host | on `main`, create an **annotated** tag `v6.3.0-bd.1-rc.N` (`git tag -a`) and push it, then run `publish.sh` on the build host in a **login shell**. Exact commands in "Cutting a build" below |
 | 4. Soak | test host | paste the stack file from the same tag into the deploy tool if its version changed, set `SPIDERFOOT_TAG`, **redeploy** the stack, then soak and test ("Deploying a build" below). The test host is the development host, or the production host while it is the only deployment in use |
 | 5. Fix forward | workstation | anything the soak shows goes back to step 1 and ships as the next candidate. Write the release notes for each candidate, with a **Breaking change** section when it needs one |
-| 6. Release | build host | tag the commit of the candidate that passed as `v6.3.0-bd.N` (the newest release is `v6.2.1-bd.2`), push it, `./deploy/publish.sh v6.3.0-bd.N` |
+| 6. Release | build host | tag the commit of the candidate that passed as `v6.3.0-bd.N` (the newest release is `v6.3.0-bd.1`), push it, `./deploy/publish.sh v6.3.0-bd.N` |
 | 7. Deploy | production host | set `SPIDERFOOT_TAG=v6.3.0-bd.N` in the stack's environment and redeploy |
 
 Why merge before building: a candidate built from a branch tip is not the code that ends up on `main` once other
@@ -57,7 +57,7 @@ live; the unit tests and the review are the gate for that, and `main` is never d
 
 ### Cutting a build, step by step
 
-Every command, in order. The examples use 6.3.0, the version being tested (its newest candidate is `v6.3.0-bd.1-rc.5`; the newest release is `v6.2.1-bd.2`); the tag's
+Every command, in order. The examples use 6.3.0 (released as `v6.3.0-bd.1`); the tag's
 version must match `VERSION`. Replace `N` with the next free rc number (`git tag -l 'v6.3.0-bd.1-rc.*' | sort -V | tail -1`).
 
 **1. Workstation: tag the commit and push the tag.**
@@ -176,7 +176,7 @@ proxy (Settings > Network & Proxy) is a separate setting for sites that must lea
 
 ### Tag scheme
 
-`v<version>-bd.<N>` for a release (the first was `v6.2.0-bd.1`; the newest is `v6.2.1-bd.2`, built from the commit of `v6.2.1-bd.1-rc.8`), `…-rc.<M>` appended for a test
+`v<version>-bd.<N>` for a release (the first was `v6.2.0-bd.1`; the newest is `v6.3.0-bd.1`), `…-rc.<M>` appended for a test
 build. Bare `vX.Y.Z` tags are **upstream's** namespace (upstream already owns
 `v6.1.0`) and `publish.sh` refuses them. A release tag moves `:latest`; an
 `-rc` tag **never does**, so a test build cannot reach anything that follows
@@ -187,8 +187,8 @@ required and has no default.
 
 ```bash
 ./deploy/publish.sh v6.3.0-bd.1-rc.N      # test build
-./deploy/publish.sh v6.2.1-bd.2           # release (the newest)
-./deploy/publish.sh v6.2.1-bd.2 --check   # status only
+./deploy/publish.sh v6.3.0-bd.1           # release (the newest)
+./deploy/publish.sh v6.3.0-bd.1 --check   # status only
 ```
 
 Builds the 3 images (`base`, `active-scanner`, `frontend`; sf-api and sf-celery-worker run `base` with their own command since publish.sh 1.4.0),

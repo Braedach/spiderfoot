@@ -20,6 +20,7 @@ state behind. Run files or folders with a database, and the whole suite without 
 | Scope guard enforced (9) | done since 6.2.0: it is the default ([Scope guard](../design/scope-guard.md)) |
 | Front-end calls match the routes (L7b) | done |
 | Verification scans (L3) | nearly every profile was run on `v6.2.1-bd.3-rc.5`, which found most of the faults 6.3.0 fixes. Scans were run again on `v6.3.0-bd.1-rc.1` and `-rc.3`; not every later fix has been proven by a scan |
+| Upgrade from `v6.2.1-bd.2` | run on the services, not the images, with Postgres 16 and test data: scans, results, users, a token, saved keys and schedules were kept, and the clean-up removed only the report of a deleted scan |
 | Log-review script, source canary, smoke script, browser smoke (2, 5, 6, 8) | not built. These checks are done by hand |
 
 The rest of this page is the plan. Its table of faults describes the builds it was written after.

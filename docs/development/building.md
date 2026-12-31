@@ -48,8 +48,7 @@ Every image keeps `/var/lib/dpkg/status`, so the scan gate can see what is insta
 | `v<version>-bd.<N>-rc.<M>` | a release candidate: a test build. Never moves `:latest` |
 | `v<version>-bd.<N>` | a release, tagged on the commit of a candidate that passed testing. Moves `:latest` |
 
-The first release was `v6.2.0-bd.1`; the newest is `v6.2.1-bd.2`. 6.3.0 is being tested: its newest candidate is `v6.3.0-bd.1-rc.5`, and its
-release will be `v6.3.0-bd.1`. Bump `VERSION` and `frontend/package.json` before the first candidate of a new version (`publish.sh` refuses a tag whose version differs from `VERSION`).
+The first release was `v6.2.0-bd.1`; the newest is `v6.3.0-bd.1`. Bump `VERSION` and `frontend/package.json` before the first candidate of a new version (`publish.sh` refuses a tag whose version differs from `VERSION`).
 
 A published tag is never moved or rebuilt. A build that fails the scan gate pushes nothing; the fix goes into the next
 candidate.
