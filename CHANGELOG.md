@@ -3,6 +3,16 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: open proxies are checked against a list that exists
+
+- **`sfp_multiproxy` is removed.** multiproxy.org no longer publishes a proxy list, so it compared nothing.
+- **New module `sfp_monosans`** checks addresses, affiliates, owned netblocks and subnets against
+  [monosans/proxy-list](https://github.com/monosans/proxy-list) (MIT licence, checked hourly), including the address
+  each proxy's traffic leaves from. Findings name monosans as their source.
+- The list is volunteer run and collected from public sources, so an entry can be stale.
+- A saved scan setup that names `sfp_multiproxy` logs "Failed to load module" for it and goes on. Add the new module
+  there to keep the check.
+
 ## Unreleased: Cloudflare Threat Intelligence no longer calls a good token refused
 
 - **A used-up Intel allowance is reported as a quota, not as a bad token.** Cloudflare gives a free account 100 Intel

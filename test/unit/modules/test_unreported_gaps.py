@@ -319,7 +319,7 @@ def test_not_found_for_a_name_without_a_failure_is_an_answer(crt):
     assert not crt._missed and outcome(crt)[0] == "ran"
 
 
-# ------------------------------------------------------------------------------------------------ Mnemonic, multiproxy.org
+# ------------------------------------------------------------------------------------------------ Mnemonic
 
 def test_mnemonics_limit_is_waited_out_and_called_a_rate_limit():
     m = module("sfp_mnemonic", verify=False)
@@ -334,15 +334,6 @@ def test_mnemonics_limit_is_waited_out_and_called_a_rate_limit():
         m.fetch_url = lambda *a, **k: {"code": "200", "content": '{"responseCode": 200, "data": [], "size": 0, "count": 0}'}
         handle(m, ev("other.example.com"))              # it goes on with the others
     assert "other.example.com" in m.results
-
-
-def test_an_empty_list_of_multiproxy_is_named_and_not_kept():
-    m = module("sfp_multiproxy")
-    m.cache_get, m.cache_put = lambda *a: None, MagicMock()
-    m.fetch_url = lambda *a, **k: {"code": "200", "content": "# no proxies today\n"}
-    m.handleEvent(ev("203.0.113.9", "IP_ADDRESS"))
-    assert outcome(m)[:2] == ("stopped", "unreachable") and "no addresses" in outcome(m)[2]
-    m.cache_put.assert_not_called()
 
 
 # ------------------------------------------------------------------------------------------------ gowitness, TLD Searcher
