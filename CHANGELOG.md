@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: minimatch 11.0.25 in the lint tools (Dependabot alert 273)
+
+- **Dependabot alert 273 (medium, CVE-2026-162207).** The lint tooling's `minimatch` is now 11.0.25 (was 11.0.10).
+  Development dependency only; it is not in the images.
+- A named exception to the 14-day rule: 11.0.25 and the `@isaacs/nonrecursive-glob-match` 1.1.13 it needs were
+  released on 25 December 2026.
+
 ## Unreleased: gowitness screenshots up to 250 pages
 
 - **The gowitness page limit (`max_targets`) is now 250, up from 100.** Pages past the limit are still named in the
