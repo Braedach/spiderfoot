@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: js-yaml 4.3.3 in the development tools
+
+- **`js-yaml` is now 4.3.3** (was 4.3.2), for GHSA-2xrw-5p2q-h55j (high, uncontrolled resource use). `npm audit` also
+  listed the three `@hey-api` packages that depend on it. Used by the lint and API client generator tools only; it is
+  not in the images.
+
 ## Unreleased: minimatch 11.0.25 in the lint tools (Dependabot alert 273)
 
 - **Dependabot alert 273 (medium, CVE-2026-162207).** The lint tooling's `minimatch` is now 11.0.25 (was 11.0.10).
