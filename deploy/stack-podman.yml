@@ -1,6 +1,6 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.24.1
+# Version: 2.24.2
 # Created: 2026-08-06
 # Updated: 2026-12-31
 #
@@ -45,7 +45,7 @@
 #
 #   Images and tags:
 #     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
-#     tagged v<version>-bd.<N> for a release (the newest is v6.2.1-bd.2) or v<version>-bd.<N>-rc.<M> for a release
+#     tagged v<version>-bd.<N> for a release (the newest is v6.3.0-bd.1) or v<version>-bd.<N>-rc.<M> for a release
 #     candidate, e.g. v6.3.0-bd.1-rc.5. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
 #     REQUIRED and has no default.
 #     The stack file is not inside the images: a new tag does not update it. Take the file from the tag you deploy.
@@ -105,6 +105,8 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.24.2 (2027-01-01) - Comment only: the example tags and the header name the release v6.3.0-bd.1.
+#     No redeploy is needed for this change alone.
 #   2.24.1 (2026-12-31) - Comment only: the module counts and the example tags in the header are
 #     brought up to v6.3.0-bd.1-rc.5. No redeploy is needed for this change alone.
 #   2.24.0 (2026-12-29) - sf-juiceshop, a test target behind the "testing" profile (off by default), as in
@@ -209,7 +211,7 @@ services:
 
   sf-api:
     # The base image, started as the API (until the 3-image release this was the spiderfoot-api image: the same files plus this command).
-    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
     command: ["python", "-m", "spiderfoot.service_runner", "--service", "api", "--port", "8001"]
     container_name: sf-api
@@ -277,7 +279,7 @@ services:
   sf-celery-worker:
     # The base image, started as the general Celery worker (until the 3-image release this was the spiderfoot-scanner image: the same
     # files plus this command and healthcheck).
-    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     entrypoint: ["/usr/local/bin/docker-entrypoint.sh"]
     command: ["python", "-m", "celery", "-A", "spiderfoot.celery_app:celery_app", "worker", "--loglevel=info",
               "--queues=default,report,export,agents,monitor", "--concurrency=4", "--hostname=scanner@%h",
@@ -347,7 +349,7 @@ services:
       - spiderfoot-dns-net
 
   sf-celery-worker-active:
-    image: ghcr.io/braedach/spiderfoot-active-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-active-scanner:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     container_name: sf-celery-worker-active
     mem_limit: 6g
     memswap_limit: 6g     # same as mem_limit: this container cannot use swap
@@ -422,7 +424,7 @@ services:
   # the new path. The agents service now checks the sign-in and role itself (Braedach/spiderfoot#241), so it must not be exposed
   # to anyone by another route either.
   sf-frontend-ui:
-    image: ghcr.io/braedach/spiderfoot-frontend:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-frontend:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     container_name: sf-frontend-ui
     mem_limit: 64m
     memswap_limit: 64m     # same as mem_limit: this container cannot use swap
@@ -492,7 +494,7 @@ services:
           - qdrant
 
   sf-agents:
-    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     container_name: sf-agents
     mem_limit: 1536m
     memswap_limit: 1536m     # same as mem_limit: this container cannot use swap
@@ -598,7 +600,7 @@ services:
   #     range; a 172.31.x test subnet was silently dropped by the production host's firewall);
   #   - the dashboard's System Health shows "sf dns" as a core service: red means scans cannot run.
   sf-dns:
-    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     container_name: sf-dns
     mem_limit: 128m
     memswap_limit: 128m     # same as mem_limit: this container cannot use swap
@@ -645,7 +647,7 @@ services:
   # spiderfoot-net can use it. Circuit state lives in tmpfs and is rebuilt on every start.
   # A site that must leave through a proxy adds e.g. "--HTTPSProxy", "proxy.example:3128" to the command.
   sf-tor:
-    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.2.1-bd.2}
+    image: ghcr.io/braedach/spiderfoot-base:${SPIDERFOOT_TAG:?set SPIDERFOOT_TAG to an exact published tag, e.g. v6.3.0-bd.1}
     container_name: sf-tor
     mem_limit: 128m
     memswap_limit: 128m     # same as mem_limit: this container cannot use swap
