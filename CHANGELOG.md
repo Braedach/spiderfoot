@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: ffuf asks less for the same answers
+
+On a Full Footprint, ffuf was the last tool running for hours, held by the request ceiling.
+
+- A folder that has matched more paths than are kept (`catchall_threshold`) is not asked further. Its matches were thrown away at the end before, too.
+- A plain http folder that only forwards each path to the same one over https is fuzzed over https.
+- A site with the same address, scheme, port, front page and missing page as one already fuzzed is only asked for the paths found there. It no longer counts against `max_targets`. A path that exists on one copy alone is missed: turn **skip_copies** off to fuzz every copy in full.
+
 ## Unreleased: steadier System Health
 
 - **Tor is checked twice before it shows degraded or down.** One slow or failed request through Tor no longer marks it,
