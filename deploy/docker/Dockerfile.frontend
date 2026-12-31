@@ -3,10 +3,10 @@
 # Version: 1.1.0
 # Created: 2026-10-23
 #
-# Fork-owned replacement for frontend/Dockerfile (upstream's file is left
-# untouched, so upstream merges never conflict with this). Built by
-# deploy/publish.sh with the frontend/ directory as the build context.
-# Revisit if upstream resumes committing (it had not since 2026-06-02).
+# Fork-owned replacement for upstream's frontend/Dockerfile, which this fork
+# removed on 2026-12-31. Built by deploy/publish.sh with the frontend/ directory
+# as the build context. Revisit if upstream resumes committing (it had not
+# since 2026-06-02).
 #
 # Same behaviour as upstream's: Node builds the Vite SPA, nginx serves it and
 # reverse-proxies /api/* via envsubst'd runtime variables. What changed, and why:
