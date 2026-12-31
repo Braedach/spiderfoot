@@ -16,7 +16,9 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import html
 import json
+import re
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -77,22 +79,75 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
         self.fingerprints = None
         self.loadFingerprints()
 
+    SUBJACK_URL = "https://raw.githubusercontent.com/haccer/subjack/master/subjack/fingerprints.json"
+    # Maintained list of which services can be taken over (CC BY 4.0); it adds those subjack does not have
+    XYZ_URL = "https://raw.githubusercontent.com/EdOverflow/can-i-take-over-xyz/master/fingerprints.json"
+
+    def _download(self, label: str, url: str, parse) -> tuple:
+        """One fingerprint list, from the cache or downloaded: (entries or None, HTTP code)."""
+        entries = parse(self.cache_get(label, 48))
+        if entries is not None:
+            return entries, None
+        res = self.fetch_url(url, useragent="SpiderFoot") or {}
+        entries = parse(res.get('content'))
+        if entries is not None:
+            self.cache_put(label, res['content'])
+        return entries, res.get('code')
+
     def loadFingerprints(self) -> bool:
-        """Read the list of fingerprints, once in a scan. False when it did not come."""
-        url = "https://raw.githubusercontent.com/haccer/subjack/master/subjack/fingerprints.json"
-        fingerprints = self._parse_fingerprints(self.cache_get("subjack-fingerprints-v2", 48))
-        if fingerprints is None:
-            res = self.fetch_url(url, useragent="SpiderFoot") or {}
-            fingerprints = self._parse_fingerprints(res.get('content'))
-            if fingerprints is None:
-                self.error(f"The subdomain takeover fingerprint list could not be read from {url}"
-                           f" (HTTP {res.get('code')}); no takeover checks were made.")
-                if res.get('code'):
-                    self.errorState = True
-                return False
-            self.cache_put("subjack-fingerprints-v2", res['content'])
-        self.fingerprints = fingerprints
+        """Read the lists, when the scan starts or at the first name that needs them.
+
+        A server that answers with something that is not the list is not asked again, and with neither list the module
+        stops and says why. A download that merely ran out of time is made again at the next name.
+        """
+        subjack, code = self._download("subjack-fingerprints-v2", self.SUBJACK_URL, self._parse_fingerprints)
+        xyz, xyz_code = self._download("canitakeover-fingerprints", self.XYZ_URL, self._parse_xyz)
+        if subjack is None and xyz is None:
+            self.error(f"The subdomain takeover fingerprint list could not be read from {self.SUBJACK_URL}"
+                       f" (HTTP {code}) or {self.XYZ_URL} (HTTP {xyz_code}); no takeover checks were made.")
+            if code or xyz_code:
+                self.errorState = True
+            return False
+        for name, entries, status in (("subjack", subjack, code), ("can-i-take-over-xyz", xyz, xyz_code)):
+            if entries is None:
+                self.noteGap(name, f"The {name} takeover fingerprints could not be read (HTTP {status or 'no answer'}), "
+                                   "so only the other list was used.")
+        self.fingerprints = self._merge(subjack or [], xyz or [])
         return True
+
+    @staticmethod
+    def _merge(subjack: list, xyz: list) -> list:
+        """subjack's entries, then can-i-take-over-xyz's for the services subjack does not name."""
+        known = {c.lower().lstrip(".") for d in subjack for c in d["cname"]}
+        merged = list(subjack)
+        for d in xyz:
+            cnames = [c for c in d["cname"] if c.lower().lstrip(".") not in known]
+            if cnames:
+                merged.append({**d, "cname": cnames})
+        return merged
+
+    @classmethod
+    def _parse_xyz(cls, content) -> list | None:
+        """The services marked vulnerable that can be matched, in subjack's shape. Their fingerprints are patterns."""
+        data = cls._parse_fingerprints(content)
+        if data is None:
+            return None
+        entries = []
+        for d in data:
+            text = html.unescape(str(d.get("fingerprint") or ""))
+            # Some are matched by HTTP status alone, or name an address rather than a domain
+            cnames = [c for c in d["cname"] if c and not c.replace(".", "").isdigit()]
+            if not d.get("vulnerable") or not cnames or not text or text.startswith("HTTP_STATUS"):
+                continue
+            nxdomain = bool(d.get("nxdomain"))
+            if not nxdomain:
+                try:
+                    re.compile(text)
+                except re.error:
+                    text = re.escape(text)
+            entries.append({"service": d.get("service"), "cname": cnames, "nxdomain": nxdomain,
+                            "pattern": None if nxdomain else text, "fingerprint": []})
+        return entries or None
 
     @staticmethod
     def _parse_fingerprints(content) -> list | None:
@@ -165,8 +220,10 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
                             continue
                         if not res['content']:
                             continue
-                        for fingerprint in fingerprints:
-                            if fingerprint in res['content']:
+                        pattern = data.get("pattern")
+                        for fingerprint in ([pattern] if pattern else fingerprints):
+                            if (re.search(fingerprint, res['content']) if pattern
+                                    else fingerprint in res['content']):
                                 self.info(
                                     f"{eventData} appears to be vulnerable to takeover on {service}")
                                 evt = SpiderFootEvent(

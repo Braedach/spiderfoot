@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: more services in the subdomain takeover check
+
+- **`sfp_subdomain_takeover` also reads [can-i-take-over-xyz](https://github.com/EdOverflow/can-i-take-over-xyz)**
+  (CC BY 4.0) and adds the services it marks vulnerable that subjack's list does not have, such as ngrok, Bitbucket,
+  Ghost and Elastic Beanstalk. subjack's list is still used as before, and either one works without the other.
+
 ## Unreleased: the Feodo Tracker check is removed
 
 - **`sfp_abusech` no longer checks Feodo Tracker** (`abusefeodoip`). Its list is down to five addresses and was last
