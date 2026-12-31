@@ -505,7 +505,7 @@ const GUIDES: Guide[] = [
       },
       {
         title: 'System Health',
-        content: `The Dashboard's **System Health** shows whether the database, cache, scan workers, sf-dns, Tor and the search index answer. A core service that is down stops scans from starting; **degraded** for sf-dns means the encrypted DNS server cannot be reached.`,
+        content: `The Dashboard's **System Health** shows whether the database, cache, scan workers, sf-dns, Tor and the search index answer. A core service that is down stops scans from starting; **degraded** for sf-dns means the encrypted DNS server cannot be reached. A service is tried twice before it shows down, and Tor twice before it shows degraded; the API log says why.`,
       },
     ],
   },

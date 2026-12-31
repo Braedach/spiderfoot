@@ -17,6 +17,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the code is written for this fork.
 - Profiles: see [Searches and profiles](docs/guide/searches-and-profiles.md#exploited-flaws-phishing-and-email-spoofing).
 
+## Unreleased: steadier System Health
+
+- **Tor is checked twice before it shows degraded or down.** One slow or failed request through Tor no longer marks it,
+  and the API log says why each try failed.
+- **The Tor row keeps its last result while it is checked again**, where it showed "n/a" every few minutes.
+- **PostgreSQL, Redis, Celery, Qdrant and sf-dns are asked a second time before they show down.**
+- **Health checks no longer hold up other API requests** while they wait for a slow service.
+
 ## Unreleased: downloaded lists are kept and reused
 
 - **`sfp_abusech`, `sfp_botvrij`, `sfp_stopforumspam`, `sfp_c2intelfeeds` and `sfp_subdomain_takeover`** fetch their
