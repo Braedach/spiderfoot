@@ -136,3 +136,11 @@ def test_urlhaus_addresses_are_matched_within_netblocks(kind, found):
     root = SpiderFootEvent("ROOT", "x", "", None)
     m.handleEvent(SpiderFootEvent(kind, "203.0.113.0/24", "t", root))
     assert out == [found]
+
+
+def test_urlhaus_export_is_read_once_a_scan():
+    m = _mod(sfp_abusech, api_key=KEY)
+    _fetch(m, 200, CSV)
+    assert m.queryUrlHausBlacklist("evil.example", "domain")
+    assert not m.queryUrlHausBlacklist("good.example", "domain")
+    assert len(m.urls) == 1

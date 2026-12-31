@@ -106,6 +106,7 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         self.errorState = False
         self._failed_feeds = set()      # a feed that was refused is not asked again this scan, and the others carry on
         self._urlhaus_no_key_noted = False
+        self._urlhaus_hosts = None      # read once a scan: the export is tens of megabytes
     # What events is this module interested in for input
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: a URLhaus host lookup with the Auth-Key."""
@@ -145,7 +146,11 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
     def queryUrlHausBlacklist(self, target: str, targetType: str) -> bool:
         """Query UrlHausBlacklist."""
-        blacklist = self.retrieveUrlHausBlacklist()
+        if self._urlhaus_hosts is None:
+            hosts = self.retrieveUrlHausBlacklist()
+            if hosts:
+                self._urlhaus_hosts = set(hosts)
+        blacklist = self._urlhaus_hosts
 
         if not blacklist:
             return False
