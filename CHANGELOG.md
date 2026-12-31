@@ -11,6 +11,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   accepted.
 - WHOIS still answered when the other lookups were refused, so the module keeps asking for it until it is refused too.
 
+## Unreleased: the Bambenek module reads its feed again
+
+- **Bambenek Consulting is checked again.** All three feed addresses answered "Permission denied", so every scan
+  compared nothing. The DGA domain feed is now read from `faf.bambenekconsulting.com`.
+- **The two command-and-control feeds are no longer checked**, as they now need a login from Bambenek Consulting. The
+  options `dga_feed` and `c2_feed` are gone, and the module no longer takes IP addresses.
+- A finding now names the domain. A feed that cannot be read is named in the scan's gaps.
+- The feed is free for non-commercial use with attribution (CC BY-NC-SA 4.0). For-profit use needs a licence.
+
 ## Unreleased: the unused `frontend/Dockerfile` is removed
 
 - **Removed `frontend/Dockerfile`.** It was upstream's, still built on Node 20 (no security fixes since April 2026), and
