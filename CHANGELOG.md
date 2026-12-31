@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: MalwarePatrol is removed
+
+- **`sfp_malwarepatrol` is removed.** Its free block list is no longer offered: the sign-up page now leads to a
+  different product, so no new key can be had. A saved scan setup that names it logs "Failed to load module" and goes on.
+
 ## Unreleased: more services in the subdomain takeover check
 
 - **`sfp_subdomain_takeover` also reads [can-i-take-over-xyz](https://github.com/EdOverflow/can-i-take-over-xyz)**
