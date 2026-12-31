@@ -16,7 +16,8 @@ SETTINGS = {"_fetchtimeout": 5, "_useragent": "UA", "_internettlds": ["com", "te
             "_dnsserver": ""}
 DATA = {"IP_ADDRESS": "192.0.2.10", "DOMAIN_NAME": "example.com", "INTERNET_NAME": "www.example.com",
         "EMAILADDR": "bob@example.com", "PHONE_NUMBER": "+61893211234", "USERNAME": "bob", "NETBLOCK_OWNER": "192.0.2.0/30",
-        "ETHEREUM_ADDRESS": "0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe"}
+        "ETHEREUM_ADDRESS": "0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe",
+        "COMPANY_NAME": "Acme Pty Ltd", "HUMAN_NAME": "Pat Example"}
 
 
 def run(name, event_type, replies, **opts):
@@ -70,7 +71,9 @@ MODULES = [("alienvault", "INTERNET_NAME"), ("alienvault", "IP_ADDRESS"), ("inte
            ("hunter", "DOMAIN_NAME"), ("keybase", "USERNAME"), ("koodous", "DOMAIN_NAME"), ("onyphe", "IP_ADDRESS"),
            ("ripe", "IP_ADDRESS"), ("sociallinks", "EMAILADDR"), ("spur", "IP_ADDRESS"), ("validin", "DOMAIN_NAME"),
            ("whoisxmlapi", "DOMAIN_NAME"), ("seon", "EMAILADDR"), ("seon", "PHONE_NUMBER"), ("snov", "DOMAIN_NAME"),
-           ("zoomeye", "DOMAIN_NAME"), ("grep_app", "DOMAIN_NAME"), ("shodan", "IP_ADDRESS")]
+           ("zoomeye", "DOMAIN_NAME"), ("grep_app", "DOMAIN_NAME"), ("shodan", "IP_ADDRESS"), ("phishstats", "IP_ADDRESS"), ("phishstats", "DOMAIN_NAME"),
+           ("ransomlook", "DOMAIN_NAME"), ("sec_edgar", "COMPANY_NAME"), ("brokercheck", "COMPANY_NAME"),
+           ("brokercheck", "HUMAN_NAME")]
 ODD = {
     "no answer": {"code": None, "content": None},
     "server error": {"code": "500", "content": "<html>error</html>"},

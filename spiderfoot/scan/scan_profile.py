@@ -536,6 +536,7 @@ class ProfileManager:
                 "Crawling and Scanning",
                 "Reputation Systems",
             ],
+            include_modules=["sfp_mail_spoofing"],                      # whether the domain can be spoofed by email
             exclude_traits=["tor", "unreliable"],
             # It runs the invasive tools (sqlmap, ffuf, dalfox, nuclei, masscan...), exactly as Web Application Test does,
             # so it needs the same confirmation and the scope guard enforced (profile audit, 2026-12-02)
@@ -680,6 +681,7 @@ class ProfileManager:
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the name (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the name, through YOUR SearXNG (off until set up in Settings > Web Search)
                 "sfp_socialprofiles",      # the name on Facebook and LinkedIn, through the same SearXNG
+                "sfp_sec_edgar", "sfp_brokercheck",  # the name in two US registers: SEC filers, FINRA brokers
             ],
             optional_modules=[
                 "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99", "sfp_youtube",
@@ -817,6 +819,7 @@ class ProfileManager:
                 # ── Active worker vulnerability scanning ──
                 "sfp_tool_nikto",
                 "sfp_tool_dalfox",
+                "sfp_cve_kev_epss",    # which of the CVEs the tools report are being exploited
                 # ── Active worker secret analysis ──
                 "sfp_tool_gitleaks",
                 # ── Active worker port scanning ──
@@ -868,6 +871,7 @@ class ProfileManager:
                 "sfp_tool_dalfox", "sfp_tool_sqlmap", "sfp_tool_nikto", "sfp_nuclei", "sfp_tool_snallygaster",  # test for weaknesses
                 "sfp_sslcert", "sfp_tool_sslyze", "sfp_tool_testsslsh",                         # TLS
                 "sfp_cve_by_version",                                                           # known CVEs for versions seen or declared
+                "sfp_cve_kev_epss",                                                         # which of them attackers use
                 "sfp_ipapico", "sfp_ipinfo",            # where the application is hosted, for the GeoMap (ipinfo once its key is saved)
             ],
             option_overrides={"_scope_guard_mode": "enforce"},
@@ -908,6 +912,7 @@ class ProfileManager:
             include_modules=[
                 "sfp_dnsresolve",
                 "sfp_nmap", "sfp_tool_naabu",                                      # ports, service versions, curated checks
+                "sfp_cve_kev_epss",                                            # which CVEs found are exploited
                 "sfp_tool_nbtscan",                                                # NetBIOS names
                 "sfp_tool_tlsx", "sfp_tool_sslscan", "sfp_tool_sslyze", "sfp_tool_testsslsh",   # TLS
             ],
@@ -944,6 +949,8 @@ class ProfileManager:
                 # ownership and network
                 "sfp_dnsresolve", "sfp_countryname", "sfp_ipapico_modern", "sfp_hosting", "sfp_ripe", "sfp_whois",
                 "sfp_internetdb",          # ports, hostnames and known CVEs from Shodan's free InternetDB
+                "sfp_cve_kev_epss",    # which of the CVEs found are being exploited (CISA KEV, EPSS)
+                "sfp_phishstats",          # phishing pages hosted on the address
                 # reputation: blocklists, threat feeds, Tor exit nodes
                 "sfp_blocklistde", "sfp_c2intelfeeds", "sfp_cinsscore",
                 "sfp_customfeed",          # IPsum by default, or the feed set in its url option

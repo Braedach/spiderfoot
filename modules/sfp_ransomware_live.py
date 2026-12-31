@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlencode
 
 from spiderfoot import SpiderFootEvent
 from spiderfoot.key_check import KeyCheck, classify, http_check, no_key, opt
@@ -14,15 +13,10 @@ from spiderfoot.module_type import (
     Speed,
 )
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
+from spiderfoot.plugins.victim_match import host_of as _host, is_domain as _is_domain, name_key as _name_key
 
 API = "https://api-pro.ransomware.live"
 SITE = "https://www.ransomware.live"
-
-# Legal-form words left out when two organisation names are compared ("Acme Pty Ltd" is "Acme").
-LEGAL_FORMS = {
-    "inc", "incorporated", "ltd", "limited", "llc", "llp", "lp", "plc", "pty", "corp", "corporation", "co",
-    "company", "gmbh", "ag", "sa", "sas", "sarl", "srl", "spa", "bv", "nv", "oy", "ab", "as", "kk", "the", "group",
-}
 
 # The answers spell some victim fields two ways: /victims/search still uses the older names.
 FIELDS = {"victim": ("victim", "post_title"), "group": ("group", "group_name"),
@@ -38,29 +32,6 @@ def _field(record: dict, name: str) -> str:
         if value:
             return str(value).strip()
     return ""
-
-
-def _host(value: str) -> str:
-    """The host name in a website field ("https://www.acme.com/x" is acme.com), lower case."""
-    value = (value or "").strip().lower()
-    if not value:
-        return ""
-    host = urlsplit(value if "://" in value else "//" + value).hostname or ""
-    return host[4:] if host.startswith("www.") else host
-
-
-def _name_key(value: str) -> str:
-    """An organisation name reduced for comparison: lower case, no punctuation, no legal-form words."""
-    words = re.findall(r"[0-9a-z]+", (value or "").lower().replace("&", " and "))
-    while words and words[-1] in LEGAL_FORMS:
-        words.pop()
-    while words and words[0] == "the":
-        words.pop(0)
-    return " ".join(words)
-
-
-def _is_domain(term: str) -> bool:
-    return " " not in term.strip() and "." in term.strip(". ")
 
 
 def _date(value: str) -> datetime | None:

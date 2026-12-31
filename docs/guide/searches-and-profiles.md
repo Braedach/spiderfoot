@@ -307,6 +307,47 @@ compare on your own server.
 | Subdomain Takeover Checker | Hostnames against the subjack and can-i-take-over-xyz fingerprints | 24 hours |
 | Cryptomining domain lists | Hostnames against the University of Toulouse and NoCoin cryptomining lists | 24 hours |
 | ThreatFox | Hostnames against ThreatFox's malware domains of the last six months (needs the abuse.ch Auth-Key) | 24 hours |
+| RansomLook | The target's domain, organisation name and your suppliers against every leak-site listing RansomLook holds | 6 hours |
+| CVE exploitation (CISA KEV and EPSS) | CVEs found against CISA's catalogue of exploited flaws | 24 hours |
 
 Change the hours in each module's `cacheperiod` setting. If a download fails, a copy up to seven days old is used and the
 scan lists it under **Sources not fully checked**. A restart of the containers clears the copies.
+
+## Exploited flaws, phishing and email spoofing
+
+| Module | What it reports | In these profiles |
+| --- | --- | --- |
+| CVE exploitation (CISA KEV and EPSS) | For each CVE found: whether attackers are known to use it, and FIRST's estimate that it is exploited in the next 30 days | Full Footprint, Investigation, Quick Reconnaissance, Passive Only, Vulnerability Assessment, Web Application Test, Network Service Test, IP Address Intelligence, External Tools Only |
+| RansomLook | The target or a supplier named on a ransomware group's leak site | Full Footprint, Investigation, Quick Reconnaissance, Passive Only |
+| PhishStats | Phishing pages on the target's addresses and domains, and pages that imitate them | Full Footprint, Investigation, Passive Only, Vulnerability Assessment, IP Address Intelligence |
+| Email spoofing protection (SPF, DMARC, DKIM) | A missing or weak SPF or DMARC record | Full Footprint, Investigation, Quick Reconnaissance, Passive Only, Infrastructure Analysis, Vulnerability Assessment |
+
+- **CVE numbers** are sent to FIRST (api.first.org) for the scores; nothing about the target is. A CVE that CISA lists,
+  or that scores 50% or more (`epss_threshold`), is reported as a vulnerability. Others are kept as raw data.
+- **PhishStats** is asked about your domains and addresses. Without a key it allows 50 lookups a day, with a free key
+  150, so a large scan may reach the limit; the scan then lists it under **Sources not fully checked**. Its terms allow
+  security research and do not allow passing its raw data on.
+- **RansomLook** data is licensed CC BY 4.0: credit RansomLook when you pass its listings on.
+- **DKIM** keys are published under names the sender chooses. Only common names are tried, so "none found" does not mean
+  the domain has no DKIM.
+
+## US registers: SEC and FINRA
+
+Both are United States sources and need no key. A name that is not there says nothing about people or companies outside
+those registers.
+
+| Module | What it reports | In these profiles |
+| --- | --- | --- |
+| SEC EDGAR (US) | Filers of exactly the name searched: former names, business address, tickers, latest filings | Full Footprint, Investigation, Quick Reconnaissance, Passive Only, Person Name Intelligence |
+| FINRA BrokerCheck (US) | Brokers, firms and advisers of exactly the name: registration status, employer or office, whether disclosures are on file | Full Footprint, Investigation, Quick Reconnaissance, Passive Only, Person Name Intelligence |
+
+- **Names** of companies and people the scan finds are sent to these services. Affiliate company names are sent only if
+  you turn on `check_affiliates`.
+- **A common name** matches several people. SpiderFoot reports them all, up to 5 SEC filers and 10 BrokerCheck records,
+  and lists the scan under **Sources not fully checked** when there were more.
+- **The SEC** asks automated callers to give a contact email. `contact_email` is blank by default; set it if the SEC
+  turns requests away.
+- **FINRA's [terms](https://www.finra.org/investors/investing/working-with-investment-professional/about-brokercheck/permitted-uses)**
+  permit BrokerCheck only for investor protection, academic, compliance, regulatory, personal and professional
+  purposes. They forbid unsolicited marketing and set conditions on passing the data on. Turn the module off for work
+  that does not fit.
