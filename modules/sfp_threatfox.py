@@ -18,6 +18,7 @@ import json
 import time
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
@@ -29,7 +30,11 @@ from spiderfoot.module_type import (
 
 class sfp_threatfox(SpiderFootAsyncPlugin):
 
-    """Check if an IP address is malicious according to ThreatFox."""
+    """Check if an IP address or hostname is malicious according to ThreatFox.
+
+    Addresses are asked about one at a time. Hostnames are compared here with ThreatFox's file of domains from the
+    last six months, so no hostname is sent and the check costs one download.
+    """
 
     module_type = ModuleType(
         category=Category.REPUTATION_SYSTEMS,
@@ -46,11 +51,11 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "ThreatFox",
-        'summary': "Check if an IP address is malicious according to ThreatFox.",
+        'summary': "Check if an IP address or hostname is malicious according to ThreatFox.",
         'dataSource': {
             'keyRecommendation': {
                 'basis': 'source',
-                'reason': "Whether an address appears in reports of current malware campaigns. Finding nothing is "
+                'reason': "Whether an address or hostname appears in reports of current malware campaigns. Finding nothing is "
                           "good news.",
                 'plan': "Free; the same key serves abuse.ch.",
             },
@@ -75,12 +80,16 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
 
     opts = {
         'api_key': "",
-        'checkaffiliates': True
+        'checkaffiliates': True,
+        'checkcohosts': True,
+        'cacheperiod': 24,
     }
 
     optdescs = {
         'api_key': "abuse.ch Auth-Key (free from https://auth.abuse.ch/). ThreatFox answers 401 without one.",
-        'checkaffiliates': "Apply checks to affiliates?"
+        'checkaffiliates': "Apply checks to affiliates?",
+        'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
+        'cacheperiod': "Hours to keep the downloaded domain file before fetching it again.",
     }
 
     results = None
@@ -91,6 +100,47 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.errorState = False
         self.results = self.tempStorage()
+        self._domains: set | None = None
+        self._domains_failed = False
+    # ThreatFox's own export: the key is part of the address (log_redaction.py hides it)
+    DOMAINS_URL = "https://threatfox-api.abuse.ch/v2/files/exports/{key}/hostfile.txt"
+
+    # Which option switches a hostname event on, and what a find is reported as
+    HOST_CHECKS = {
+        'INTERNET_NAME': (None, "INTERNET_NAME"),
+        'AFFILIATE_INTERNET_NAME': ('checkaffiliates', "AFFILIATE_INTERNET_NAME"),
+        'CO_HOSTED_SITE': ('checkcohosts', "COHOST"),
+    }
+
+    def checkHost(self, event: SpiderFootEvent) -> None:
+        """Report a hostname that is in ThreatFox's domain file."""
+        option, found = self.HOST_CHECKS[event.eventType]
+        if self._domains_failed or (option and not self.opts.get(option, False)):
+            return
+
+        eventData = event.data
+        if eventData in self.results:
+            self.debug(f"Skipping {eventData}, already checked.")
+            return
+        self.results[eventData] = True
+
+        if self._domains is None:
+            key = str(self.opts.get('api_key') or "").strip()
+            self._domains = kept_list.load(self, "threatfox_domains", "The ThreatFox domain file",
+                                           [self.DOMAINS_URL.format(key=key)], self.opts["cacheperiod"], 5000)
+            if self._domains is None:
+                self._domains_failed = True
+                return
+
+        # The name itself only: ThreatFox lists exact hosts, some of them on shared hosting
+        if str(eventData).lower().rstrip(".") not in self._domains:
+            return
+
+        url = f"https://threatfox.abuse.ch/browse.php?search=ioc:{eventData}"
+        text = f"ThreatFox [{eventData}]\n<SFURL>{url}</SFURL>"
+        for prefix in ("MALICIOUS_", "BLACKLISTED_"):
+            self.notifyListeners(SpiderFootEvent(prefix + found, text, self.__class__.__name__, event))
+
     def testApiKey(self) -> KeyCheck:
         """The "Test key" button: one search for a fixed address."""
         return http_check(self, "https://threatfox-api.abuse.ch/api/v1/", method="POST",
@@ -102,7 +152,8 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
         """Return the list of events this module watches."""
         return [
             "IP_ADDRESS",
-            "AFFILIATE_IPADDR"
+            "AFFILIATE_IPADDR",
+            *self.HOST_CHECKS,
         ]
 
     def producedEvents(self) -> list:
@@ -112,6 +163,7 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
             "BLACKLISTED_AFFILIATE_IPADDR",
             "MALICIOUS_IPADDR",
             "MALICIOUS_AFFILIATE_IPADDR",
+            *(prefix + found for _, found in self.HOST_CHECKS.values() for prefix in ("MALICIOUS_", "BLACKLISTED_")),
         ]
 
     def query(self, qry: str) -> dict | None:
@@ -190,7 +242,8 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
         eventName = event.eventType
         eventData = event.data
 
-        if self.errorState:
+        # A refused address look-up stops those only: the domain file is a separate download
+        if self.errorState and eventName not in self.HOST_CHECKS:
             return
 
         self.debug(f"Received event, {eventName}, from {event.module}")
@@ -199,6 +252,10 @@ class sfp_threatfox(SpiderFootAsyncPlugin):
             self.error("You enabled sfp_threatfox but did not set an abuse.ch Auth-Key (free from https://auth.abuse.ch/); "
                        "nothing was checked against ThreatFox.")
             self.errorState = True
+            return
+
+        if eventName in self.HOST_CHECKS:
+            self.checkHost(event)
             return
 
         if eventData in self.results:
