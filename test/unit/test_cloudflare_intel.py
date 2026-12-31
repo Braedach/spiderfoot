@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.scan.module_outcomes import outcome
 
 from test.unit.test_api_upgrades import _module
 
@@ -166,6 +167,40 @@ def test_a_refused_token_stops_the_module():
     assert _send(m) == [] and m.errorState
     _send(m, "IP_ADDRESS", "1.1.1.1")
     assert len(m.calls) == 1
+
+
+USED_UP = {"success": False, "errors": [{"code": 10403, "message": "intel.api_domain_limit exceeded"}],
+           "result": None}
+
+
+def test_used_up_lookups_are_a_quota_not_a_refused_token_and_whois_goes_on():
+    m = _module("sfp_cloudflare_intel", [("403", USED_UP), ("200", WHOIS)], **KEY)
+    said = []
+    m.error = said.append
+    out = _send(m)
+    assert _of(out, "DOMAIN_REGISTRAR") == ["IANA"] and not m.errorState
+    assert len(said) == 1 and "quota exceeded" in said[0] and "refused" not in said[0]
+    _send(m, "IP_ADDRESS", "1.1.1.1")
+    assert [urlsplit(u).path for u in m.calls] == [f"{BASE}/domain", f"{BASE}/whois"]
+    found = outcome("sfp_cloudflare_intel", m)
+    assert (found["reason"], found["state"]) == ("quota", "partial")
+
+
+def test_used_up_lookups_stop_the_module_when_whois_is_refused_too():
+    m = _module("sfp_cloudflare_intel", [("403", USED_UP)], **KEY)
+    assert _send(m) == [] and m.errorState and len(m.calls) == 2
+    assert outcome("sfp_cloudflare_intel", m)["reason"] == "quota"
+    m = _module("sfp_cloudflare_intel", [("403", USED_UP)], **KEY, whois=False)
+    assert _send(m) == [] and m.errorState and len(m.calls) == 1
+
+
+def test_the_key_test_tells_used_up_lookups_from_a_refused_token():
+    m = _module("sfp_cloudflare_intel", [("403", USED_UP)], **KEY)
+    assert m.testApiKey().status == "limited"
+    bad = {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}], "result": None}
+    for answer in (bad, "<html>blocked</html>"):
+        m = _module("sfp_cloudflare_intel", [("403", answer)], **KEY)
+        assert m.testApiKey().status == "refused"
 
 
 def test_a_missing_account_id_stops_without_a_request():

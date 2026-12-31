@@ -37,29 +37,37 @@ class KeyCheck:
 def http_check(module, url: str, headers: dict | None = None, method: str = "GET", data=None,
                service: str = "The service", spends_quota: bool = False,
                refused_codes: tuple = ("401", "403"), limited_codes: tuple = ("429",),
-               ok_codes: tuple = ("200",), judge=None) -> KeyCheck:
+               ok_codes: tuple = ("200",), judge=None, refused_judge=None) -> KeyCheck:
     """One request; the answer's HTTP status decides. 200 accepted, 401/403 refused, 429 limited (a service that
     uses other codes passes its own).
 
     ``judge(body: dict | str) -> KeyCheck | None`` reads an accepted answer for services that report a bad key inside
     a 200 answer (an error field in the JSON); return None to accept it.
+    ``refused_judge`` does the same for a ``refused_codes`` answer, for services that send a used-up quota with a
+    refusal's status; return None to keep it refused.
     """
     res = module.fetch_url(url, method=method, headers=headers, data=data, timeout=20, use_cache=False,
                            useragent=module.opts.get("_useragent", "SpiderFoot")) or {}
     code = str(res.get("code") or "")
     note = " This test used one request of the key's quota." if spends_quota else ""
+
+    def read():
+        body = res.get("content") or ""
+        try:
+            return json.loads(body) if body else {}
+        except (TypeError, ValueError):
+            return body
+
     if code in ok_codes:
         if judge is not None:
-            body = res.get("content") or ""
-            try:
-                body = json.loads(body) if body else {}
-            except (TypeError, ValueError):
-                pass
-            verdict = judge(body)
+            verdict = judge(read())
             if verdict is not None:
                 return verdict
         return KeyCheck(OK, f"{service} accepted the key.{note}")
     if code in refused_codes:
+        verdict = refused_judge(read()) if refused_judge is not None else None
+        if verdict is not None:
+            return verdict
         return KeyCheck(REFUSED, f"{service} refused the key (HTTP {code}). Check that it was copied whole and is "
                                  "still active in your account.")
     if code in limited_codes:
