@@ -78,11 +78,6 @@ def test_feodo_failure_does_not_stop_the_module():
     assert len(m.urls) == 1 and m.errorState is False
 
 
-def test_ssl_blacklist_off_by_default():
-    assert sfp_abusech.opts['abusesslblip'] is False
-    assert "retired" in sfp_abusech.optdescs['abusesslblip']
-
-
 def test_urlhaus_event_text_has_no_key():
     m = _mod(sfp_abusech, api_key=KEY)
     _fetch(m, 200, '# h\n"1","d","http://1.2.3.4/a","online"\n')
@@ -92,7 +87,6 @@ def test_urlhaus_event_text_has_no_key():
     ev = SpiderFootEvent("IP_ADDRESS", "1.2.3.4", "t", root)
     m.opts['abusefeodoip'] = False
     m.retrieveFeodoTrackerBlacklist = lambda: None
-    m.retrieveSslBlacklist = lambda: None
     m.handleEvent(ev)
     assert out and all(KEY not in e.data for e in out)
 

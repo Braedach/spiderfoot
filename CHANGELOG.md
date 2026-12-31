@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the retired abuse.ch SSL Blacklist check is removed
+
+- **`sfp_abusech` no longer has the SSL Blacklist IP check** (`abusesslblip`). abuse.ch retired that list on 2025-01-03
+  and the file is empty, so it could never match. It was already off by default; a saved setting for it is ignored.
+  The Feodo Tracker and URLhaus checks are unchanged.
+
 ## Unreleased: botvrij.eu reads its current indicators
 
 - **`sfp_botvrij` compares names with botvrij.eu's current `ioclist.domain` and `ioclist.hostname` files.** The file it

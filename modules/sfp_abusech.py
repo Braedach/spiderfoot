@@ -56,7 +56,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
             'model': "FREE_AUTH_UNLIMITED",
             'references': [
                 "https://feodotracker.abuse.ch/",
-                "https://sslbl.abuse.ch/",
                 "https://urlhaus.abuse.ch/",
             ],
             'apiKeyInstructions': [
@@ -79,7 +78,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
     opts = {
         'api_key': "",
         'abusefeodoip': True,
-        'abusesslblip': False,
         'abuseurlhaus': True,
         'checkaffiliates': True,
         'checkcohosts': True,
@@ -93,8 +91,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         'api_key': "abuse.ch Auth-Key (free from https://auth.abuse.ch/). Required for the URLhaus check since 21 October 2026; "
                    "without it URLhaus is skipped and said so in the scan log.",
         'abusefeodoip': "Enable abuse.ch Feodo IP check?",
-        'abusesslblip': "Enable abuse.ch SSL Blacklist IP check? OFF by default: abuse.ch retired this list on 2025-01-03 and "
-                        "the file is now empty, so it can never match.",
         'abuseurlhaus': "Enable abuse.ch URLhaus check?",
         'checkaffiliates': "Apply checks to affiliates?",
         'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
@@ -222,88 +218,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
                 continue
             if ip.startswith('#'):
                 continue
-            if not self.sf.validIP(ip):
-                continue
-            ips.append(ip)
-
-        return ips
-
-    def querySslBlacklist(self, target: str, targetType: str) -> bool:
-        """Query SslBlacklist."""
-        blacklist = self.retrieveSslBlacklist()
-
-        if not blacklist:
-            return False
-
-        if targetType == "ip":
-            if target in blacklist:
-                self.debug(
-                    f"IP address {target} found in Abuse.ch SSL Blacklist.")
-                return True
-        elif targetType == "netblock":
-            netblock = IPNetwork(target)
-            for ip in blacklist:
-                if IPAddress(ip) in netblock:
-                    self.debug(
-                        f"IP address {ip} found within netblock/subnet {target} in Abuse.ch SSL Blacklist.")
-                    return True
-
-        return False
-
-    def retrieveSslBlacklist(self) -> list | None:
-        """RetrieveSslBlacklist."""
-        blacklist = self.cache_get('abusech_ssl', 24)
-
-        if blacklist is not None:
-            return self.parseSslBlacklist(blacklist)
-        if 'ssl' in self._failed_feeds:
-            return None
-
-        res = self.fetch_url(
-            "https://sslbl.abuse.ch/blacklist/sslipblacklist.csv",
-            timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent'],
-        )
-
-        if res['code'] != "200":
-            self.error(
-                f"Unexpected HTTP response code {res['code']} from the Abuse.ch SSL Blacklist; this list is skipped.")
-            self._feedFailed('ssl')
-            return None
-
-        if res['content'] is None:
-            self.error("Received no content from the Abuse.ch SSL Blacklist; this list is skipped.")
-            self._feedFailed('ssl')
-            return None
-
-        self.cache_put("abusech_ssl", res['content'])
-
-        return self.parseSslBlacklist(res['content'])
-
-    def parseSslBlacklist(self, blacklist: str) -> list:
-        """Parse plaintext blacklist.
-
-        Args:
-            blacklist (str): CSV blacklist from Abuse.ch SSL Blacklist
-
-        Returns:
-            list: list of blacklisted IP addresses
-        """
-        ips = list()
-
-        if not blacklist:
-            return ips
-
-        for line in blacklist.split('\n'):
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith('#'):
-                continue
-            csv = line.split(',')
-            if len(csv) < 2:
-                continue
-            ip = csv[1]
             if not self.sf.validIP(ip):
                 continue
             ips.append(ip)
@@ -470,14 +384,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
             if self.queryFeodoTrackerBlacklist(eventData, targetType):
                 url = "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
                 text = f"Abuse.ch Feodo Tracker [{eventData}]\n<SFURL>{url}</SFURL>"
-                evt = SpiderFootEvent(evtType, text, self.__class__.__name__, event)
-                self.notifyListeners(evt)
-
-            self.debug(
-                f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch SSL Blacklist")
-            if self.querySslBlacklist(eventData, targetType):
-                url = "https://sslbl.abuse.ch/blacklist/sslipblacklist.csv"
-                text = f"Abuse.ch SSL Blacklist [{eventData}]\n<SFURL>{url}</SFURL>"
                 evt = SpiderFootEvent(evtType, text, self.__class__.__name__, event)
                 self.notifyListeners(evt)
 
