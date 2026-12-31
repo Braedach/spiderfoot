@@ -26,6 +26,7 @@ SUPERSEDED_DEFAULTS: dict[str, dict[str, frozenset[str]]] = {
     "sfp_tool_arjun": {"stable": frozenset({"1"}), "run_timeout": frozenset({"180"})},
     "sfp_tool_ffuf": {"threads": frozenset({"40"}), "run_timeout": frozenset({"300"})},
     "sfp_tool_sslscan": {"timeout": frozenset({"60"})},
+    "sfp_tool_gowitness": {"max_targets": frozenset({"100"})},
 }
 
 
