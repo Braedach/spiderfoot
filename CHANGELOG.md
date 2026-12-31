@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Maltiverse says when its daily quota is used up
+
+- **`sfp_maltiverse` reports a used-up quota and stops asking.** Without an account Maltiverse allows a few lookups a day
+  and then answers "API quota limit exceeded". The scan log said only that it did not answer, and the module kept asking.
+  It now says the quota is used up and when it resets.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).

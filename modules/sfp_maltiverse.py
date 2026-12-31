@@ -49,7 +49,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
         'summary': "Obtain information about any malicious activities involving IP addresses",
         'dataSource': {
             'website': "https://maltiverse.com",
-            'model': "FREE_NOAUTH_UNLIMITED",
+            'model': "FREE_NOAUTH_LIMITED",
             'references': [
                 "https://maltiverse.com/faq",
                 "https://app.swaggerhub.com/apis-docs/maltiverse/api/1.0.0-oas3"
@@ -84,6 +84,12 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
     results = None
     errorState = False
     _refused = False
+
+    # Without an account Maltiverse allows a small number of lookups a day, then answers HTTP 429 "API quota limit
+    # exceeded" until its ratelimit-reset. The guard is on although there is no API key: the first such answer is logged
+    # with the reset time and nothing more is sent.
+    quota_guard = True
+    quota_reset = "daily-utc"
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -126,6 +132,9 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
         if res['code'] == "404":
             self.debug(f"Maltiverse does not know {qry}")
             return None
+
+        if res['code'] != "200" and self.errorState:
+            return None          # the daily quota is used up: already said, with the time it resets
 
         if res['code'] != "200":
             # Said in the scan log: "no answer" used to look the same as "nothing known"
@@ -203,7 +212,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
             data = self.queryIPAddress(addr)
 
             if data is None:
-                if self._refused or self.answerMissing():
+                if self.errorState or self._refused or self.answerMissing():
                     break           # the other addresses of a netblock would go the same way
                 continue
 
