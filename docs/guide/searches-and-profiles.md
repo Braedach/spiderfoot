@@ -263,6 +263,9 @@ it knows of the target from the traffic it handles and its resolvers:
   which means shared hosting or a CDN.
 - **AS networks**: the networks an AS the target owns announces, unless it announces more than "max_netblocks" (500).
 
+A free account gets 100 Intel lookups a month, and a domain or address takes two. When they are used up, the scan shows
+"Quota used up" for this module and asks only for WHOIS records until those are refused too.
+
 It joins Full Footprint, Passive Only, API-Powered Scan, Investigation Mode and Vulnerability Assessment once the token
 and account ID are saved.
 

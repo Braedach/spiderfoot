@@ -3,6 +3,14 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Cloudflare Threat Intelligence no longer calls a good token refused
+
+- **A used-up Intel allowance is reported as a quota, not as a bad token.** Cloudflare gives a free account 100 Intel
+  lookups a month and answers HTTP 403 ("intel.api_domain_limit exceeded") after that. The module read every 403 as a
+  refused token, both in scans and at **Test key**. The scan now shows "Quota used up", and Test key says the token was
+  accepted.
+- WHOIS still answered when the other lookups were refused, so the module keeps asking for it until it is refused too.
+
 ## Unreleased: the Bambenek module reads its feed again
 
 - **Bambenek Consulting is checked again.** All three feed addresses answered "Permission denied", so every scan

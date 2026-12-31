@@ -63,6 +63,8 @@ still gives rank and network details.
 
 **Cloudflare Threat Intelligence** needs the Intel permission and the account ID. Passive DNS goes back at most 7 days; Cloudflare refuses an older start.
 **Test key** reads one ASN overview.
+A free account gets 100 Intel lookups a month, counted for the whole account. When they are used up, Test key says so
+and the token is still good; a scan asks only for WHOIS records until those are refused too.
 
 ## Keys worth adding
 
