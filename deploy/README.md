@@ -74,8 +74,8 @@ stack files.
   first: the script never asks for a token and never writes the file. Never pass the token as an argument or commit it.
   A classic `repo` token reaches every repository you own: make one for this only, with an expiry.
 - **Tag:** must be annotated and already pushed. `v<version>-bd.<N>` is a release, `-rc.<M>` a test build; an `-rc`
-  never moves `:latest`. The version must match `VERSION` at that commit, now 6.3.0: its first candidate is
-  `v6.3.0-bd.1-rc.1`, and its release will be `v6.3.0-bd.1`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
+  never moves `:latest`. The version must match `VERSION` at that commit, now 6.3.0: its newest candidate is
+  `v6.3.0-bd.1-rc.5`, and its release will be `v6.3.0-bd.1`. For a later version, bump `VERSION` (and `frontend/package.json`) first.
 
 ```bash
 git checkout main && git pull --ff-only

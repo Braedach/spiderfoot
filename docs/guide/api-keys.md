@@ -36,6 +36,8 @@ per 1,000 ([Google's price list](https://developers.google.com/maps/billing-and-
 **GitHub** works without a key, at 60 requests an hour. A key raises that: create a fine-grained personal access token
 in your GitHub settings with read-only access to public repositories and nothing else.
 
+**PhishStats** works without a key, at 50 lookups a day; a free key raises that to 150.
+
 **Have I Been Pwned** needs a key for anything beyond breaches of the target's own website. Core plans check e-mail
 addresses and, for domains verified on your HIBP dashboard, list every breached address on the domain. A Pro plan (Pro
 1 or higher) adds stealer logs: the addresses on a verified domain whose logins were captured by infostealer malware,

@@ -2,7 +2,7 @@
 
 ## Is it healthy?
 
-- **Dashboard**, System Health: whether the API, database, cache and scan workers answer.
+- **Dashboard**, System Health: whether the API, database, cache, scan workers, sf-dns, Tor and the search index answer.
   A service is tried twice before it shows down (Tor: twice before degraded or down), and `docker logs sf-api` says why.
   Tor keeps showing its last result while a new check runs.
 - On the host: `docker ps --format '{{.Names}} {{.Status}}'` (or `podman ps`). Ten containers should be `healthy`
@@ -30,10 +30,11 @@
 | `sf-celery-worker` is unhealthy for a few minutes after an update | a long clean-up of the search index can keep the host busy. It should recover by itself; if it does not, read its log |
 | a scan stays **Queued** | two scans run at a time; it starts when one finishes. If none is running, check that the scan workers are up (`COMPOSE_PROFILES=scan`) |
 | a scan was marked **failed** with "no heartbeat" | its worker process stopped (often out of memory). The scan's results so far are kept; run it again |
-| the scan stopped at the start, saying the DNS server cannot be reached | sf-dns, or the DNS server in Settings, did not answer. There is no silent fallback to another DNS server: fix the address (Settings > Network) or the network |
+| the scan stopped at the start, saying the DNS server cannot be reached | sf-dns, or the DNS server in Settings, did not answer in four tries. There is no silent fallback to another DNS server: fix the address (Settings > Network) or the network |
 | a module reports a refused or missing key | the key is missing or wrong: Modules page, **Test key** |
 | a module reports its quota is used up | the plan ran out for this period. The module stops asking for the rest of that scan and the log says when the quota resets (VirusTotal: 00:00 UTC). It comes back by itself, or upgrade the plan. [Quota guard](../design/quota-guard.md) |
 | Spamhaus "refused the lookup" | lookups that arrive through a public DNS server are refused: add a free Spamhaus DQS key |
+| the scan log says **Failed to load module** | the saved scan setup names a module that has been removed. The scan goes on; [which replaced which](../../UPGRADING.md#modules-that-are-gone) |
 | a module quietly finds nothing it found before | a DNS filter, ad blocker or IDS/IPS on your network may block that service (New Scan explains) |
 | an active module's hosts are "out of scope" in the log | the scope guard refused a host that is not the target's: expected, see [Scope guard](../design/scope-guard.md) |
 | the AI report fails | the AI Connections provider refused the key, ran out of quota, or took more than ten minutes: the report page says which. [Results](results.md#choosing-the-ai-provider) |

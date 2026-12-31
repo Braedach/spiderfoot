@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-docker.yml
-# Version: 2.14.0
+# Version: 2.14.1
 # Created: 2026-10-23
-# Updated: 2026-12-29
+# Updated: 2026-12-31
 #
 # Summary:
 #   Purpose:
@@ -13,7 +13,7 @@
 #     This file only ever PULLS the published images - it never builds anything.
 #     See deploy/README.md for the build, test and release flow.
 #
-#     A release candidate (an -rc tag cut from main, e.g. v6.3.0-bd.1-rc.1) is tested first, and only
+#     A release candidate (an -rc tag cut from main, e.g. v6.3.0-bd.1-rc.5) is tested first, and only
 #     a tag that has soaked is released.
 #
 #   Services (10, plus sf-juiceshop; all on the internal network spiderfoot-net, only the UI publishes a port):
@@ -43,14 +43,14 @@
 #     (Settings > Network & Proxy) is a separate setting.
 #
 #   Modules:
-#     276 modules. 101 need an API key, and 86 of those have a free tier (sign up, generate a key). Keys are
+#     280 modules. 100 need an API key, and 85 of those are free or have a free tier (sign up, generate a key). Keys are
 #     entered on the Modules page, where the Recommended filter lists the 27 most worth having (docs/guide/api-keys.md).
 #     33 modules drive an external tool and run only on sf-celery-worker-active.
 #
 #   Images and tags:
 #     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
 #     tagged v<version>-bd.<N> for a release (the newest is v6.2.1-bd.2) or v<version>-bd.<N>-rc.<M> for a release
-#     candidate, e.g. v6.3.0-bd.1-rc.1. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
+#     candidate, e.g. v6.3.0-bd.1-rc.5. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
 #     REQUIRED and has no default.
 #     The stack file is not inside the images: a new tag does not update it. Take the file from the tag you deploy.
 #
@@ -105,6 +105,8 @@
 #       to investigate, and keep active tools pointed at targets isolated for testing. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.14.1 (2026-12-31) - Mirrors stack-podman.yml 2.24.1. Comment only: the module counts and the example tags in the header are
+#     brought up to v6.3.0-bd.1-rc.5. No redeploy is needed for this change alone.
 #   2.14.0 (2026-12-29) - Brought into line with stack-podman.yml 2.24.0, for a production host that moved to Docker.
 #     sf-api and sf-agents join llm-net, and the llm-net network is defined: both were missing here, so this file could not
 #     reach Ollama. SF_LLM_NETWORK_EXTERNAL=true joins an existing network without editing the file. sf-frontend-ui has

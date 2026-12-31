@@ -20,7 +20,7 @@ cd spiderfoot
 git checkout <tag>          # the release you are installing, from the Releases page (v6.2.1-bd.2 is the newest)
 ```
 
-A tag that ends in `-rc.N`, such as `v6.3.0-bd.1-rc.1`, is a release candidate: a test build, marked *Pre-release* on the
+A tag that ends in `-rc.N`, such as `v6.3.0-bd.1-rc.5`, is a release candidate: a test build, marked *Pre-release* on the
 Releases page. From here on, follow the guide of the tag you install: `git checkout` gives you that version of it.
 
 The stack file must come from the same release as the images: a new release can add or change services.

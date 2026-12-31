@@ -11,7 +11,7 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 |---|---|---|
 | 6.2.0 | `v6.2.0-bd.1` | the first public release |
 | **6.2.1** | `v6.2.1-bd.2` | **the newest release**, also `:latest` |
-| 6.3.0 | `v6.3.0-bd.1-rc.1` | a release candidate, being tested. The release will be `v6.3.0-bd.1` |
+| 6.3.0 | `v6.3.0-bd.1-rc.5` (newest candidate) | release candidates, being tested. The release will be `v6.3.0-bd.1` |
 
 A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
 6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
@@ -68,7 +68,8 @@ The default of **Settings > System > Network & Proxy > DNS Server** is now `94.1
 
 | You run | Stack file |
 |---|---|
-| `v6.2.1-bd.3-rc.5` | no change needed |
+| `v6.2.1-bd.3-rc.5`, on Podman | no change needed |
+| Docker, any earlier stack file | take `deploy/stack-docker.yml` 2.14.0 or later (above) |
 | anything older | **take `deploy/stack-podman.yml` (2.23.0 or later) or `deploy/stack-docker.yml` (2.13.0 or later) from the new tag and redeploy from it** |
 
 sf-api and sf-celery-worker now run the `spiderfoot-base` image: the `spiderfoot-api` and `spiderfoot-scanner` images are no longer
@@ -132,11 +133,36 @@ index keeps the host busy; it recovers by itself.
 - **TLS results are missing in scans made with `v6.2.1-bd.3-rc.5`**: that candidate lacked a tool testssl.sh needs. Repeat them where
   it matters.
 
+- **New sources, on by default in the profiles that fit:** exploited-flaw scores (CISA KEV and EPSS), RansomLook,
+  PhishStats, email spoofing protection, and two US registers, SEC EDGAR and FINRA BrokerCheck. FINRA limits what its data
+  may be used for: read [the terms](docs/guide/searches-and-profiles.md#us-registers-sec-and-finra) and turn the module off
+  if your work does not fit. None needs a key.
+- **The Custom Threat Feed now checks IPsum level 3 by default**, so a scan that includes it can report malicious IP
+  addresses it did not before. To stop that, leave the module out of the scan.
+
+#### Modules that are gone
+
+Their sources had stopped. A saved scan setup that names one logs "Failed to load module" and goes on: add the replacement
+to it.
+
+| Removed | Use instead |
+|---|---|
+| `sfp_alienvaultiprep` | nothing (AlienVault OTX, `sfp_alienvault`, stays) |
+| `sfp_cleantalk` | `sfp_stopforumspam` |
+| `sfp_coinblocker` | `sfp_cryptominer_lists` |
+| `sfp_cybercrimetracker` | `sfp_c2intelfeeds` (non-commercial use) |
+| `sfp_malwarepatrol` | nothing |
+| `sfp_multiproxy` | `sfp_monosans` |
+
+The abuse.ch module no longer checks the Feodo Tracker or SSL Blacklist lists, and the Bambenek module checks only the
+DGA domain feed (free for non-commercial use; for-profit use needs a licence).
+
 **Scripts and proxies**
 
 - `/api/v1/notifications` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and
   `/api/v1/notification-rules`. Schedules are at `/api/v1/schedules` only. The document upload routes (`/enrichment`,
-  `/user-input`, `/agents/analyze`) are gone.
+  `/user-input`, `/agents/analyze`) are gone, as are `/api/v1/config/api-keys` and `/api/v1/config/credentials`, which no
+  page used.
 - Deleting a scan can answer `409` when a running scan needs longer to stop: send the request again.
 - **Importing a workspace file over 1 MB** may need a higher upload limit in a proxy in front of SpiderFoot.
 
@@ -174,6 +200,7 @@ need a costly proof of work and are switched off by SearXNG itself.
 
 - **To `v6.2.1-bd.3-rc.5`:** set the old tag and redeploy. It started again on a database updated with most of these changes;
   this has not been repeated with the last ones.
+- **To an earlier `v6.3.0-bd.1` candidate:** set the old tag and redeploy. This has not been tried for every pair.
 - **To an older build:** use the stack file of that tag. The safe way is to restore the backup made before the update, too.
 - Deleted reports come back only from the backup.
 
