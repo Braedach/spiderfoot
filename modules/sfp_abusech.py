@@ -15,10 +15,10 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import requests
 from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.key_check import KeyCheck, http_check, opt, error_field_judge
 from spiderfoot.module_type import (
@@ -79,7 +79,7 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         'abuseurlhaus': True,
         'checkaffiliates': True,
         'checkcohosts': True,
-        'cacheperiod': 18,
+        'cacheperiod': 24,
         'checknetblocks': True,
         'checksubnets': True
     }
@@ -104,7 +104,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
-        self._failed_feeds = set()      # a feed that was refused is not asked again this scan, and the others carry on
         self._urlhaus_no_key_noted = False
         self._urlhaus_hosts = None      # read once a scan: the export is tens of megabytes
     # What events is this module interested in for input
@@ -139,51 +138,35 @@ class sfp_abusech(SpiderFootAsyncPlugin):
             "MALICIOUS_NETBLOCK"
         ]
 
-    def _feedFailed(self, feed: str) -> None:
-        """Do not ask for a feed again in this scan, unless it only failed to answer: then it is asked again later."""
-        if not self.answerMissing():
-            self._failed_feeds.add(feed)
+    # URLhaus's own export: the key is part of the address (abuse.ch's format) and is never put in a message or an event
+    URLHAUS_URL = "https://urlhaus-api.abuse.ch/v2/files/exports/{key}/recent.csv"
 
     def queryUrlHausBlacklist(self, target: str, targetType: str) -> bool:
         """Query UrlHausBlacklist."""
         if self._urlhaus_hosts is None:
             hosts = self.retrieveUrlHausBlacklist()
-            if hosts:
-                self._urlhaus_hosts = set(hosts)
+            if hosts is None:
+                # Unanswered: asked again later in the scan. Refused or unreadable: not again
+                if not self.answerMissing():
+                    self._urlhaus_hosts = set()
+                return False
+            self._urlhaus_hosts = hosts
         blacklist = self._urlhaus_hosts
 
-        if not blacklist:
-            return False
-
-        if targetType == "ip":
-            if target in blacklist:
-                self.debug(
-                    f"IP address {target} found in Abuse.ch URL Haus Blacklist.")
-                return True
-        elif targetType == "netblock":
+        if targetType == "netblock":
             netblock = IPNetwork(target)
-            for ip in blacklist:
-                if self.sf.validIP(ip) and IPAddress(ip) in netblock:
-                    self.debug(
-                        f"IP address {ip} found within netblock/subnet {target} in Abuse.ch URL Haus Blacklist.")
-                    return True
-        elif targetType == "domain":
-            if target.lower() in blacklist:
-                self.debug(
-                    f"Host name {target} found in Abuse.ch URL Haus Blacklist.")
-                return True
+            found = any(self.sf.validIP(host) and IPAddress(host) in netblock for host in blacklist)
+        else:
+            found = target.lower() in blacklist
+        if found:
+            self.debug(f"{target} found in Abuse.ch URL Haus Blacklist.")
+        return found
 
-        return False
+    def retrieveUrlHausBlacklist(self) -> set | None:
+        """URLhaus's hosts, from the kept copy or downloaded with the user's Auth-Key. None if nothing can be compared.
 
-    def retrieveUrlHausBlacklist(self) -> list | None:
-        """Fetch the URLhaus export with the user's Auth-Key. Without a key it is skipped, and the scan log says so once."""
-        blacklist = self.cache_get('abusech_urlhaus', 24)
-
-        if blacklist is not None:
-            return self.parseUrlHausBlacklist(blacklist)
-        if 'urlhaus' in self._failed_feeds:
-            return None
-
+        Without a key it is skipped, and the scan log says so once.
+        """
         key = str(self.opts.get('api_key') or "").strip()
         if not key:
             if not self._urlhaus_no_key_noted:
@@ -192,64 +175,34 @@ class sfp_abusech(SpiderFootAsyncPlugin):
                           "Settings for this module. Nothing was checked against URLhaus.")
             return None
 
-        # The key is part of this address (abuse.ch's own format): it is never put in a message or an event
-        res = self.fetch_url(
-            f"https://urlhaus-api.abuse.ch/v2/files/exports/{key}/recent.csv",
-            timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent'],
-        )
+        return kept_list.load(self, "abusech_urlhaus_hosts", "The URLhaus list (it needs a valid abuse.ch Auth-Key)",
+                              [self.URLHAUS_URL.format(key=key)], self.opts["cacheperiod"], 100,
+                              parse=self.parseUrlHausBlacklist, line_filter=self.urlHausHost)
 
-        if res['code'] in ("401", "403", "404"):
-            self.error(f"Abuse.ch URLhaus refused the Auth-Key (HTTP {res['code']}); check the key in Settings. "
-                       "URLhaus is skipped.")
-            self._feedFailed('urlhaus')
-            return None
-        if res['code'] != "200":
-            self.error(f"Unexpected HTTP response code {res['code']} from Abuse.ch URLhaus; URLhaus is skipped.")
-            self._feedFailed('urlhaus')
-            return None
+    @staticmethod
+    def urlHausHost(line: str) -> str:
+        """The host of one line of the export. A line that is already a host is itself; anything else is empty."""
+        line = line.strip().lower()
+        if not line or line.startswith('#'):
+            return ""
+        # Note: URL parsing and validation with sf.validHost() is too slow to use here
+        parts = line.split("/")
+        if len(parts) >= 3:
+            host = parts[2].split(':')[0]
+        else:
+            host = "" if "," in line or " " in line else line
+        return host if "." in host else ""
 
-        if res['content'] is None:
-            self.error("Received no content from Abuse.ch URLhaus; URLhaus is skipped.")
-            self._feedFailed('urlhaus')
-            return None
-
-        self.cache_put("abusech_urlhaus", res['content'])
-
-        return self.parseUrlHausBlacklist(res['content'])
-
-    def parseUrlHausBlacklist(self, blacklist: str) -> list:
-        """Parse plaintext blacklist.
+    def parseUrlHausBlacklist(self, blacklist: str) -> set:
+        """The hosts of the URLs in an export.
 
         Args:
-            blacklist (str): plaintext blacklist from Abuse.ch URL Haus
+            blacklist (str): export from Abuse.ch URL Haus, or the hosts already taken from it
 
         Returns:
-            list: list of blacklisted hosts
+            set: host names and addresses
         """
-        hosts = list()
-
-        if not blacklist:
-            return hosts
-
-        for line in blacklist.split('\n'):
-            if not line:
-                continue
-            if line.startswith('#'):
-                continue
-
-            # Note: URL parsing and validation with sf.validHost() is too slow to use here
-            url = line.strip().lower()
-            if len(url.split("/")) < 3:
-                continue
-            host = url.split("/")[2].split(':')[0]
-            if not host:
-                continue
-            if "." not in host:
-                continue
-            hosts.append(host)
-
-        return hosts
+        return {host for host in map(self.urlHausHost, (blacklist or "").split('\n')) if host}
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""

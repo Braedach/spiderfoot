@@ -26,6 +26,7 @@ def _mod(cls, **opts):
     m.debug = lambda *a, **k: None
     m.cache_get = lambda *a, **k: None
     m.cache_put = lambda *a, **k: None
+    m.sf.cacheGet, m.sf.cachePut = lambda *a, **k: None, lambda *a, **k: None
     return m
 
 
@@ -37,7 +38,8 @@ def _fetch(m, code, content="x"):
     m.fetch_url = f
 
 
-CSV = '# header\n"1","2026-11-01","http://evil.example/a.exe","online"\n'
+CSV = '# header\n"1","2026-11-01","http://evil.example/a.exe","online"\n' + "".join(
+    f'"{n}","d","http://h{n}.example/a","online"\n' for n in range(2, 120))
 
 
 def test_urlhaus_skipped_without_key_and_said_once():
@@ -63,8 +65,8 @@ def test_urlhaus_uses_new_address_and_key_never_in_messages():
 def test_urlhaus_failure_is_one_error_without_the_key_and_not_repeated(code):
     m = _mod(sfp_abusech, api_key=KEY)
     _fetch(m, code)
-    assert m.retrieveUrlHausBlacklist() is None
-    assert m.retrieveUrlHausBlacklist() is None
+    assert not m.queryUrlHausBlacklist("evil.example", "domain")
+    assert not m.queryUrlHausBlacklist("other.example", "domain")
     assert len(m.urls) == 1 and len(m.errors) == 1
     assert not any(KEY in s for s in m.errors)
     assert m.errorState is False                          # the other feeds keep working
@@ -72,7 +74,7 @@ def test_urlhaus_failure_is_one_error_without_the_key_and_not_repeated(code):
 
 def test_urlhaus_event_text_has_no_key():
     m = _mod(sfp_abusech, api_key=KEY)
-    _fetch(m, 200, '# h\n"1","d","http://1.2.3.4/a","online"\n')
+    _fetch(m, 200, CSV + '"999","d","http://1.2.3.4/a","online"\n')
     out = []
     m.notifyListeners = lambda e: out.append(e)
     root = SpiderFootEvent("ROOT", "x", "", None)
@@ -130,7 +132,7 @@ def test_log_lines_hide_the_export_key():
 @pytest.mark.parametrize("kind, found", [("NETBLOCK_OWNER", "MALICIOUS_NETBLOCK"), ("NETBLOCK_MEMBER", "MALICIOUS_SUBNET")])
 def test_urlhaus_addresses_are_matched_within_netblocks(kind, found):
     m = _mod(sfp_abusech, api_key=KEY, checknetblocks=True, checksubnets=True)
-    _fetch(m, 200, '"1","d","http://evil.example/a","online"\n"2","d","http://203.0.113.9/a","online"\n')
+    _fetch(m, 200, CSV + '"999","d","http://203.0.113.9/a","online"\n')
     out = []
     m.notifyListeners = lambda e: out.append(e.eventType)
     root = SpiderFootEvent("ROOT", "x", "", None)

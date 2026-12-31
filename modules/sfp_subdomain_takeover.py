@@ -21,6 +21,7 @@ import json
 import re
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -57,10 +58,12 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
 
     # Default options
     opts = {
+        'cacheperiod': 24,
     }
 
     # Option descriptions
     optdescs = {
+        'cacheperiod': "Hours to keep the downloaded fingerprint lists before fetching them again.",
     }
 
     results = None
@@ -78,51 +81,34 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
         # parses is cached now, and the cache key changed so an old cached 404 page is never read.
         self.fingerprints = None
         self._lists: dict = {}
-        self.loadFingerprints()
 
     SUBJACK_URL = "https://raw.githubusercontent.com/haccer/subjack/master/subjack/fingerprints.json"
     # Maintained list of which services can be taken over (CC BY 4.0); it adds those subjack does not have
     XYZ_URL = "https://raw.githubusercontent.com/EdOverflow/can-i-take-over-xyz/master/fingerprints.json"
 
-    def _download(self, label: str, url: str, parse) -> tuple:
-        """One fingerprint list, from the cache or downloaded: (entries or None, HTTP code)."""
-        entries = parse(self.cache_get(label, 48))
-        if entries is not None:
-            return entries, None
-        res = self.fetch_url(url, useragent="SpiderFoot") or {}
-        entries = parse(res.get('content'))
-        if entries is not None:
-            self.cache_put(label, res['content'])
-        return entries, res.get('code')
-
     def loadFingerprints(self) -> bool:
-        """Read the lists, when the scan starts or at the first name that needs them.
+        """Read the lists at the first name that needs them, from the kept copies or downloaded.
 
-        A server that answers with something that is not the list is not asked again, and with neither list the module
-        stops and says why. A download that merely ran out of time is made again at the next name, and the other list
-        is used meanwhile.
+        A list that was refused is not asked again this scan. One that did not answer is, and the other is used
+        meanwhile. With neither, nothing is checked.
         """
-        codes = []
-        for name, label, url, parse in (
-                ("subjack", "subjack-fingerprints-v2", self.SUBJACK_URL, self._parse_fingerprints),
-                ("can-i-take-over-xyz", "canitakeover-fingerprints", self.XYZ_URL, self._parse_xyz)):
+        for name, label, url, parse, minimum in (
+                ("subjack", "takeover_subjack", self.SUBJACK_URL, self._parse_fingerprints, 10),
+                ("can-i-take-over-xyz", "takeover_xyz", self.XYZ_URL, self._parse_xyz, 5)):
             if self._lists.get(name) is not None:
                 continue
-            entries, code = self._download(label, url, parse)
+            entries = kept_list.load(
+                self, label, f"The {name} takeover fingerprint list", [url], self.opts["cacheperiod"], minimum,
+                parse=lambda content, parse=parse: {json.dumps(d, sort_keys=True) for d in parse(content) or []})
             if entries is not None:
-                self._lists[name] = entries
-                continue
-            codes.append(code)
-            if code:
-                self._lists[name] = []      # answered without the list: not asked again this scan
-                self.noteGap(name, f"The {name} takeover fingerprints could not be read from {url} (HTTP {code}).")
+                self._lists[name] = [json.loads(entry) for entry in sorted(entries)]
+            elif not self.answerMissing():
+                self._lists[name] = []
 
         merged = self._merge(self._lists.get("subjack") or [], self._lists.get("can-i-take-over-xyz") or [])
         if merged:
             self.fingerprints = merged
             return True
-        self.error("The subdomain takeover fingerprint lists could not be read"
-                   f" (HTTP {', '.join(str(c) for c in codes)}); no takeover checks were made.")
         if len(self._lists) == 2:
             self.errorState = True
         return False

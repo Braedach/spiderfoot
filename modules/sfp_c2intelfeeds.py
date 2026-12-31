@@ -13,6 +13,7 @@ from __future__ import annotations
 from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -62,7 +63,7 @@ class sfp_c2intelfeeds(SpiderFootAsyncPlugin):
         'checkcohosts': True,
         'checknetblocks': True,
         'checksubnets': True,
-        'cacheperiod': 18,
+        'cacheperiod': 24,
     }
 
     optdescs = {
@@ -101,32 +102,14 @@ class sfp_c2intelfeeds(SpiderFootAsyncPlugin):
 
     def parseFeed(self, kind: str, content: str) -> set:
         """The first column of a feed: addresses, or host names."""
-        values = (line.split(",")[0].strip().lower() for line in content.split("\n") if not line.startswith("#"))
-        if kind == 'ip':
-            return {v for v in values if self.sf.validIP(v)}
-        return {v for v in values if "." in v and " " not in v and "<" not in v}
+        first = "\n".join(line.split(",")[0] for line in content.splitlines() if not line.startswith("#"))
+        return kept_list.parse_ips(first) if kind == 'ip' else kept_list.parse_names(first)
 
-    def retrieveFeed(self, kind: str) -> set:
-        """A feed's entries, from the cache or downloaded. Empty, with the gap named, if it could not be read."""
-        label = f"c2intelfeeds_{kind}"
-        cached = self.cache_get(label, self.opts["cacheperiod"])
-        if cached:
-            return set(cached.split("\n"))
-
-        res = self.fetch_url(
-            self.FEEDS[kind], timeout=max(30, self.opts['_fetchtimeout']), useragent=self.opts['_useragent']
-        ) or {}
-        code = res.get("code")
-        entries = self.parseFeed(kind, res.get("content") or "") if code == "200" else set()
-        if not entries:
-            gap = (f"The C2IntelFeeds {kind} feed could not be read (HTTP {code or 'no answer'}), "
-                   "so nothing was compared with it.")
-            self.error(gap)
-            self.noteGap(label, gap)
-            return entries
-
-        self.cache_put(label, "\n".join(sorted(entries)))
-        return entries
+    def retrieveFeed(self, kind: str) -> set | None:
+        """A feed's entries, from the kept copy or downloaded. None if there is no feed to compare with."""
+        return kept_list.load(self, f"c2intelfeeds_{kind}", f"The C2IntelFeeds {kind} feed", [self.FEEDS[kind]],
+                              self.opts["cacheperiod"], 20 if kind == 'ip' else 1,
+                              parse=lambda content: self.parseFeed(kind, content), halving=False)
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Report an address, netblock or host name that is in a feed."""
@@ -143,9 +126,12 @@ class sfp_c2intelfeeds(SpiderFootAsyncPlugin):
             return
         self.results[eventData] = True
 
-        # One attempt at each feed a scan: an unreadable one is not asked again, and the other carries on
+        # A refused or unreadable feed is not asked again this scan, and the other carries on. An unanswered one is
         if kind not in self._feeds:
-            self._feeds[kind] = self.retrieveFeed(kind)
+            entries = self.retrieveFeed(kind)
+            if entries is None and self.answerMissing():
+                return
+            self._feeds[kind] = entries or set()
         entries = self._feeds[kind]
 
         if found in ("NETBLOCK", "SUBNET"):

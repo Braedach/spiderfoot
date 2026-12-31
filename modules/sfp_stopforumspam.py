@@ -10,18 +10,14 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
-import time
-from email.utils import parsedate_to_datetime
-
 from netaddr import IPAddress, IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
-
-STALE_DAYS = 30             # a copy that has not changed for this long is named
 
 
 class sfp_stopforumspam(SpiderFootAsyncPlugin):
@@ -64,7 +60,7 @@ class sfp_stopforumspam(SpiderFootAsyncPlugin):
         'checkaffiliates': True,
         'checknetblocks': True,
         'checksubnets': True,
-        'cacheperiod': 18,
+        'cacheperiod': 24,
     }
 
     optdescs = {
@@ -97,45 +93,10 @@ class sfp_stopforumspam(SpiderFootAsyncPlugin):
         """Return the list of events this module produces."""
         return [prefix + found for _, found in self.CHECKS.values() for prefix in ("MALICIOUS_", "BLACKLISTED_")]
 
-    def parseList(self, content: str) -> set:
-        """The addresses of the list, one a line."""
-        return {line.strip() for line in content.split("\n") if self.sf.validIP(line.strip())}
-
-    def retrieveList(self) -> set:
-        """The list's addresses, from the cache or downloaded. Empty, with the gap named, if it could not be read."""
-        cached = self.cache_get("stopforumspam_7d", self.opts["cacheperiod"])
-        if cached:
-            return set(cached.split("\n"))
-
-        res = self.fetch_url(
-            self.LIST_URL, timeout=max(30, self.opts['_fetchtimeout']), useragent=self.opts['_useragent']
-        ) or {}
-        code = res.get("code")
-        spammers = self.parseList(res.get("content") or "") if code == "200" else set()
-        if not spammers:
-            gap = (f"The StopForumSpam list could not be read (HTTP {code or 'no answer'}), "
-                   "so no address was compared with it.")
-            self.error(gap)
-            self.noteGap("list", gap)
-            self.errorState = True
-            return spammers
-
-        days = self.daysUnchanged(res.get("headers"))
-        if days > STALE_DAYS:
-            self.noteGap("list", f"The StopForumSpam list has not changed for {days} days, "
-                                 "so newer entries may be missing.")
-
-        self.cache_put("stopforumspam_7d", "\n".join(sorted(spammers)))
-        return spammers
-
-    @staticmethod
-    def daysUnchanged(headers: dict | None) -> int:
-        """Days since the server says the list changed, or 0 if it does not say."""
-        said = {str(k).lower(): v for k, v in (headers or {}).items()}.get("last-modified")
-        try:
-            return int((time.time() - parsedate_to_datetime(said).timestamp()) // 86400)
-        except (TypeError, ValueError):
-            return 0
+    def retrieveList(self) -> set | None:
+        """The list's addresses, from the kept copy or downloaded. None if there is no list to compare with."""
+        return kept_list.load(self, "stopforumspam_7d", "The StopForumSpam list", [self.LIST_URL],
+                              self.opts["cacheperiod"], 1000, parse=kept_list.parse_ips)
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Report an address, or a netblock holding one, that is on the list."""
@@ -154,6 +115,9 @@ class sfp_stopforumspam(SpiderFootAsyncPlugin):
 
         if self._spammers is None:
             self._spammers = self.retrieveList()
+            if self._spammers is None:
+                self.errorState = not self.answerMissing()
+                return
 
         if found in ("NETBLOCK", "SUBNET"):
             netblock = IPNetwork(eventData)

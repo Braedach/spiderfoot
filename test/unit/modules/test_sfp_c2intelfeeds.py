@@ -10,7 +10,7 @@ from modules.sfp_c2intelfeeds import sfp_c2intelfeeds
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent
 
-FEEDS = {"ip": "#ip,ioc\n203.0.113.9,Possible Cobaltstrike C2 IP\n",
+FEEDS = {"ip": "#ip,ioc\n203.0.113.9,Possible Cobaltstrike C2 IP\n" + "".join(f"10.0.0.{n},x\n" for n in range(30)),
          "name": "#domain,ioc\nc2.example.net,Possible Cobalt Strike C2 Domain\n"}
 
 
@@ -20,7 +20,7 @@ def module(code="200", **opts):
     m.setup(SpiderFoot(options), options)
     m.fetch_url = MagicMock(side_effect=lambda url, **kw: {
         "code": code, "content": FEEDS["ip" if "IPC2s" in url else "name"]})
-    m.cache_get, m.cache_put = MagicMock(return_value=None), MagicMock()
+    m.sf.cacheGet, m.sf.cachePut = MagicMock(return_value=None), MagicMock()
     m.notifyListeners = MagicMock()
     return m
 
@@ -57,7 +57,7 @@ def test_an_unreadable_feed_is_not_kept_or_asked_again():
     for data in ("203.0.113.9", "192.0.2.2"):
         m.handleEvent(event(data))
     assert m.fetch_url.call_count == 1 and not reported(m)
-    m.cache_put.assert_not_called()
+    m.sf.cachePut.assert_not_called()
 
 
 def test_every_option_is_described():

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """Tests for sfp_stopforumspam module."""
 
+import time
 from email.utils import formatdate
 from unittest.mock import MagicMock
 
@@ -12,7 +13,8 @@ from spiderfoot.scan import module_outcomes
 from spiderfoot.sflib import SpiderFoot
 from spiderfoot import SpiderFootEvent
 
-LIST = "#\n# stopforumspam_7d\n#\n203.0.113.9\n198.51.100.7\n"
+LIST = "#\n# stopforumspam_7d\n#\n203.0.113.9\n198.51.100.7\n" + "".join(
+    f"10.{n // 250}.{n % 250}.1\n" for n in range(1000))
 
 
 def module(answer, cached=None, **opts):
@@ -20,9 +22,8 @@ def module(answer, cached=None, **opts):
     options = {"_fetchtimeout": 5, "_useragent": "test", **opts}
     m.setup(SpiderFoot(options), options)
     m.fetch_url = MagicMock(return_value=answer)
-    m.cache_get, m.cache_put = MagicMock(return_value=cached), MagicMock()
+    m.sf.cacheGet, m.sf.cachePut = MagicMock(return_value=cached), MagicMock()
     m.notifyListeners = MagicMock()
-    m.noteGap = MagicMock(wraps=m.noteGap)
     return m
 
 
@@ -46,19 +47,25 @@ def test_a_listed_address_is_reported(kind, data, found):
     assert reported(m) == [f"MALICIOUS_{found}", f"BLACKLISTED_{found}"]
 
 
-def test_the_list_is_downloaded_once_and_only_its_addresses_are_kept():
+def test_the_list_is_downloaded_once():
     m = module({"code": "200", "content": LIST})
     m.fetch_url.assert_not_called()
     m.handleEvent(event("192.0.2.1"))
     m.handleEvent(event("192.0.2.2"))
     assert m.fetch_url.call_count == 1 and not reported(m)
-    assert m.cache_put.call_args.args == ("stopforumspam_7d", "198.51.100.7\n203.0.113.9")
+    assert m.sf.cachePut.call_args.args[0] == "stopforumspam_7d"
 
 
 def test_a_list_that_has_stopped_changing_is_used_and_named():
     m = module({"code": "200", "content": LIST, "headers": {"Last-Modified": formatdate(0, usegmt=True)}})
     m.handleEvent(event("203.0.113.9"))
-    assert reported(m) and "has not changed" in m.noteGap.call_args.args[1]
+    assert reported(m) and "has not changed" in m.not_checked
+
+
+def test_a_failed_download_uses_the_last_copy():
+    m = module(None, cached=f"{int(time.time()) - 3 * 86400}\n203.0.113.9")
+    m.handleEvent(event("203.0.113.9"))
+    assert reported(m) and "3 days ago" in m.not_checked
 
 
 @pytest.mark.parametrize("answer", [
@@ -71,9 +78,9 @@ def test_a_list_that_cannot_be_read_is_named_and_not_kept(answer):
     m.handleEvent(event("203.0.113.9"))
     assert m.errorState and not reported(m)
     found = module_outcomes.outcome("sfp_stopforumspam", m)
-    assert found["state"] == "stopped" and "no address was compared" in found["detail"]
-    m.cache_put.assert_not_called()
+    assert found["state"] == "stopped" and "nothing was compared" in found["detail"]
+    m.sf.cachePut.assert_not_called()
 
 
-def test_every_option_is_described():
-    assert set(sfp_stopforumspam.opts) == set(sfp_stopforumspam.optdescs)
+def test_every_option_is_described_and_the_refresh_is_daily():
+    assert set(sfp_stopforumspam.opts) == set(sfp_stopforumspam.optdescs) and sfp_stopforumspam.opts["cacheperiod"] == 24

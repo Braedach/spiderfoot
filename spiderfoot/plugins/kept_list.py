@@ -1,4 +1,4 @@
-"""A downloaded list of names, kept between scans and matched here rather than asked about one name at a time.
+"""A downloaded list of names (or addresses, or other one-line entries), kept between scans and matched here rather than asked about one name at a time.
 
 A module asks for the list when it first has a name to check. A copy younger than the module's own number of hours is
 used as it is; otherwise it is downloaded again. If that fails, the last good copy is used for up to seven days and the
@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import time
 from email.utils import parsedate_to_datetime
+from ipaddress import ip_address
 
 KEPT_HOURS = 7 * 24         # how long a copy stands in for a download that fails
 STALE_DAYS = 30             # a source that has not changed for this long is named
@@ -42,6 +43,17 @@ def listed(name: str, names: set[str]) -> str:
     return ""
 
 
+def parse_ips(content: str) -> set[str]:
+    """The addresses in a list of one a line."""
+    found = set()
+    for line in (content or "").splitlines():
+        try:
+            found.add(str(ip_address(line.strip())))
+        except ValueError:
+            continue
+    return found
+
+
 def _age(seconds: float) -> str:
     hours = int(seconds // 3600)
     return f"{hours // 24} days" if hours >= 48 else f"{hours} hours"
@@ -56,7 +68,8 @@ def _days_unchanged(headers: dict | None) -> int:
         return 0
 
 
-def load(module, label: str, what: str, urls: list[str], hours, minimum: int) -> set[str] | None:
+def load(module, label: str, what: str, urls: list[str], hours, minimum: int, parse=parse_names,
+         combine: bool = False, halving: bool = True, line_filter=None) -> set[str] | None:
     """The names of a list, from the kept copy or downloaded.
 
     Args:
@@ -66,6 +79,11 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int) ->
         urls: where to download it, in the order to try
         hours: how old the kept copy may be before it is downloaded again
         minimum: fewer names than this is an error page or a broken file, not the list
+        parse: turns the download into the set of entries, each on one line
+        combine: the addresses are parts of one list, all needed, not other places to get the same one
+        halving: take a list that lost half its entries since the last copy for a broken one. Off for a list of
+            recent entries only, which shrinks in a quiet week
+        line_filter: for a large file, what to keep of each line. The file is then read as a stream
 
     Returns:
         set of names, or None if the list could not be read and there is no copy to use
@@ -87,18 +105,25 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int) ->
         return kept
 
     code = None
-    for url in urls:
-        res = module.fetch_url(url, timeout=max(30, module.opts['_fetchtimeout']),
-                               useragent=module.opts['_useragent']) or {}
-        code = res.get("code")
-        names = parse_names(res.get("content")) if code == "200" else set()
-        # A list that has lost half its names since the last copy is taken for a broken one
-        if len(names) < max(minimum, len(kept) // 2):
+    wanted = max(minimum, len(kept) // 2 if halving else 0)
+    for group in [urls] if combine else [[url] for url in urls]:
+        parts, changed = [], {}
+        for url in group:
+            extra = {"lineFilter": line_filter} if line_filter else {}
+            res = module.fetch_url(url, timeout=max(60 if line_filter else 30, module.opts['_fetchtimeout']),
+                                   useragent=module.opts['_useragent'], **extra) or {}
+            code = res.get("code")
+            if code != "200":
+                break
+            parts.append(res.get("content") or "")
+            changed = res.get("headers")
+        names = parse("\n".join(parts)) if len(parts) == len(group) else set()
+        if len(names) < wanted or not names:
             continue
         module.sf.cachePut(label, "\n".join([str(int(time.time()))] + sorted(names)))
-        days = _days_unchanged(res.get("headers"))
-        if days > STALE_DAYS:
-            module.noteGap(label, f"{what} has not changed for {days} days, so newer entries may be missing.")
+        days = _days_unchanged(changed)
+        module.noteGap(label, f"{what} has not changed for {days} days, so newer entries may be missing."
+                       if days > STALE_DAYS else "")
         return names
 
     why = f"HTTP {code or 'no answer'}"

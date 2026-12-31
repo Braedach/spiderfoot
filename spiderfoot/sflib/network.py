@@ -422,10 +422,13 @@ def fetchUrl(
     verify: bool = True,
     stealth_engine: object | None = None,
     opts: dict | None = None,
+    lineFilter: Callable[[str], str | None] | None = None,
 ) -> dict:
     """Fetch content from a URL and return response details.
 
     Args:
+        lineFilter: For a large download. The body is read a line at a time and only what this returns for each line is
+            kept, without repeats, so the file never has to fit in memory. A download that breaks off counts as no answer.
         opts: Scan options. When given, the general proxy and the Tor setting are applied
             (see :mod:`spiderfoot.sflib.proxy`); ``.onion`` addresses only ever go through Tor.
         stealth_engine: Optional :class:`~spiderfoot.recon.stealth_engine.StealthEngine`
@@ -494,6 +497,19 @@ def fetchUrl(
         if proxies:
             kwargs["proxies"] = proxies
 
+        if lineFilter is not None:
+            with session.get(url, stream=True, **kwargs) as resp:
+                content = ""
+                if resp.status_code == 200:
+                    kept: dict = {}
+                    for line in resp.iter_lines(chunk_size=65536):
+                        found = lineFilter(line.decode('utf-8', errors='replace'))
+                        if found:
+                            kept[found] = None
+                    content = "\n".join(kept)
+                result.update(code=str(resp.status_code), status=resp.reason, content=content,
+                              headers=dict(resp.headers), realurl=resp.url)
+            return result
         if headOnly:
             resp = session.head(url, **kwargs)
         elif postData:

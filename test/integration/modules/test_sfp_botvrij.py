@@ -38,7 +38,7 @@ class TestModuleIntegrationBotvrij(TestModuleBase):
         mock_cache_get.return_value = None
         
         # Simulate blocklist containing 'malicious.com'
-        blocklist = '# IOClist - domain\nmalicious.com # domain - Some campaign (1)\nbenign.com\n'
+        blocklist = '# IOClist - domain\nmalicious.com # domain - Some campaign (1)\nbenign.com\n# IOClist - hostname\n'
         mock_fetch.return_value = {'code': '200', 'content': blocklist}
         target = SpiderFootTarget('malicious.com', 'INTERNET_NAME')
         self.module.setTarget(target)

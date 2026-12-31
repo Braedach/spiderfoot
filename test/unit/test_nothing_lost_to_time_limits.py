@@ -4,6 +4,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import threading
+import json
 import time
 from collections import Counter
 from unittest.mock import MagicMock
@@ -202,14 +203,17 @@ def test_only_the_missing_certificates_are_fetched_again(monkeypatch):
 
 def test_the_fingerprint_list_is_asked_for_again_when_it_did_not_come():
     module = sfp_subdomain_takeover()
-    replies = [NOTHING, NOTHING,
-               answer(200, '[{"service": "x", "cname": ["x.example"], "fingerprint": ["gone"]}]'), answer(404, "no")]
-    module.cache_get, module.cache_put = lambda *_: None, lambda *_: True
-    module.fetch_url = lambda *_, **__: replies.pop(0)
+    entries = json.dumps([{"service": f"s{n}", "cname": [f"x{n}.example"], "fingerprint": ["gone"]} for n in range(12)])
+    came = []
+    module.sf = MagicMock(cacheGet=lambda *_: None)
+    module.opts = {"cacheperiod": 24, "_fetchtimeout": 5, "_useragent": "t"}
+    module.fetch_url = lambda url, **_: answer(200, entries) if came and "subjack" in url else NOTHING
+    module.answerMissing = lambda: not came
     module.error = module.noteGap = lambda *_: None
     module.fingerprints, module._lists = None, {}
     assert not module.loadFingerprints() and module.errorState is False
-    assert module.loadFingerprints() and module.fingerprints[0]["service"] == "x"
+    came.append(True)
+    assert module.loadFingerprints() and module.fingerprints[0]["service"] == "s0"
 
 
 def test_a_whois_server_that_throttles_is_asked_again_later(monkeypatch):

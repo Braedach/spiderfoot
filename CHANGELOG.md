@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: downloaded lists are kept and reused
+
+- **`sfp_abusech`, `sfp_botvrij`, `sfp_stopforumspam`, `sfp_c2intelfeeds` and `sfp_subdomain_takeover`** fetch their
+  lists when a scan first needs them and keep them for every scan for 24 hours (the `cacheperiod` setting, in hours). If
+  a download fails, a copy up to seven days old is used and the scan says so. With no copy, nothing is compared and the
+  scan says that; it never reads as clean.
+- **The URLhaus export is read line by line** and only its hosts are kept, so its 84 MB no longer has to fit in the
+  worker's memory.
+
 ## Unreleased: MalwarePatrol is removed
 
 - **`sfp_malwarepatrol` is removed.** Its free block list is no longer offered: the sign-up page now leads to a

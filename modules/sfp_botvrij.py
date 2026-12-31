@@ -15,6 +15,7 @@ from __future__ import annotations
 # -------------------------------------------------------------------------------
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.plugins import kept_list
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.module_type import (
     Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
@@ -53,7 +54,7 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
     opts = {
         'checkaffiliates': True,
         'checkcohosts': True,
-        'cacheperiod': 18
+        'cacheperiod': 24
     }
 
     optdescs = {
@@ -70,6 +71,7 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
         self.errorState = False
+        self._names: set | None = None
     def watchedEvents(self) -> list:
         """Return the list of events this module watches."""
         return [
@@ -91,7 +93,12 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
 
     def queryBlacklist(self, target: str) -> bool:
         """Query Blacklist."""
-        blacklist = self.retrieveBlacklist()
+        if self._names is None:
+            self._names = self.retrieveBlacklist()
+            if self._names is None:
+                # Unanswered: asked again later in the scan. Refused or unreadable: not again
+                self.errorState = not self.answerMissing()
+        blacklist = self._names
 
         if not blacklist:
             return False
@@ -108,54 +115,23 @@ class sfp_botvrij(SpiderFootAsyncPlugin):
         "https://www.botvrij.eu/data/ioclist.hostname",
     )
 
-    def retrieveBlacklist(self) -> list | None:
-        """The listed names, from the cache or downloaded."""
-        blacklist = self.cache_get('botvrij_ioclist', 24)
+    def retrieveBlacklist(self) -> set | None:
+        """The listed names, from the kept copy or downloaded. None if there is no list to compare with."""
+        return kept_list.load(self, "botvrij_ioclist", "The botvrij.eu indicator list", list(self.LIST_URLS),
+                              self.opts["cacheperiod"], 1, parse=self.parseBlacklist, combine=True, halving=False)
 
-        if blacklist is not None:
-            return self.parseBlacklist(blacklist)
-
-        contents = []
-        for url in self.LIST_URLS:
-            res = self.fetch_url(
-                url,
-                timeout=self.opts['_fetchtimeout'],
-                useragent=self.opts['_useragent'],
-            )
-
-            if res['code'] != "200" or not res['content']:
-                self.error(f"Could not read {url} (HTTP {res['code'] or 'no answer'}).")
-                self.errorState = True
-                return None
-
-            contents.append(res['content'])
-
-        content = "\n".join(contents)
-        self.cache_put("botvrij_ioclist", content)
-
-        return self.parseBlacklist(content)
-
-    def parseBlacklist(self, blacklist: str) -> list:
-        """Parse an ioclist: one name a line, followed by "# type - event".
+    def parseBlacklist(self, blacklist: str) -> set:
+        """Parse the ioclist files: one name a line, followed by "# type - event".
 
         Args:
-            blacklist (str): content of the ioclist files
+            blacklist (str): content of both files
 
         Returns:
-            list: list of blacklisted host names
+            set: the listed host names, empty if either file is not an ioclist
         """
-        hosts = list()
-
-        if not blacklist:
-            return hosts
-
-        for line in blacklist.split('\n'):
-            # Note: Validation with sf.validHost() is too slow to use here
-            host = line.split("#")[0].strip().lower()
-            if host:
-                hosts.append(host)
-
-        return hosts
+        if (blacklist or "").count("# IOClist") < len(self.LIST_URLS):
+            return set()
+        return kept_list.parse_names("\n".join(line.split("#")[0] for line in blacklist.splitlines()))
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""
