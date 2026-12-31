@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: C2IntelFeeds replaces CyberCrime-Tracker
+
+- **`sfp_cybercrimetracker` is removed.** The newest entry on CyberCrime-Tracker is from December 2023.
+- **New module `sfp_c2intelfeeds`** checks addresses, netblocks and host names against command and control servers seen
+  in the last 30 days, from [C2IntelFeeds](https://github.com/drb-ra/C2IntelFeeds) (CC BY-NC-SA 4.0, non-commercial).
+  It is in the IP address and ASN searches.
+
 ## Unreleased: StopForumSpam replaces CleanTalk
 
 - **`sfp_cleantalk` is removed.** The copy of CleanTalk's list it read has not changed since July 2025.

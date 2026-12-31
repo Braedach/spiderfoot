@@ -409,8 +409,9 @@ class ScanProfile:
 # that query one address at a time (the DNS blocklists, InternetDB, Shodan, Censys, GreyNoise, VirusTotal) are left out:
 # across a whole AS that is tens of thousands of queries, and the keyed ones would spend the account's quota.
 ASN_FEED_MODULES = (
-    "sfp_blocklistde", "sfp_cinsscore", "sfp_emergingthreats", "sfp_greensnow", "sfp_voipbl",
+    "sfp_blocklistde", "sfp_c2intelfeeds", "sfp_cinsscore", "sfp_emergingthreats", "sfp_greensnow", "sfp_voipbl",
     "sfp_stopforumspam", "sfp_torexits",
+    "sfp_c2intelfeeds",
 )
 
 EXPANSION_OPTION_KEYS = (
