@@ -38,7 +38,7 @@ class TestModuleIntegrationBotvrij(TestModuleBase):
         mock_cache_get.return_value = None
         
         # Simulate blocklist containing 'malicious.com'
-        blocklist = 'malicious.com\nbenign.com\n'
+        blocklist = '# IOClist - domain\nmalicious.com # domain - Some campaign (1)\nbenign.com\n# IOClist - hostname\n'
         mock_fetch.return_value = {'code': '200', 'content': blocklist}
         target = SpiderFootTarget('malicious.com', 'INTERNET_NAME')
         self.module.setTarget(target)
@@ -51,4 +51,4 @@ class TestModuleIntegrationBotvrij(TestModuleBase):
         # Check event data contains Botvrij blocklist URL
         for e in self.events:
             if e.eventType in ('MALICIOUS_INTERNET_NAME', 'BLACKLISTED_INTERNET_NAME'):
-                assert 'https://www.botvrij.eu/data/blocklist/blocklist_full.csv' in e.data
+                assert 'https://www.botvrij.eu/data/ioclist.domain' in e.data

@@ -3,6 +3,68 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: downloaded lists are kept and reused
+
+- **`sfp_abusech`, `sfp_botvrij`, `sfp_stopforumspam`, `sfp_c2intelfeeds` and `sfp_subdomain_takeover`** fetch their
+  lists when a scan first needs them and keep them for every scan for 24 hours (the `cacheperiod` setting, in hours). If
+  a download fails, a copy up to seven days old is used and the scan says so. With no copy, nothing is compared and the
+  scan says that; it never reads as clean.
+- **The URLhaus export is read line by line** and only its hosts are kept, so its 84 MB no longer has to fit in the
+  worker's memory.
+
+## Unreleased: MalwarePatrol is removed
+
+- **`sfp_malwarepatrol` is removed.** Its free block list is no longer offered: the sign-up page now leads to a
+  different product, so no new key can be had. A saved scan setup that names it logs "Failed to load module" and goes on.
+
+## Unreleased: more services in the subdomain takeover check
+
+- **`sfp_subdomain_takeover` also reads [can-i-take-over-xyz](https://github.com/EdOverflow/can-i-take-over-xyz)**
+  (CC BY 4.0) and adds the services it marks vulnerable that subjack's list does not have, such as ngrok, Bitbucket,
+  Ghost and Elastic Beanstalk. subjack's list is still used as before, and either one works without the other.
+
+## Unreleased: the Feodo Tracker check is removed
+
+- **`sfp_abusech` no longer checks Feodo Tracker** (`abusefeodoip`). Its list is down to five addresses and was last
+  updated in March 2026. ThreatFox and `sfp_c2intelfeeds` cover command and control servers. URLhaus addresses are now
+  also matched within netblocks and subnets, which only Feodo was before. The module now does nothing without an
+  Auth-Key.
+
+## Unreleased: C2IntelFeeds replaces CyberCrime-Tracker
+
+- **`sfp_cybercrimetracker` is removed.** The newest entry on CyberCrime-Tracker is from December 2023.
+- **New module `sfp_c2intelfeeds`** checks addresses, netblocks and host names against command and control servers seen
+  in the last 30 days, from [C2IntelFeeds](https://github.com/drb-ra/C2IntelFeeds) (CC BY-NC-SA 4.0, non-commercial).
+  It is in the IP address and ASN searches.
+
+## Unreleased: StopForumSpam replaces CleanTalk
+
+- **`sfp_cleantalk` is removed.** The copy of CleanTalk's list it read has not changed since July 2025.
+- **New module `sfp_stopforumspam`** checks addresses, affiliates, owned netblocks and subnets against the addresses
+  [StopForumSpam](https://www.stopforumspam.com) saw spamming in the last seven days, read from FireHOL's daily copy
+  (free for non-commercial use). The scan says so if that copy stops changing for 30 days.
+- A saved scan setup that names `sfp_cleantalk` logs "Failed to load module" for it and goes on. Add the new module
+  to it.
+
+## Unreleased: AlienVault IP Reputation is removed
+
+- **`sfp_alienvaultiprep` is removed.** AlienVault's IP reputation file has not changed since November 2021, so its
+  findings described addresses as they were then. The AlienVault OTX module (`sfp_alienvault`, needs a free key) is
+  separate and stays.
+- A saved scan setup that names `sfp_alienvaultiprep` logs "Failed to load module" for it and goes on.
+
+## Unreleased: the retired abuse.ch SSL Blacklist check is removed
+
+- **`sfp_abusech` no longer has the SSL Blacklist IP check** (`abusesslblip`). abuse.ch retired that list on 2025-01-03
+  and the file is empty, so it could never match. It was already off by default; a saved setting for it is ignored.
+  The Feodo Tracker and URLhaus checks are unchanged.
+
+## Unreleased: botvrij.eu reads its current indicators
+
+- **`sfp_botvrij` compares names with botvrij.eu's current `ioclist.domain` and `ioclist.hostname` files.** The file it
+  read before (`blocklist_full.csv`) has not changed since October 2021. The current lists hold recent indicators
+  only, so they are far shorter.
+
 ## Unreleased: Custom Threat Feed checks IPsum by default
 
 - **`sfp_customfeed` now has a feed out of the box:** IPsum level 3

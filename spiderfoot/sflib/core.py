@@ -17,6 +17,8 @@ and various domain / IP / URL helper methods used by every module.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 # Will import from .config, .network, .logging, .helpers as needed
 
 from copy import deepcopy
@@ -261,6 +263,7 @@ class SpiderFoot:
         sizeLimit: int | None = None, headOnly: bool = False,
         verify: bool = True,
         stealth_engine: object | None = None,
+        lineFilter: Callable | None = None,
     ) -> dict:
         """Fetch the contents of a URL and return the response.
 
@@ -279,6 +282,10 @@ class SpiderFoot:
         """
         # If an explicit stealth_engine was supplied, use the simple path
         _opts = getattr(self, "opts", None)
+        if lineFilter is not None:
+            # A large list from a source, read as a stream. The general proxy and Tor apply; the stealth layer does not
+            return fetchUrl(url, cookies, timeout, useragent, headers, noLog, verify=verify, opts=_opts,
+                            lineFilter=lineFilter)
         if stealth_engine is not None:
             return fetchUrl(
                 url, cookies, timeout, useragent, headers, noLog,

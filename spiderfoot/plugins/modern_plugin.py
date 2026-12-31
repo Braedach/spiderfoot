@@ -618,7 +618,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
 
     def _fetch_url_unrecorded(self, url: str, method: str, headers, data, timeout, t0, **kwargs) -> dict | None:
         try:
-            if self.http is not None and not self._stealth_on():
+            if self.http is not None and not self._stealth_on() and "lineFilter" not in kwargs:
                 # Translate modern kwargs to HttpService.fetch_url() params
                 svc_kwargs: dict[str, Any] = dict(kwargs)
                 svc_kwargs["headers"] = headers
