@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: documentation for 6.3.0 release candidate 5
+
+- **The documents are brought up to `v6.3.0-bd.1-rc.5`:** release status and example tags, the upgrade guide (new sources,
+  removed modules and their replacements, two removed API addresses), module and correlation rule counts, the documentation
+  index, System Health, the testing plan and the in-app Documentation page.
+- **Out-of-date text is removed:** old build stories in the deployment reference, finished items in the testing plan, and
+  descriptions of this project's own host as Podman.
+- Stack files 2.24.1 (Podman) and 2.14.1 (Docker): comments only, no redeploy needed. No code change.
+
 ## Unreleased: six modules taken up from SpiderFoot forks
 
 - **New: CVE exploitation (`sfp_cve_kev_epss`).** Each CVE a scan finds is compared with CISA's Known Exploited

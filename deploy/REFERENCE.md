@@ -20,10 +20,8 @@ deploy/
 └── requirements*.in / .lock    # hash-locked Python: the app, and the active scanner's tools
 ```
 
-**`stack-podman.yml` is deployed with `podman-compose`** (on a Podman host, through the deploy tool if you use one). It used to be a
-hard requirement: `sf-agents` had a GPU device in Podman's own CDI syntax, which Docker Compose's CLI cannot parse.
-That device was removed in stack-podman 2.13.0, but the file has not been tested with Docker Compose's CLI since, so
-`podman-compose` remains the supported way to run it.
+**`stack-podman.yml` is deployed with `podman-compose`** (on a Podman host, through the deploy tool if you use one). It has
+not been tested with Docker Compose's CLI. A Docker host uses `stack-docker.yml`.
 
 Both stacks run the same 10 services (9, plus the active-scan worker under the `scan` profile): `sf-postgres`,
 `sf-redis`, `sf-qdrant`, `sf-api`, `sf-celery-worker`, `sf-celery-worker-active`, `sf-frontend-ui`, `sf-agents`,
@@ -59,7 +57,7 @@ live; the unit tests and the review are the gate for that, and `main` is never d
 
 ### Cutting a build, step by step
 
-Every command, in order. The examples use 6.3.0, the version being tested (its first candidate is `v6.3.0-bd.1-rc.1`; the newest release is `v6.2.1-bd.2`); the tag's
+Every command, in order. The examples use 6.3.0, the version being tested (its newest candidate is `v6.3.0-bd.1-rc.5`; the newest release is `v6.2.1-bd.2`); the tag's
 version must match `VERSION`. Replace `N` with the next free rc number (`git tag -l 'v6.3.0-bd.1-rc.*' | sort -V | tail -1`).
 
 **1. Workstation: tag the commit and push the tag.**
@@ -120,10 +118,9 @@ not update them. For each deploy:
 4. **Redeploy** the stack (in Dockhand: Redeploy; with compose: `up -d`, or `down` then `up -d`). Do **not** just Stop
    and Start: that restarts the existing stopped containers, which keep their old image and environment, so the new tag
    and stack file are ignored (rc.31 once came up on rc.29 this way). Redeploy recreates any container whose image,
-   environment or definition changed. There is no GPU device to strip any more (removed in stack-podman 2.13.0), so the
-   stack comes up as one unit.
+   environment or definition changed. The stack comes up as one unit.
 5. Check every container is `healthy` and that the running image tags are the new ones
-   (`podman ps --format '{{.Names}} {{.Image}} {{.Status}}'`). If a service is still on the old tag, the stack was
+   (`docker ps --format '{{.Names}} {{.Image}} {{.Status}}'`, or `podman ps`). If a service is still on the old tag, the stack was
    started rather than redeployed, or the tag change was not saved first.
 
 6. **Soak before the release notes go out.** Use the build for 20 minutes the way a user does (dashboard open, two or
@@ -132,7 +129,7 @@ not update them. For each deploy:
    a healthy idle stack holds about 25 connections. rc.33 passed its unit tests and leaked one connection per request,
    which only showed under real use (dashboard frozen, every call 500 after about 15 minutes).
 7. Check the dashboard's System health: every deployed subsystem `healthy`, and Tor `working` (it can read `checking`
-   for the first minute while Tor builds its first circuit). If Tor stays `not working`, look at `podman logs sf-tor`
+   for the first minute while Tor builds its first circuit). If Tor stays `not working`, look at `docker logs sf-tor` (or `podman logs`)
    and at whether a firewall or IDS/IPS between the host and the internet blocks Tor.
 
 ### Memory limits
@@ -154,7 +151,7 @@ host (Beszel):
 | `sf-redis`, `sf-frontend-ui` | 64 MB each | 32 MB and 9 MB |
 
 The sum is about 11.6 GB, so size the host for the limits plus whatever else it runs (16 GB is enough for the stack alone). If a container is
-killed for memory (`podman inspect` shows `OOMKilled`), raise the active worker first. Postgres was raised to 512 MB on
+killed for memory (`docker inspect` or `podman inspect` shows `OOMKilled`), raise the active worker first. Postgres was raised to 512 MB on
 2026-12-03 after it was killed serving the scan list of a 33,000-event scan; Beszel's 1-minute samples do not show such spikes. The limits were first applied in the Dockhand copy
 of the compose on 2026-11-26; a deploy from an older repo stack file drops them.
 
@@ -344,7 +341,7 @@ and checksum-verified; Python tools live in their own hash-locked venv.
 - **Module paths:** most tool modules default to blank and auto-search `PATH`.
   Five don't - `gobuster`, `testssl.sh`, `whatweb`, `wafw00f`, `snallygaster`
   require an explicit `*_path` with no fallback, and nothing anywhere had ever
-  set one (see the dated entry below); their defaults now point at the real
+  set one; their defaults point at the real
   path baked into this image (e.g. `/tools/testssl.sh/testssl.sh`).
 - **Testing an image:** run each tool module against a local server with the
   stack's exact container flags (`--read-only`, `--user 1000:1000`,
@@ -363,69 +360,9 @@ and checksum-verified; Python tools live in their own hash-locked venv.
   every tool downstream of them; both now also watch `TCP_PORT_OPEN` and act
   on exactly that port (4 events on the first scan -> 9 with the tool fixes
   alone -> full crawl with `sfp_spider` fixed too).
-- **Two core URL helpers were corrupting every link a crawl discovered**,
-  independent of port: `SpiderFootHelpers.urlBaseUrl()` dropped an explicit
-  port entirely (so a link resolved against it pointed at the wrong port),
-  and `urlRelativeToAbsolute()` split the *whole* URL - scheme included - on
-  `/` and dropped empty segments, which also dropped the empty segment
-  between the two slashes of `scheme://` (`"http://host/x"` ->
-  `"http:/host/x"`) and let a long enough run of `../` eat into the domain
-  itself once it ran out of path to pop. One test file had been updated to
-  assert the bug's own output as correct instead of the bug being fixed;
-  both are fixed now, with tests asserting the correct result. See
-  `spiderfoot/helpers.py`.
-- **A single-page app's catch-all 200 made every path-fuzzer wordlist entry a
-  false hit.** Juice Shop, like most Angular/React/Vue apps, serves its index
-  page with HTTP 200 for any path at all (client-side routing fallback) -
-  confirmed by requesting a random nonexistent path directly. `gobuster`'s and
-  `ffuf`'s own status-code filters can't tell that from a real hit, so nearly
-  every entry in a ~4,750-word wordlist "hit", each spawning its own
-  downstream crawl/probe - a scan that should take minutes ran for 16+ hours.
-  `ffuf` has auto-calibration built in (`-ac`, now on by default); `gobuster`
-  doesn't, so it gets a probe-one-random-path-first check instead
-  (`soft_404_detection`, default on), passed to its own `--exclude-length`.
-  Checked the same class of bug in every other wordlist-driven tool module:
-  `arjun` (parameter discovery) correctly found nothing on the same target,
-  by design - its own response-diffing isn't fooled by an identical response
-  regardless of parameter; `sfp_tool_massdns` has no wildcard-DNS defence of
-  its own, but nothing in the current `tools-only` profile feeds it a bulk
-  candidate list, so this is a flagged, currently-dormant risk, not fixed.
-- **`v6.1.0-bd.1-rc.5`: the first build that produces real, trustworthy results
-  end to end**, not just a clean scan gate. A full `tools-only` run against
-  Juice Shop went from never finishing (16+ hrs, aborted at 22,665 events, on
-  `rc.4`) to `FINISHED` in ~40 minutes with 839 varied, plausible events across
-  ten modules (`rc.5`) - the gobuster/ffuf fix above plus everything in the
-  commits before it, proven by actually running the thing, not just by the
-  gate passing.
-- **2026-10-25: five tool modules had no binary path configured, anywhere, ever.**
-  `gobuster`, `testssl.sh`, `whatweb`, `wafw00f`, `snallygaster` all errored
-  "did not set a path to the tool" during a live external scan. This looked
-  like a scan-profile artifact (the scan used a hand-built module list rather
-  than a named profile) but wasn't - traced `api/routers/scan.py` through
-  `scan/scanner.py` and confirmed a profile only ever selects *which* modules
-  run, never their options, so no profile choice could have fixed this.
-  These five modules, unlike most others here, ship with no `PATH` fallback
-  and require an explicit path; a direct query of `tbl_config` on Postgres
-  confirmed none had ever been set, in any profile, on any scan - including
-  `rc.5`'s own Juice Shop run, which hit the identical five errors unnoticed.
-  Fixed by baking the real, confirmed binary paths from this image into each
-  module's own default `opts` (`/tools/bin/gobuster`,
-  `/tools/testssl.sh/testssl.sh`, `/usr/bin/whatweb`,
-  `/opt/venv-tools/bin/wafw00f`, `/opt/venv-tools/bin/snallygaster`). Full
-  module suite (1387 passed) clean after. Not in any built image yet - lands
-  in the build after `rc.5`. `wappalyzer`'s gap is unrelated (needs an API
-  key, not a path) and is a user decision, not a code fix.
-- **2026-10-25: `rc.5` proven end to end against two real targets.** OWASP
-  Juice Shop (`rc5-juiceshop`): `FINISHED`, ~40 minutes, 839 events. Then a
-  live, authorised external target, `demo.testfire.net` (`rc5-demotestfire-pass1`,
-  the 27-module HTTP/DNS/TLS-only set, port-scanners deliberately excluded for
-  this first pass): `FINISHED`, ~2 hours, 5,324 events, with the UDM SE
-  gateway's IDS/IPS watched live throughout and clean the whole run. Both runs
-  surfaced the five-tool path-default gap above, now fixed. With the backend
-  now validated on real targets, work has moved to the GUI: a Settings/API-key
-  cleanup is underway (see "Frontend" below), and further validation passes
-  (a port-scanner pass against `demo.testfire.net`, more external targets) are
-  still to come.
+- **Single-page apps answer 200 for every path,** which makes a path fuzzer's whole list look like hits. ffuf calibrates
+  itself against that (`auto_calibrate`) and gobuster probes a random path first (`soft_404_detection`). Both are on by
+  default.
 - **Accepted, not fixed:** gosu (Go 1.24.6) in every Postgres image and Node
   packages in Qdrant's SBOM file: neither is ours to patch; revisit when the
   maintainers ship. Grype's openssl findings are Debian-backport false positives.
@@ -603,7 +540,7 @@ changelog.
 - AI features call Anthropic directly (Claude Sonnet 5.5, see "AI model") (`sf-agents`; the provider and key are set in
   the GUI, see "AI providers"). There is no LLM proxy: the LiteLLM gateway was removed
   after its supply-chain breach, and it had only relayed to Anthropic anyway.
-- This runs 276 modules, 33 of which drive an external tool, including active recon tools that make
+- This runs 280 modules, 33 of which drive an external tool, including active recon tools that make
   outbound requests to third parties. Only scan targets you are authorised to
   investigate.
 - `sf-tor` connects to the Tor network from the moment the stack starts (see "Tor" above). It keeps no state on

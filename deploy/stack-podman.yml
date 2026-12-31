@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.24.0
+# Version: 2.24.1
 # Created: 2026-08-06
-# Updated: 2026-12-29
+# Updated: 2026-12-31
 #
 # Summary:
 #   Purpose:
@@ -39,14 +39,14 @@
 #     (Settings > Network & Proxy) is a separate setting.
 #
 #   Modules:
-#     276 modules. 101 need an API key, and 86 of those have a free tier (sign up, generate a key). Keys are
+#     280 modules. 100 need an API key, and 85 of those are free or have a free tier (sign up, generate a key). Keys are
 #     entered on the Modules page, where the Recommended filter lists the 27 most worth having (docs/guide/api-keys.md).
 #     33 modules drive an external tool and run only on sf-celery-worker-active.
 #
 #   Images and tags:
 #     Images are built and pushed by deploy/publish.sh on a dedicated build host, never by GitHub Actions, and are
 #     tagged v<version>-bd.<N> for a release (the newest is v6.2.1-bd.2) or v<version>-bd.<N>-rc.<M> for a release
-#     candidate, e.g. v6.3.0-bd.1-rc.1. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
+#     candidate, e.g. v6.3.0-bd.1-rc.5. An -rc tag never moves :latest, and this stack never uses :latest: SPIDERFOOT_TAG is
 #     REQUIRED and has no default.
 #     The stack file is not inside the images: a new tag does not update it. Take the file from the tag you deploy.
 #
@@ -67,7 +67,7 @@
 #             - mkdir -p /srv/spiderfoot/{postgres,redis,qdrant,embeddings-cache} && chown -R 1000:1000 /srv/spiderfoot/embeddings-cache
 #          The compose engine does not apply Podman's ":U" ownership flag, so ownership is set on the host: the
 #          postgres data dir is owned by uid 70 (the postgres:alpine user). sf-tor needs no directory.
-#       3. In Dockhand (which runs this file with podman-compose), create the stack on the target environment:
+#       3. In your deploy tool (it must run this file with podman-compose), create the stack on the target environment:
 #          - Paste or sync this file
 #          - Supply the values from /srv/spiderfoot/stack-spiderfoot-env.env as the stack's environment, and set
 #            SPIDERFOOT_TAG to an exact published tag. The stack refuses to start without it.
@@ -80,7 +80,7 @@
 #          Updates are deliberate, never automatic. Read UPGRADING.md first when the release notes say "breaking".
 #
 #   Prerequisites:
-#     - A Podman host (a Debian LXC here) with podman-compose
+#     - A Podman host with podman-compose
 #     - The tag in SPIDERFOOT_TAG has been published by deploy/publish.sh (see deploy/README.md)
 #     - /srv/spiderfoot/* exist with the ownership from step 2
 #     - DNS names and a reverse proxy for the UI, as your network requires
@@ -105,6 +105,8 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.24.1 (2026-12-31) - Comment only: the module counts and the example tags in the header are
+#     brought up to v6.3.0-bd.1-rc.5. No redeploy is needed for this change alone.
 #   2.24.0 (2026-12-29) - sf-juiceshop, a test target behind the "testing" profile (off by default), as in
 #     stack-docker.yml 2.14.0. This is no longer called the production file: a Docker host uses stack-docker.yml.
 #     No redeploy is needed unless you want sf-juiceshop.

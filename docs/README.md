@@ -1,6 +1,6 @@
 # Documentation
 
-These pages describe **6.3.0**, which is being tested (`v6.3.0-bd.1-rc.1`, a pre-release). The newest release is 6.2.1: read its
+These pages describe **6.3.0**, which is being tested (newest candidate `v6.3.0-bd.1-rc.5`, a pre-release). The newest release is 6.2.1: read its
 documentation at the [`v6.2.1-bd.2` tag](https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2/docs).
 
 ## Using it
@@ -33,6 +33,12 @@ documentation at the [`v6.2.1-bd.2` tag](https://github.com/Braedach/spiderfoot/
 | [Simultaneous scans](design/simultaneous-scans.md) | what scans that run at the same time share, and how nothing is lost |
 | [Gentle scans](design/gentle-scans.md) | how fast active tools go, and the second look at hosts that seemed closed |
 | [Second chances](design/second-chances.md) | what happens when a source or a tool does not answer in time |
+| [Failed checks](design/failed-checks.md) | why a lookup or request that failed is never read as "nothing found" |
+| [Slowing down on trouble](design/slow-down.md) | what a scan does when a target refuses requests or lookups fail |
+| [Request ceiling per target](design/target-rate.md) | the shared limit on the web tools' requests to one address |
+| [Tool capacity](design/tool-capacity.md) | how many scanning tools run at once |
+| [Refused paths](design/refused-paths.md) | how paths a proxy or firewall refused are asked again |
+| [Copies of a site](design/ffuf-copies.md) | how ffuf avoids fuzzing the same site twice |
 | [DNS](design/dns.md) | sf-dns and the encrypted DNS policy |
 | [Quad9 and scanning under load](design/dns-under-load.md) | why Quad9 was replaced: lookups that failed while several scans ran, and the load measured |
 | [Scope guard](design/scope-guard.md) | how active modules are kept on the target |

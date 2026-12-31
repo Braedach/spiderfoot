@@ -93,13 +93,14 @@ In short, SpiderFoot translates the YAML rules into a combination queries agains
 
 ### The rules
 
-Each rule exists as a YAML file within the `/correlations` folder in the SpiderFoot installation path (plus a `template.yaml` scaffold that is not a rule). There are **105 correlation rules** covering network, infrastructure, identity, vulnerability, data leak, geographic, cryptocurrency, web, social media, and cross-scan workspace analysis:
+Each rule exists as a YAML file within the `/correlations` folder in the SpiderFoot installation path (plus a `template.yaml` scaffold that is not a rule). There are **106 correlation rules** covering network, infrastructure, identity, vulnerability, data leak, geographic, cryptocurrency, web, social media, and cross-scan workspace analysis:
 
-#### Scan-Scope Rules (78 rules)
+#### Scan-Scope Rules (79 rules)
 
 | Risk | Rule | Description |
 |------|------|-------------|
 | **HIGH** | `cloud_bucket_open` | Cloud storage bucket open to the Internet |
+| **HIGH** | `cve_known_exploited` | A vulnerability found is known to be exploited (CISA catalogue) |
 | **HIGH** | `darknet_mention` | Target mentioned on the dark web |
 | **HIGH** | `database_exposed` | Database server exposed to the Internet |
 | **HIGH** | `dns_zone_transfer_possible` | DNS zone transfer is possible |

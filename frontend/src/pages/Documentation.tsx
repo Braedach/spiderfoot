@@ -420,6 +420,10 @@ const GUIDES: Guide[] = [
         content: `Modules marked **External tool** run a program installed in the scan worker image (nmap, nuclei, testssl.sh, httpx, subfinder, katana, nikto and others). The **External Tools Only** profile runs all of them.`,
       },
       {
+        title: 'Lists, US registers and exploited flaws',
+        content: `Some checks download a whole list and compare it on your own server, so no name is sent out: command and control servers, spammers, open proxies, cryptomining domains, URLhaus, subdomain takeover fingerprints, RansomLook's leak-site listings and CISA's exploited flaws. If a download fails and there is no recent copy, the scan lists it under **Sources not fully checked**.\n\n**CVE exploitation** says for each CVE found whether attackers are known to use it. The CVE numbers are sent to FIRST for its scores.\n\n**SEC EDGAR** and **FINRA BrokerCheck** are United States registers: a name that is not there says nothing about people or companies elsewhere. FINRA permits its data only for certain purposes, and forbids unsolicited marketing, so turn the module off for work that does not fit.`,
+      },
+      {
         title: 'How modules work together',
         content: `Each module **consumes** some event types and **produces** others (both are listed on its page here). When a module produces an event, every module that consumes that type receives it, so one finding leads to the next: a domain gives host names, host names give addresses, addresses give open ports and owners.`,
       },

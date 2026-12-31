@@ -10,7 +10,7 @@ This is an independent continuation of SpiderFoot. SpiderFoot was created by Ste
 this project started from (6.1.0). The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
 
 **Status:** the newest release is **6.2.1** (tag `v6.2.1-bd.2`, also `:latest`). The next one, **6.3.0**, is being tested:
-its first release candidate is the pre-release `v6.3.0-bd.1-rc.1`. It is not for general use yet. **This page and the
+its newest release candidate is the pre-release `v6.3.0-bd.1-rc.5`. It is not for general use yet. **This page and the
 guides in `docs/` on the `main` branch describe 6.3.0**; for 6.2.1, read them at the
 [`v6.2.1-bd.2` tag](https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2). See the [changelog](CHANGELOG.md) for what
 each build changed, and [`UPGRADING.md`](UPGRADING.md) before moving between builds.
@@ -18,7 +18,9 @@ each build changed, and [`UPGRADING.md`](UPGRADING.md) before moving between bui
 Version 6.2.0, the first public release, was an extensive rewrite: the code had aged, the services' APIs had moved on, some
 services that fed particular modules had gone, and much of the interface was rewritten. In short, 6.3.0 adds notifications and
 domain monitoring, schedules that run, scans that lose no result without saying so, gentler port scans, and AI reports
-checked against the scan's own numbers.
+checked against the scan's own numbers. It also
+adds sources: exploited-flaw scores (CISA KEV and EPSS), more ransomware leak sites, email spoofing checks and US company
+and broker registers, and replaces the ones whose data had stopped.
 
 ## What it does well
 
