@@ -50,6 +50,7 @@ def http_check(module, url: str, headers: dict | None = None, method: str = "GET
                            useragent=module.opts.get("_useragent", "SpiderFoot")) or {}
     code = str(res.get("code") or "")
     note = " This test used one request of the key's quota." if spends_quota else ""
+
     def read():
         body = res.get("content") or ""
         try:
