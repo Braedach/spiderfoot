@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: AlienVault IP Reputation is removed
+
+- **`sfp_alienvaultiprep` is removed.** AlienVault's IP reputation file has not changed since November 2021, so its
+  findings described addresses as they were then. The AlienVault OTX module (`sfp_alienvault`, needs a free key) is
+  separate and stays.
+- A saved scan setup that names `sfp_alienvaultiprep` logs "Failed to load module" for it and goes on.
+
 ## Unreleased: the retired abuse.ch SSL Blacklist check is removed
 
 - **`sfp_abusech` no longer has the SSL Blacklist IP check** (`abusesslblip`). abuse.ch retired that list on 2025-01-03
