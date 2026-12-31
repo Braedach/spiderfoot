@@ -70,14 +70,6 @@ def test_urlhaus_failure_is_one_error_without_the_key_and_not_repeated(code):
     assert m.errorState is False                          # the other feeds keep working
 
 
-def test_feodo_failure_does_not_stop_the_module():
-    m = _mod(sfp_abusech)
-    _fetch(m, 503)
-    assert m.retrieveFeodoTrackerBlacklist() is None
-    assert m.retrieveFeodoTrackerBlacklist() is None
-    assert len(m.urls) == 1 and m.errorState is False
-
-
 def test_urlhaus_event_text_has_no_key():
     m = _mod(sfp_abusech, api_key=KEY)
     _fetch(m, 200, '# h\n"1","d","http://1.2.3.4/a","online"\n')
@@ -85,8 +77,6 @@ def test_urlhaus_event_text_has_no_key():
     m.notifyListeners = lambda e: out.append(e)
     root = SpiderFootEvent("ROOT", "x", "", None)
     ev = SpiderFootEvent("IP_ADDRESS", "1.2.3.4", "t", root)
-    m.opts['abusefeodoip'] = False
-    m.retrieveFeodoTrackerBlacklist = lambda: None
     m.handleEvent(ev)
     assert out and all(KEY not in e.data for e in out)
 
@@ -135,3 +125,14 @@ def test_log_lines_hide_the_export_key():
         assert KEY not in q(url)
         assert KEY not in q(f"HTTPSConnectionPool: Max retries exceeded with url: /v2/files/exports/{KEY}/recent.csv (x)")
         assert q("https://example.com/a/b") == "https://example.com/a/b"
+
+
+@pytest.mark.parametrize("kind, found", [("NETBLOCK_OWNER", "MALICIOUS_NETBLOCK"), ("NETBLOCK_MEMBER", "MALICIOUS_SUBNET")])
+def test_urlhaus_addresses_are_matched_within_netblocks(kind, found):
+    m = _mod(sfp_abusech, api_key=KEY, checknetblocks=True, checksubnets=True)
+    _fetch(m, 200, '"1","d","http://evil.example/a","online"\n"2","d","http://203.0.113.9/a","online"\n')
+    out = []
+    m.notifyListeners = lambda e: out.append(e.eventType)
+    root = SpiderFootEvent("ROOT", "x", "", None)
+    m.handleEvent(SpiderFootEvent(kind, "203.0.113.0/24", "t", root))
+    assert out == [found]

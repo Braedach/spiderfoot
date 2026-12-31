@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the Feodo Tracker check is removed
+
+- **`sfp_abusech` no longer checks Feodo Tracker** (`abusefeodoip`). Its list is down to five addresses and was last
+  updated in March 2026. ThreatFox and `sfp_c2intelfeeds` cover command and control servers. URLhaus addresses are now
+  also matched within netblocks and subnets, which only Feodo was before. The module now does nothing without an
+  Auth-Key.
+
 ## Unreleased: C2IntelFeeds replaces CyberCrime-Tracker
 
 - **`sfp_cybercrimetracker` is removed.** The newest entry on CyberCrime-Tracker is from December 2023.

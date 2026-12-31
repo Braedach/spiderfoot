@@ -48,14 +48,13 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         'dataSource': {
             'keyRecommendation': {
                 'basis': 'source',
-                'reason': "Whether a host spreads malware or controls infected machines. Finding nothing is good "
+                'reason': "Whether a host spreads malware. Finding nothing is good "
                           "news.",
                 'plan': "Free; the same key serves ThreatFox.",
             },
             'website': "https://www.abuse.ch",
             'model': "FREE_AUTH_UNLIMITED",
             'references': [
-                "https://feodotracker.abuse.ch/",
                 "https://urlhaus.abuse.ch/",
             ],
             'apiKeyInstructions': [
@@ -77,7 +76,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
     # Default options
     opts = {
         'api_key': "",
-        'abusefeodoip': True,
         'abuseurlhaus': True,
         'checkaffiliates': True,
         'checkcohosts': True,
@@ -90,7 +88,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
     optdescs = {
         'api_key': "abuse.ch Auth-Key (free from https://auth.abuse.ch/). Required for the URLhaus check since 21 October 2026; "
                    "without it URLhaus is skipped and said so in the scan log.",
-        'abusefeodoip': "Enable abuse.ch Feodo IP check?",
         'abuseurlhaus': "Enable abuse.ch URLhaus check?",
         'checkaffiliates': "Apply checks to affiliates?",
         'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
@@ -146,84 +143,6 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         if not self.answerMissing():
             self._failed_feeds.add(feed)
 
-    def queryFeodoTrackerBlacklist(self, target: str, targetType: str) -> bool:
-        """Query FeodoTrackerBlacklist."""
-        blacklist = self.retrieveFeodoTrackerBlacklist()
-
-        if not blacklist:
-            return False
-
-        if targetType == "ip":
-            if target in blacklist:
-                self.debug(
-                    f"IP address {target} found in Abuse.ch Feodo Tracker.")
-                return True
-        elif targetType == "netblock":
-            netblock = IPNetwork(target)
-            for ip in blacklist:
-                if IPAddress(ip) in netblock:
-                    self.debug(
-                        f"IP address {ip} found within netblock/subnet {target} in Abuse.ch Feodo Tracker.")
-                    return True
-
-        return False
-
-    def retrieveFeodoTrackerBlacklist(self) -> list | None:
-        """RetrieveFeodoTrackerBlacklist."""
-        blacklist = self.cache_get('abusech_feodo', 24)
-
-        if blacklist is not None:
-            return self.parseFeodoTrackerBlacklist(blacklist)
-        if 'feodo' in self._failed_feeds:
-            return None
-
-        res = self.fetch_url(
-            "https://feodotracker.abuse.ch/downloads/ipblocklist.txt",
-            timeout=self.opts['_fetchtimeout'],
-            useragent=self.opts['_useragent'],
-        )
-
-        if res['code'] != "200":
-            self.error(
-                f"Unexpected HTTP response code {res['code']} from Abuse.ch Feodo Tracker; this list is skipped.")
-            self._feedFailed('feodo')
-            return None
-
-        if res['content'] is None:
-            self.error("Received no content from Abuse.ch Feodo Tracker; this list is skipped.")
-            self._feedFailed('feodo')
-            return None
-
-        self.cache_put("abusech_feodo", res['content'])
-
-        return self.parseFeodoTrackerBlacklist(res['content'])
-
-    def parseFeodoTrackerBlacklist(self, blacklist: str) -> list:
-        """Parse plaintext blacklist.
-
-        Args:
-            blacklist (str): plaintext blacklist from Abuse.ch Feodo Tracker
-
-        Returns:
-            list: list of blacklisted IP addresses
-        """
-        ips = list()
-
-        if not blacklist:
-            return ips
-
-        for ip in blacklist.split('\n'):
-            ip = ip.strip()
-            if not ip:
-                continue
-            if ip.startswith('#'):
-                continue
-            if not self.sf.validIP(ip):
-                continue
-            ips.append(ip)
-
-        return ips
-
     def queryUrlHausBlacklist(self, target: str, targetType: str) -> bool:
         """Query UrlHausBlacklist."""
         blacklist = self.retrieveUrlHausBlacklist()
@@ -239,7 +158,7 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         elif targetType == "netblock":
             netblock = IPNetwork(target)
             for ip in blacklist:
-                if IPAddress(ip) in netblock:
+                if self.sf.validIP(ip) and IPAddress(ip) in netblock:
                     self.debug(
                         f"IP address {ip} found within netblock/subnet {target} in Abuse.ch URL Haus Blacklist.")
                     return True
@@ -378,22 +297,12 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         else:
             return
 
-        if targetType in ['ip', 'netblock']:
-            self.debug(
-                f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch Feodo Tracker")
-            if self.queryFeodoTrackerBlacklist(eventData, targetType):
-                url = "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
-                text = f"Abuse.ch Feodo Tracker [{eventData}]\n<SFURL>{url}</SFURL>"
-                evt = SpiderFootEvent(evtType, text, self.__class__.__name__, event)
-                self.notifyListeners(evt)
-
-        if targetType in ['ip', 'domain']:
-            self.debug(
-                f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch URL Haus")
-            if self.queryUrlHausBlacklist(eventData, targetType):
-                url = "https://urlhaus.abuse.ch/browse/"
-                text = f"Abuse.ch URL Haus Blacklist [{eventData}]\n<SFURL>{url}</SFURL>"
-                evt = SpiderFootEvent(evtType, text, self.__class__.__name__, event)
-                self.notifyListeners(evt)
+        self.debug(
+            f"Checking maliciousness of {eventData} ({eventName}) with Abuse.ch URL Haus")
+        if self.queryUrlHausBlacklist(eventData, targetType):
+            url = "https://urlhaus.abuse.ch/browse/"
+            text = f"Abuse.ch URL Haus Blacklist [{eventData}]\n<SFURL>{url}</SFURL>"
+            evt = SpiderFootEvent(evtType, text, self.__class__.__name__, event)
+            self.notifyListeners(evt)
 
 # End of sfp_abusech class
