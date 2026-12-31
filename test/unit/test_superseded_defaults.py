@@ -84,3 +84,10 @@ def test_every_profile_that_runs_nuclei_pins_the_excluded_tags_too():
     for name in ("tools-only", "web-app-test", "ip-address"):
         opts = mgr.get(name).module_options["sfp_nuclei"]
         assert opts["template_exclude_tags"] == NUCLEI_SAFETY["template_exclude_tags"] == "dos,fuzz,intrusive", name
+
+
+def test_an_unset_custom_feed_takes_the_new_default_and_a_chosen_one_is_kept():
+    stored = {"sfp_customfeed:url": "", "sfp_customfeed:cacheperiod": "0"}
+    assert drop_superseded(stored) == {}
+    chosen = {"sfp_customfeed:url": "https://feeds.example/list.txt", "sfp_customfeed:cacheperiod": "6"}
+    assert drop_superseded(chosen) == chosen

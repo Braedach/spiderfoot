@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 import unittest
+from unittest.mock import patch
 
 from modules.sfp_customfeed import sfp_customfeed
 from spiderfoot.sflib import SpiderFoot
@@ -49,7 +50,7 @@ class TestModuleCustomfeed(TestModuleBase):
         sf = SpiderFoot(self.default_options)
 
         module = sfp_customfeed()
-        module.setup(sf, dict())
+        module.setup(sf, {'url': ''})
 
         target_value = 'example target value'
         target_type = 'IP_ADDRESS'
@@ -78,3 +79,23 @@ class TestModuleCustomfeed(TestModuleBase):
     def tearDown(self):
         """Clean up after each test."""
         super().tearDown()
+
+    def test_default_feed_is_ipsum_and_is_kept_for_a_day(self):
+        module = sfp_customfeed()
+        self.assertEqual(module.opts['url'], "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt")
+        self.assertEqual(module.opts['cacheperiod'], 24)
+
+        module.setup(SpiderFoot(self.default_options), {'_fetchtimeout': 5, '_useragent': 'test', '_internettlds': []})
+        with patch.object(module.sf, 'cacheGet', return_value=None) as get, \
+                patch.object(module.sf, 'cachePut') as put, \
+                patch.object(module, 'fetch_url', return_value={'code': '200', 'content': "192.0.2.1\n192.0.2.2\n"}):
+            self.assertIsNotNone(module.lookupItem('_customfeed', 'ip', '192.0.2.2'))
+            self.assertIsNone(module.lookupItem('_customfeed', 'ip', '192.0.2.3'))
+        self.assertEqual(get.call_args.args[1], 24)
+        self.assertTrue(put.called)
+
+        with patch.object(module.sf, 'cacheGet', return_value=None), \
+                patch.object(module.sf, 'cachePut') as put, \
+                patch.object(module, 'fetch_url', return_value={'code': '429', 'content': "slow down"}):
+            self.assertIsNone(module.lookupItem('_customfeed', 'ip', '192.0.2.2'))
+        self.assertFalse(put.called)

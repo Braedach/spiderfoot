@@ -946,6 +946,7 @@ class ProfileManager:
                 "sfp_internetdb",          # ports, hostnames and known CVEs from Shodan's free InternetDB
                 # reputation: blocklists, threat feeds, Tor exit nodes
                 "sfp_alienvaultiprep", "sfp_blocklistde", "sfp_cinsscore", "sfp_cleantalk",
+                "sfp_customfeed",          # IPsum by default, or the feed set in its url option
                 "sfp_dronebl", "sfp_emergingthreats", "sfp_fortinet", "sfp_greensnow", "sfp_isc", "sfp_maltiverse",
                 "sfp_monosans", "sfp_spamcop", "sfp_spamhaus", "sfp_torexits",
                 "sfp_uceprotect", "sfp_voipbl", "sfp_vxvault", "sfp_zoneh",

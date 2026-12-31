@@ -19,6 +19,8 @@ import logging
 log = logging.getLogger("spiderfoot.config")
 
 SUPERSEDED_DEFAULTS: dict[str, dict[str, frozenset[str]]] = {
+    # the module shipped with no feed, so a saved empty url is the old default and would leave it checking nothing
+    "sfp_customfeed": {"url": frozenset({""}), "cacheperiod": frozenset({"0"})},
     "sfp_tool_maigret": {"top_sites": frozenset({"500"})},
     "sfp_tool_nikto": {"max_targets": frozenset({"20"}), "total_budget": frozenset({"7200"})},
     "sfp_tool_naabu": {"max_targets": frozenset({"50"}), "rate": frozenset({"1000"})},

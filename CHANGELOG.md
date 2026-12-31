@@ -3,6 +3,19 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Custom Threat Feed checks IPsum by default
+
+- **`sfp_customfeed` now has a feed out of the box:** IPsum level 3
+  (`https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt`), IP addresses found on 3 or more public
+  blacklists. It is public domain (Unlicense) and updated daily. `cacheperiod` is now 24 hours (was 0).
+- The IP address search (IP Address Intelligence) now includes the module, beside its other reputation feeds.
+- Any scan that already includes the module now downloads this list and can report malicious IP addresses. The list
+  holds IP addresses only, so it flags no host names.
+- A saved empty `url` or a saved `cacheperiod` of 0 counts as the old default, so existing installs get the new values
+  without changing settings. To stop the check, leave the module out of the scan; clearing the `url` no longer does it.
+- The feed is now really kept for `cacheperiod` hours (the shared cache dropped it after one), changing `url` fetches
+  the new feed at once, and an error page is no longer kept as the feed.
+
 ## Unreleased: cryptomining is checked against lists that are kept up
 
 - **`sfp_coinblocker` is removed.** The CoinBlocker lists are no longer public, so it compared nothing.
