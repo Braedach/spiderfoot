@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`sfp_customfeed` now has a feed out of the box:** IPsum level 3
   (`https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt`), IP addresses found on 3 or more public
   blacklists. It is public domain (Unlicense) and updated daily. `cacheperiod` is now 24 hours (was 0).
+- The IP address search (IP Address Intelligence) now includes the module, beside its other reputation feeds.
 - Any scan that already includes the module now downloads this list and can report malicious IP addresses. The list
   holds IP addresses only, so it flags no host names.
 - A saved empty `url` or a saved `cacheperiod` of 0 counts as the old default, so existing installs get the new values
