@@ -11,6 +11,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   accepted.
 - WHOIS still answered when the other lookups were refused, so the module keeps asking for it until it is refused too.
 
+## Unreleased: the unused `frontend/Dockerfile` is removed
+
+- **Removed `frontend/Dockerfile`.** It was upstream's, still built on Node 20 (no security fixes since April 2026), and
+  nothing here used it. The frontend image is built from `deploy/docker/Dockerfile.frontend`, on Node 26.
+
+## Unreleased: js-yaml 4.3.3 in the development tools
+
+- **`js-yaml` is now 4.3.3** (was 4.3.2), for GHSA-2xrw-5p2q-h55j (high, uncontrolled resource use). `npm audit` also
+  listed the three `@hey-api` packages that depend on it. Used by the lint and API client generator tools only; it is
+  not in the images.
+
+## Unreleased: minimatch 11.0.25 in the lint tools (Dependabot alert 273)
+
+- **Dependabot alert 273 (medium, CVE-2026-162207).** The lint tooling's `minimatch` is now 11.0.25 (was 11.0.10).
+  Development dependency only; it is not in the images.
+- A named exception to the 14-day rule: 11.0.25 and the `@isaacs/nonrecursive-glob-match` 1.1.13 it needs were
+  released on 25 December 2026.
+
 ## Unreleased: gowitness screenshots up to 250 pages
 
 - **The gowitness page limit (`max_targets`) is now 250, up from 100.** Pages past the limit are still named in the
