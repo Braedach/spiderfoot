@@ -1,0 +1,22 @@
+# ffuf: folders that need not be asked in full
+
+The [request ceiling](target-rate.md) sets how fast ffuf goes, so it finishes sooner only by asking less. On one Full
+Footprint, sites behind a single proxy took it about six hours: every name and scheme was fuzzed with the whole list.
+
+| Folder | What ffuf does | What can be missed |
+|---|---|---|
+| Has matched more than `catchall_threshold` paths | Stops asking. The matches were already not kept | Nothing |
+| Plain http, port 80, that sends made-up paths to the same path over https | Fuzzes the https folder instead | A path the server answers itself over http only |
+| On a site that is a copy of one already fuzzed | Asks only for the paths that matched there | A path that exists on this copy alone |
+
+## When two sites are copies
+
+All of these are the same: resolved address, scheme, port, front page and the answer to a made-up path. The front page
+must answer 200, after redirects that stay on the same site. Each page is fetched twice and only what both answers share
+is compared, so a sign-in token that changes on every visit does not matter. A site that changes more than a little of
+its page between two visits is never taken for a copy.
+
+The paths found on the first copy are asked on each further one, so they are still reported under every name.
+
+Nothing is skipped when the scan signs in to the target, when the first folder was left with unchecked paths, or when
+**skip_copies** is off. A redirect that leaves the site is not followed.

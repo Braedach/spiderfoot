@@ -10,19 +10,24 @@ Install: go install -v github.com/ffuf/ffuf/v2@latest
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 import threading
 import time
 import urllib.parse
+import uuid
 
 from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot import SpiderFootEvent
 from spiderfoot.url_targets import directory_base
 from spiderfoot import auth_headers
+from spiderfoot.sflib.network import getSession
+from spiderfoot.sflib.proxy import proxies_for_url
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 # Names Windows reserves for devices. A request for one (with or without an extension) is answered
@@ -38,6 +43,22 @@ def _is_windows_device_name(url: str) -> bool:
         return False
     leaf = path.rstrip("/").rsplit("/", 1)[-1].lower()
     return leaf.split(".", 1)[0] in _WINDOWS_DEVICES
+
+
+_REDIRECTS = {301, 302, 303, 307, 308}
+_PAGE_BYTES = 262144
+
+
+def _steady_print(first: str, second: str) -> str | None:
+    """Fingerprint of what two answers of one page have in common, so that what changes on every visit (a sign-in
+    token, a nonce) does not make two copies of a site look different. None when there is nothing to go by, or when
+    more than a little of the page changes."""
+    one, two = (re.split(r"""[\s"'<>=]+""", text) for text in (first, second))
+    steady = [word for word in one if word in set(two)]
+    changed = max(len(one), len(two)) - len(steady)
+    if not any(steady) or changed > max(4, len(one) // 20):
+        return None
+    return hashlib.sha1(" ".join(steady).encode("utf-8", "replace"), usedforsecurity=False).hexdigest()
 
 
 class _AuditReader:
@@ -130,6 +151,9 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
     _refused = None     # refused_paths.RefusedPaths of this scan
     _runs = 0  # runs started so far this scan (reset in setup); the cap counts these, not URLs seen
+    _sites = None       # {scheme://host:port: what its front page and a missing page look like, or None}
+    _copied = None      # {(what a site looks like, path): the words that matched there, None for "every path"}
+    _complete = False   # every path of the last folder got an answer, or it answers every path
 
     opts = {
         "ffuf_path": "",
@@ -150,6 +174,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "auto_calibrate": True,
         "retry_seconds": 900,
         "retry_total_seconds": 7200,
+        "skip_copies": True,
     }
 
     optdescs = {
@@ -177,6 +202,9 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         "retry_seconds": "Most extra seconds for one folder to ask again, more slowly, for paths the server refused"
         " (HTTP 429, or 503 with Retry-After) or did not answer. 0 asks only once. What stays unchecked is named.",
         "retry_total_seconds": "The same, for all folders of one scan together.",
+        "skip_copies": "Do not ask the whole list twice for one site: a plain http folder that only forwards to https"
+        " is fuzzed over https, and a site with the same address, port, front page and missing page as one already"
+        " fuzzed is only asked for the paths found there. A path that exists on one copy alone is then missed.",
     }
 
     results = None
@@ -189,6 +217,8 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         self._subdirs = {}
         self._cap_noted = False
         self._refused = refused_paths.RefusedPaths()
+        self._sites = {}
+        self._copied = {}
 
     def _note_cap(self, message: str) -> None:
         """Say once per scan that the site limit was reached."""
@@ -232,23 +262,27 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         if directory in self.results:
             return
         self.results[directory] = True
+        secure = self._forwarded_to(directory)
+        if secure:
+            self.info(f"ffuf: {directory} only forwards to https; {secure} is fuzzed instead.")
+            if secure in self.results:
+                return
+            directory = self.results[secure] = secure
         # Roots and sub-folders have separate budgets. One shared, first-come cap let rc.62 spend 33 of its 50 runs
         # on sub-folders of 3 sites, so only 5 of about 70 sites were fuzzed at all, and nothing said so.
         parts = urllib.parse.urlsplit(directory)
         site = f"{parts.scheme}://{parts.netloc}"
-        if parts.path in ("", "/"):
-            if self._runs >= self.opts["max_targets"]:
-                self._note_cap(f"ffuf reached its limit of {self.opts['max_targets']} sites; {site} and any later"
-                               " site are not fuzzed (raise max_targets to cover more).")
+        looks = self._looks_like(site)
+        key = (looks, parts.path or "/") if looks else None
+        copy = key is not None and key in self._copied
+        if copy:
+            words = self._copied[key]
+            if not words:
+                why = "answers every path" if words is None else "had no matches"
+                self.info(f"ffuf: {directory} is a copy of a folder already fuzzed, which {why}; not fuzzed again.")
                 return
-            self._runs += 1
-        else:
-            subdirs = self.__dict__.setdefault("_subdirs", {})
-            done = subdirs.get(site, 0)
-            if done >= self.opts.get("max_subdirs_per_host", 2):
-                self.debug(f"ffuf: sub-folder limit reached for {site}; {directory} not fuzzed")
-                return
-            subdirs[site] = done + 1
+        elif not self._within_budget(directory, site, parts.path):
+            return
 
         binary = self._find_binary()
         if not binary:
@@ -263,17 +297,29 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             return
 
         base_url = directory + "FUZZ"
+        confirm = ""
         try:
-            results = self._fuzz(binary, base_url, wordlist)
+            if copy:
+                handle, confirm = tempfile.mkstemp(prefix="sf-words-", suffix=".txt")
+                with os.fdopen(handle, "w", encoding="utf-8") as out:
+                    out.write("\n".join(words) + "\n")
+                self.info(f"ffuf: {directory} is a copy of a folder already fuzzed; asking only for the"
+                          f" {len(words)} paths found there.")
+            results = self._fuzz(binary, base_url, confirm or wordlist)
             if results is None:
                 return
 
             limit = int(self.opts.get("catchall_threshold", 300) or 0)
             if limit and len(results) > limit:
+                if key and not copy:
+                    self._copied[key] = None
                 # rc.61 kept 908 such "paths" from one single-page app (/ac, /abuse, /academic ...)
                 self.info(f"ffuf matched {len(results)} paths on {base_url}: the site appears to answer every"
                           " path, so these matches are not kept.")
                 return
+            if key and not copy and self._complete:
+                found = [r.get("url", "") for r in results]
+                self._copied[key] = [url[len(directory):] for url in found if url.startswith(directory)]
             skipped = 0
             for result in results:
                 url = result.get("url", "")
@@ -305,6 +351,117 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
         except Exception as e:
             self.error(f"ffuf error: {e}")
+        finally:
+            if confirm:
+                os.unlink(confirm)
+
+    def _within_budget(self, directory: str, site: str, path: str) -> bool:
+        """True when this folder may be fuzzed, which counts it against the limit of sites or of sub-folders."""
+        if path in ("", "/"):
+            if self._runs >= self.opts["max_targets"]:
+                self._note_cap(f"ffuf reached its limit of {self.opts['max_targets']} sites; {site} and any later"
+                               " site are not fuzzed (raise max_targets to cover more).")
+                return False
+            self._runs += 1
+            return True
+        subdirs = self.__dict__.setdefault("_subdirs", {})
+        done = subdirs.get(site, 0)
+        if done >= self.opts.get("max_subdirs_per_host", 2):
+            self.debug(f"ffuf: sub-folder limit reached for {site}; {directory} not fuzzed")
+            return False
+        subdirs[site] = done + 1
+        return True
+
+    def _may_compare(self) -> bool:
+        # with a sign-in, a plain fetch does not see what ffuf sees, so nothing can be said about copies
+        return bool(self.opts.get("skip_copies", True)) and not auth_headers.flag_args(self.opts, "-H")
+
+    def _get(self, url: str) -> tuple[int, str, str] | None:
+        """(status, Location, body) of one request that follows no redirect, or None when there was no usable answer."""
+        if self._scope_egress_blocked(url):
+            return None
+        proxies, problem = proxies_for_url(url, self.sf.opts)
+        if problem:
+            return None
+        try:
+            with getSession().get(url, timeout=int(self.opts["timeout"]), proxies=proxies, allow_redirects=False,
+                                  stream=True, headers={"User-Agent": "SpiderFoot"},
+                                  verify=False) as answer:  # nosec B501 - as ffuf itself, which checks no certificate
+                body = bytearray()
+                for chunk in answer.iter_content(65536):
+                    body.extend(chunk)
+                    if len(body) >= _PAGE_BYTES:
+                        break
+                if answer.status_code in (429, 503):
+                    return None
+                return answer.status_code, answer.headers.get("Location", ""), body.decode("utf-8", "replace")
+        except Exception as e:
+            self.debug(f"ffuf: could not fetch {url}: {e}")
+            return None
+
+    def _page(self, url: str) -> tuple[int, str, str] | None:
+        """(status, path, body) of a page, following redirects only while they stay on the same site: nothing outside
+        it is asked. A redirect that leaves the site is returned as it is."""
+        for _ in range(5):
+            answer = self._get(url)
+            if answer is None:
+                return None
+            status, location, body = answer
+            here = urllib.parse.urlsplit(url)
+            there = urllib.parse.urlsplit(urllib.parse.urljoin(url, location))
+            if status not in _REDIRECTS or not location or (there.scheme, there.netloc) != (here.scheme, here.netloc):
+                return status, here.path, body
+            url = there.geturl()
+        return None
+
+    def _forwarded_to(self, directory: str) -> str | None:
+        """The https folder, when plain http does nothing but forward there: paths that can not exist are each sent to
+        the same path over https. None otherwise, and whenever that can not be told."""
+        parts = urllib.parse.urlsplit(directory)
+        if parts.scheme != "http" or parts.port not in (None, 80) or not self._may_compare():
+            return None
+        secure = f"https://{parts.hostname}{parts.path or '/'}"
+        for end in ("", ".php", "/x"):
+            missing = uuid.uuid4().hex[:16] + end
+            answer = self._get(directory + missing)
+            if answer is None or answer[0] not in _REDIRECTS:
+                return None
+            if answer[1].replace(":443/", "/", 1) != secure + missing:
+                return None
+        return secure
+
+    def _looks_like(self, site: str) -> tuple | None:
+        """What tells that two sites are copies of each other: address, scheme, port, front page and how a missing page
+        is answered. None when the front page is not an ordinary page, or nothing can be told."""
+        if not self._may_compare():
+            return None
+        if self._sites is None:
+            self._sites, self._copied = {}, {}
+        if site not in self._sites:
+            self._sites[site] = self._look(site)
+        return self._sites[site]
+
+    def _look(self, site: str) -> tuple | None:
+        parts = urllib.parse.urlsplit(site)
+
+        def shape(*ends: str) -> tuple | None:
+            pages = [self._page(f"{site}/{end}") for end in ends]
+            if None in pages:
+                return None
+            # the name asked for, and the path that was made up, are not part of what the site is
+            texts = [page[2].replace(parts.hostname or "", "") for page in pages]
+            texts = [text.replace(end, "") if end else text for text, end in zip(texts, ends, strict=True)]
+            status, path = pages[0][0], pages[0][1].replace(ends[0], "") if ends[0] else pages[0][1]
+            printed = _steady_print(*texts)
+            return (status, path, printed) if printed else None
+
+        front = shape("", "")
+        if not front or front[0] != 200:
+            return None
+        gone = shape(uuid.uuid4().hex[:16], uuid.uuid4().hex[:16])
+        if not gone:
+            return None
+        return tuple(target_rate.addresses([site])), parts.scheme, parts.port, front, gone
 
     def _share(self, url: str, want: float = 0):
         """A share of the request ceiling for one run of ffuf, given back when the run ends."""
@@ -318,7 +475,8 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
     def _fuzz(self, binary: str, base_url: str, wordlist: str) -> list | None:
         """Run ffuf on one folder, in runs of about a minute so that each takes the pace of the moment. None when
-        there is nothing to report."""
+        there is nothing to report. It ends early once more paths matched than are kept (catchall_threshold)."""
+        self._complete = False
         if self._refused is None:
             self._refused = refused_paths.RefusedPaths()
         extensions = self.opts["extensions"]
@@ -343,6 +501,10 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
         results: list = []
         done_any, broken = False, False
+        limit = int(self.opts.get("catchall_threshold", 300) or 0)
+
+        def every_path() -> bool:      # matches only add up, so these will not be kept whatever comes next
+            return bool(limit) and len(results) > limit
 
         def one_run(left: list, rate: float | None, seconds: int):
             nonlocal done_any, broken
@@ -382,7 +544,12 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
 
         left, refused, used = refused_paths.work_through(
             paths, one_run, lambda refused: base(refused) + spare, rate=pace, url=base_url, ceiling=self.opts.get("_targetrate"), retry=spare > 0,
-            stopped=self.checkForStop)
+            stopped=lambda: every_path() or self.checkForStop())
+        if every_path():
+            if left:
+                self.info(f"ffuf: {base_url} answers every path; not asking for the other {len(left)}.")
+            left = []
+        self._complete = not broken and not left and not self.checkForStop()
         self._refused.seconds_used += min(spare, max(0.0, used - base(refused)))
         if broken and not done_any:
             return None
