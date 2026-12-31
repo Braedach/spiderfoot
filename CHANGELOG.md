@@ -13,6 +13,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A saved scan setup that names `sfp_multiproxy` logs "Failed to load module" for it and goes on. Add the new module
   there to keep the check.
 
+## Unreleased: the unused `frontend/Dockerfile` is removed
+
+- **Removed `frontend/Dockerfile`.** It was upstream's, still built on Node 20 (no security fixes since April 2026), and
+  nothing here used it. The frontend image is built from `deploy/docker/Dockerfile.frontend`, on Node 26.
+
 ## Unreleased: js-yaml 4.3.3 in the development tools
 
 - **`js-yaml` is now 4.3.3** (was 4.3.2), for GHSA-2xrw-5p2q-h55j (high, uncontrolled resource use). `npm audit` also
