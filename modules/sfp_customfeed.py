@@ -15,6 +15,7 @@ from __future__ import annotations
 # Licence:     MIT
 # -------------------------------------------------------------------------------
 
+import hashlib
 import re
 
 from netaddr import IPAddress, IPNetwork
@@ -53,7 +54,9 @@ class sfp_customfeed(SpiderFootAsyncPlugin):
             "website": None,
             "model": "FREE_NOAUTH_UNLIMITED",
             "references": [],
-            "description": "User-defined custom data feeds for threat intelligence.",
+            "description": "Checks against one plain-text feed. The default is IPsum level 3, a daily list of IP addresses "
+                       "found on 3 or more public blacklists (public domain, github.com/stamparm/ipsum). Set the url "
+                       "option to use a feed of your own.",
         },
     }
 
@@ -61,16 +64,16 @@ class sfp_customfeed(SpiderFootAsyncPlugin):
     opts = {
         'checkaffiliates': True,
         'checkcohosts': True,
-        'url': "",
-        'cacheperiod': 0
+        'url': "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt",
+        'cacheperiod': 24
     }
 
     # Option descriptions
     optdescs = {
-        'url': "The URL where the feed can be found. Exact matching is performed so the format must be a single line per host, ASN, domain, IP or netblock.",
+        'url': "The URL where the feed can be found. Exact matching is performed so the format must be a single line per host, ASN, domain, IP or netblock. The default is IPsum level 3, which lists IP addresses only.",
         'checkaffiliates': "Apply checks to affiliates?",
         'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
-        'cacheperiod': "Maximum age of data in hours before re-downloading. 0 to always download."
+        'cacheperiod': "Maximum age of data in hours before re-downloading."
     }
 
     # Be sure to completely clear any class variables in setup()
@@ -117,16 +120,19 @@ class sfp_customfeed(SpiderFootAsyncPlugin):
             cid = malchecks[check]['id']
             url = self.opts['url']
             if replaceme_id == cid:
+                # the key carries the address, so a changed url is not answered with the previous feed
+                key = f"sfmal_{cid}_{hashlib.sha256(url.encode()).hexdigest()[:16]}"
+                hours = int(self.opts.get('cacheperiod') or 24)
                 data = dict()
-                data['content'] = self.cache_get(
-                    "sfmal_" + cid, self.opts.get('cacheperiod', 0))
+                # sf.cacheGet, as the plugin cache service drops every entry after an hour
+                data['content'] = self.sf.cacheGet(key, hours)
                 if data['content'] is None:
                     data = self.fetch_url(
                         url, timeout=self.opts['_fetchtimeout'], useragent=self.opts['_useragent'])
-                    if data['content'] is None:
+                    if data['content'] is None or str(data.get('code')) != "200":
                         self.error("Unable to fetch " + url)
                         return None
-                    self.cache_put("sfmal_" + cid, data['content'])
+                    self.sf.cachePut(key, data['content'])
 
                 # If we're looking at netblocks
                 if targetType == "netblock":
