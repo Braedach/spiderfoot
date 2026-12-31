@@ -3,6 +3,20 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: four modules taken up from SpiderFoot forks
+
+- **New: CVE exploitation (`sfp_cve_kev_epss`).** Each CVE a scan finds is compared with CISA's Known Exploited
+  Vulnerabilities catalogue and given FIRST's EPSS score. Exploited and likely ones are reported as vulnerabilities, and a
+  new correlation, "A vulnerability found is known to be exploited", lists the exploited ones.
+- **New: RansomLook (`sfp_ransomlook`).** A second ransomware leak-site source that needs no key. Its whole list is
+  downloaded and compared on your server. Data: RansomLook, CC BY 4.0.
+- **PhishStats (`sfp_phishstats`) is back** on the service's new address. It was removed while the service was offline.
+  An API key is optional.
+- **New: Email spoofing protection (`sfp_mail_spoofing`)**, checking the target domain's SPF, DMARC and DKIM records.
+- The ideas come from the forks cbxss/spiderfoot, boredchilada/spiderfoot-revival and TeraByteCoder/spiderfoot-revival;
+  the code is written for this fork.
+- Profiles: see [Searches and profiles](docs/guide/searches-and-profiles.md#exploited-flaws-phishing-and-email-spoofing).
+
 ## Unreleased: Custom Threat Feed checks IPsum by default
 
 - **`sfp_customfeed` now has a feed out of the box:** IPsum level 3

@@ -23,25 +23,25 @@ This page describes the module type as it is in 6.3.0 and how to write a module 
 
 ## 2. The modules in 6.3.0
 
-276 modules: 273 scan modules and 3 storage modules (`sfp__stor_*`). Two of the scan modules no longer start, because their
-service has closed: BinaryEdge and Coin Blocker Lists ([When a service shuts down](#when-a-service-shuts-down)). 27 modules carry a
+280 modules: 277 scan modules and 3 storage modules (`sfp__stor_*`). One of the scan modules no longer starts, because its
+service has closed: BinaryEdge ([When a service shuts down](#when-a-service-shuts-down)). 27 modules carry a
 `keyRecommendation` (section 7).
 
 | Field | Count |
 |---|---|
-| Kind | Passive 233, Active 25, Invasive 15, Storage 3 |
-| Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 24 |
-| Reach | public 207, any 67, internal 2 |
-| Key | none 167, required 101, optional 8 |
+| Kind | Passive 237, Active 25, Invasive 15, Storage 3 |
+| Contacts (a module may have more than one) | third party 211, DNS 53, target 40, none 24 |
+| Reach | public 210, any 68, internal 2 |
+| Key | none 169, required 101, optional 10 |
 | Runs an external tool | 33 |
-| Speed | normal 224, slow 37, fast 15 |
-| Network | direct 273, Tor 3 |
-| Reliability | normal 270, unreliable 6 |
-| Results | general 262, identifier check 8, person record 6 |
-| Service cost (third-party modules) | free 103, free with a key 89, paid 16; 6 ask many sites |
+| Speed | normal 227, slow 38, fast 15 |
+| Network | direct 277, Tor 3 |
+| Reliability | normal 274, unreliable 6 |
+| Results | general 266, identifier check 8, person record 6 |
+| Service cost (third-party modules) | free 106, free with a key 89, paid 16; 6 ask many sites |
 
-Categories: Reputation Systems 70, Search Engines 54, Crawling and Scanning 35, Content Analysis 28, Social Media 21,
-Leaks, Dumps and Breaches 13, Passive DNS 13, DNS 12, Real World 11, Public Registries 10, Secondary Networks 6,
+Categories: Reputation Systems 72, Search Engines 54, Crawling and Scanning 35, Content Analysis 28, Social Media 21,
+Leaks, Dumps and Breaches 14, Passive DNS 13, DNS 13, Real World 11, Public Registries 10, Secondary Networks 6,
 Storage 3.
 
 ## 3. The module type

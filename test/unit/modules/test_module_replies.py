@@ -70,7 +70,8 @@ MODULES = [("alienvault", "INTERNET_NAME"), ("alienvault", "IP_ADDRESS"), ("inte
            ("hunter", "DOMAIN_NAME"), ("keybase", "USERNAME"), ("koodous", "DOMAIN_NAME"), ("onyphe", "IP_ADDRESS"),
            ("ripe", "IP_ADDRESS"), ("sociallinks", "EMAILADDR"), ("spur", "IP_ADDRESS"), ("validin", "DOMAIN_NAME"),
            ("whoisxmlapi", "DOMAIN_NAME"), ("seon", "EMAILADDR"), ("seon", "PHONE_NUMBER"), ("snov", "DOMAIN_NAME"),
-           ("zoomeye", "DOMAIN_NAME"), ("grep_app", "DOMAIN_NAME"), ("shodan", "IP_ADDRESS")]
+           ("zoomeye", "DOMAIN_NAME"), ("grep_app", "DOMAIN_NAME"), ("shodan", "IP_ADDRESS"), ("phishstats", "IP_ADDRESS"), ("phishstats", "DOMAIN_NAME"),
+           ("ransomlook", "DOMAIN_NAME")]
 ODD = {
     "no answer": {"code": None, "content": None},
     "server error": {"code": "500", "content": "<html>error</html>"},

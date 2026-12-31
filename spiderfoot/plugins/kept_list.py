@@ -1,4 +1,6 @@
-"""A downloaded list of names, kept between scans and matched here rather than asked about one name at a time.
+"""A downloaded list, kept between scans and matched here rather than asked about one name at a time.
+
+The list is names unless the module gives its own reader of the download (``parse``), which answers one string per entry.
 
 A module asks for the list when it first has a name to check. A copy younger than the module's own number of hours is
 used as it is; otherwise it is downloaded again. If that fails, the last good copy is used for up to seven days and the
@@ -56,8 +58,8 @@ def _days_unchanged(headers: dict | None) -> int:
         return 0
 
 
-def load(module, label: str, what: str, urls: list[str], hours, minimum: int) -> set[str] | None:
-    """The names of a list, from the kept copy or downloaded.
+def load(module, label: str, what: str, urls: list[str], hours, minimum: int, parse=parse_names) -> set[str] | None:
+    """The entries of a list, from the kept copy or downloaded.
 
     Args:
         module: the module asking; its fetch_url, cache files and gap notes are used
@@ -65,7 +67,8 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int) ->
         what: the list's name, as said to the user
         urls: where to download it, in the order to try
         hours: how old the kept copy may be before it is downloaded again
-        minimum: fewer names than this is an error page or a broken file, not the list
+        minimum: fewer entries than this is an error page or a broken file, not the list
+        parse: reads the download into a set of one-line strings; an empty set means it could not be read
 
     Returns:
         set of names, or None if the list could not be read and there is no copy to use
@@ -91,7 +94,7 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int) ->
         res = module.fetch_url(url, timeout=max(30, module.opts['_fetchtimeout']),
                                useragent=module.opts['_useragent']) or {}
         code = res.get("code")
-        names = parse_names(res.get("content")) if code == "200" else set()
+        names = parse(res.get("content")) if code == "200" else set()
         # A list that has lost half its names since the last copy is taken for a broken one
         if len(names) < max(minimum, len(kept) // 2):
             continue
