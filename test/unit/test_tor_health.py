@@ -3,19 +3,28 @@ import socket
 import threading
 from unittest import mock
 
+import pytest
+
 from spiderfoot.api.routers import health
 
 
-def _socks_listener():
+@pytest.fixture(autouse=True)
+def _no_pause(monkeypatch):
+    monkeypatch.setattr(health, "_TOR_PAUSE", 0)
+    monkeypatch.setattr(health, "_RETRY_PAUSE", 0)
+
+
+def _socks_listener(connections=2):
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
-    srv.listen(1)
+    srv.listen(connections)
 
     def serve():
-        conn, _ = srv.accept()
-        conn.recv(3)
-        conn.sendall(b"\x05\x00")
-        conn.close()
+        for _ in range(connections):
+            conn, _addr = srv.accept()
+            conn.recv(3)
+            conn.sendall(b"\x05\x00")
+            conn.close()
         srv.close()
 
     threading.Thread(target=serve, daemon=True).start()
@@ -43,6 +52,48 @@ def test_proxy_answers_and_exit_check_confirms_tor():
 def test_proxy_answers_but_no_circuit_is_degraded():
     with mock.patch("requests.get", side_effect=OSError("no circuit")):
         assert health._probe_tor("127.0.0.1", _socks_listener())["status"] == "degraded"
+
+
+def test_one_failed_request_is_tried_again_and_does_not_show(caplog):
+    resp = mock.Mock(ok=True)
+    resp.json.return_value = {"IsTor": True}
+    with mock.patch("requests.get", side_effect=[TimeoutError("read timed out"), resp]) as get:
+        assert health._probe_tor("127.0.0.1", _socks_listener())["status"] == "up"
+    assert get.call_count == 2
+    assert "read timed out" in caplog.text
+
+
+def test_two_failed_requests_are_degraded_and_the_reason_is_logged(caplog):
+    with mock.patch("requests.get", side_effect=OSError("no circuit")) as get:
+        assert health._probe_tor("127.0.0.1", _socks_listener())["status"] == "degraded"
+    assert get.call_count == 2
+    assert "failed twice" in caplog.text and "no circuit" in caplog.text
+
+
+def test_the_last_result_stays_on_show_while_a_new_check_runs():
+    cfg = mock.Mock()
+    cfg.get_config.return_value = {"_tor_enabled": True, "_tor_host": "tor.test", "_tor_port": 9050}
+    r = _FakeRedis()
+    r.store["sf:health:tor:last:tor.test:9050"] = '{"status": "up", "message": "Working"}'
+    release = threading.Event()
+
+    def probe(host, port):
+        release.wait(5)
+        return {"status": "up", "message": "Working"}
+
+    with mock.patch("spiderfoot.api.dependencies.get_app_config", return_value=cfg), \
+         mock.patch.object(health, "_tor_redis", return_value=r), \
+         mock.patch.object(health, "_probe_tor", side_effect=probe):
+        starting, waiting = health._check_tor(), health._check_tor()   # this process, then another one
+        release.set()
+    assert starting["status"] == waiting["status"] == "up"
+
+
+@pytest.mark.parametrize("second,expected", [({"status": "up"}, "up"), ({"status": "down", "message": "x"}, "down")])
+def test_a_service_is_down_only_after_two_tries(second, expected):
+    check = mock.Mock(side_effect=[{"status": "down", "message": "x"}, second], __name__="_check_x")
+    assert health._confirm_down(check)()["status"] == expected
+    assert check.call_count == 2
 
 
 def test_turned_off_reports_not_configured_without_probing():

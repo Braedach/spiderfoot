@@ -11,6 +11,14 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - A plain http folder that only forwards each path to the same one over https is fuzzed over https.
 - A site with the same address, scheme, port, front page and missing page as one already fuzzed is only asked for the paths found there. It no longer counts against `max_targets`. A path that exists on one copy alone is missed: turn **skip_copies** off to fuzz every copy in full.
 
+## Unreleased: steadier System Health
+
+- **Tor is checked twice before it shows degraded or down.** One slow or failed request through Tor no longer marks it,
+  and the API log says why each try failed.
+- **The Tor row keeps its last result while it is checked again**, where it showed "n/a" every few minutes.
+- **PostgreSQL, Redis, Celery, Qdrant and sf-dns are asked a second time before they show down.**
+- **Health checks no longer hold up other API requests** while they wait for a slow service.
+
 ## Unreleased: downloaded lists are kept and reused
 
 - **`sfp_abusech`, `sfp_botvrij`, `sfp_stopforumspam`, `sfp_c2intelfeeds` and `sfp_subdomain_takeover`** fetch their

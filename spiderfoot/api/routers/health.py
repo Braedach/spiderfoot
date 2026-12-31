@@ -17,6 +17,7 @@ Endpoints:
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import platform
@@ -29,10 +30,32 @@ log = logging.getLogger("spiderfoot.api.health")
 
 try:
     from fastapi import APIRouter, HTTPException, Response
+    from fastapi.concurrency import run_in_threadpool
     from fastapi.responses import PlainTextResponse
     HAS_FASTAPI = True
 except ImportError:
     HAS_FASTAPI = False
+
+
+# -----------------------------------------------------------------------
+# A second try before "down"
+# -----------------------------------------------------------------------
+
+_RETRY_PAUSE = 0.5   # seconds between the two tries
+
+
+def _confirm_down(check):
+    """Run a network check again before it reports "down": one lost packet or slow reply is not an outage."""
+    @functools.wraps(check)
+    def run() -> dict[str, Any]:
+        result = check()
+        if result.get("status") != "down":
+            return result
+        log.warning("Health check %s failed once (%s), trying again",
+                    check.__name__.removeprefix("_check_"), result.get("message", "no reason given"))
+        time.sleep(_RETRY_PAUSE)
+        return check()
+    return run
 
 
 # -----------------------------------------------------------------------
@@ -138,6 +161,7 @@ def _get_metrics_text() -> str:
 # Qdrant check
 # -----------------------------------------------------------------------
 
+@_confirm_down
 def _check_qdrant() -> dict[str, Any]:
     """Qdrant, the vector database that holds the scan-finding index used by AI reports."""
     import urllib.request
@@ -156,6 +180,7 @@ def _check_qdrant() -> dict[str, Any]:
         return {"status": "down", "message": "Qdrant is not reachable"}
 
 
+@_confirm_down
 def _check_redis() -> dict[str, Any]:
     """Check Redis connectivity."""
     try:
@@ -176,6 +201,7 @@ def _check_redis() -> dict[str, Any]:
         return {"status": "down", "message": "Service check failed"}
 
 
+@_confirm_down
 def _check_celery() -> dict[str, Any]:
     """Check Celery worker availability via ping."""
     try:
@@ -200,6 +226,7 @@ def _check_celery() -> dict[str, Any]:
         return {"status": "down", "message": "Service check failed"}
 
 
+@_confirm_down
 def _check_postgresql() -> dict[str, Any]:
     """Direct PostgreSQL connectivity check."""
     try:
@@ -242,31 +269,56 @@ def _check_postgresql() -> dict[str, Any]:
 _TOR_CHECK_URL = "https://check.torproject.org/api/ip"
 _TOR_OK_TTL = 300.0      # seconds a "working" result is reused
 _TOR_RETRY_TTL = 60.0    # seconds any other result is reused
+_TOR_LAST_TTL = 900      # seconds the last result stays on show while a new check runs
+_TOR_PAUSE = 5.0         # seconds between the two tries
 _tor_lock = threading.Lock()
 _tor_state: dict[str, Any] = {"result": None, "at": 0.0, "key": "", "running": False}
 
 
 def _probe_tor(host: str, port: int) -> dict[str, Any]:
-    """Is the Tor SOCKS port answering, and does a request through it leave via Tor?"""
+    """Is the Tor SOCKS port answering, and does a request through it leave via Tor?
+
+    Tor circuits are uneven: one slow or failed request says little. Anything but "up" is tried a second time,
+    over the same proxy, and the reason for each failure is logged.
+    """
+    result, reason = _try_tor(host, port)
+    if result["status"] == "up":
+        return result
+    log.warning("Tor health check failed once (%s), trying again", reason)
+    time.sleep(_TOR_PAUSE)
+    result, reason = _try_tor(host, port)
+    if result["status"] != "up":
+        log.warning("Tor health check failed twice, reporting %s (%s)", result["status"], reason)
+    return result
+
+
+def _try_tor(host: str, port: int) -> tuple[dict[str, Any], str]:
+    """One try: the result for the dashboard, and why it failed (for the log, empty when it worked)."""
     import socket
     try:
         with socket.create_connection((host, port), timeout=4) as sock:
             sock.settimeout(4)
             sock.sendall(b"\x05\x01\x00")          # SOCKS5 greeting, "no authentication"
             if sock.recv(2) != b"\x05\x00":
-                return {"status": "down", "message": f"{host}:{port} is not answering as a SOCKS5 proxy"}
-    except OSError:
-        return {"status": "down", "message": f"Tor proxy {host}:{port} is not reachable"}
+                return ({"status": "down", "message": f"{host}:{port} is not answering as a SOCKS5 proxy"},
+                        "unexpected SOCKS5 greeting reply")
+    except OSError as e:
+        return ({"status": "down", "message": f"Tor proxy {host}:{port} is not reachable"},
+                f"{type(e).__name__}: {e}"[:200])
     try:
         import requests
         proxy = f"socks5h://{host}:{port}"
         resp = requests.get(_TOR_CHECK_URL, proxies={"http": proxy, "https": proxy}, timeout=25)
-        if resp.ok and resp.json().get("IsTor") is True:
-            return {"status": "up", "message": "Working: requests leave through the Tor network"}
-        return {"status": "degraded", "message": "Proxy answers, but the test request did not leave through Tor"}
+        if not resp.ok:
+            return ({"status": "degraded", "message": "Proxy answers, but the Tor test page returned an error"},
+                    f"HTTP {resp.status_code} from {_TOR_CHECK_URL}")
+        if resp.json().get("IsTor") is True:
+            return {"status": "up", "message": "Working: requests leave through the Tor network"}, ""
+        return ({"status": "degraded", "message": "Proxy answers, but the test request did not leave through Tor"},
+                "the test page saw a request that did not come from a Tor exit")
     except Exception as e:
-        log.info("Tor exit check failed: %s", type(e).__name__)
-        return {"status": "degraded", "message": "Proxy answers, but Tor has no working circuit yet"}
+        return ({"status": "degraded", "message": "Proxy answers, but the test request through Tor failed"},
+                f"{type(e).__name__}: {e}"[:200])
 
 
 _TOR_REDIS_PREFIX = "sf:health:tor:"
@@ -290,8 +342,9 @@ def _check_tor_shared(r, host: str, port: int) -> dict[str, Any] | None:
     Every API process runs its own copy of the dashboard code. With the result kept in each process, a
     dashboard refresh showed "working" or "checking" depending on which process answered (9 of 12 readings in
     one minute). In Redis the first process to find no result takes a lock and probes; everyone else sees the
-    same stored answer until it expires. Returns None when Redis cannot be used, so the caller falls back to the
-    per-process state.
+    same stored answer until it expires. While a new check runs, the last answer stays on show, so the row does
+    not drop to "Checking..." every few minutes. Returns None when Redis cannot be used, so the caller falls back
+    to the per-process state.
     """
     import json as _json
     key = f"{host}:{port}"
@@ -299,17 +352,21 @@ def _check_tor_shared(r, host: str, port: int) -> dict[str, Any] | None:
         raw = r.get(f"{_TOR_REDIS_PREFIX}result:{key}")
         if raw:
             return {**_json.loads(raw), "endpoint": key}
-        if r.set(f"{_TOR_REDIS_PREFIX}lock:{key}", "1", nx=True, ex=90):
+        if r.set(f"{_TOR_REDIS_PREFIX}lock:{key}", "1", nx=True, ex=120):
             def _run() -> None:
                 result = _probe_tor(host, port)
                 ttl = int(_TOR_OK_TTL if result.get("status") == "up" else _TOR_RETRY_TTL)
                 try:
                     r.setex(f"{_TOR_REDIS_PREFIX}result:{key}", ttl, _json.dumps(result))
+                    r.setex(f"{_TOR_REDIS_PREFIX}last:{key}", _TOR_LAST_TTL, _json.dumps(result))
                     r.delete(f"{_TOR_REDIS_PREFIX}lock:{key}")
                 except Exception as e:
                     log.info("Tor health result could not be stored: %s", type(e).__name__)
 
             threading.Thread(target=_run, name="tor-health", daemon=True).start()
+        last = r.get(f"{_TOR_REDIS_PREFIX}last:{key}")
+        if last:
+            return {**_json.loads(last), "endpoint": key}
         return {"status": "unknown", "message": "Checking..."}
     except Exception as e:
         log.info("Tor health check could not use Redis: %s", type(e).__name__)
@@ -362,6 +419,7 @@ def _check_tor() -> dict[str, Any]:
     return {**cached, "endpoint": key}
 
 
+@_confirm_down
 def _check_sf_dns() -> dict[str, Any]:
     """sf-dns, the scan workers' DNS server (docs/design/dns.md), asked at the fixed address the workers use.
 
@@ -378,6 +436,7 @@ def _check_sf_dns() -> dict[str, Any]:
         return {"status": "unknown", "message": "sf-dns check not available"}
     st = status(address)
     if not st.get("answering"):
+        log.warning("sf-dns did not answer the health query at %s: %s", address, st.get("error", "no reason given"))
         return {"status": "down", "address": address,
                 "message": f"sf-dns does not answer at {address}: no scan can start. Check that the sf-dns container"
                            " is running, and that sf-dns and both scan workers still have this fixed address"
@@ -512,7 +571,7 @@ else:
     )
     async def health() -> Response:
         """Return overall health status of all subsystems."""
-        result = run_all_checks()
+        result = await run_in_threadpool(run_all_checks)
         status_code = 200 if result["status"] == "up" else 503
         return Response(
             content=_json_dumps(result),
@@ -540,7 +599,7 @@ else:
     )
     async def readiness() -> Response:
         """Return readiness probe indicating ability to handle traffic."""
-        result = run_all_checks()
+        result = await run_in_threadpool(run_all_checks)
         status_code = 200 if result["status"] in ("up", "degraded") else 503
         return Response(
             content=_json_dumps(result),
@@ -573,7 +632,7 @@ else:
     )
     async def dashboard() -> dict[str, Any]:
         """Return comprehensive status overview of all subsystems."""
-        result = run_all_checks()
+        result = await run_in_threadpool(run_all_checks)
         result["subsystems_available"] = list(_SUBSYSTEM_CHECKS.keys())
         result["python"] = {
             "version": platform.python_version(),
@@ -602,7 +661,7 @@ else:
     )
     async def component_health(component_name: str) -> Response:
         """Check health of a specific subsystem by name."""
-        result = run_single_check(component_name)
+        result = await run_in_threadpool(run_single_check, component_name)
         if result is None:
             raise HTTPException(
                 status_code=404,
