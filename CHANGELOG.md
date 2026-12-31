@@ -3,6 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the unused `frontend/Dockerfile` is removed
+
+- **Removed `frontend/Dockerfile`.** It was upstream's, still built on Node 20 (no security fixes since April 2026), and
+  nothing here used it. The frontend image is built from `deploy/docker/Dockerfile.frontend`, on Node 26.
+
 ## Unreleased: gowitness screenshots up to 250 pages
 
 - **The gowitness page limit (`max_targets`) is now 250, up from 100.** Pages past the limit are still named in the
