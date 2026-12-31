@@ -27,7 +27,7 @@ def host_of(value: str) -> str:
 def name_key(value: str) -> str:
     """An organisation name reduced for comparison: lower case, no punctuation, no legal-form words."""
     words = re.findall(r"[0-9a-z]+", (value or "").lower().replace("&", " and "))
-    while words and words[-1] in LEGAL_FORMS:
+    while words and (words[-1] in LEGAL_FORMS or words[-1] == "and"):  # "& Co" leaves an "and"
         words.pop()
     while words and words[0] == "the":
         words.pop(0)

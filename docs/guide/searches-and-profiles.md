@@ -330,3 +330,24 @@ scan lists it under **Sources not fully checked**. A restart of the containers c
 - **RansomLook** data is licensed CC BY 4.0: credit RansomLook when you pass its listings on.
 - **DKIM** keys are published under names the sender chooses. Only common names are tried, so "none found" does not mean
   the domain has no DKIM.
+
+## US registers: SEC and FINRA
+
+Both are United States sources and need no key. A name that is not there says nothing about people or companies outside
+those registers.
+
+| Module | What it reports | In these profiles |
+| --- | --- | --- |
+| SEC EDGAR (US) | Filers of exactly the name searched: former names, business address, tickers, latest filings | Full Footprint, Investigation, Quick Reconnaissance, Passive Only, Person Name Intelligence |
+| FINRA BrokerCheck (US) | Brokers, firms and advisers of exactly the name: registration status, employer or office, whether disclosures are on file | Full Footprint, Investigation, Quick Reconnaissance, Passive Only, Person Name Intelligence |
+
+- **Names** of companies and people the scan finds are sent to these services. Affiliate company names are sent only if
+  you turn on `check_affiliates`.
+- **A common name** matches several people. SpiderFoot reports them all, up to 5 SEC filers and 10 BrokerCheck records,
+  and lists the scan under **Sources not fully checked** when there were more.
+- **The SEC** asks automated callers to give a contact email. `contact_email` is blank by default; set it if the SEC
+  turns requests away.
+- **FINRA's [terms](https://www.finra.org/investors/investing/working-with-investment-professional/about-brokercheck/permitted-uses)**
+  permit BrokerCheck only for investor protection, academic, compliance, regulatory, personal and professional
+  purposes. They forbid unsolicited marketing and set conditions on passing the data on. Turn the module off for work
+  that does not fit.

@@ -681,6 +681,7 @@ class ProfileManager:
                 "sfp_ahmia", "sfp_torch", "sfp_onionsearch",  # dark-web search for the name (through Tor; needs Settings > Tor on)
                 "sfp_searxng",             # web search for the name, through YOUR SearXNG (off until set up in Settings > Web Search)
                 "sfp_socialprofiles",      # the name on Facebook and LinkedIn, through the same SearXNG
+                "sfp_sec_edgar", "sfp_brokercheck",  # the name in two US registers: SEC filers, FINRA brokers
             ],
             optional_modules=[
                 "sfp_tiktok_osint", "sfp_whoisfreaks", "sfp_sociallinks", "sfp_c99", "sfp_youtube",

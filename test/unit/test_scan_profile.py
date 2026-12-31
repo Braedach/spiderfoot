@@ -199,7 +199,7 @@ class TestProfileManager(unittest.TestCase):
             {"sfp_accounts", "sfp_arin", "sfp_wikileaks",
              "sfp_github", "sfp_keybase", "sfp_venmo", "sfp_wikipediaedits", "sfp_hudsonrock",
              "sfp_slideshare", "sfp_myspace", "sfp_tool_maigret", "sfp_ahmia", "sfp_torch", "sfp_onionsearch", "sfp_searxng",
-             "sfp_socialprofiles"},
+             "sfp_socialprofiles", "sfp_sec_edgar", "sfp_brokercheck"},
         )
 
     def test_email_address_profile_is_key_free(self):
