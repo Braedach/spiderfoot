@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: botvrij.eu reads its current indicators
+
+- **`sfp_botvrij` compares names with botvrij.eu's current `ioclist.domain` and `ioclist.hostname` files.** The file it
+  read before (`blocklist_full.csv`) has not changed since October 2021. The current lists hold recent indicators
+  only, so they are far shorter.
+
 ## Unreleased: Custom Threat Feed checks IPsum by default
 
 - **`sfp_customfeed` now has a feed out of the box:** IPsum level 3
