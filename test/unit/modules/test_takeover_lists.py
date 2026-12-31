@@ -20,6 +20,7 @@ XYZ = [
 
 def module(page, xyz_code="200"):
     m = sfp_subdomain_takeover()
+    m.__name__ = "sfp_subdomain_takeover"
     m.cache_get, m.cache_put = MagicMock(return_value=None), MagicMock()
 
     def fetch(url, **kw):
@@ -55,3 +56,11 @@ def test_subjack_still_works_when_the_second_list_cannot_be_read():
     m = module("There isn't a GitHub Pages site here.", xyz_code="404")
     assert not m.errorState
     assert check(m, "old.github.io") >= 1
+
+
+def test_a_list_that_did_not_answer_is_asked_for_again():
+    m = module("Tunnel abc.ngrok.io not found", xyz_code=None)
+    assert list(m._lists) == ["subjack"]
+    m.fetch_url = lambda url, **kw: {"code": "200", "content": json.dumps(XYZ) if url == m.XYZ_URL
+                                     else "Tunnel abc.ngrok.io not found"}
+    assert check(m, "abc.ngrok.io") >= 1

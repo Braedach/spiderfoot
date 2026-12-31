@@ -202,11 +202,12 @@ def test_only_the_missing_certificates_are_fetched_again(monkeypatch):
 
 def test_the_fingerprint_list_is_asked_for_again_when_it_did_not_come():
     module = sfp_subdomain_takeover()
-    replies = [NOTHING, answer(200, '[{"service": "x", "cname": ["x.example"], "fingerprint": ["gone"]}]')]
+    replies = [NOTHING, NOTHING,
+               answer(200, '[{"service": "x", "cname": ["x.example"], "fingerprint": ["gone"]}]'), answer(404, "no")]
     module.cache_get, module.cache_put = lambda *_: None, lambda *_: True
     module.fetch_url = lambda *_, **__: replies.pop(0)
-    module.error = lambda *_: None
-    module.fingerprints = None
+    module.error = module.noteGap = lambda *_: None
+    module.fingerprints, module._lists = None, {}
     assert not module.loadFingerprints() and module.errorState is False
     assert module.loadFingerprints() and module.fingerprints[0]["service"] == "x"
 

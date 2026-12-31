@@ -77,6 +77,7 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
         # page was cached for 48 hours as if it were the list: the module stopped on every rc.62 scan. Only a list that
         # parses is cached now, and the cache key changed so an old cached 404 page is never read.
         self.fingerprints = None
+        self._lists: dict = {}
         self.loadFingerprints()
 
     SUBJACK_URL = "https://raw.githubusercontent.com/haccer/subjack/master/subjack/fingerprints.json"
@@ -98,22 +99,33 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
         """Read the lists, when the scan starts or at the first name that needs them.
 
         A server that answers with something that is not the list is not asked again, and with neither list the module
-        stops and says why. A download that merely ran out of time is made again at the next name.
+        stops and says why. A download that merely ran out of time is made again at the next name, and the other list
+        is used meanwhile.
         """
-        subjack, code = self._download("subjack-fingerprints-v2", self.SUBJACK_URL, self._parse_fingerprints)
-        xyz, xyz_code = self._download("canitakeover-fingerprints", self.XYZ_URL, self._parse_xyz)
-        if subjack is None and xyz is None:
-            self.error(f"The subdomain takeover fingerprint list could not be read from {self.SUBJACK_URL}"
-                       f" (HTTP {code}) or {self.XYZ_URL} (HTTP {xyz_code}); no takeover checks were made.")
-            if code or xyz_code:
-                self.errorState = True
-            return False
-        for name, entries, status in (("subjack", subjack, code), ("can-i-take-over-xyz", xyz, xyz_code)):
-            if entries is None:
-                self.noteGap(name, f"The {name} takeover fingerprints could not be read (HTTP {status or 'no answer'}), "
-                                   "so only the other list was used.")
-        self.fingerprints = self._merge(subjack or [], xyz or [])
-        return True
+        codes = []
+        for name, label, url, parse in (
+                ("subjack", "subjack-fingerprints-v2", self.SUBJACK_URL, self._parse_fingerprints),
+                ("can-i-take-over-xyz", "canitakeover-fingerprints", self.XYZ_URL, self._parse_xyz)):
+            if self._lists.get(name) is not None:
+                continue
+            entries, code = self._download(label, url, parse)
+            if entries is not None:
+                self._lists[name] = entries
+                continue
+            codes.append(code)
+            if code:
+                self._lists[name] = []      # answered without the list: not asked again this scan
+                self.noteGap(name, f"The {name} takeover fingerprints could not be read from {url} (HTTP {code}).")
+
+        merged = self._merge(self._lists.get("subjack") or [], self._lists.get("can-i-take-over-xyz") or [])
+        if merged:
+            self.fingerprints = merged
+            return True
+        self.error("The subdomain takeover fingerprint lists could not be read"
+                   f" (HTTP {', '.join(str(c) for c in codes)}); no takeover checks were made.")
+        if len(self._lists) == 2:
+            self.errorState = True
+        return False
 
     @staticmethod
     def _merge(subjack: list, xyz: list) -> list:
@@ -189,7 +201,7 @@ class sfp_subdomain_takeover(SpiderFootAsyncPlugin):
 
         self.debug(f"Received event, {eventName}, from {srcModuleName}")
 
-        if self.fingerprints is None and not self.loadFingerprints():
+        if (self.fingerprints is None or len(self._lists) < 2) and not self.loadFingerprints():
             return                  # this name is taken up again later in the scan
 
         if eventName == "AFFILIATE_INTERNET_NAME":

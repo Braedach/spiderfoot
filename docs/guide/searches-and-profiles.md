@@ -300,6 +300,8 @@ compare on your own server.
 
 | Module | Checks | Fetched again after |
 | --- | --- | --- |
+| C2IntelFeeds | Addresses, netblocks and hostnames against command and control servers seen in the last 30 days | 18 hours |
+| StopForumSpam | Addresses and netblocks against spammers seen in the last seven days | 18 hours |
 | Cryptomining domain lists | Hostnames against the University of Toulouse and NoCoin cryptomining lists | 24 hours |
 | ThreatFox | Hostnames against ThreatFox's malware domains of the last six months (needs the abuse.ch Auth-Key) | 24 hours |
 

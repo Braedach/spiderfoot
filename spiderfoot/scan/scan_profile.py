@@ -411,7 +411,6 @@ class ScanProfile:
 ASN_FEED_MODULES = (
     "sfp_blocklistde", "sfp_c2intelfeeds", "sfp_cinsscore", "sfp_emergingthreats", "sfp_greensnow", "sfp_voipbl",
     "sfp_stopforumspam", "sfp_torexits",
-    "sfp_c2intelfeeds",
 )
 
 EXPANSION_OPTION_KEYS = (
@@ -946,7 +945,7 @@ class ProfileManager:
                 "sfp_dnsresolve", "sfp_countryname", "sfp_ipapico_modern", "sfp_hosting", "sfp_ripe", "sfp_whois",
                 "sfp_internetdb",          # ports, hostnames and known CVEs from Shodan's free InternetDB
                 # reputation: blocklists, threat feeds, Tor exit nodes
-                "sfp_blocklistde", "sfp_cinsscore",
+                "sfp_blocklistde", "sfp_c2intelfeeds", "sfp_cinsscore",
                 "sfp_customfeed",          # IPsum by default, or the feed set in its url option
                 "sfp_dronebl", "sfp_emergingthreats", "sfp_fortinet", "sfp_greensnow", "sfp_isc", "sfp_maltiverse",
                 "sfp_monosans", "sfp_spamcop", "sfp_spamhaus", "sfp_stopforumspam", "sfp_torexits",
