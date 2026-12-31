@@ -3,6 +3,22 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: cryptomining is checked against lists that are kept up
+
+- **`sfp_coinblocker` is removed.** The CoinBlocker lists are no longer public, so it compared nothing.
+- **New module `sfp_cryptominer_lists`** ("Cryptomining domain lists") checks hostnames, affiliates and co-hosted
+  sites against the [University of Toulouse cryptojacking list](https://dsi.ut-capitole.fr/blacklists/download/)
+  (CC BY-SA 4.0, read from its Firebog copy) and the [NoCoin list](https://github.com/hoshsadiq/adblock-nocoin-list)
+  (MIT). A subdomain of a listed domain is a match. Each list has a second download address.
+- **ThreatFox now checks hostnames too**, against its file of malware domains from the last six months, using the same
+  abuse.ch Auth-Key. It covers all malware, not only miners, and matches the exact name. IP addresses are asked about
+  one at a time, as before.
+- **The downloaded files are compared on your server**, so no hostname is sent anywhere. They are fetched when a scan
+  first needs them and kept for 24 hours (the `cacheperiod` setting of each module, in hours).
+- If a download fails, or the file has lost half its entries, the last good copy is used for up to seven days and the
+  scan says how old it is. With no copy the scan says nothing was compared. A file unchanged for 30 days is named.
+- The copies are held in the container's temporary storage, so a restart fetches them again.
+
 ## Unreleased: open proxies are checked against a list that exists
 
 - **`sfp_multiproxy` is removed.** multiproxy.org no longer publishes a proxy list, so it compared nothing.

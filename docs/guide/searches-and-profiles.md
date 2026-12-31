@@ -292,3 +292,16 @@ search engines that keep refusing, and up to about 15 for a site that keeps refu
 
 There is no speed limit over all tools together, so several at once can still be much for a small server or firewall. Before an
 active scan, check that a reverse proxy in front of the target has free disk space and rotates its logs.
+
+## Lists that are downloaded and compared on your server
+
+Some checks do not ask a service about each name. They download the whole list when a scan first needs it, keep it, and
+compare on your own server.
+
+| Module | Checks | Fetched again after |
+| --- | --- | --- |
+| Cryptomining domain lists | Hostnames against the University of Toulouse and NoCoin cryptomining lists | 24 hours |
+| ThreatFox | Hostnames against ThreatFox's malware domains of the last six months (needs the abuse.ch Auth-Key) | 24 hours |
+
+Change the hours in each module's `cacheperiod` setting. If a download fails, a copy up to seven days old is used and the
+scan lists it under **Sources not fully checked**. A restart of the containers clears the copies.

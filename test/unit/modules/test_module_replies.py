@@ -183,7 +183,7 @@ def test_snov_waits_for_the_search_and_follows_the_pages():
     assert "client_secret" not in m.requests[0][0]
 
 
-@pytest.mark.parametrize("name", ["sfp_binaryedge", "sfp_coinblocker"])
+@pytest.mark.parametrize("name", ["sfp_binaryedge"])
 def test_a_closed_service_says_so(name):
     cls = getattr(importlib.import_module(f"modules.{name}"), name)
     assert cls.service_closed and cls.meta["summary"].startswith("No longer available.")
