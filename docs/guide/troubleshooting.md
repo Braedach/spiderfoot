@@ -3,6 +3,8 @@
 ## Is it healthy?
 
 - **Dashboard**, System Health: whether the API, database, cache and scan workers answer.
+  A service is tried twice before it shows down (Tor: twice before degraded or down), and `docker logs sf-api` says why.
+  Tor keeps showing its last result while a new check runs.
 - On the host: `docker ps --format '{{.Names}} {{.Status}}'` (or `podman ps`). Ten containers should be `healthy`
   ([the list](install.md#5-start-it)); the scan worker runs only with `COMPOSE_PROFILES=scan`.
 - A service that is not healthy: `docker logs <name> --tail 100`.
