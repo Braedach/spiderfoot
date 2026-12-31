@@ -60,7 +60,7 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
         "timeout": 15,
         "resolution": "1440,900",
         "delay": 2,
-        "max_targets": 100,
+        "max_targets": 250,
         "run_timeout": 60,
         "screenshot_dir": "",
     }

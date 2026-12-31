@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: gowitness screenshots up to 250 pages
+
+- **The gowitness page limit (`max_targets`) is now 250, up from 100.** Pages past the limit are still named in the
+  scan's gaps. A saved value of 100 is treated as the old default, so the new one applies without changing settings.
+  This also applies to a 100 that was chosen on purpose: set another number to keep a lower limit.
+- A scan with more than 100 pages takes longer, as each page can take up to 60 seconds (`run_timeout`).
+
 ## Unreleased: no company read out of part of a name, and Maigret names the sites it could not check
 
 - **The company name extractor no longer cuts a name in two.** It read "Domains Inc." out of the registrar
