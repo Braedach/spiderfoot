@@ -18,7 +18,8 @@ tags remain.
 
 ## [Unreleased]
 
-On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
+On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines. The next version is 6.3.1; its candidates are
+`v6.3.1-bd.1-rc.N`.
 
 ### Before you upgrade
 
@@ -84,6 +85,10 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
 
 <details>
 <summary>Full entries</summary>
+
+#### The version is 6.3.1
+
+- The next candidates are `v6.3.1-bd.1-rc.N`. No code change.
 
 #### The older ipapi.co module is removed
 
