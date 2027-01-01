@@ -152,6 +152,9 @@ def excluded_tags(configured: str) -> str:
     return ",".join(dict.fromkeys(tags + list(ALWAYS_EXCLUDED)))
 
 
+SAME_HOST_MARK = ".redirects-same-host"
+
+
 class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
     """ACTIVE: look for edge gateway login pages on open ports and run that vendor's nuclei templates."""
 
@@ -291,6 +294,9 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
             self.PINNED_TEMPLATES if os.path.isdir(self.PINNED_TEMPLATES) else "")
         if templates:
             cmd += ["-ud", templates]
+        # only templates the image rewrote to follow on the same host may follow redirects under the scope guard
+        if self.scope_enforced() and not (templates and os.path.isfile(os.path.join(templates, SAME_HOST_MARK))):
+            cmd.append("-dr")
         return cmd
 
     def run_nuclei(self, url: str, tags: str) -> list[dict]:

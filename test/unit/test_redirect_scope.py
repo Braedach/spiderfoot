@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from modules.sfp_edge_gateway_probe import sfp_edge_gateway_probe
 from modules.sfp_httpx import sfp_httpx
 from modules.sfp_nuclei import SAME_HOST_MARK, sfp_nuclei
 from modules.sfp_tool_gobuster import sfp_tool_gobuster
@@ -189,8 +190,64 @@ def test_httpx_probes_an_in_scope_redirect_to_another_host():
     assert moved == {"https://www.a.example/": "event"}
 
 
-def test_gobuster_leaves_a_sign_in_token_out_of_what_one_answer_looks_like():
-    found = [{"path": f"/p{i}", "status": 307, "size": 5, "redirect": f"/login?t={i}x"} for i in range(5)]
-    assert sfp_tool_gobuster._drop_uniform_responses(found, 5) == ([], 5)
-    own = [{"path": f"/p{i}", "status": 307, "size": 5, "redirect": f"/login?next=%2Fp{i}"} for i in range(5)]
-    assert sfp_tool_gobuster._drop_uniform_responses(own, 5)[1] == 0
+def test_gobuster_leaves_only_a_token_out_of_what_one_answer_looks_like():
+    token = [{"path": f"/p{i}", "status": 307, "size": 5, "redirect": f"/login?token=abc{i}def456"} for i in range(5)]
+    assert sfp_tool_gobuster._drop_uniform_responses(token, 5, True) == ([], 5)
+    assert sfp_tool_gobuster._drop_uniform_responses(token, 5)[1] == 0     # guard off: as before
+    for query in ("page={i}", "next=%2Fp{i}", "id=12345{i}"):
+        own = [{"path": f"/p{i}", "status": 302, "size": 5, "redirect": "/index.php?" + query.format(i=i)} for i in range(5)]
+        assert sfp_tool_gobuster._drop_uniform_responses(own, 5, True)[1] == 0
+
+
+@pytest.mark.parametrize("location,moved", [
+    ("https://a.example/{probe}", "https://a.example/"),
+    ("https://a.example/login?next=/{probe}", "http://a.example/"),
+    ("https://a.example/login#/{probe}", "http://a.example/"),
+])
+def test_gobuster_moves_only_with_a_folder_that_moved(location, moved):
+    m = tool(sfp_tool_gobuster)
+    m.fetch_url = lambda url, **kw: ({"redirect_refused": location.format(probe=url.rsplit("/", 1)[1])}
+                                     if url.startswith("http://") else {})
+    assert m._moved_to("http://a.example/") == moved
+
+
+SIGNED = {"_request_headers": ["Cookie: s=1"]}
+
+
+def answers(module, moves):
+    """Make fetch_url answer from a table, and note which addresses got the sign-in."""
+    asked = []
+
+    def fetch(url, **kw):
+        asked.append((url, bool(kw.get("headers"))))
+        return {"redirect_refused": moves[url]} if url in moves else {}
+    module.fetch_url = fetch
+    module.opts = dict(SIGNED)
+    return asked
+
+
+def test_followed_url_signs_in_on_its_own_server_only():
+    m = module()
+    asked = answers(m, {"http://a.example/x": "https://a.example/x"})
+    assert m.followed_url("http://a.example/x") == ("https://a.example/x", None)
+    assert asked == [("http://a.example/x", True), ("https://a.example/x", True)]
+    asked = answers(m, {"https://a.example/x": "https://www.a.example/x"})
+    assert m.followed_url("https://a.example/x") == ("https://a.example/x", None)
+    assert asked == [("https://a.example/x", True), ("https://www.a.example/x", False)]
+    asked = answers(m, {"https://a.example/x": "http://a.example/x"})
+    m.followed_url("https://a.example/x")
+    assert asked[-1] == ("http://a.example/x", False)
+
+
+def test_followed_url_reads_an_encoded_query_as_the_same():
+    m = module()
+    answers(m, {"http://a.example/s?q=a b": "https://a.example/s?q=a%20b"})
+    assert m.followed_url("http://a.example/s?q=a b") == ("https://a.example/s?q=a%20b", None)
+
+
+def test_edge_probe_nuclei_gets_no_redirects_for_templates_not_rewritten(tmp_path):
+    m = tool(sfp_edge_gateway_probe)
+    m.opts["templates_dir"] = str(tmp_path)
+    assert "-dr" in m.nuclei_cmd("http://a.example", "x")
+    (tmp_path / SAME_HOST_MARK).touch()
+    assert "-dr" not in m.nuclei_cmd("http://a.example", "x")

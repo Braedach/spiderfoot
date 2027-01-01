@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 import time
 import uuid
-from urllib.parse import unquote
+from urllib.parse import urlsplit
 import paramiko
 import io
 
@@ -32,6 +32,15 @@ from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import directory_base
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
+
+
+_TOKEN_NAMES = re.compile(r"(?i)^(_|t|ts|sid|sessid|rnd|rand|nonce|state|ticket|req|request_?id|token|\w*(csrf|sess|token)\w*|time(stamp)?)$")
+_RANDOM_VALUE = re.compile(r"^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_\-]{16,}$")
+
+
+def _is_token(name: str, value: str) -> bool:
+    """Whether a query parameter looks like it changes with every answer. A page number or a path does not."""
+    return bool(_RANDOM_VALUE.match(value)) or (len(value) >= 8 and bool(_TOKEN_NAMES.match(name)))
 
 
 class sfp_tool_gobuster(SpiderFootAsyncPlugin):
@@ -200,19 +209,17 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         return {"results": results}
 
     @staticmethod
-    def _answer(result: dict) -> tuple:
-        """What one answer looks like, whichever path was asked. A sign-in redirect often carries a fresh token in its
-        query, which is left out unless it names the path."""
+    def _answer(result: dict, tokens: bool = False) -> tuple:
+        """What one answer looks like, whichever path was asked. With ``tokens``, a parameter of a redirect that holds a
+        fresh token (a sign-in redirect often has one) is left out; all others tell answers apart."""
         to = result.get("redirect")
-        if to and "?" in to:
+        if tokens and to and "?" in to:
             head, query = to.split("?", 1)
-            name = str(result.get("path") or "").strip("/")
-            if name and name not in unquote(query):
-                to = head
+            to = head + "?" + "&".join(part for part in query.split("&") if not _is_token(*part.partition("=")[::2]))
         return result.get("status"), result.get("size"), to
 
     @staticmethod
-    def _drop_uniform_responses(results: list[dict], threshold: int) -> tuple[list[dict], int]:
+    def _drop_uniform_responses(results: list[dict], threshold: int, tokens: bool = False) -> tuple[list[dict], int]:
         """Remove results that are one repeated answer rather than distinct findings.
 
         When the target (or a WAF in front of it) answers every guessed path the same way, for
@@ -225,12 +232,12 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             return results, 0
         groups: dict[tuple, int] = {}
         for r in results:
-            key = sfp_tool_gobuster._answer(r)
+            key = sfp_tool_gobuster._answer(r, tokens)
             groups[key] = groups.get(key, 0) + 1
         uniform = {k for k, n in groups.items() if n >= threshold}
         if not uniform:
             return results, 0
-        kept = [r for r in results if sfp_tool_gobuster._answer(r) not in uniform]
+        kept = [r for r in results if sfp_tool_gobuster._answer(r, tokens) not in uniform]
         return kept, len(results) - len(kept)
 
     def _follows(self) -> bool:
@@ -248,7 +255,10 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             res = self.fetch_url(base + probe, timeout=self.opts.get("timeout", 30), use_cache=False, follow=False,
                                  verify=False) or {}
             to = res.get("redirect_refused")
-            if not to or not to.endswith("/" + probe) or to == base + probe or self._scope_egress_blocked(to):
+            there = urlsplit(to or "")
+            # only a folder that moved: a sign-in page that names the path in its query is not one
+            if (not to or there.query or there.fragment or not there.path.endswith("/" + probe) or to == base + probe
+                    or self._scope_egress_blocked(to)):
                 break
             base = to[:-len(probe)]
         return directory if base == directory.rstrip("/") + "/" else base
@@ -572,7 +582,8 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             self._dir_prints[print_] = True     # only a folder that was brute-forced stands for its copies
 
         try:
-            found, dropped = self._drop_uniform_responses(found, int(self.opts.get("uniform_response_threshold", 100) or 0))
+            found, dropped = self._drop_uniform_responses(found, int(self.opts.get("uniform_response_threshold", 100) or 0),
+                                                          self.opts["follow_redirects"] and not self._follows())
             if dropped:
                 self.info(
                     f"gobuster: discarded {dropped} of {dropped + len(found)} results for {eventData}: "

@@ -66,6 +66,7 @@ from . import quota_guard, refusal, second_chance, shared_rate
 from ..module_type import ReachOut
 from ..scan.scan_state_map import DB_STATUS_FINISHED
 from ..sflib.network import redirects_checked
+from .. import auth_headers
 
 
 log = logging.getLogger("spiderfoot.modern_plugin")
@@ -298,16 +299,44 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         Returns ``(address, refused)``. The address is where the redirects of ``url`` end while they stay in scope. It is
         ``url`` itself when a redirect leaves the scope (``refused`` is then where it pointed), when a redirect would drop
         the parameters a tool is to test, or when the scope guard does not hold this module back.
+
+        The headers of an authenticated test are sent, so that the end is not the sign-in page. They go to the host of
+        ``url`` only: redirects that lead elsewhere are looked up without them, and then ``url`` is what the tool gets.
         """
         if not self.scope_enforced():
             return url, None
-        res = self.fetch_url(url, timeout=timeout, visit=True, use_cache=False, sizeLimit=65536, verify=False) or {}
-        refused = res.get("redirect_refused")
-        final = res.get("realurl") or url
-        asked = urllib.parse.urlsplit(url).query
-        if refused or (asked and urllib.parse.urlsplit(final).query != asked):
-            return url, refused
-        return final, None
+        signed = dict(h.split(": ", 1) for h in auth_headers.from_opts(self.opts))
+        here = url
+        for _ in range(10):
+            res = self.fetch_url(here, timeout=timeout, visit=True, use_cache=False, sizeLimit=65536, verify=False,
+                                 follow=False, headers=signed if signed and self._same_server(url, here) else None) or {}
+            to = res.get("redirect_refused")
+            if not to:
+                break
+            if self._scope_egress_blocked(to):
+                return url, to
+            here = to
+        else:
+            return url, None                        # a loop
+        asked = self._parameters(url)
+        if (asked and self._parameters(here) != asked) or (signed and not self._same_server(url, here)):
+            return url, None
+        return here, None
+
+    @staticmethod
+    def _parameters(url: str) -> list:
+        """The query of an address, whatever way it is encoded."""
+        return urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True)
+
+    @staticmethod
+    def _same_server(url: str, other: str) -> bool:
+        """The same host and port, or plain http moved to https on that host. Never https back to http."""
+        a, b = urllib.parse.urlsplit(url), urllib.parse.urlsplit(other)
+        usual = {"http": 80, "https": 443}
+        if a.hostname != b.hostname or (a.scheme, b.scheme) == ("https", "http"):
+            return False
+        ports = a.port or usual.get(a.scheme), b.port or usual.get(b.scheme)
+        return ports[0] == ports[1] or ((a.scheme, b.scheme) == ("http", "https") and ports == (80, 443))
 
     def fetch_url(self, url: str, method: str = "GET",
                   headers: dict | None = None,
