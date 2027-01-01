@@ -8,8 +8,10 @@ Requires: arjun (pip install arjun).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from urllib.parse import urlsplit
@@ -27,6 +29,19 @@ STATIC_SUFFIXES = (
     ".pdf", ".xls", ".xlsx", ".doc", ".docx", ".zip", ".gz", ".mp4", ".mp3",
 )
 
+# Which addresses are not worth one of arjun's limited runs. A Full Footprint of one home network handed it about 2,660
+# addresses, and under 600 were pages of their own: the rest were a proxy's admin pages on an extra port of every host name,
+# an app's build files, translated documentation and broken links.
+# A script page keeps its place wherever it lies; so does an address that already carries parameters.
+PAGE_SUFFIXES = (".php", ".phtml", ".jsp", ".jspx", ".asp", ".aspx", ".ashx", ".cgi", ".pl", ".do", ".action")
+BUILD_FOLDERS = re.compile(r"/(?:_app/immutable|_next/static|static/(?:js|css|media)|assets|fonts|images|img)/[^/]", re.I)
+BROKEN_PATH = re.compile(r"%url%|\$\{|%7b|%7d|%3c|[{}<>]|https?:", re.I)
+TRANSLATED_DOCS = re.compile(r"^/docs/(?:ar|ca|cs|da|de|el|es|fi|fr|he|hu|id|it|ja|ko|nl|no|pl|pt|ro|ru|sv|th|tr|uk|vi|zh)"
+                             r"(?:[-_][a-z]{2})?(?=/|$)", re.I)
+# Tokens that differ between two copies of one page (a CSRF token, a nonce, a session id)
+TOKENS = re.compile(r"[A-Za-z0-9+/=_-]{16,}")
+# A front page shorter than this says too little ("Unauthorized") to call two hosts the same application
+LEAST_PAGE = 500
 
 # Names that arjun reports on almost any page of a catch-all server (a single-page app answers every path with its front
 # page, and the wordlist contains PHP's superglobal name): never a real parameter.
@@ -86,7 +101,8 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         "method": "GET",
         "wordlist": "",
         "stable": False,
-        "max_targets": 50,
+        "max_targets": 250,
+        "max_targets_per_host": 20,
         "run_timeout": 300,
     }
 
@@ -98,6 +114,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         "wordlist": "Custom wordlist path (blank=built-in).",
         "stable": "Use arjun's stable mode. It waits 6-12 seconds between requests, so one URL takes about 15 minutes and normally exceeds run_timeout. Leave off unless the target blocks fast scanning.",
         "max_targets": "Maximum number of URLs to test.",
+        "max_targets_per_host": "Maximum number of URLs to test on one host name (0 = no limit), so that one site cannot use up the total.",
         "run_timeout": "Total run timeout per URL in seconds.",
     }
 
@@ -109,6 +126,11 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._targets_used = 0
         self._set_paths = {}
+        self._skipped = {}          # why an address was not given to arjun -> how many
+        self._skipped_said = {}
+        self._front_pages = {}      # (port, fingerprint of the front page) -> the first host seen with it
+        self._copies = {}           # host:port -> the host it is a copy of, or None
+        self._host_used = {}
 
     def watchedEvents(self):
         return ["LINKED_URL_INTERNAL", "URL_FORM"]
@@ -131,6 +153,46 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             return venv_path
         return None
 
+    def _skip(self, why: str) -> None:
+        """Count an address arjun is not given; the first of each kind is said at once, the totals when the scan ends."""
+        self._skipped[why] = self._skipped.get(why, 0) + 1
+        if self._skipped[why] == 1:
+            self.info(f"arjun: leaving out addresses ({why}); the number is logged when the scan ends.")
+
+    def _copy_of_another_host(self, parts) -> bool:
+        """An extra port that answers with the same front page as on an earlier host: a proxy's admin page, say."""
+        if parts.port is None:
+            return False
+        netloc = parts.netloc.lower()
+        if netloc not in self._copies:
+            res = self.fetch_url(f"{parts.scheme}://{netloc}/", timeout=self.opts.get("_fetchtimeout", 15),
+                                 useragent=self.opts.get("_useragent", "SpiderFoot")) or {}
+            content = str(res.get("content") or "")
+            if len(content) < LEAST_PAGE:
+                return False            # no front page to compare: the address is tested
+            mark = hashlib.sha256(TOKENS.sub("~", content).encode("utf-8", "replace")).hexdigest()
+            first = self._front_pages.setdefault((parts.port, mark), parts.hostname)
+            self._copies[netloc] = first if first != parts.hostname else None
+        return self._copies[netloc] is not None
+
+    def _past_host_limit(self, host: str) -> bool:
+        limit = int(self.opts.get("max_targets_per_host") or 0)
+        if not limit or getattr(self, "_late", False):       # asked again after a passing failure: counted before
+            return False
+        self._host_used[host] = self._host_used.get(host, 0) + 1
+        if self._host_used[host] <= limit:
+            return False
+        left = {h: n - limit for h, n in self._host_used.items() if n > limit}
+        self.noteGap("host-limit", f"{sum(left.values())} target(s) on {len(left)} host(s) were not given to arjun: its "
+                     f"limit of {limit} per host (max_targets_per_host) was reached.", "own-limit")
+        return True
+
+    def finish(self) -> None:
+        """Say how many addresses were left out, by reason. Called more than once; logged only when it is new."""
+        if self._skipped and self._skipped != self._skipped_said:
+            self._skipped_said = dict(self._skipped)
+            self.info("arjun left out " + "; ".join(f"{n} ({why})" for why, n in sorted(self._skipped.items())) + ".")
+
     def handleEvent(self, event):
         data = event.data
         if self.errorState:
@@ -141,10 +203,28 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         if urlsplit(data).path.lower().endswith(STATIC_SUFFIXES):
             return  # scripts, styles, images and documents take no parameters
         # parameter discovery is per endpoint: page.jsp?id=1 and page.jsp?id=2 are the same endpoint
-        key = endpoint_key(data)
-        if key is None or key in self.results:
+        if endpoint_key(data) is None:
+            return
+        parts = urlsplit(data)
+        path = parts.path.rstrip("/") or "/"
+        page = TRANSLATED_DOCS.sub("/docs/*", path)
+        key = f"{parts.netloc.lower()}{page}"             # http and https, and a trailing slash, are one page
+        if key in self.results:
+            if page != path:
+                self._skip("translated documentation page")
             return
         self.results[key] = True
+        if BROKEN_PATH.search(parts.path):
+            self._skip("broken address")
+            return
+        if not parts.query and BUILD_FOLDERS.search(parts.path) and not path.lower().endswith(PAGE_SUFFIXES):
+            self._skip("build or asset file")
+            return
+        if self._copy_of_another_host(parts):
+            self._skip("same application on the same port of another host")
+            return
+        if self._past_host_limit(parts.hostname):
+            return
         if self.pastTargetLimit("arjun", self.opts["max_targets"], data):
             return
 

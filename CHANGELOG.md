@@ -3,6 +3,15 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: arjun is given pages worth testing
+
+- **`sfp_tool_arjun` leaves out addresses that only use up its runs:** an extra port that shows the same front page on
+  many host names (a proxy's admin page), files in build and asset folders, the same documentation page in another
+  language, broken addresses, and http/https or trailing-slash copies. A script page, or an address that already carries
+  parameters, is not left out as a build file. The scan log says how many of each were left out.
+- **Limits:** up to 20 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
+  treated as the old default, also if you chose it yourself.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).

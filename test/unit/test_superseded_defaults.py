@@ -29,6 +29,7 @@ def test_every_retired_default_is_really_retired():
     ("sfp_nuclei", "max_targets", "20", 0),
     ("sfp_tool_naabu", "max_targets", "50", 0),
     ("sfp_tool_arjun", "run_timeout", "180", 300),
+    ("sfp_tool_arjun", "max_targets", "50", 250),
 ])
 def test_a_saved_old_default_gives_way_to_the_current_one(module, opt, old, default):
     ref = reference(**{module: {opt: default}})

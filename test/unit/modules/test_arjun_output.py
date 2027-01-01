@@ -15,6 +15,7 @@ def make():
     m.results = {}
     m._runs = 0
     m._set_paths = {}
+    m._skipped, m._skipped_said, m._front_pages, m._copies, m._host_used = {}, {}, {}, {}, {}
     m.errorState = False
     m.notifyListeners = MagicMock()
     m.checkForStop = MagicMock(return_value=False)
@@ -89,3 +90,71 @@ def test_the_same_parameters_on_many_paths_of_one_host_are_treated_as_a_catch_al
                 m.handleEvent(SpiderFootEvent("LINKED_URL_INTERNAL", url, "sfp_spider", None))
     forms = [c.args[0].data for c in m.notifyListeners.call_args_list if c.args[0].eventType == "URL_FORM"]
     assert len(forms) == 2                      # the first two are kept, the third and later are dropped
+
+
+def handed_to_arjun(urls, front_page=None, **opts):
+    """The addresses arjun is run on, out of those found."""
+    m = make()
+    m.opts.update(opts)
+    m.info = MagicMock()
+    m.fetch_url = MagicMock(side_effect=lambda url, **kw: {"code": "200", "content": front_page(url) if front_page else ""})
+    ran = []
+
+    def fake_run(cmd, **kw):
+        ran.append(cmd[cmd.index("-u") + 1])
+        return MagicMock(returncode=0, stdout="", stderr="")
+
+    with patch.object(sfp_tool_arjun, "_find_binary", return_value="/bin/arjun"), \
+            patch("modules.sfp_tool_arjun.subprocess.run", side_effect=fake_run):
+        for url in urls:
+            m.handleEvent(SpiderFootEvent("LINKED_URL_INTERNAL", url, "sfp_spider", None))
+    return m, ran
+
+
+@pytest.mark.parametrize("url", ["http://h/_app/immutable/chunks/clear", "http://h/assets/built/%url%",
+                                 "http://h/images/.git/logs", "http://h/render/https:/www.example.com",
+                                 "http://h/a/{{id}}"])
+def test_build_files_and_broken_addresses_are_not_tested(url):
+    assert handed_to_arjun([url])[1] == []
+
+
+@pytest.mark.parametrize("url", ["http://h/assets/search.php", "http://h/images/view?id=1", "http://h/static/login",
+                                 "http://h/assets", "http://h/docs/api"])
+def test_what_may_take_parameters_is_still_tested(url):
+    assert handed_to_arjun([url])[1] == [url]
+
+
+def test_one_documentation_page_in_many_languages_and_forms_is_tested_once():
+    urls = ["http://h/docs/de/setup", "http://h/docs/fr/setup", "https://h/docs/zh-TW/setup/",
+            "http://h/docs/de/other", "http://h/login", "https://h/login/"]
+    assert handed_to_arjun(urls)[1] == ["http://h/docs/de/setup", "http://h/docs/de/other", "http://h/login"]
+
+
+def test_a_proxys_page_on_an_extra_port_is_tested_on_one_host_only():
+    def front_page(url):
+        token = "a" * 20 + url.split("//")[1].split(".")[0]
+        return f'<meta name="csrf" content="{token}">' + "<p>Sign in</p>" * 60
+    urls = ["http://one.lan:81/login.html", "http://two.lan:81/login.html", "http://two.lan:81/reset",
+            "http://two.lan/search"]
+    m, ran = handed_to_arjun(urls, front_page)
+    assert ran == ["http://one.lan:81/login.html", "http://two.lan/search"]
+    assert m.fetch_url.call_count == 2          # one front page for each host and extra port
+    m.finish()
+    assert "2 (same application on the same port of another host)" in m.info.call_args.args[0]
+
+
+def test_different_applications_on_the_same_port_are_all_tested():
+    urls = ["http://one.lan:8080/a", "http://two.lan:8080/a"]
+    assert handed_to_arjun(urls, lambda url: url * 60)[1] == urls
+    assert handed_to_arjun(urls, lambda url: "Unauthorized")[1] == urls     # too short to call them the same
+
+
+def test_one_host_cannot_use_up_the_total():
+    urls = [f"http://a.lan/p{n}" for n in range(5)] + ["http://b.lan/p"]
+    m, ran = handed_to_arjun(urls, max_targets_per_host=2)
+    assert ran == ["http://a.lan/p0", "http://a.lan/p1", "http://b.lan/p"]
+    assert "3 target(s) on 1 host(s)" in m.not_checked
+
+
+def test_the_default_limits():
+    assert (sfp_tool_arjun.opts["max_targets"], sfp_tool_arjun.opts["max_targets_per_host"]) == (250, 20)
