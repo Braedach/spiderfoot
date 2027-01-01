@@ -20,3 +20,16 @@ The paths found on the first copy are asked on each further one, so they are sti
 
 Nothing is skipped when the scan signs in to the target, when the first folder was left with unchecked paths, or when
 **skip_copies** is off. A redirect that leaves the site is not followed.
+
+## gobuster
+
+gobuster skips a folder as a copy only when the **same host name** showed the same page at the same path over another
+scheme or port, and that earlier folder was really brute-forced. It used to compare the path and the page alone, so a
+second host with the same default or sign-in page was never brute-forced at all. A skipped copy no longer counts against
+`max_targets`.
+
+What this changes for time: hosts that only look alike are now brute-forced, and so is an IP address next to the name that
+points at it. `max_targets` still bounds the total.
+
+Scope is unchanged: gobuster is only given addresses that passed the scan's scope guard. It still follows redirects itself
+(`follow_redirects`, on by default), which the guard does not see.

@@ -67,6 +67,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: gobuster no longer skips another host as a copy
+
+- **A host whose page matched an earlier one was never brute-forced** (Tools - Gobuster). Only a folder of the same host
+  name, over another scheme or port, now counts as a copy, and only once the first one was really brute-forced. A skipped
+  copy no longer uses up `max_targets`.
+
 ## Unreleased: the URLhaus hold time is a setting
 
 - **`sfp_abusech` has a `holdperiod` setting:** how many hours after its download the last good URLhaus list may stand in
