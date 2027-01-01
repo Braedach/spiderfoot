@@ -127,7 +127,7 @@ def ffuf_run(n_results=0):
 
 def ffuf_module(**opts):
     m = make(sfp_tool_ffuf, **opts)
-    m._runs, m._subdirs, m._cap_noted = 0, {}, False
+    m._runs, m._subdirs = 0, {}
     m.info = MagicMock()
     return m
 
@@ -144,8 +144,9 @@ def test_ffuf_every_site_root_before_sub_folders_use_the_budget():
     roots = [t for t in targets if t.count("/") == 3 and t.endswith("/FUZZ")]
     assert {"https://b/FUZZ", "https://c/FUZZ"} <= set(roots) and len(roots) == 3
     assert sum(t.startswith("https://a/d") for t in targets) == 1  # one sub-folder of site a
-    cap = [c for c in m.info.call_args_list if "limit of 3 sites" in c.args[0]]
+    cap = [c for c in m.info.call_args_list if "Limit of 3 (max_targets)" in c.args[0]]
     assert len(cap) == 1  # said once, not once per refused site
+    assert "2 site(s) not fuzzed" in m.not_checked and "sub-folder(s) not fuzzed" in m.not_checked
 
 
 def test_ffuf_drops_a_catch_all_site_and_says_so():

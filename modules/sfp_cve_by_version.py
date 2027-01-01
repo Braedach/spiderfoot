@@ -559,6 +559,8 @@ class sfp_cve_by_version(SpiderFootModernPlugin):
             return
         self.results[key] = True
         if self._lookups >= self.opts["max_lookups"]:
+            self.leftOut("software version(s) not looked up", f"{product} {version}", self.opts["max_lookups"],
+                         "max_lookups")
             return
         if not self._late:              # a version that is asked again was counted the first time
             self._lookups += 1
@@ -580,6 +582,9 @@ class sfp_cve_by_version(SpiderFootModernPlugin):
 
         ranked = sorted(found.values(), key=lambda c: (not c["kev"], -(float(c["score"]) if c["score"] is not None else -1)))
         origin = "declared by the owner" if declared else f"seen in '{event.data[:80]}'"
+        if len(ranked) > self.opts["max_per_product"]:
+            self.leftOut("software version(s) with more CVEs than are listed",
+                         f"{product} {version}: {len(ranked)} CVEs", self.opts["max_per_product"], "max_per_product")
         for cve in ranked[: self.opts["max_per_product"]]:
             rating = cvss_rating(cve["score"]) or cve.get("rating")
             etype = f"VULNERABILITY_CVE_{rating}" if rating in ("CRITICAL", "HIGH", "MEDIUM", "LOW") else "VULNERABILITY_GENERAL"

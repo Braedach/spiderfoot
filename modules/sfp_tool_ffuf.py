@@ -215,16 +215,9 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._runs = 0
         self._subdirs = {}
-        self._cap_noted = False
         self._refused = refused_paths.RefusedPaths()
         self._sites = {}
         self._copied = {}
-
-    def _note_cap(self, message: str) -> None:
-        """Say once per scan that the site limit was reached."""
-        if not getattr(self, "_cap_noted", False):
-            self._cap_noted = True
-            self.info(message)
 
     def watchedEvents(self):
         return ["DOMAIN_NAME", "LINKED_URL_INTERNAL"]
@@ -359,15 +352,15 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         """True when this folder may be fuzzed, which counts it against the limit of sites or of sub-folders."""
         if path in ("", "/"):
             if self._runs >= self.opts["max_targets"]:
-                self._note_cap(f"ffuf reached its limit of {self.opts['max_targets']} sites; {site} and any later"
-                               " site are not fuzzed (raise max_targets to cover more).")
+                self.leftOut("site(s) not fuzzed", site, self.opts["max_targets"], "max_targets")
                 return False
             self._runs += 1
             return True
         subdirs = self.__dict__.setdefault("_subdirs", {})
         done = subdirs.get(site, 0)
         if done >= self.opts.get("max_subdirs_per_host", 2):
-            self.debug(f"ffuf: sub-folder limit reached for {site}; {directory} not fuzzed")
+            self.leftOut("sub-folder(s) not fuzzed", directory, self.opts.get("max_subdirs_per_host", 2),
+                         "max_subdirs_per_host")
             return False
         subdirs[site] = done + 1
         return True
