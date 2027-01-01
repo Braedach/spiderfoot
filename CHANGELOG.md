@@ -8,7 +8,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`sfp_tool_arjun` leaves out addresses that only use up its runs:** an extra port that shows the same front page on
   many host names (a proxy's admin page), files in build and asset folders, the same documentation page in another
   language, broken addresses, and http/https or trailing-slash copies. A script page, or an address that already carries
-  parameters, is not left out as a build file. The scan log says how many of each were left out.
+  parameters, is not left out as a build file, even when the same path without parameters was seen first, and is not
+  left out as a copy of another host's page either. The scan log says how many of each were left out.
 - **Limits:** up to 20 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
   treated as the old default, also if you chose it yourself.
 

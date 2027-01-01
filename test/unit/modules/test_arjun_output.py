@@ -143,6 +143,31 @@ def test_a_proxys_page_on_an_extra_port_is_tested_on_one_host_only():
     assert "2 (same application on the same port of another host)" in m.info.call_args.args[0]
 
 
+def test_an_address_with_parameters_is_tested_after_its_bare_build_path_was_left_out():
+    urls = ["http://h/images/view", "http://h/images/view?id=1", "http://h/images/view?id=2"]
+    assert handed_to_arjun(urls)[1] == ["http://h/images/view?id=1"]       # ?id=2 is the same endpoint as ?id=1
+    assert handed_to_arjun(urls[::-1])[1] == ["http://h/images/view?id=2"]
+
+
+def test_a_second_host_with_the_same_front_page_is_still_tested_where_it_has_parameters_or_scripts():
+    page = lambda url: "<p>Welcome</p>" * 60           # the same page on both hosts
+    urls = ["http://a.lan:8080/", "http://b.lan:8080/search.php?q=1", "http://b.lan:8080/list?x=1",
+            "http://b.lan:8080/run.jsp", "http://b.lan:8080/about"]
+    m, ran = handed_to_arjun(urls, page)
+    assert ran == ["http://a.lan:8080/", "http://b.lan:8080/search.php?q=1", "http://b.lan:8080/list?x=1",
+                   "http://b.lan:8080/run.jsp"]         # only the plain page is taken for a copy
+    m.finish()
+    assert "1 (same application on the same port of another host)" in m.info.call_args.args[0]
+
+
+def test_an_address_kept_despite_a_matching_front_page_still_counts_against_the_limits():
+    page = lambda url: "<p>Welcome</p>" * 60
+    urls = ["http://a.lan:8080/", "http://b.lan:8080/p1.php", "http://b.lan:8080/p2.php", "http://b.lan:8080/p3.php"]
+    m, ran = handed_to_arjun(urls, page, max_targets_per_host=2)
+    assert ran == ["http://a.lan:8080/", "http://b.lan:8080/p1.php", "http://b.lan:8080/p2.php"]
+    assert handed_to_arjun(urls, page, max_targets=2)[1] == ["http://a.lan:8080/", "http://b.lan:8080/p1.php"]
+
+
 def test_different_applications_on_the_same_port_are_all_tested():
     urls = ["http://one.lan:8080/a", "http://two.lan:8080/a"]
     assert handed_to_arjun(urls, lambda url: url * 60)[1] == urls
