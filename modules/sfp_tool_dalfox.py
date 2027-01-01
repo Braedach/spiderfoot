@@ -91,7 +91,7 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
     def producedEvents(self):
         return [
             "VULNERABILITY_GENERAL",
-            "VULNERABILITY_CVE_HIGH",
+            "VULNERABILITY_HIGH",
             "RAW_RIR_DATA",
         ]
 
@@ -200,10 +200,10 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
                         if poc_url:
                             finding += f"\nPoC: {poc_url}"
 
-                        # Reflected/stored XSS is high severity
+                        # Reflected/stored XSS is high severity. It is not a CVE, so not a VULNERABILITY_CVE_* type.
                         if vuln_type in ("V", "verified") or severity == "high":
                             evt = SpiderFootEvent(
-                                "VULNERABILITY_CVE_HIGH",
+                                "VULNERABILITY_HIGH",
                                 finding,
                                 self.__name__,
                                 event,

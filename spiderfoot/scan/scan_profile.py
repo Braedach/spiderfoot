@@ -525,6 +525,7 @@ class ProfileManager:
             required_event_types=[
                 "VULNERABILITY_CVE_CRITICAL",
                 "VULNERABILITY_CVE_HIGH",
+                "VULNERABILITY_HIGH",
                 "VULNERABILITY_CVE_MEDIUM",
                 "VULNERABILITY_CVE_LOW",
                 "VULNERABILITY_GENERAL",
