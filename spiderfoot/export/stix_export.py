@@ -56,6 +56,7 @@ _EVENT_TYPE_MAP: dict[str, str] = {
     # Vulnerabilities
     "VULNERABILITY_CVE_CRITICAL": "vulnerability",
     "VULNERABILITY_CVE_HIGH": "vulnerability",
+    "VULNERABILITY_HIGH": "vulnerability",
     "VULNERABILITY_CVE_MEDIUM": "vulnerability",
     "VULNERABILITY_CVE_LOW": "vulnerability",
     "VULNERABILITY_GENERAL": "vulnerability",

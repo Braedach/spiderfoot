@@ -254,6 +254,7 @@ class DbCore:
         ("VULNERABILITY_CVE_MEDIUM", "Medium severity CVE", 0, "DESCRIPTOR"),
         ("VULNERABILITY_CVE_LOW", "Low severity CVE", 0, "DESCRIPTOR"),
         ("VULNERABILITY_GENERAL", "General vulnerability", 0, "DESCRIPTOR"),
+        ("VULNERABILITY_HIGH", "High severity vulnerability", 0, "DESCRIPTOR"),
         ("VULNERABILITY_DISCLOSURE", "Vulnerability disclosure", 0, "DESCRIPTOR"),
         # --- Reputation / Threat Intel ---
         ("MALICIOUS_IPADDR", "Malicious IP address", 0, "DESCRIPTOR"),

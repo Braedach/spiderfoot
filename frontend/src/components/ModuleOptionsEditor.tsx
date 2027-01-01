@@ -100,7 +100,7 @@ export default function ModuleOptionsEditor({
                 )}
                 {edited[k] !== undefined && <span className="text-spider-400 text-[10px]">Modified</span>}
               </div>
-              {desc && <p className="text-xs text-dark-500 mb-1.5">{desc}</p>}
+              {desc && <p className="text-xs text-dark-500 mb-1.5 whitespace-pre-line">{desc}</p>}
               {bool ? (
                 <button
                   type="button"

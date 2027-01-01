@@ -88,6 +88,7 @@ class ConfidenceCalibrator:
         self.add_rule("BLACKLISTED_AFFILIATE_*", risk_threshold=30, penalty=0.30)
         self.add_rule("VULNERABILITY_CVE_CRITICAL", boost=0.10)
         self.add_rule("VULNERABILITY_CVE_HIGH", boost=0.05)
+        self.add_rule("VULNERABILITY_HIGH", boost=0.05)
         self.add_rule("MALICIOUS_*", risk_threshold=50, penalty=0.15)
         self.add_rule("DARKNET_*", boost=0.05)
         self.add_rule("LEAKED_*", boost=0.08)

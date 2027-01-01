@@ -110,6 +110,7 @@ class TagGroupManager:
     DEFAULT_AUTO_RULES = {
         "VULNERABILITY_CVE_CRITICAL": ["critical-vuln", "security"],
         "VULNERABILITY_CVE_HIGH": ["high-vuln", "security"],
+        "VULNERABILITY_HIGH": ["high-vuln", "security"],
         "MALICIOUS_": ["malicious", "threat"],
         "BLACKLISTED_": ["blacklisted", "reputation"],
         "SSL_CERTIFICATE_EXPIRED": ["ssl-issue", "compliance"],
