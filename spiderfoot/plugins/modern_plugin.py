@@ -60,11 +60,15 @@ from collections import Counter, deque
 from datetime import datetime, timezone
 from typing import Any
 
+from requests.utils import requote_uri
+
 from .plugin import SpiderFootPlugin
 from ..config.constants import DEFAULT_TTL_ONE_HOUR
 from . import quota_guard, refusal, second_chance, shared_rate
 from ..module_type import ReachOut
 from ..scan.scan_state_map import DB_STATUS_FINISHED
+from ..sflib.network import redirects_checked
+from .. import auth_headers
 
 
 log = logging.getLogger("spiderfoot.modern_plugin")
@@ -258,6 +262,10 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             from spiderfoot.scan.scope_policy import host_of
             vendor_hosts = [host_of(v) or "" for v in vendor]
             decision = policy.egress(self.__name__, url, vendor_hosts)
+            # and as requests writes it: "in.example .other.test" is judged here as a name of its own, not as in.example
+            sent = requote_uri(url.strip())
+            if decision.allowed and sent != url:
+                decision = policy.egress(self.__name__, sent, vendor_hosts)
             if decision.allowed:
                 return None
             from spiderfoot.scan.scope_policy import active_modules
@@ -269,6 +277,90 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             return None
         return None
 
+    def scope_enforced(self) -> bool:
+        """True when the scope guard holds this module back: an active module in a scan whose guard enforces."""
+        try:
+            policy = getattr(self.getTarget(), "scopePolicy", None)
+            if policy is None or policy.mode != "enforce":
+                return False
+            from spiderfoot.scan.scope_policy import active_modules
+            return self.__name__ in active_modules()
+        except Exception:
+            return False
+
+    def fetch_bytes(self, url: str, **kwargs) -> tuple[bytes | None, str | None]:
+        """``sf.fetchBytes`` with the scope guard on the address and on every redirect.
+
+        Returns ``(content, refused)``: ``refused`` is an address that was not requested because it is out of scope.
+        """
+        if self._scope_egress_blocked(url):
+            return None, url
+        with redirects_checked(lambda to: self._scope_egress_blocked(to) is None) as redirects:
+            content = self.sf.fetchBytes(url, **kwargs)
+        return content, redirects.refused
+
+    def followed_url(self, url: str, timeout: int = 30) -> tuple[str, str | None]:
+        """The address to give an external tool that is told not to follow redirects, because it would follow them anywhere.
+
+        Returns ``(address, refused)``. The address is where the redirects of ``url`` end while they stay in scope. It is
+        ``url`` itself when a redirect leaves the scope (``refused`` is then where it pointed), when a redirect would drop
+        the parameters a tool is to test, or when the scope guard does not hold this module back.
+
+        The headers of an authenticated test are sent, so that the end is not the sign-in page. They go to the host of
+        ``url`` only: redirects that lead elsewhere are looked up without them, and then ``url`` is what the tool gets.
+        """
+        if not self.scope_enforced():
+            return url, None
+        signed = dict(h.split(": ", 1) for h in auth_headers.from_opts(self.opts))
+        here = url
+        cookies: dict = {}      # what each host set on the way, given back to that host only (a cookie check loops without)
+        for _ in range(10):
+            headers = dict(signed) if signed and self._same_server(url, here) else {}
+            host = urllib.parse.urlsplit(here).netloc.lower()
+            if cookies.get(host):
+                name = next((k for k in headers if k.lower() == "cookie"), "Cookie")
+                own = [f"{k}={v}" for k, v in cookies[host].items()]
+                headers[name] = "; ".join([headers[name], *own] if name in headers else own)
+            res = self.fetch_url(here, timeout=timeout, visit=True, use_cache=False, sizeLimit=65536, verify=False,
+                                 follow=False, headers=headers or None) or {}
+            cookies.setdefault(host, {}).update(self._cookies_set(res))
+            to = res.get("redirect_refused")
+            if not to:
+                break
+            if self._scope_egress_blocked(to):
+                return url, to
+            here = to
+        else:
+            return url, None                        # a loop
+        asked = self._parameters(url)
+        if (asked and self._parameters(here) != asked) or (signed and not self._same_server(url, here)):
+            return url, None
+        return here, None
+
+    @staticmethod
+    def _cookies_set(res: dict) -> dict:
+        """Name and value of each cookie an answer sets. Several ``Set-Cookie`` headers arrive joined by commas."""
+        said = ", ".join(str(v) for k, v in (res.get("headers") or {}).items() if k.lower() == "set-cookie")
+        return dict(re.findall(r"(?:^|,\s*)([^=;,\s]+)=([^;,]*)", said))
+
+    @staticmethod
+    def _parameters(url: str) -> list:
+        """The query of an address, whatever way it is encoded."""
+        return urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True)
+
+    @staticmethod
+    def _same_server(url: str, other: str) -> bool:
+        """The same host and port, or plain http moved to https on that host. Never https back to http."""
+        a, b = urllib.parse.urlsplit(url), urllib.parse.urlsplit(other)
+        usual = {"http": 80, "https": 443}
+        if a.hostname != b.hostname or (a.scheme, b.scheme) == ("https", "http"):
+            return False
+        try:
+            ports = a.port or usual.get(a.scheme), b.port or usual.get(b.scheme)
+        except ValueError:                          # a port that is not a number
+            return False
+        return ports[0] == ports[1] or ((a.scheme, b.scheme) == ("http", "https") and ports == (80, 443))
+
     def fetch_url(self, url: str, method: str = "GET",
                   headers: dict | None = None,
                   data: Any | None = None,
@@ -276,6 +368,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                   use_cache: bool = True,
                   cache_ttl: int = DEFAULT_TTL_ONE_HOUR,
                   visit: bool = False,
+                  follow: bool = True,
                   **kwargs) -> dict | None:
         """Fetch a URL using HttpService (or fallback to self.sf.fetchUrl).
 
@@ -301,8 +394,12 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                 return quota_guard.blocked_result(url)
             if not self._wait_for_turn(url):
                 return result or self._stopped_result(url)
-            result = self._fetch_url_unrecorded(url, method, headers, data, self._patience_for(host, timeout, tries, visit),
-                                                time.monotonic(), **kwargs)
+            allow = (lambda to: self._scope_egress_blocked(to) is None) if follow else (lambda to: False)
+            with redirects_checked(allow) as redirects:
+                result = self._fetch_url_unrecorded(url, method, headers, data,
+                                                    self._patience_for(host, timeout, tries, visit), time.monotonic(), **kwargs)
+            if redirects.refused and result is not None:
+                result = {**result, "realurl": redirects.refused, "redirect_refused": redirects.refused}
             result = self._as_rate_limit(result)
             self._record_egress(url, result)
             if not (self._failed_once(host, result, tries, visit) or self._ask_again(url, result, tries)):

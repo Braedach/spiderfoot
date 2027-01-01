@@ -260,7 +260,8 @@ class sfp_spider(SpiderFootAsyncPlugin):
             # Notify modules about the new link
             self.urlEvents[real_url] = self.linkNotify(
                 real_url, self.urlEvents[url])
-            url = real_url  # override the URL if we had a redirect
+            if not fetched.get('redirect_refused'):
+                url = real_url  # override the URL if we had a redirect
 
         data = fetched['content']
 

@@ -136,15 +136,17 @@ class sfp_tool_dalfox(SpiderFootAsyncPlugin):
 
         output_path = tempfile.mktemp(suffix=".json")
 
+        guarded = self.scope_enforced()
+        address = self.followed_url(data)[0] if guarded else data
         cmd = [
-            binary, "url", data,
+            binary, "url", address,
             "-o", output_path,
             "--format", "jsonl",
             "--workers", str(self.opts["worker"]),
             "--timeout", str(self.opts["timeout"]),
         ]
 
-        if self.opts["follow_redirect"]:
+        if self.opts["follow_redirect"] and not guarded:
             cmd.append("--follow-redirects")
         if self.opts["blind_xss_url"]:
             cmd.extend(["--blind", self.opts["blind_xss_url"]])

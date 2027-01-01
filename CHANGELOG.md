@@ -56,6 +56,10 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
 - **Web Application Test places the host on the map with `sfp_ipapico_modern`.**
 - **CleanBrowsing and Comodo confirm a block with AdGuard's unfiltered resolver**, with Cloudflare as backup, instead of
   Quad9.
+- **Redirects stay inside the scan scope** (`enforce` mode). One that leaves it is not followed; the redirect and where
+  it pointed are kept. A file the target hands off to an outside host is no longer downloaded from there.
+- **nuclei checks follow a redirect on the same host only.** One that needs another host, also one in scope, no longer
+  follows it.
 
 ### Fixed
 
@@ -70,6 +74,8 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
 - **Maltiverse reports a used-up daily quota and stops asking.**
 - **ipapi.co (Modern) lists a refused request as not checked** instead of "no location". The service answered this
   project's server with a Cloudflare bot check (HTTP 403); it is not proven that a key gets past it.
+- **A redirect could take an active module, or a tool it ran, outside the scan scope.** A browser (gowitness, headless
+  katana) can still reach other hosts for what a page itself asks for.
 
 ### Removed
 

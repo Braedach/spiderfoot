@@ -200,7 +200,8 @@ class sfp_httpx(SpiderFootAsyncPlugin):
         if self.opts["ports"] and not explicit_port:
             cmd.extend(["-ports", self.opts["ports"]])
         if self.opts["follow_redirects"]:
-            cmd.append("-follow-redirects")
+            # under the scope guard only on the same host; another host in scope is probed by _probe_moved
+            cmd.append("-follow-host-redirects" if self.scope_enforced() else "-follow-redirects")
         if self.opts["tech_detect"]:
             cmd.append("-tech-detect")
         if self.opts["status_code"]:
@@ -271,6 +272,25 @@ class sfp_httpx(SpiderFootAsyncPlugin):
         # Full record of this probe
         self._emit("RAW_RIR_DATA", json.dumps(result, indent=2), parent_event)
 
+    def _note_moved(self, line: str, sources: dict[str, Any], moved: dict[str, Any]) -> None:
+        """Keep a redirect that httpx was not allowed to follow (another host), when its address is in scope."""
+        if not (self.opts["follow_redirects"] and self.scope_enforced()):
+            return
+        try:
+            result = json.loads(line)
+            if not 300 <= int(result.get("status_code") or 0) < 400 or not result.get("location"):
+                return
+            here = str(result.get("url") or "")
+            there = urllib.parse.urljoin(here, str(result["location"]))
+            if urllib.parse.urlsplit(there).netloc.lower() == urllib.parse.urlsplit(here).netloc.lower():
+                return
+            if there in self.results or self._scope_egress_blocked(there):
+                return
+            self.results[there] = True
+            moved[there] = sources.get(result.get("input", "")) or next(iter(sources.values()))
+        except (ValueError, TypeError):
+            return
+
     # Targets probed by one httpx process, when that many are waiting
     BATCH = 50
 
@@ -318,8 +338,9 @@ class sfp_httpx(SpiderFootAsyncPlugin):
             if sources and not self.checkForStop():
                 self._probe(httpx_path, sources, explicit)
 
-    def _probe(self, httpx_path: str, sources: dict[str, Any], explicit_port: bool) -> None:
+    def _probe(self, httpx_path: str, sources: dict[str, Any], explicit_port: bool, hops: int = 0) -> None:
         """Run httpx once on a set of targets. `sources` maps each target to the event it came from."""
+        moved: dict[str, Any] = {}      # redirects to another host: address -> the event it came from
         label = next(iter(sources)) if len(sources) == 1 else f"{len(sources)} targets"
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".txt", delete=False
@@ -360,6 +381,7 @@ class sfp_httpx(SpiderFootAsyncPlugin):
                         line = line.strip()
                         if line:
                             self._parse_result(line, sources)
+                            self._note_moved(line, sources, moved)
 
         except Exception as e:
             self.error(f"httpx error: {e}")
@@ -369,3 +391,6 @@ class sfp_httpx(SpiderFootAsyncPlugin):
                     os.unlink(p)
                 except OSError:
                     pass
+
+        if moved and hops < 3 and not self.checkForStop():
+            self._probe(httpx_path, moved, True, hops + 1)

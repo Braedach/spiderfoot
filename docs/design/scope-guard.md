@@ -80,6 +80,27 @@ if they pass the rules above.
    the spider): an active module may only reach in-scope hosts. For any other module a request to a discovered,
    out-of-scope host is only logged; its own declared data source is never flagged.
 4. **External tools** receive only events that passed the dispatch gate.
+5. **Redirects** (`enforce` mode, active modules): each address a redirect points at is judged like the first one. See
+   below.
+
+## Redirects
+
+A redirect that leaves the scope is not followed. It is not a failure: the module gets the redirect itself (status,
+`Location`, body), `realurl` names where it pointed, and the scan log counts it as `egress blocked`. Redirects that stay
+in scope are followed as before.
+
+- `fetch_url`, `fetch_bytes` and the `requests` sessions under them check every hop
+  (`spiderfoot.sflib.network.redirects_checked`).
+- External tools cannot ask the policy, so they are told not to follow, and SpiderFoot follows what is in scope:
+
+| Tool | Under the guard | What stays followed |
+|---|---|---|
+| httpx | `-follow-host-redirects` | same host by httpx; another in-scope host is probed afterwards |
+| katana | `-dr -disable-unique-filter` | in-scope redirect targets are crawled afterwards (three rounds) |
+| gobuster, ffuf | no `-r` | a redirecting path is reported as found; gobuster first moves to where a whole folder went |
+| arjun, sqlmap, Dalfox, wafw00f | not followed | the address is followed by SpiderFoot first and the tool is given the end |
+| gowitness, headless katana | start address followed first | no run when it forwards out of scope |
+| nuclei | templates rewritten in the image to `host-redirects` | same host only; other template folders get `-dr` |
 
 At the end of a scan the log summarises what was refused (or would have been, in `log` mode) and what was withheld.
 
@@ -103,6 +124,10 @@ process, and each scan runs in its own worker process, so two scans never share 
 
 ## Known gaps
 
+- A real browser (gowitness, headless katana) still loads what a page asks for and obeys redirects made by scripts or
+  meta refresh, which can reach other hosts. Only the start address is checked.
+- Nmap's HTTP scripts and testssl.sh keep their own redirect rules and have not been tested against this.
+- A nuclei template that names another address itself (not a redirect) is not checked.
 - Modules that run a tool over a batch of hosts do not re-check each host when writing the tool's input file; they
   rely on the dispatch gate.
 

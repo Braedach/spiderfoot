@@ -152,6 +152,11 @@ class sfp_tool_gowitness(SpiderFootAsyncPlugin):
             return
 
         target = data if data.startswith("http") else f"https://{data}"
+        if self.scope_enforced():       # Chrome follows a redirect to any host, so it is followed here first
+            target, refused = self.followed_url(target)
+            if refused:
+                self.info(f"gowitness: no picture of {target}: it forwards to {refused}, which is outside the scan scope")
+                return
         output_dir = tempfile.mkdtemp(prefix="gowitness_")
 
         report_path = os.path.join(output_dir, "report.jsonl")

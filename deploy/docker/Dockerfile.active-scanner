@@ -216,6 +216,12 @@ RUN set -e; \
     pin /tools/testssl.sh       https://github.com/testssl/testssl.sh.git               4f17be931a9d60f3f987975aea8221f1a8eaf7aa; \
     pin /tools/nikto            https://github.com/sullo/nikto.git                      d201dac320fc5187eac75e723dd07a716196ec5a; \
     pin /tools/sqlmap           https://github.com/sqlmapproject/sqlmap.git             0e3c13741aecc42dce4536d8a11d832c074d0fb5
+# Scope guard (docs/design/scope-guard.md): a template with "redirects: true" follows a redirect to any host, out of the
+# scan's scope. Rewrite those to follow on the same host only; the marker file tells sfp_nuclei that this was done.
+RUN grep -rlE '^[[:space:]]*(- )?redirects:[[:space:]]*true' /tools/nuclei-templates --include='*.yaml' | \
+    xargs sed -i -E 's/^([[:space:]]*(- )?)redirects:([[:space:]]*true)/\1host-redirects:\3/' && \
+    ! grep -rqE '^[[:space:]]*(- )?redirects:[[:space:]]*true' /tools/nuclei-templates --include='*.yaml' && \
+    touch /tools/nuclei-templates/.redirects-same-host
 # nuclei-templates is the commit behind v10.5.4 (2026-12-04). A tag can be moved, so the commit is what is pinned.
 # sqlmap 1.10.12 (tag of 2026-12-03; pure Python, its few dependencies are vendored in thirdparty/, nothing to pip install).
 # The detection-only module never uses the OS-takeover payloads, so they are removed: the compiled helper binaries,

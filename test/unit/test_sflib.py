@@ -799,7 +799,7 @@ class TestSpiderFootComprehensive(TestModuleBase):
         # Should not use proxy when disabled
         self.assertFalse(sf.useProxyForUrl('https://external.example.com'))
 
-    @patch('requests.session')
+    @patch('spiderfoot.sflib.network.CheckedSession')
     def test_getSession_without_proxy(self, mock_session):
         """Test getSession without SOCKS proxy."""
         mock_session_obj = Mock()
@@ -815,7 +815,7 @@ class TestSpiderFootComprehensive(TestModuleBase):
         mock_session.assert_called_once()
         self.assertEqual(result, mock_session_obj)
 
-    @patch('requests.session')
+    @patch('spiderfoot.sflib.network.CheckedSession')
     def test_getSession_with_proxy(self, mock_session):
         """Test getSession with SOCKS proxy."""
         mock_session_obj = Mock()

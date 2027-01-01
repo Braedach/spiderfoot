@@ -205,6 +205,8 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
         ]
         if forms:
             cmd.append("--forms")                            # sqlmap finds the page's forms and their fields itself
+        if self.scope_enforced():
+            cmd.append("--ignore-redirects")                 # with --batch it follows a redirect to any host
         if auth_headers.from_opts(self.opts):
             cmd.extend(["--headers", auth_headers.joined(self.opts)])   # authenticated test; never logged
         return cmd
@@ -322,7 +324,7 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
         with tempfile.TemporaryDirectory(prefix="sf-sqlmap-") as outdir:
             try:
                 proc = capacity.run(self, subprocess.run, 
-                    self._command(binary, url, outdir, forms=forms), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    self._command(binary, self.followed_url(url)[0], outdir, forms=forms), stdin=subprocess.DEVNULL, capture_output=True, text=True,
                     timeout=int(self.opts["timeout"]) + 30,
                 )
             except subprocess.TimeoutExpired as e:

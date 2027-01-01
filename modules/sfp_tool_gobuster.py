@@ -23,6 +23,7 @@ import subprocess
 import tempfile
 import time
 import uuid
+from urllib.parse import urlsplit
 import paramiko
 import io
 
@@ -31,6 +32,15 @@ from spiderfoot import capacity, refused_paths, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.url_targets import directory_base
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
+
+
+_TOKEN_NAMES = re.compile(r"(?i)^(_|t|ts|sid|sessid|rnd|rand|nonce|state|ticket|req|request_?id|token|\w*(csrf|sess|token)\w*|time(stamp)?)$")
+_RANDOM_VALUE = re.compile(r"^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_\-]{16,}$")
+
+
+def _is_token(name: str, value: str) -> bool:
+    """Whether a query parameter looks like it changes with every answer. A page number or a path does not."""
+    return bool(_RANDOM_VALUE.match(value)) or (len(value) >= 8 and bool(_TOKEN_NAMES.match(name)))
 
 
 class sfp_tool_gobuster(SpiderFootAsyncPlugin):
@@ -199,7 +209,17 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         return {"results": results}
 
     @staticmethod
-    def _drop_uniform_responses(results: list[dict], threshold: int) -> tuple[list[dict], int]:
+    def _answer(result: dict, tokens: bool = False) -> tuple:
+        """What one answer looks like, whichever path was asked. With ``tokens``, a parameter of a redirect that holds a
+        fresh token (a sign-in redirect often has one) is left out; all others tell answers apart."""
+        to = result.get("redirect")
+        if tokens and to and "?" in to:
+            head, query = to.split("?", 1)
+            to = head + "?" + "&".join(part for part in query.split("&") if not _is_token(*part.partition("=")[::2]))
+        return result.get("status"), result.get("size"), to
+
+    @staticmethod
+    def _drop_uniform_responses(results: list[dict], threshold: int, tokens: bool = False) -> tuple[list[dict], int]:
         """Remove results that are one repeated answer rather than distinct findings.
 
         When the target (or a WAF in front of it) answers every guessed path the same way, for
@@ -212,13 +232,36 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             return results, 0
         groups: dict[tuple, int] = {}
         for r in results:
-            key = (r.get("status"), r.get("size"), r.get("redirect"))
+            key = sfp_tool_gobuster._answer(r, tokens)
             groups[key] = groups.get(key, 0) + 1
         uniform = {k for k, n in groups.items() if n >= threshold}
         if not uniform:
             return results, 0
-        kept = [r for r in results if (r.get("status"), r.get("size"), r.get("redirect")) not in uniform]
+        kept = [r for r in results if sfp_tool_gobuster._answer(r, tokens) not in uniform]
         return kept, len(results) - len(kept)
+
+    def _follows(self) -> bool:
+        """Whether gobuster may follow redirects. Not under the scope guard: it would follow them to any host."""
+        return bool(self.opts["follow_redirects"]) and not self.scope_enforced()
+
+    def _moved_to(self, directory: str) -> str:
+        """Where a folder went as a whole, in scope (http to https, a bare domain to www): a path that can not exist is
+        sent on to the same path there. ``directory`` otherwise, also when gobuster follows redirects by itself."""
+        if not (self.opts["follow_redirects"] and self.scope_enforced()):
+            return directory
+        probe = uuid.uuid4().hex[:16]
+        base = directory.rstrip("/") + "/"
+        for _ in range(3):
+            res = self.fetch_url(base + probe, timeout=self.opts.get("timeout", 30), use_cache=False, follow=False,
+                                 verify=False) or {}
+            to = res.get("redirect_refused")
+            there = urlsplit(to or "")
+            # only a folder that moved: a sign-in page that names the path in its query is not one
+            if (not to or there.query or there.fragment or not there.path.endswith("/" + probe) or to == base + probe
+                    or self._scope_egress_blocked(to)):
+                break
+            base = to[:-len(probe)]
+        return directory if base == directory.rstrip("/") + "/" else base
 
     def _detect_soft_404(self, target_url: str) -> str | None:
         """Probe a random, near-certainly-nonexistent path and return its content
@@ -241,7 +284,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         probe_url = f"{target_url.rstrip('/')}/{probe_path}"
         length = None
         try:
-            res = self.fetch_url(probe_url, timeout=self.opts.get("timeout", 30), use_cache=False)
+            res = self.fetch_url(probe_url, timeout=self.opts.get("timeout", 30), use_cache=False, follow=self._follows())
             if res:
                 try:
                     status_ok = {int(c) for c in str(self.opts.get("status_codes", "")).split(",") if c.strip()}
@@ -377,7 +420,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         soft_404_length = self._detect_soft_404(target_url)
         if soft_404_length is not None:
             cmd += f' --exclude-length {soft_404_length}'
-        if follow_redirects:
+        if follow_redirects and not self.scope_enforced():
             cmd += ' -r'
         if extensions:
             cmd += f' -x {extensions}'
@@ -430,7 +473,13 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             self.leftOut("folder(s) not brute-forced", target, self.opts["max_targets"], "max_targets")
             return
         self._runs += 1
-        eventData = target
+        eventData = self._moved_to(target)
+        if eventData != target:
+            self.info(f"gobuster: {target} only forwards to {eventData}, which is brute-forced instead.")
+            if eventData in self.results:
+                self._runs -= 1
+                return
+            self.results[eventData] = True
 
         # Remote execution support (exclusive)
         if self.opts.get("remote_enabled"):
@@ -516,7 +565,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         if soft_404_length is not None:
             cmd.extend(["--exclude-length", str(soft_404_length)])
 
-        if self.opts["follow_redirects"]:
+        if self._follows():
             cmd.append("-r")
 
         if self.opts.get("tls_skip_verify", True):
@@ -533,7 +582,8 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             self._dir_prints[print_] = True     # only a folder that was brute-forced stands for its copies
 
         try:
-            found, dropped = self._drop_uniform_responses(found, int(self.opts.get("uniform_response_threshold", 100) or 0))
+            found, dropped = self._drop_uniform_responses(found, int(self.opts.get("uniform_response_threshold", 100) or 0),
+                                                          self.opts["follow_redirects"] and not self._follows())
             if dropped:
                 self.info(
                     f"gobuster: discarded {dropped} of {dropped + len(found)} results for {eventData}: "
