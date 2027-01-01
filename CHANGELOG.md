@@ -7,6 +7,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: Skymem removed
+
+- `sfp_skymem` is removed, and the Social Media profile no longer names it. The module count is 279.
+
 ## Unreleased: ipapi.co (Modern) takes an API key
 
 - `sfp_ipapico_modern` has an optional **API key**, with a **Test key** button and the steps for getting a key. New

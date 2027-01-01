@@ -16,6 +16,11 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
 6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
 
+## Upgrading from 6.3.0 (`v6.3.0-bd.1`) to the next release
+
+- **Removed:** `sfp_skymem`. A saved scan setup that names it logs "Failed to load module" and goes on. E-mail addresses
+  still come from the other modules, for example `sfp_emailformat` and `sfp_hunter`.
+
 ## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)
 
 **Docker hosts, `stack-docker.yml` 2.14.0.** Take the new file and redeploy.
