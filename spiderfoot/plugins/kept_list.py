@@ -1,8 +1,9 @@
 """A downloaded list of names (or addresses, or other one-line entries), kept between scans and matched here rather than asked about one name at a time.
 
 A module asks for the list when it first has a name to check. A copy younger than the module's own number of hours is
-used as it is; otherwise it is downloaded again. If that fails, the last good copy is used for up to seven days and the
-scan says how old it is. With no copy at all the answer is None: nothing was checked, which is not the same as clean.
+used as it is; otherwise it is downloaded again. If that fails, the last good copy is used for up to seven days (a module
+may set its own time) and the scan says how old it is. With no copy at all the answer is None: nothing was checked, which
+is not the same as clean.
 """
 
 from __future__ import annotations
@@ -69,7 +70,7 @@ def _days_unchanged(headers: dict | None) -> int:
 
 
 def load(module, label: str, what: str, urls: list[str], hours, minimum: int, parse=parse_names,
-         combine: bool = False, halving: bool = True, line_filter=None) -> set[str] | None:
+         combine: bool = False, halving: bool = True, line_filter=None, hold=KEPT_HOURS) -> set[str] | None:
     """The names of a list, from the kept copy or downloaded.
 
     Args:
@@ -84,6 +85,7 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int, pa
         halving: take a list that lost half its entries since the last copy for a broken one. Off for a list of
             recent entries only, which shrinks in a quiet week
         line_filter: for a large file, what to keep of each line. The file is then read as a stream
+        hold: hours after its download that the copy may stand in for a download that fails. 0 for never
 
     Returns:
         set of names, or None if the list could not be read and there is no copy to use
@@ -92,9 +94,13 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int, pa
         hours = max(0.0, float(hours))
     except (TypeError, ValueError):
         hours = 24.0
+    try:
+        hold = max(0.0, float(hold))
+    except (TypeError, ValueError):
+        hold = KEPT_HOURS
 
     fetched, kept = 0.0, set()
-    saved = module.sf.cacheGet(label, int(max(KEPT_HOURS, hours)))
+    saved = module.sf.cacheGet(label, int(max(KEPT_HOURS, hours, hold)))
     if saved:
         stamp, _, rest = saved.partition("\n")
         try:
@@ -127,7 +133,7 @@ def load(module, label: str, what: str, urls: list[str], hours, minimum: int, pa
         return names
 
     why = f"HTTP {code or 'no answer'}"
-    if kept:
+    if kept and time.time() - fetched < hold * 3600:
         gap = (f"{what} could not be downloaded ({why}), so the copy from {_age(time.time() - fetched)} ago "
                "was used.")
         module.info(gap)
