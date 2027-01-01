@@ -38,6 +38,11 @@ in your GitHub settings with read-only access to public repositories and nothing
 
 **PhishStats** works without a key, at 50 lookups a day; a free key raises that to 150.
 
+**ipapi.co (Modern)** works without a key on ipapi.co's anonymous allowance. A key comes with a plan from
+[ipapi.co's pricing page](https://ipapi.co/pricing/), where a trial can also be asked for; copy it from your
+[account page](https://ipapi.co/account/). ipapi.co may answer a server with a Cloudflare bot check (HTTP 403). The
+module then stops and says so, and it is not proven that a key gets past that check.
+
 **Have I Been Pwned** needs a key for anything beyond breaches of the target's own website. Core plans check e-mail
 addresses and, for domains verified on your HIBP dashboard, list every breached address on the domain. A Pro plan (Pro
 1 or higher) adds stealer logs: the addresses on a verified domain whose logins were captured by infostealer malware,
