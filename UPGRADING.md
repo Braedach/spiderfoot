@@ -19,7 +19,7 @@ the git tags of older ones remain.
 A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
 6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
 
-## Upgrading from 6.3.0 (not released yet)
+## Upgrading to 6.3.1 (`v6.3.1-bd.1` candidates, from 6.3.0; not released yet)
 
 - **Removed:** the Quad9 module (`sfp_quad9`). Nothing to do: no key or setting belongs to it.
 - **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140`, `94.140.14.141`, `1.1.1.1` and `1.0.0.1`.
