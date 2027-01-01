@@ -3,6 +3,13 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: Maigret asks unanswered sites once more
+
+- **Sites that gave Maigret no usable answer are asked once more** before they are reported as not checked. An account
+  found on the second try is reported like any other. A search with many unanswered sites takes longer.
+- **The scan log names every site that was not checked**, where it named the first 40.
+- Sites that refuse automated requests still do so, and are still reported as not checked.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
