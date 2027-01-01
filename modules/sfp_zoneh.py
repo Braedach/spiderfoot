@@ -132,13 +132,14 @@ class sfp_zoneh(SpiderFootAsyncPlugin):
             self.debug(f"Skipping {eventData}, already checked.")
             return
 
-        self.results[eventData] = True
-
         if eventName == 'CO_HOSTED_SITE' and not self.opts['checkcohosts']:
             return
 
         if eventName.startswith("AFFILIATE") and not self.opts['checkaffiliates']:
             return
+
+        # only now: one that a setting leaves out may come again as one that is wanted, e.g. your own address
+        self.results[eventData] = True
 
         if eventName == 'INTERNET_NAME':
             evtType = 'DEFACED_INTERNET_NAME'

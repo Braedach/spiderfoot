@@ -67,6 +67,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: an affiliate sighting no longer hides your own address
+
+- **An address first seen as an affiliate's, with affiliate checks off, was skipped when it later came up as your own.**
+  Fixed in IntelligenceX (where affiliate checks are off by default) and in the same code in AbuseIPDB, AlienVault OTX,
+  Maltiverse, Pulsedive, Spur, VirusTotal, VXVault, Zone-H and Custom Threat Feed (only when a setting was switched off).
+
 ## Unreleased: limits say what they left out
 
 - **Limits that skipped work now list it as not checked:** sqlmap (endpoints and form pages), katana (start addresses, hosts

@@ -198,8 +198,6 @@ class sfp_pulsedive(SpiderFootAsyncPlugin):
             self.debug(f"Skipping {eventData}, already checked.")
             return
 
-        self.results[eventData] = True
-
         if eventName.startswith("AFFILIATE") and not self.opts['checkaffiliates']:
             return
 
@@ -230,6 +228,9 @@ class sfp_pulsedive(SpiderFootAsyncPlugin):
                 self.debug(
                     f"Network size bigger than permitted: {IPNetwork(eventData).prefixlen} > {max_subnet}")
                 return
+
+        # only now: one that a setting leaves out may come again as one that is wanted, e.g. your own address
+        self.results[eventData] = True
 
         qrylist = list()
 
