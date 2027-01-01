@@ -336,6 +336,10 @@ compare on your own server.
 Change the hours in each module's `cacheperiod` setting. If a download fails, a copy up to seven days old is used and the
 scan lists it under **Sources not fully checked**. A restart of the containers clears the copies.
 
+For the URLhaus list, abuse.ch's `holdperiod` setting changes those seven days. It is in hours (default 168), counted from
+when the copy was downloaded. Set it to `cacheperiod` or lower, or to 0, and an old copy is never used: if the download
+fails, nothing is compared and the scan says so.
+
 ## Exploited flaws, phishing and email spoofing
 
 | Module | What it reports | In these profiles |

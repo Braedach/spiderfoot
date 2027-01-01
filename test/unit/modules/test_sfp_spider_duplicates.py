@@ -6,6 +6,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 from modules.sfp_spider import sfp_spider
+from spiderfoot import SpiderFootTarget
+from spiderfoot.scan.scope_policy import ScopePolicy
 from spiderfoot.sflib import SpiderFoot
 from test.unit.utils.test_module_base import TestModuleBase
 
@@ -41,15 +43,16 @@ class TestSpiderDuplicatePages(TestModuleBase):
         m.urlEvents[url] = None
         return m.processUrl(url)
 
-    def test_the_same_page_on_another_origin_is_recorded_but_not_stored_or_followed(self):
+    def test_the_same_page_is_stored_once_and_followed_once_for_each_host(self):
         pages = {"http://demo.example/": HOME,
                  "https://demo.example/": HOME.replace('href="/a.jsp"', 'href="https://demo.example/a.jsp"'),
                  "https://203.0.113.10/": HOME}
         m = self._module(pages)
         first = self._process(m, "http://demo.example/")
         assert first and any(u.endswith("/a.jsp") for u in first)
-        assert self._process(m, "https://demo.example/") is None          # links not followed again
-        assert self._process(m, "https://203.0.113.10/") is None
+        assert self._process(m, "https://demo.example/") is None          # same host: links not followed again
+        other = self._process(m, "https://203.0.113.10/")                  # another host: its own pages are reached
+        assert "https://203.0.113.10/a.jsp" in other
         assert self._count("TARGET_WEB_CONTENT") == 1                      # the content was stored once
         assert self._count("HTTP_CODE") == 3                               # but every origin's status is still recorded
         assert self._count("WEBSERVER_HTTPHEADERS") == 3                   # and its headers (they can differ per origin)
@@ -91,3 +94,31 @@ class TestSpiderDuplicatePages(TestModuleBase):
 
     def test_the_options_are_documented(self):
         assert set(sfp_spider.opts) == set(sfp_spider.optdescs)
+
+    def test_following_another_host_stays_inside_the_scope(self):
+        page = ('<html><a href="/about">a</a><a href="https://elsewhere.invalid/x">x</a>'
+                '<a href="https://inner.example.com/y">y</a>same page</html>')
+        m = sfp_spider()
+        m.__name__ = "sfp_spider"
+        m.setup(SpiderFoot(self.default_options), {"maxlevels": 2, "maxpages": 50, "pausesec": 0, "_fetchtimeout": 5,
+                                                   "_useragent": "SpiderFoot"})
+        target = SpiderFootTarget("example.com", "INTERNET_NAME")
+        # inner.example.com is the target's by name, but leads to a private address: the guard must still refuse it
+        target.scopePolicy = ScopePolicy(target, "enforce",
+                                         resolver=lambda name: ["10.0.0.5"] if name.startswith("inner.") else ["203.0.113.10"])
+        m.getTarget = lambda: target
+        m.checkForStop = lambda: False
+        m.notifyListeners = lambda event: None
+        asked = []
+
+        def send(url, *args, **kwargs):
+            asked.append(url)
+            return {"code": "200", "status": "OK", "content": page, "headers": {"content-type": "text/html"},
+                    "realurl": url}
+        m._fetch_url_unrecorded = send
+        for start in ("https://a.example.com/", "https://b.example.com/"):
+            m.urlEvents[start] = None
+            m.spiderFrom(start)
+        assert "https://b.example.com/about" in asked
+        assert not [u for u in asked if "elsewhere.invalid" in u or "inner.example.com" in u], asked
+        assert any('private address' in reason for _, reason in target.scopePolicy.counts), target.scopePolicy.counts

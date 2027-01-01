@@ -58,7 +58,8 @@ class sfp_comodo(SpiderFootAsyncPlugin):
             'description': "Comodo Secure DNS is a domain name resolution service "
             "that resolves your DNS requests through our worldwide network of redundant DNS servers, "
             "bringing you the most reliable fully redundant DNS service anywhere, for a safer, "
-            "smarter and faster Internet experience."
+            "smarter and faster Internet experience.\n"
+            "A block is confirmed with AdGuard's unfiltered resolver, and Cloudflare's (1.1.1.1) when AdGuard's does not answer."
         }
     }
 

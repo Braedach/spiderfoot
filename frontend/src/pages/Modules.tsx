@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataApi, type Module } from '../lib/api';
 import { useAddress } from '../hooks/useAddress';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -12,10 +12,11 @@ import {
 } from '../components/ui';
 import ModuleOptionsEditor from '../components/ModuleOptionsEditor';
 import ApiKeyTransfer from '../components/ApiKeyTransfer';
+import { useAuthStore } from '../lib/auth';
 import { moduleNeedsKey, moduleCredentialStatus } from '../lib/settingsMeta';
-import { BASIS_TEXT, KIND_TEXT, REACH_TEXT, moduleKind, moduleRecommendation, moduleSource } from '../lib/moduleKind';
+import { BASIS_TEXT, KIND_TEXT, REACH_TEXT, moduleKind, moduleRecommendation, moduleRequirements, moduleSource } from '../lib/moduleKind';
 
-const FILTERS = ['all', 'recommended', 'needs_credential', 'credential_missing', 'key_exists'] as const;
+const FILTERS = ['all', 'recommended', 'needs_credential', 'credential_missing', 'key_exists', 'disabled'] as const;
 type FilterKey = typeof FILTERS[number];
 
 export default function ModulesPage() {
@@ -34,6 +35,17 @@ export default function ModulesPage() {
     row.scrollIntoView?.({ block: 'center' });
   }, []);
   const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
+  const { authRequired, hasPermission } = useAuthStore();
+  const maySwitch = !authRequired || hasPermission('config:write');
+  const queryClient = useQueryClient();
+  const switchModule = useMutation({
+    mutationFn: ({ name, on }: { name: string; on: boolean }) => (on ? dataApi.enableModule(name) : dataApi.disableModule(name)),
+    onSuccess: (_, { name, on }) => {
+      setToast({ type: 'success', message: `${name.replace('sfp_', '')} switched ${on ? 'on' : 'off'}` });
+      queryClient.invalidateQueries({ queryKey: ['modules'] });
+    },
+    onError: () => setToast({ type: 'error', message: 'The module was not changed' }),
+  });
 
   const { data: modulesData, isLoading } = useQuery({
     queryKey: ['modules', { page: 1, page_size: 500 }],
@@ -71,6 +83,7 @@ export default function ModulesPage() {
     if (filter === 'needs_credential') list = list.filter((m) => moduleNeedsKey(m));
     if (filter === 'credential_missing') list = list.filter((m) => moduleNeedsKey(m) && moduleCredentialStatus(m) === 'missing');
     if (filter === 'key_exists') list = list.filter((m) => moduleCredentialStatus(m) === 'configured');
+    if (filter === 'disabled') list = list.filter((m) => m.enabled === false);
     return list;
   }, [modules, search, filter]);
 
@@ -130,6 +143,7 @@ export default function ModulesPage() {
             ['recommended', 'Recommended'],
             ['needs_credential', 'Needs API Key'],
             ['key_exists', 'API Key Exists'],
+            ['disabled', 'Disabled'],
             ['credential_missing', 'Key Missing'],
           ] as [FilterKey, string][]).map(([f, label]) => (
             <button
@@ -187,6 +201,9 @@ export default function ModulesPage() {
                                 <span className="badge bg-green-900/30 text-green-400 text-[9px] px-1 py-0" data-testid="key-exists-badge">API Key Exists</span>
                               </>
                             )}
+                            {m.enabled === false && (
+                              <span className="badge bg-dark-700 text-dark-300 text-[9px] px-1 py-0" data-testid="off-badge">Disabled</span>
+                            )}
                             {advice && (
                               <span className="badge bg-blue-900/30 text-blue-400 text-[9px] px-1 py-0" data-testid="recommended-badge">Recommended</span>
                             )}
@@ -220,6 +237,25 @@ export default function ModulesPage() {
                       {/* Expanded details */}
                       {isExpanded && (
                         <div className="px-4 pb-4 pt-1 border-t border-dark-700/30 animate-fade-in">
+                          {moduleRequirements(m) && (
+                            <p className="text-xs text-yellow-400 mb-3" data-testid="requirements">{moduleRequirements(m)}</p>
+                          )}
+                          {!m.name.startsWith('sfp__') && (
+                            <div className="flex items-center gap-3 mb-3">
+                              <p className="text-xs text-dark-400">
+                                {m.enabled === false ? 'Disabled: scans leave this module out.' : 'Enabled: scans can use this module.'}
+                              </p>
+                              {maySwitch && (
+                                <button
+                                  className="btn-secondary text-xs"
+                                  disabled={switchModule.isPending}
+                                  onClick={() => switchModule.mutate({ name: m.name, on: m.enabled === false })}
+                                >
+                                  {m.enabled === false ? 'Enable' : 'Disable'}
+                                </button>
+                              )}
+                            </div>
+                          )}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <p className="text-xs text-dark-500 mb-1">Category</p>

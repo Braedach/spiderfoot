@@ -22,13 +22,13 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Any, Literal
 
-from spiderfoot import SpiderFootHelpers
+from spiderfoot import SpiderFootHelpers, module_switch
 from spiderfoot.db.db_utils import epoch_seconds
 from spiderfoot.scan import module_outcomes
 from spiderfoot.scan.scan_service_facade import ScanNotEnded, ScanService, ScanServiceError
 from spiderfoot.sflib.core import SpiderFoot
 
-from ..dependencies import get_app_config, with_fresh_settings, get_api_key, optional_auth, get_scan_service, safe_filename, SafeId
+from ..dependencies import get_app_config, get_fresh_config_values, with_fresh_settings, get_api_key, optional_auth, get_scan_service, safe_filename, SafeId
 from ..pagination import PaginationParams, paginate
 from ..utils import excel_row
 from ..schemas import (
@@ -236,13 +236,18 @@ def _configured_modules() -> set[str]:
         return set()
 
 
+def _module_switches() -> dict[str, str]:
+    """Which modules an administrator has switched on or off."""
+    return module_switch.switches(get_fresh_config_values())
+
+
 def _profile_to_dict(p, all_modules: dict, configured: set[str] | None = None) -> dict:
     """Serialize a ScanProfile, resolving effective modules.
 
     ``modules`` is what a scan started now would run: the profile's own modules plus those of its optional
     (keyed) modules whose credentials are saved.
     """
-    resolved = p.resolve_modules(all_modules, configured)
+    resolved, _ = module_switch.split(p.resolve_modules(all_modules, configured), all_modules, _module_switches())
     optional = p.optional_candidates(all_modules)
     return {
         "name": p.name,
@@ -1044,6 +1049,9 @@ def plan_scan(scan_request: ScanRequest, config, scan_id: str) -> tuple[list[str
 
     if not modules:
         modules = ["sfp__stor_db"]
+
+    # Switched-off modules are left out here too, so that the confirmation and token limits count what will run.
+    modules, _ = module_switch.split(modules, sf_config.get("__modules__") or {}, _module_switches())
 
     # Always ensure storage modules are included
     # sfp__stor_db watches all events and stores results to the database

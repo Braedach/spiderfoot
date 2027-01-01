@@ -156,3 +156,29 @@ def test_a_folder_that_matches_everything_is_not_asked_further(tmp_path):
     assert len(batches) == 1 and len(results) == 100
     assert module._refused.unchecked == {}
     assert any("not asking for the other 900" in line for line in module.said)
+
+
+def test_a_copy_under_another_host_name_is_listed_as_not_checked():
+    module = Site(login_page, found=("admin",))
+    module.visit("http://one.example.com:81/")
+    module.visit("http://two.example.com:81/")
+    module.visit("http://three.example.com:81/")
+    assert module.not_checked.startswith("ffuf did not fuzz 2 folder(s) in full")
+    assert "http://two.example.com:81/, http://three.example.com:81/" in module.not_checked
+    assert "one.example.com" not in module.not_checked
+
+
+def test_a_copy_that_is_not_asked_at_all_is_listed_too():
+    module = Site(login_page)
+    module.visit("http://one.example.com:81/")
+    module.visit("http://two.example.com:81/")
+    assert len(module.runs) == 1
+    assert "http://two.example.com:81/" in module.not_checked
+
+
+def test_sites_fuzzed_in_full_are_not_listed():
+    module = Site(lambda url: (200, "", f"<h1>{urllib.parse.urlsplit(url).netloc.split('.')[0]}</h1>"))
+    module.visit("http://one.example.com:81/")
+    module.visit("http://two.example.com:81/")
+    assert len(module.runs) == 2
+    assert not getattr(module, "not_checked", "")
