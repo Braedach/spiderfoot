@@ -1,8 +1,9 @@
 """A downloaded list of names (or addresses, or other one-line entries), kept between scans and matched here rather than asked about one name at a time.
 
 A module asks for the list when it first has a name to check. A copy younger than the module's own number of hours is
-used as it is; otherwise it is downloaded again. If that fails, the last good copy is used for up to seven days (a module may
-set its own time) and the scan says how old it is. With no copy at all the answer is None: nothing was checked, which is not the same as clean.
+used as it is; otherwise it is downloaded again. If that fails, the last good copy is used for up to seven days (a module
+may set its own time) and the scan says how old it is. With no copy at all the answer is None: nothing was checked, which
+is not the same as clean.
 """
 
 from __future__ import annotations
