@@ -60,6 +60,8 @@ from collections import Counter, deque
 from datetime import datetime, timezone
 from typing import Any
 
+from requests.utils import requote_uri
+
 from .plugin import SpiderFootPlugin
 from ..config.constants import DEFAULT_TTL_ONE_HOUR
 from . import quota_guard, refusal, second_chance, shared_rate
@@ -260,6 +262,10 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             from spiderfoot.scan.scope_policy import host_of
             vendor_hosts = [host_of(v) or "" for v in vendor]
             decision = policy.egress(self.__name__, url, vendor_hosts)
+            # and as requests writes it: "in.example .other.test" is judged here as a name of its own, not as in.example
+            sent = requote_uri(url.strip())
+            if decision.allowed and sent != url:
+                decision = policy.egress(self.__name__, sent, vendor_hosts)
             if decision.allowed:
                 return None
             from spiderfoot.scan.scope_policy import active_modules

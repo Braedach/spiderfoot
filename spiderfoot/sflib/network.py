@@ -215,6 +215,7 @@ def parseCert(rawcert: str, fqdn: str | None = None, expiringdays: int = 30) -> 
 import threading
 from contextlib import contextmanager
 from requests.adapters import HTTPAdapter
+from requests.utils import requote_uri
 
 _session_local = threading.local()
 
@@ -253,7 +254,8 @@ class CheckedSession(requests.Session):
         if location is None or not _redirect_check.following or _redirect_check.allow is None:
             return location
         url = urllib.parse.urljoin(resp.url, location)
-        if _redirect_check.allow(url):
+        # also as requests writes it before connecting: a space in the host becomes part of another name
+        if _redirect_check.allow(url) and _redirect_check.allow(requote_uri(url)):
             return location
         _redirect_check.refused = url
         return None

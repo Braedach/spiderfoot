@@ -333,3 +333,44 @@ def test_followed_url_carries_a_cookie_back_to_the_host_that_set_it():
     m.opts = {}
     assert m.followed_url("http://a.example/x") == ("http://other.example/y", None)
     assert seen[1] == ("http://a.example/x?", "check=1; b=2") and seen[2] == ("http://other.example/y", "")
+
+
+SPACED = "http://in.example .attacker.test/n"
+
+
+def test_a_space_in_the_host_does_not_pass_as_the_name_before_it():
+    m = real_guard(module())
+    assert m._scope_egress_blocked(SPACED)                                      # as a first request
+    assert not m._scope_egress_blocked("http://in.example/a b?c=d e")
+
+
+@pytest.mark.parametrize("client", [network.fetchUrl, lambda url: HttpService().fetch_url(url)])
+@pytest.mark.parametrize("rules", ["the scan's", "one that reads only what is sent"])
+def test_a_redirect_with_a_space_in_the_host_is_not_followed(client, rules):
+
+    class Reply(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", SPACED)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    m = real_guard(module())
+
+    def allow(to):
+        if rules == "the scan's":
+            return not m._scope_egress_blocked(to)
+        return "%20" not in to                  # so the session itself has to hand over what requests would send
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Reply)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with network.redirects_checked(allow) as redirects:
+            assert client(f"http://127.0.0.1:{server.server_address[1]}/")["code"] == "302"
+        assert redirects.refused == SPACED
+    finally:
+        server.shutdown()
+        server.server_close()
