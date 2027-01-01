@@ -307,9 +307,17 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             return url, None
         signed = dict(h.split(": ", 1) for h in auth_headers.from_opts(self.opts))
         here = url
+        cookies: dict = {}      # what each host set on the way, given back to that host only (a cookie check loops without)
         for _ in range(10):
+            headers = dict(signed) if signed and self._same_server(url, here) else {}
+            host = urllib.parse.urlsplit(here).netloc.lower()
+            if cookies.get(host):
+                name = next((k for k in headers if k.lower() == "cookie"), "Cookie")
+                own = [f"{k}={v}" for k, v in cookies[host].items()]
+                headers[name] = "; ".join([headers[name], *own] if name in headers else own)
             res = self.fetch_url(here, timeout=timeout, visit=True, use_cache=False, sizeLimit=65536, verify=False,
-                                 follow=False, headers=signed if signed and self._same_server(url, here) else None) or {}
+                                 follow=False, headers=headers or None) or {}
+            cookies.setdefault(host, {}).update(self._cookies_set(res))
             to = res.get("redirect_refused")
             if not to:
                 break
@@ -324,6 +332,12 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         return here, None
 
     @staticmethod
+    def _cookies_set(res: dict) -> dict:
+        """Name and value of each cookie an answer sets. Several ``Set-Cookie`` headers arrive joined by commas."""
+        said = ", ".join(str(v) for k, v in (res.get("headers") or {}).items() if k.lower() == "set-cookie")
+        return dict(re.findall(r"(?:^|,\s*)([^=;,\s]+)=([^;,]*)", said))
+
+    @staticmethod
     def _parameters(url: str) -> list:
         """The query of an address, whatever way it is encoded."""
         return urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query, keep_blank_values=True)
@@ -335,7 +349,10 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
         usual = {"http": 80, "https": 443}
         if a.hostname != b.hostname or (a.scheme, b.scheme) == ("https", "http"):
             return False
-        ports = a.port or usual.get(a.scheme), b.port or usual.get(b.scheme)
+        try:
+            ports = a.port or usual.get(a.scheme), b.port or usual.get(b.scheme)
+        except ValueError:                          # a port that is not a number
+            return False
         return ports[0] == ports[1] or ((a.scheme, b.scheme) == ("http", "https") and ports == (80, 443))
 
     def fetch_url(self, url: str, method: str = "GET",

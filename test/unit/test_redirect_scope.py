@@ -4,6 +4,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import MagicMock
+from urllib.parse import urljoin
 
 import pytest
 
@@ -13,7 +14,9 @@ from modules.sfp_nuclei import SAME_HOST_MARK, sfp_nuclei
 from modules.sfp_tool_gobuster import sfp_tool_gobuster
 from modules.sfp_tool_katana import sfp_tool_katana
 from modules.sfp_tool_sqlmap import sfp_tool_sqlmap
+from spiderfoot import SpiderFootTarget
 from spiderfoot.plugins.modern_plugin import SpiderFootModernPlugin
+from spiderfoot.scan.scope_policy import ScopePolicy, reads_two_ways
 from spiderfoot.services.http_service import HttpService
 from spiderfoot.sflib import network
 
@@ -251,3 +254,82 @@ def test_edge_probe_nuclei_gets_no_redirects_for_templates_not_rewritten(tmp_pat
     assert "-dr" in m.nuclei_cmd("http://a.example", "x")
     (tmp_path / SAME_HOST_MARK).touch()
     assert "-dr" not in m.nuclei_cmd("http://a.example", "x")
+
+
+def real_guard(module):
+    """The scan's own scope rules, for a scan of in.example."""
+    policy = ScopePolicy(SpiderFootTarget("in.example", "INTERNET_NAME"), "enforce", internal=False,
+                         resolver=lambda host: ["93.184.216.34"])
+    target = MagicMock()
+    target.scopePolicy = policy
+    module.getTarget = lambda: target
+    return module
+
+
+TWO_WAYS = [r"http://out.example:80\@in.example/x", r"//out.example\@in.example/x", "http://in.example:abc/",
+            "http://out.example\t.in.example/"]
+
+
+@pytest.mark.parametrize("address", [a for a in TWO_WAYS if "://" in a])
+def test_an_address_that_reads_two_ways_is_out_of_scope(address):
+    assert reads_two_ways(address)
+    m = real_guard(module())
+    assert m._scope_egress_blocked(address)
+    assert not m.getTarget().scopePolicy.decide(address).allowed
+
+
+@pytest.mark.parametrize("address", ["http://in.example/a\\b?c=d\\e", "https://b\u00fccher.example/", "http://[2001:db8::1]:80/",
+                                     "https://user:pw@in.example/", "http://in.example [302]", "in.example"])
+def test_ordinary_addresses_are_not_taken_for_ambiguous(address):
+    assert not reads_two_ways(address)
+
+
+@pytest.mark.parametrize("location", TWO_WAYS[:3])      # a tab is dropped in joining, leaving one plain name
+def test_followed_url_does_not_go_to_an_address_that_reads_two_ways(site, location):
+    m = real_guard(module())
+    m.opts = dict(SIGNED)
+    asked = answers(m, {"http://in.example/x": urljoin("http://in.example/x", location)})
+    url, _ = m.followed_url("http://in.example/x")
+    assert url == "http://in.example/x" and [a for a, _ in asked] == ["http://in.example/x"]
+
+
+@pytest.mark.parametrize("location", TWO_WAYS[:2])
+def test_requests_does_not_follow_an_address_that_reads_two_ways(location):
+    class Reply(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", location.replace("in.example", "127.0.0.1").replace("out.example", "localhost"))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Reply)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with network.redirects_checked(lambda to: not reads_two_ways(to)) as redirects:
+            assert network.fetchUrl(f"http://127.0.0.1:{server.server_address[1]}/")["code"] == "302"
+        assert redirects.refused
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_followed_url_carries_a_cookie_back_to_the_host_that_set_it():
+    m = module()
+    seen = []
+
+    def fetch(url, headers=None, **kw):
+        cookie = (headers or {}).get("Cookie", "")
+        seen.append((url, cookie))
+        if url == "http://a.example/x" and "check=1" not in cookie:
+            return {"redirect_refused": "http://a.example/x?", "headers": {"Set-Cookie":
+                    "check=1; Path=/; Expires=Wed, 21 Oct 2027 07:28:00 GMT, b=2"}}
+        if url == "http://a.example/x?":
+            return {"redirect_refused": "http://other.example/y"}
+        return {}
+    m.fetch_url = fetch
+    m.opts = {}
+    assert m.followed_url("http://a.example/x") == ("http://other.example/y", None)
+    assert seen[1] == ("http://a.example/x?", "check=1; b=2") and seen[2] == ("http://other.example/y", "")

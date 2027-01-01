@@ -30,6 +30,8 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
+from urllib3.util import parse_url
+
 from spiderfoot.sflib.dns_override import INTERNAL_SUFFIXES, is_private_address, is_private_network
 
 
@@ -193,6 +195,29 @@ def host_of(value: object) -> str | None:
     return text
 
 
+def reads_two_ways(value: object) -> bool:
+    """True for a URL whose host the guard could read differently from the client that connects.
+
+    ``http://out\@in/`` is the host ``in`` to Python's parser and ``out`` to requests. An address that can not be parsed
+    counts too: nothing says where it would lead.
+    """
+    if not isinstance(value, str) or "://" not in value:
+        return False
+    text = value.strip().split(" ", 1)[0]          # event data may go on after the address
+    try:
+        parts = urllib.parse.urlsplit(text)
+        if "\\" in parts.netloc:
+            return True
+        judged = (parts.hostname or "").lower()
+        connects = (parse_url(text).host or "").strip("[]").lower()
+        parts.port                                  # noqa: B018 - raises for a port that is not a number
+        if judged != connects and not judged.isascii():
+            judged = judged.encode("idna").decode()
+        return judged != connects
+    except ValueError:                              # urllib3's LocationParseError and UnicodeError are ValueErrors
+        return True
+
+
 def _is_ip(host: str) -> bool:
     try:
         ipaddress.ip_address(host)
@@ -346,6 +371,8 @@ class ScopePolicy:
 
     def decide(self, value: object) -> Decision:
         """May an active module contact this host, address or URL?"""
+        if reads_two_ways(value):
+            return Decision(False, "address that reads as two different hosts, or not at all")
         host = host_of(value)
         if host is None:
             return Decision(True, "no host in the data (not judged)")
@@ -416,7 +443,7 @@ class ScopePolicy:
         host = host_of(value)
         if host is None:
             return Decision(True, "no host")
-        verdict = self.decide(host)
+        verdict = self.decide(value if reads_two_ways(value) else host)
         if module_name in active_modules():
             return verdict
         if verdict.allowed or not self.was_discovered(host):
