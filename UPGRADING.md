@@ -16,6 +16,14 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
 6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
 
+## Upgrading from 6.3.0 (not released yet)
+
+- **Removed:** the Quad9 module (`sfp_quad9`). Nothing to do: no key or setting belongs to it.
+- **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140`, `94.140.14.141`, `1.1.1.1` and `1.0.0.1`.
+  CleanBrowsing and Comodo now confirm a block with AdGuard, and Cloudflare as backup, instead of at Quad9
+  (`9.9.9.10` and `149.112.112.10`).
+- A DNS server you saved in Settings is not changed, a Quad9 one included.
+
 ## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)
 
 **Docker hosts, `stack-docker.yml` 2.14.0.** Take the new file and redeploy.
