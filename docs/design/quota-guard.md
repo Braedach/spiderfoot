@@ -95,6 +95,6 @@ the provider's host is cut off).
 RocketReach used to call the API with `requests` directly; it now goes through `fetch_url` and is covered (2 strikes:
 a short 429 is waited out first).
 
-Keyless, with the guard on: Maltiverse (a few lookups a day without an account, daily UTC).
+Optional key, with the guard on either way: Maltiverse (about 20 lookups a day without a key, 25 on the free plan, daily UTC).
 
 Not covered: modules that make requests outside `fetch_url` (CVEs by Software Version's NVD and GitHub calls).

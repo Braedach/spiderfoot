@@ -58,6 +58,32 @@ class TestModuleMaltiverse(TestModuleBase):
         self.assertTrue(module.errorState)
         self.assertEqual(events, [])
 
+    def _ask(self, options, code="404"):
+        sf = SpiderFoot(self.default_options)
+        module = sfp_maltiverse()
+        module.__name__ = "sfp_maltiverse"
+        module.setup(sf, {"_useragent": "SpiderFoot", **options})
+        sent, errors = [], []
+
+        def answer(url, *args, **kwargs):
+            sent.append(kwargs.get("headers") or {})
+            return {"code": code, "content": "{}", "headers": {}}
+
+        sf.fetchUrl = answer
+        module.error = errors.append
+        module.checkForStop = lambda: False
+        module.handleEvent(SpiderFootEvent("IP_ADDRESS", "198.51.44.1", "test", None))
+        return sent[0], errors
+
+    def test_the_api_key_is_sent_as_a_bearer_token_only_when_one_is_set(self):
+        self.assertEqual(self._ask({"api_key": " k3y-value "})[0].get("Authorization"), "Bearer k3y-value")
+        self.assertNotIn("Authorization", self._ask({"api_key": ""})[0])
+
+    def test_a_refused_key_is_said_to_be_the_key(self):
+        errors = self._ask({"api_key": "k3y-value"}, code="401")[1]
+        self.assertIn("refused the API key", errors[0])
+        self.assertNotIn("k3y-value", errors[0])
+
     def setUp(self):
         """Set up before each test."""
         super().setUp()

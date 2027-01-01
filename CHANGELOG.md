@@ -3,7 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased: Maltiverse says when its daily quota is used up
+## Unreleased: Maltiverse takes an API key and says when its daily quota is used up
+
+- **`sfp_maltiverse` takes an optional API key**, with a **Test key** button (the test uses one lookup). A free account
+  allows 25 requests a day; without a key it was 20 when checked. The module is now listed as taking an optional key and
+  as limited rather than unlimited.
 
 - **`sfp_maltiverse` reports a used-up quota and stops asking.** Without an account Maltiverse allows a few lookups a day
   and then answers "API quota limit exceeded". The scan log said only that it did not answer, and the module kept asking.
