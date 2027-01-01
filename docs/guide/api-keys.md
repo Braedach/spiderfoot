@@ -38,6 +38,11 @@ in your GitHub settings with read-only access to public repositories and nothing
 
 **PhishStats** works without a key, at 50 lookups a day; a free key raises that to 150.
 
+**ipapi.co (Modern)** works without a key on ipapi.co's anonymous allowance. A key comes with a plan from
+[ipapi.co's pricing page](https://ipapi.co/pricing/), where a trial can also be asked for; copy it from your
+[account page](https://ipapi.co/account/). ipapi.co may answer a server with a Cloudflare bot check (HTTP 403). The
+module then stops and says so, and it is not proven that a key gets past that check.
+
 **Maltiverse** works without a key, at about 20 lookups a day. A free account allows 25
 ([Maltiverse plans](https://docs.lumu.io/portal/en/kb/articles/maltiverse-plans), January 2027), so a key adds little,
 and it is not on the **Recommended** list. To get one: create an account at [maltiverse.com](https://maltiverse.com),
@@ -73,6 +78,13 @@ still gives rank and network details.
 **Test key** reads one ASN overview.
 A free account gets 100 Intel lookups a month, counted for the whole account. When they are used up, Test key says so
 and the token is still good; a scan asks only for WHOIS records until those are refused too.
+
+## Disabled modules
+
+A disabled module is left out of every scan, however the scan is started. Open a module on the **Modules** page and press
+**Enable** or **Disable** (administrators); the **Disabled** filter lists the ones that are off. A module ships disabled
+when not everyone may use its service, and says who may on its entry. **Open Bug Bounty** is one: check that you may use
+it before you enable it.
 
 ## Keys worth adding
 

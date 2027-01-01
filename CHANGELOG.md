@@ -3,6 +3,31 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the older ipapi.co module is removed
+
+- **`sfp_ipapico` is gone; `sfp_ipapico_modern` replaces it** (the same service). The Web Application Test profile now
+  uses the newer module to place the host on the map. ipapi.co refused both modules behind a Cloudflare bot check when
+  tried in January 2027; this change does not alter that.
+
+## Unreleased: modules can be disabled, and Open Bug Bounty ships disabled
+
+- The **Modules** page has **Enable** and **Disable** for each module (administrators) and a **Disabled** filter. A
+  disabled module is left out of every scan. The choice is saved; the API's enable and disable routes used to forget it
+  and scans never read it.
+- **Open Bug Bounty (`sfp_openbugbounty`) is now disabled by default**, with a note on who may use the service. To keep
+  using it, enable it on the Modules page.
+
+## Unreleased: Skymem removed
+
+- `sfp_skymem` is removed, and the Social Media profile no longer names it. With `sfp_ipapico` also gone, the module count is 278.
+
+## Unreleased: ipapi.co (Modern) takes an API key
+
+- `sfp_ipapico_modern` has an optional **API key**, with a **Test key** button and the steps for getting a key. New
+  settings: seconds between lookups, and how long an answer is kept.
+- A refused request now stops the module and is listed as not checked, instead of reading as "no location".
+- ipapi.co answered this project's server with a Cloudflare bot check (HTTP 403). It is not proven that a key gets past it.
+
 ## Unreleased: arjun is given pages worth testing
 
 - **`sfp_tool_arjun` leaves out addresses that only use up its runs:** an extra port that shows the same front page on

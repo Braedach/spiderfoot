@@ -41,6 +41,12 @@ class sfp_openbugbounty(SpiderFootAsyncPlugin):
 
     meta = {
         'name': "Open Bug Bounty",
+        # switched off until an administrator turns it on (spiderfoot/module_switch.py)
+        'disabledByDefault': True,
+        'requirements': "Check that you may use openbugbounty.org this way before switching this on. Its API is not "
+        "open to everyone: the site offers it to CERTs and law enforcement (openbugbounty.org/cert/), and to owners of "
+        "a bug bounty listed there for their own websites. This module does not use that API and takes no key: it reads "
+        "the public search page. The site can refuse automated requests with a Cloudflare bot check (HTTP 403).",
         'summary': "Check external vulnerability scanning/reporting service openbugbounty.org to see if the target is listed.",
         'dataSource': {
             'website': "https://www.openbugbounty.org/",

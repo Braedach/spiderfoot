@@ -23,6 +23,10 @@ A tag that ends in `-rc.N` is a release candidate: a test build, published as a 
   CleanBrowsing and Comodo now confirm a block with AdGuard, and Cloudflare as backup, instead of at Quad9
   (`9.9.9.10` and `149.112.112.10`).
 - A DNS server you saved in Settings is not changed, a Quad9 one included.
+- **Removed:** `sfp_ipapico`; use `sfp_ipapico_modern` (the same service).
+- **Removed:** `sfp_skymem`. A saved scan setup that names it logs "Failed to load module" and goes on. E-mail addresses
+  still come from the other modules, for example `sfp_emailformat` and `sfp_hunter`.
+- **Disabled by default:** `sfp_openbugbounty`. Enable it on the Modules page if you may use the service.
 
 ## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)
 

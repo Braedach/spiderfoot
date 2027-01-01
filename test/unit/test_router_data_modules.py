@@ -36,20 +36,32 @@ _MODULES = {
 
 @pytest.fixture
 def client():
-    data._disabled_modules.clear()
+    stored: dict = {}
+
+    class Db:
+        def __init__(self, cfg):
+            pass
+
+        def configSet(self, values):
+            stored.update(values)
+
+        def close(self):
+            pass
+
     fake_cfg = MagicMock()
     fake_cfg.get_config.return_value = {"__modules__": _MODULES}
     fake_sf = MagicMock()
     fake_sf.getModules.return_value = _MODULES
     fake_sf.getEventTypes.return_value = {"IP_ADDRESS": "x"}
     with patch.object(data, "get_app_config", lambda: fake_cfg), \
-            patch.object(data, "SpiderFoot", lambda cfg: fake_sf):
+            patch.object(data, "SpiderFoot", lambda cfg: fake_sf), \
+            patch.object(data, "SpiderFootDb", Db), \
+            patch.object(data, "get_fresh_config_values", lambda: dict(stored)):
         app = FastAPI()
         app.dependency_overrides[get_api_key] = lambda: "test-key"
         as_user(app)
         app.include_router(data.router)
         yield TestClient(app)
-    data._disabled_modules.clear()
 
 
 class TestEnableDisable:
