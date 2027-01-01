@@ -228,15 +228,6 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             self._cap_noted = True
             self.info(message)
 
-    def _note_copy(self, directory: str) -> None:
-        """List a folder of another host name that was taken for a copy, as not checked in full."""
-        left = self.__dict__.setdefault("_not_in_full", [])
-        if directory not in left:
-            left.append(directory)
-        self.noteGap("copies", f"ffuf did not fuzz {len(left)} folder(s) in full because they looked like copies of another"
-                     f" host name's site (skip_copies): {self.someOf(left, 10)}. Only the paths found on the first site were"
-                     " asked for, or none when it had none.", "own-limit")
-
     def watchedEvents(self):
         return ["DOMAIN_NAME", "LINKED_URL_INTERNAL"]
 
@@ -483,6 +474,15 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         return target_rate.share([url], self.opts.get("_targetrate"), want, self.checkForStop,
                                  lambda: self.info(f"ffuf: waiting for a share of the request ceiling for {url}"),
                                  alone=True)
+
+    def _note_copy(self, directory: str) -> None:
+        """List a folder of another host name that was taken for a copy, as not checked in full."""
+        left = self.__dict__.setdefault("_not_in_full", [])
+        if directory not in left:
+            left.append(directory)
+        self.noteGap("copies", f"ffuf did not fuzz {len(left)} folder(s) in full because they looked like copies of another"
+                     f" host name's site (skip_copies): {self.someOf(left, 10)}. Only the paths found on the first site were"
+                     " asked for, or none when it had none.", "own-limit")
 
     def runs_left(self) -> int:
         most = int(self.opts["max_targets"]) * (1 + int(self.opts.get("max_subdirs_per_host", 2)))
