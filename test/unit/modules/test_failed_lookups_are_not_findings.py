@@ -59,6 +59,16 @@ def test_provider_verdict(provider, public, verdict):
         assert provider_dns.provider_verdict(asked, "www.example.com") == verdict
 
 
+@pytest.mark.parametrize("backup,verdict", [(None, "blocked"), (NX, "allowed"), (SILENT, "unknown")])
+def test_the_backup_confirms_when_the_first_unfiltered_resolver_is_silent(backup, verdict):
+    asked, first, second = MagicMock(), MagicMock(), MagicMock()
+    asked.resolve.side_effect, first.resolve.side_effect, second.resolve.side_effect = NX, SILENT, backup
+    by_list = {id(provider_dns.UNFILTERED): first, id(provider_dns.UNFILTERED_BACKUP): second}
+    with patch.object(provider_dns, "provider_resolver", side_effect=lambda servers: by_list[id(servers)]):
+        assert provider_dns.provider_verdict(asked, "www.example.com") == verdict
+    assert first.resolve.called and second.resolve.called
+
+
 @pytest.mark.parametrize("name", ["sfp_cleanbrowsing", "sfp_comodo"])
 @pytest.mark.parametrize("verdict,reported", [("blocked", True), ("allowed", False), ("unknown", False)])
 def test_only_a_blocked_name_is_reported(name, verdict, reported):

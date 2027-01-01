@@ -19,8 +19,9 @@ A tag that ends in `-rc.N` is a release candidate: a test build, published as a 
 ## Upgrading from 6.3.0 (not released yet)
 
 - **Removed:** the Quad9 module (`sfp_quad9`). Nothing to do: no key or setting belongs to it.
-- **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140` and `94.140.14.141`. The DNS-filter modules now
-  confirm a block there instead of at Quad9 (`9.9.9.10` and `149.112.112.10`).
+- **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140`, `94.140.14.141`, `1.1.1.1` and `1.0.0.1`.
+  CleanBrowsing and Comodo now confirm a block with AdGuard, and Cloudflare as backup, instead of at Quad9
+  (`9.9.9.10` and `149.112.112.10`).
 - A DNS server you saved in Settings is not changed, a Quad9 one included.
 
 ## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)

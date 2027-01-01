@@ -148,6 +148,10 @@ answer are listed in the scan log when the scan ends, and a failed lookup is not
 The DNS-filter modules (CleanBrowsing, AdGuard and the others) leave a provider's server alone for a minute once it has
 been silent twice in a row, and use the provider's other server. CleanBrowsing logs how many names it could not check.
 
+CleanBrowsing and Comodo block by answering "no such name", so they count a name as blocked only when an unfiltered
+resolver does find it. That is AdGuard's (`94.140.14.140`, `94.140.14.141`), with Cloudflare's (`1.1.1.1`, `1.0.0.1`) as
+backup when AdGuard's does not answer, both over DNS over TLS. With neither, the name is not checked.
+
 Every ten minutes sf-dns logs its totals. `servfail` counts lookups it could not complete, and `refused` counts lookups
 that the DNS server in Settings answered with an error. `blocked` counts answers of `0.0.0.0` or `::` from this network's DNS
 that were not used, because the public DNS has no address for the name.

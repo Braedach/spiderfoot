@@ -23,6 +23,9 @@ _PROBE_TTL = 600.0
 # AdGuard's resolver without a block list.
 UNFILTERED: list[tuple[str, str | None]] = [
     ("94.140.14.140", "unfiltered.adguard-dns.com"), ("94.140.14.141", "unfiltered.adguard-dns.com")]
+# Cloudflare's resolver without a block list (not 1.1.1.2 or 1.1.1.3, which filter). Asked only when AdGuard's gives no
+# answer. Kept apart from UNFILTERED because one resolver asks its servers quickest first, not in the order listed.
+UNFILTERED_BACKUP: list[tuple[str, str | None]] = [("1.1.1.1", "one.one.one.one"), ("1.0.0.1", "one.one.one.one")]
 _probe_lock = threading.Lock()
 _probe: tuple[float, bool] | None = None
 
@@ -128,15 +131,17 @@ def provider_verdict(resolver: dns.resolver.Resolver, name: str) -> str:
         pass
     except Exception:
         return UNKNOWN
-    try:
-        provider_resolver(UNFILTERED).resolve(name)
-    except dns.resolver.NoAnswer:
+    for servers in (UNFILTERED, UNFILTERED_BACKUP):
+        try:
+            provider_resolver(servers).resolve(name)
+        except dns.resolver.NoAnswer:
+            return BLOCKED
+        except dns.resolver.NXDOMAIN:
+            return ALLOWED
+        except Exception:
+            continue                                        # no answer: ask the backup
         return BLOCKED
-    except dns.resolver.NXDOMAIN:
-        return ALLOWED
-    except Exception:
-        return UNKNOWN
-    return BLOCKED
+    return UNKNOWN
 
 
 def plain_dns_intercepted(timeout: float = 3.0) -> bool:

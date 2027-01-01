@@ -6,8 +6,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased: the Quad9 module is removed
 
 - **Removed: Quad9 (`sfp_quad9`).** A scan no longer reports whether Quad9 blocks a name.
-- **The other DNS-filter modules confirm a block with AdGuard's unfiltered resolver** (`94.140.14.140` and
-  `94.140.14.141`, DNS over TLS) instead of Quad9's. A firewall that limits outbound TCP 853 must allow both.
+- **CleanBrowsing and Comodo confirm a block with AdGuard's unfiltered resolver** (`94.140.14.140` and
+  `94.140.14.141`, DNS over TLS) instead of Quad9's, and with Cloudflare's (`1.1.1.1` and `1.0.0.1`) when AdGuard's
+  does not answer. A firewall that limits outbound TCP 853 must allow all four.
 - Stack files 2.24.3 (Podman) and 2.14.3 (Docker): the module count in the header only, no redeploy needed.
 
 ## 6.3.0 (`v6.3.0-bd.1`)
