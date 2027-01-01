@@ -65,7 +65,8 @@ class sfp_cleanbrowsing(SpiderFootAsyncPlugin):
             "CleanBrowsing is a DNS-based content filtering service that offers a safe way to browse the web without surprises. "
             "It intercepts domain requests and filter sites that should be blocked, based on your requirements. "
             "Our free family filter, for example, blocks adult content, while still allowing Google, "
-            "Youtube, Bing, DuckDuckGo and the rest of the web to load safely.",
+            "Youtube, Bing, DuckDuckGo and the rest of the web to load safely.\n"
+            "A block is confirmed with AdGuard's unfiltered resolver, and Cloudflare's (1.1.1.1) when AdGuard's does not answer.",
         }
     }
 
