@@ -67,6 +67,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: ffuf lists the sites it did not fuzz in full
+
+- **A site taken for a copy of another host name's site is now listed as not checked** (Tools - ffuf). Which sites are
+  skipped is unchanged.
+
 ## Unreleased: gobuster no longer skips another host as a copy
 
 - **A host whose page matched an earlier one was never brute-forced** (Tools - Gobuster). Only a folder of the same host

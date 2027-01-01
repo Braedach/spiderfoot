@@ -18,6 +18,9 @@ its page between two visits is never taken for a copy.
 
 The paths found on the first copy are asked on each further one, so they are still reported under every name.
 
+A copy under **another host name** is listed as not checked in full, in the module's outcome (scan page, exports and AI
+report) and in the scan log. A copy of the same host on another scheme or port is the same site and is not listed.
+
 Nothing is skipped when the scan signs in to the target, when the first folder was left with unchecked paths, or when
 **skip_copies** is off. A redirect that leaves the site is not followed.
 
