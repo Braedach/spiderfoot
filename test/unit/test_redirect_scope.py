@@ -374,3 +374,8 @@ def test_a_redirect_with_a_space_in_the_host_is_not_followed(client, rules):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_an_address_with_no_readable_host_is_out_of_scope():
+    m = real_guard(module())
+    assert m._scope_egress_blocked(r"http://out.test\[@in.example/n")

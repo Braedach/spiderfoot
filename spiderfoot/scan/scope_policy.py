@@ -441,12 +441,13 @@ class ScopePolicy:
         discovered that is out of scope (log-only: a vendor whose own address was merely discovered is allowed).
         """
         host = host_of(value)
-        if host is None:
+        unclear = reads_two_ways(value)     # before "no host": an address that can not be parsed can still be connected to
+        if host is None and not unclear:
             return Decision(True, "no host")
-        verdict = self.decide(value if reads_two_ways(value) else host)
+        verdict = self.decide(value if unclear else host)
         if module_name in active_modules():
             return verdict
-        if verdict.allowed or not self.was_discovered(host):
+        if verdict.allowed or not host or not self.was_discovered(host):
             return Decision(True, "not an active module, or not a discovered host")
         if registrable(host) in {registrable(host_of(d) or str(d)) for d in vendor_domains if d}:
             return Decision(True, "the module's own declared data source")
