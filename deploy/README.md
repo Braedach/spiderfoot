@@ -79,10 +79,10 @@ stack files.
 
 ```bash
 git checkout main && git pull --ff-only
-git tag -a v6.3.0-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.3.0-bd.1-rc.N
-nohup ./deploy/publish.sh v6.3.0-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
+git tag -a v6.3.1-bd.1-rc.N -m "rc.N: what changed" && git push origin v6.3.1-bd.1-rc.N
+nohup ./deploy/publish.sh v6.3.1-bd.1-rc.N > build-rcN.log 2>&1 < /dev/null &
 tail -f build-rcN.log                              # healthy run ends: Scan gate passed, Pushed 3 images, Release URL
-./deploy/publish.sh v6.3.0-bd.1-rc.N --check       # status only
+./deploy/publish.sh v6.3.1-bd.1-rc.N --check       # status only
 ```
 
 Run it in a login shell on a dedicated build host. It runs unattended, stops before building if it cannot sign in, and

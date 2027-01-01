@@ -1,7 +1,7 @@
 # Documentation
 
-These pages describe **6.3.0** (`v6.3.0-bd.1`), the newest release. For an older release, read the documentation at its tag, for
-example [`v6.2.1-bd.2`](https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2/docs).
+These pages describe **6.3.1**, a release candidate (`v6.3.1-bd.1-rc.1`). For a release, read the documentation at its tag: the
+newest is **6.3.0**, at [`v6.3.0-bd.1`](https://github.com/Braedach/spiderfoot/tree/v6.3.0-bd.1/docs).
 
 ## Using it
 
