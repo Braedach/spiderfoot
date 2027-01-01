@@ -67,6 +67,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: the spider follows matching pages on other hosts
+
+- **A page already seen on another host was recorded, but its links were not followed** (Web Spider). Links are now followed
+  once for each host name. The content is still stored only once. Scans with many hosts behind one sign-in page fetch more.
+
 ## Unreleased: ffuf lists the sites it did not fuzz in full
 
 - **A site taken for a copy of another host name's site is now listed as not checked** (Tools - ffuf). Which sites are
