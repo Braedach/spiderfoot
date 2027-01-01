@@ -168,6 +168,15 @@ def test_an_address_kept_despite_a_matching_front_page_still_counts_against_the_
     assert handed_to_arjun(urls, page, max_targets=2)[1] == ["http://a.lan:8080/", "http://b.lan:8080/p1.php"]
 
 
+def test_a_query_address_is_tested_after_its_plain_page_was_left_out_as_a_copy():
+    page = lambda url: "<p>Welcome</p>" * 60
+    urls = ["http://a.lan:81/search", "http://b.lan:81/search", "http://b.lan:81/search", "http://b.lan:81/search?q=1"]
+    m, ran = handed_to_arjun(urls, page)
+    assert ran == ["http://a.lan:81/search", "http://b.lan:81/search?q=1"]
+    m.finish()
+    assert "1 (same application on the same port of another host)" in m.info.call_args.args[0]     # counted once
+
+
 def test_different_applications_on_the_same_port_are_all_tested():
     urls = ["http://one.lan:8080/a", "http://two.lan:8080/a"]
     assert handed_to_arjun(urls, lambda url: url * 60)[1] == urls

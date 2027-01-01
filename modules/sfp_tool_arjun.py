@@ -213,21 +213,26 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             if page != path:
                 self._skip("translated documentation page")
             return
-        # Only an address that is given to arjun, or is broken whatever its query, is marked as seen. A build file
-        # without a query is not: /images/view?id=1 may follow /images/view and is still tested.
+        # Only an address that is really given to arjun (or is broken whatever its query) is remembered. One that was left
+        # out as a build file or a copy of another host is not, because /images/view?id=1 or /search?q=1 may follow it and
+        # is still tested. A left-out address is counted once: its own mark is kept apart from the remembered ones.
         if BROKEN_PATH.search(parts.path):
             self.results[key] = True
             self._skip("broken address")
             return
         if not parts.query and BUILD_FOLDERS.search(parts.path) and not path.lower().endswith(PAGE_SUFFIXES):
-            self._skip("build or asset file")
+            if f"left:{key}" not in self.results:
+                self.results[f"left:{key}"] = True
+                self._skip("build or asset file")
             return
-        self.results[key] = True
         # The front pages are always compared, so that the first host to show a page is remembered. An address that
         # carries parameters, or ends like a script, is a real endpoint even when the hosts' front pages match.
         if self._copy_of_another_host(parts) and not (parts.query or path.lower().endswith(PAGE_SUFFIXES)):
-            self._skip("same application on the same port of another host")
+            if f"left:{key}" not in self.results:
+                self.results[f"left:{key}"] = True
+                self._skip("same application on the same port of another host")
             return
+        self.results[key] = True
         if self._past_host_limit(parts.hostname):
             return
         if self.pastTargetLimit("arjun", self.opts["max_targets"], data):
