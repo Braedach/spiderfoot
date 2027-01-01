@@ -9,8 +9,9 @@ This is an independent continuation of SpiderFoot. SpiderFoot was created by Ste
 ([poppopjmp/spiderfoot](https://github.com/poppopjmp/spiderfoot)) turned it into the microservices version 6.1, which
 this project started from (6.1.0). The original MIT copyright notice is kept in [`LICENSE`](LICENSE).
 
-**Status:** the newest release is **6.3.0** (tag `v6.3.0-bd.1`, also `:latest`). This page and the guides in `docs/` on the
-`main` branch describe it; for an older release, read them at its tag. See the [changelog](CHANGELOG.md) for what
+**Status:** the newest release is **6.3.0** (tag `v6.3.0-bd.1`, also `:latest`). 6.3.1 is being
+tested as a release candidate (`v6.3.1-bd.1-rc.1`). This page and the guides in `docs/` on the `main` branch already include
+its changes; for a release, read them at its tag. See the [changelog](CHANGELOG.md) for what
 each build changed, and [`UPGRADING.md`](UPGRADING.md) before moving between builds.
 
 Version 6.2.0, the first public release, was an extensive rewrite: the code had aged, the services' APIs had moved on, some

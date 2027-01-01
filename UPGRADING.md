@@ -12,14 +12,18 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 | 6.2.0 | `v6.2.0-bd.1` | the first public release |
 | 6.2.1 | `v6.2.1-bd.2` | the release before 6.3.0 |
 | **6.3.0** | `v6.3.0-bd.1` | **the newest release**, also `:latest` |
+| 6.3.1 | `v6.3.1-bd.1-rc.1` | release candidate, for testing |
 
-The [Releases page](https://github.com/Braedach/spiderfoot/releases) keeps only the three newest releases and candidates;
+The [Releases page](https://github.com/Braedach/spiderfoot/releases) keeps only the newest releases and candidates;
 the git tags of older ones remain.
 
 A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
 6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
 
-## Upgrading to 6.3.1 (`v6.3.1-bd.1` candidates, from 6.3.0; not released yet)
+## Upgrading to 6.3.1 (`v6.3.1-bd.1` candidates, from 6.3.0)
+
+6.3.1 is a release candidate (`v6.3.1-bd.1-rc.1`), not a release yet. Back up the database, then change `SPIDERFOOT_TAG`
+and redeploy; no new stack file is needed from 6.3.0.
 
 - **Removed:** the Quad9 module (`sfp_quad9`). Nothing to do: no key or setting belongs to it.
 - **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140`, `94.140.14.141`, `1.1.1.1` and `1.0.0.1`.
@@ -30,6 +34,8 @@ A tag that ends in `-rc.N` is a release candidate: a test build, published as a 
 - **Removed:** `sfp_skymem`. A saved scan setup that names it logs "Failed to load module" and goes on. E-mail addresses
   still come from the other modules, for example `sfp_emailformat` and `sfp_hunter`.
 - **Disabled by default:** `sfp_openbugbounty`. Enable it on the Modules page if you may use the service.
+- **Dalfox findings are now "Vulnerability - High"** (`VULNERABILITY_HIGH`), not "CVE High". Add it to your own filters on
+  `VULNERABILITY_CVE_HIGH`.
 
 ## Upgrading to 6.3.0 (`v6.3.0-bd.1` and its candidates)
 

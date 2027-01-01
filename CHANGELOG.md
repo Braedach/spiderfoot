@@ -7,29 +7,36 @@ away below it. What to do when updating is in [UPGRADING.md](UPGRADING.md).
 | Version | Tag | Date | Status |
 |---|---|---|---|
 | [Unreleased](#unreleased) | `main` | | not built or released |
+| [6.3.1 candidate 1](#631-rc1--2027-01-01) | [`v6.3.1-bd.1-rc.1`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.1-bd.1-rc.1) | 2027-01-01 | release candidate (pre-release) |
 | [6.3.0](#630--2027-01-01) | [`v6.3.0-bd.1`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1) | 2027-01-01 | latest release |
 | [6.2.1](#621--2026-12-12) | `v6.2.1-bd.2` | 2026-12-12 | tag only |
 | [6.2.0](#620--2026-12-06) | `v6.2.0-bd.1` | 2026-12-06 | tag only |
 
-The [Releases page](https://github.com/Braedach/spiderfoot/releases) keeps the three newest releases: `v6.3.0-bd.1` and
-the candidates [`v6.3.0-bd.1-rc.5`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1-rc.5) and
-[`-rc.4`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1-rc.4). Older ones were removed; their git
-tags remain.
+The [Releases page](https://github.com/Braedach/spiderfoot/releases) keeps only the newest releases and candidates. Older
+ones were removed; their git tags remain.
 
 ## [Unreleased]
 
-On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines. The next version is 6.3.1; its candidates are
-`v6.3.1-bd.1-rc.N`.
+On `main`, not in `v6.3.1-bd.1-rc.1`. Add new entries here, as short lines.
+
+## [6.3.1-rc.1] – 2027-01-01
+
+Tag [`v6.3.1-bd.1-rc.1`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.1-bd.1-rc.1), a **release candidate** (pre-release)
+for testing. It does not move `:latest`: 6.3.0 is still the latest release.
 
 ### Before you upgrade
 
+Follow [the upgrade guide](UPGRADING.md#upgrading-to-631-v631-bd1-candidates-from-630).
+
+- **Back up the database.**
 - **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140`, `94.140.14.141`, `1.1.1.1` and `1.0.0.1`.
 - **Open Bug Bounty is disabled by default.** Enable it on the Modules page if you may use the service.
 - **Removed modules:** `sfp_quad9`, `sfp_skymem` and `sfp_ipapico` (use `sfp_ipapico_modern`, the same service). A saved
   scan setup that names a removed module logs "Failed to load module" and goes on.
 - **Dalfox findings changed type** to "Vulnerability - High" (`VULNERABILITY_HIGH`). Add it to your own filters on
   `VULNERABILITY_CVE_HIGH`. Finished scans keep the old label.
-- Stack files 2.24.3 (Podman) and 2.14.3 (Docker) differ in their header comments only; no redeploy is needed for them.
+- **No new stack file is needed** from 6.3.0; change `SPIDERFOOT_TAG` only. Stack files 2.24.3 (Podman) and 2.14.3
+  (Docker) differ in their header comments only.
 
 ### Added
 
@@ -88,7 +95,7 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines. The next 
 
 #### The version is 6.3.1
 
-- The next candidates are `v6.3.1-bd.1-rc.N`. No code change.
+- Its candidates are `v6.3.1-bd.1-rc.N`. No code change.
 
 #### The older ipapi.co module is removed
 
@@ -2723,7 +2730,8 @@ expect.
 
 </details>
 
-[Unreleased]: https://github.com/Braedach/spiderfoot/compare/v6.3.0-bd.1...main
+[Unreleased]: https://github.com/Braedach/spiderfoot/compare/v6.3.1-bd.1-rc.1...main
+[6.3.1-rc.1]: https://github.com/Braedach/spiderfoot/releases/tag/v6.3.1-bd.1-rc.1
 [6.3.0]: https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1
 [6.2.1]: https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2
 [6.2.0]: https://github.com/Braedach/spiderfoot/tree/v6.2.0-bd.1
