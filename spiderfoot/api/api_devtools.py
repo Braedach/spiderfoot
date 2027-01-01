@@ -255,6 +255,7 @@ STANDARD_EVENT_TYPES: dict[str, str] = {
     "VULNERABILITY_CVE_LOW": "Low severity CVE",
     "VULNERABILITY_CVE_MEDIUM": "Medium severity CVE",
     "VULNERABILITY_GENERAL": "General vulnerability",
+    "VULNERABILITY_HIGH": "High severity vulnerability",
     "WEBSERVER_BANNER": "Web server banner",
     "WEBSERVER_HTTPHEADERS": "HTTP response headers",
     "WEBSERVER_TECHNOLOGY": "Web server technology",

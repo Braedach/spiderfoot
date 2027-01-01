@@ -40,6 +40,13 @@ _SARIF_RULE_MAP: dict[str, dict[str, Any]] = {
         "level": "error",
         "tags": ["security", "vulnerability", "high"],
     },
+    "VULNERABILITY_HIGH": {
+        "id": "SF-VULN-HIGH-NOCVE",
+        "name": "HighVulnerabilityWithoutCve",
+        "shortDescription": "High severity vulnerability with no CVE",
+        "level": "error",
+        "tags": ["security", "vulnerability", "high"],
+    },
     "VULNERABILITY_CVE_MEDIUM": {
         "id": "SF-VULN-MEDIUM",
         "name": "MediumVulnerability",

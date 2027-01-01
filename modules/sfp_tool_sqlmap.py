@@ -5,9 +5,11 @@ finds the form and its method and fields itself, so POST forms such as login and
 reports the injection points it confirms.
 
 DETECTION ONLY. The command line is built here from a fixed list, never from event data or free-form options:
-  * risk is always 1 (risk 2 and 3 add heavy and potentially data-changing payloads) and level is capped at 3;
+  * level and risk are settings, each 1 to 3 and 1 unless the operator raises them. Risk 2 adds heavy time-based
+    payloads and risk 3 adds OR-based ones, which can change data (every row, if the parameter feeds an UPDATE or
+    DELETE) and can log in through a form that has a login bypass;
   * stacked queries are never used (that technique can run statements on the database);
-  * a form test only sends sqlmap's detection payloads to the form's own fields; it never submits real data or logs in;
+  * a form test only sends sqlmap's detection payloads to the form's own fields; no credentials are ever supplied;
   * nothing is extracted: no --dump, --dbs, --passwords, --os-*, --file-* or --sql-* option is ever passed.
 It is only meant for the authorised web application test profile, where the scope guard keeps it on the target.
 
@@ -40,6 +42,7 @@ DEFAULT_SQLMAP = "/tools/sqlmap/sqlmap.py"
 # boolean-blind, error-based, UNION and time-based. Stacked queries ("S") are deliberately not offered.
 ALLOWED_TECHNIQUES = "BEUT"
 MAX_LEVEL = 3
+MAX_RISK = 3
 MAX_EVIDENCE_CHARS = 600
 
 _PARAM_RE = re.compile(r"^Parameter: (?P<param>.+?) \((?P<place>[^)]+)\)\s*$")
@@ -92,6 +95,7 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
         "max_targets": 10,
         "max_form_pages": 15,
         "level": 1,
+        "risk": 1,
         "techniques": ALLOWED_TECHNIQUES,
         "request_timeout": 15,
         "test_forms": True,
@@ -99,10 +103,23 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
 
     optdescs = {
         "sqlmap_path": "Path to sqlmap.py. Leave blank to use the copy in the image (/tools/sqlmap/sqlmap.py).",
-        "timeout": "Seconds one target may take before it is stopped.",
+        "timeout": (
+            "Seconds sqlmap may spend on one target before it is stopped. 300 suits level 1 and risk 1. If you raise "
+            "level or risk, raise this too (for example to 1800), or the test is cut off and reported as stopped early."),
         "max_targets": "Maximum number of endpoints to test per scan.",
         "max_form_pages": "Maximum number of pages to check for forms per scan (separate from max_targets).",
-        "level": "Detection level, 1 to 3 (higher tests more places and sends more requests). Risk is fixed at 1.",
+        "level": (
+            "How widely sqlmap looks: 1, 2 or 3. Keep 1 unless a test needs more.\n"
+            "1: address and form parameters.\n"
+            "2: also cookies, and more payloads (about 5 times the requests).\n"
+            "3: also headers such as User-Agent and Referer (about 30 times the requests)."),
+        "risk": (
+            "How dangerous the tests may be: 1, 2 or 3. Keep 1 on any live site.\n"
+            "1: the least intrusive tests. Can miss a login bypass.\n"
+            "2: adds heavy time-based tests, which load and slow the database.\n"
+            "3: WARNING, CAN CHANGE OR DELETE DATA on the target. It adds OR-based tests, which match every row: if a "
+            "parameter feeds an UPDATE or DELETE, every row can be changed or removed, and sqlmap may get logged in "
+            "through a login form. Use it only on a test system you are allowed to damage and can restore."),
         "techniques": "Techniques to use, any of B (boolean), E (error), U (union), T (time). Stacked queries are never used.",
         "request_timeout": "Seconds to wait for each HTTP response.",
         "test_forms": "Also test the forms found on pages (POST and GET forms, including login and search boxes).",
@@ -156,12 +173,19 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
         kept = "".join(c for c in ALLOWED_TECHNIQUES if c in asked)
         return kept or ALLOWED_TECHNIQUES
 
-    def _level(self):
+    def _depth(self, name, highest):
+        """The level or risk setting, kept inside 1..highest; anything that is not a number counts as 1."""
         try:
-            level = int(self.opts.get("level", 1))
+            value = int(self.opts.get(name, 1))
         except (TypeError, ValueError):
-            level = 1
-        return max(1, min(level, MAX_LEVEL))
+            value = 1
+        return max(1, min(value, highest))
+
+    def _level(self):
+        return self._depth("level", MAX_LEVEL)
+
+    def _risk(self):
+        return self._depth("risk", MAX_RISK)
 
     def _command(self, binary, url, outdir, forms=False):
         # A fixed argument list; `url` is only ever the value of -u. No shell is involved.
@@ -170,7 +194,7 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
             "-u", url,
             "--batch",
             "--level", str(self._level()),
-            "--risk", "1",                                   # never above 1, whatever the options say
+            "--risk", str(self._risk()),
             "--technique", self._techniques(),
             "--threads", "1",
             "--timeout", str(int(self.opts.get("request_timeout", 15))),
@@ -315,13 +339,13 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
         confirmed = {(f["place"], f["param"]) for f in findings}
         leads = [x for x in self.parse_leads(output) if (x[0], x[1]) not in confirmed]
         # An unconfirmed lead is worth a pentester's time: the response showed an SQL error pattern, but the safe
-        # detection settings (risk 1) could not prove an injection. Reported as a general finding, not a critical one.
+        # detection settings could not prove an injection. Reported as a general finding, not a critical one.
         for place, param, lead_dbms in leads:
             if self.checkForStop():
                 return
             text = (f"Possible SQL injection (unconfirmed): {place} parameter '{param}' at {url}\n"
-                    "sqlmap's quick heuristic test saw an SQL error pattern, but its detection tests at risk 1 "
-                    "could not confirm an injection. Check this parameter by hand."
+                    "sqlmap's quick heuristic test saw an SQL error pattern, but its detection tests at level "
+                    f"{self._level()}, risk {self._risk()} could not confirm an injection. Check this parameter by hand."
                     + (f"\nLikely back-end DBMS: {lead_dbms}" if lead_dbms else ""))
             self.notifyListeners(SpiderFootEvent("VULNERABILITY_GENERAL", text, self.__name__, event))
         if leads:

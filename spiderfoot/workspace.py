@@ -1124,6 +1124,7 @@ class SpiderFootWorkspace:
                 'BLACKLISTED_AFFILIATE_IPADDR', 'BLACKLISTED_SUBNET',
                 'BLACKLISTED_NETBLOCK', 'VULNERABILITY_CVE_CRITICAL',
                 'VULNERABILITY_CVE_HIGH',
+                'VULNERABILITY_HIGH',
             ]
             threat_events = [
                 r for r in scan_results if r.get('type') in threat_types

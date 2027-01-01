@@ -84,10 +84,10 @@ def test_nothing_found_emits_nothing():
 
 
 def test_command_is_detection_only_whatever_the_options_say():
-    m = make(level=99, techniques="BEUSTQ")
+    m = make(level=99, risk=99, techniques="BEUSTQ")
     run = run_with(m, CLEAN, ["http://h/item.php?id=1"])
     cmd = run.call_args.args[0]
-    assert cmd[cmd.index("--risk") + 1] == "1"
+    assert cmd[cmd.index("--risk") + 1] == "3"                       # capped
     assert cmd[cmd.index("--level") + 1] == "3"                      # capped
     assert cmd[cmd.index("--technique") + 1] == "BEUT"              # no stacked queries
     assert "--batch" in cmd and "--flush-session" in cmd
@@ -95,6 +95,28 @@ def test_command_is_detection_only_whatever_the_options_say():
                  "--file-write", "--sql-shell", "--sql-query", "--udf-inject", "--priv-esc")
     assert not [a for a in cmd if a in forbidden]
     assert run.call_args.kwargs.get("shell") is not True
+
+
+@pytest.mark.parametrize("opts,level,risk", [
+    ({}, "1", "1"),                                 # the defaults
+    ({"level": 2, "risk": 3}, "2", "3"),
+    ({"level": "3", "risk": "2"}, "3", "2"),
+    ({"level": 0, "risk": -5}, "1", "1"),
+    ({"level": "deep", "risk": None}, "1", "1"),
+])
+def test_level_and_risk_come_from_the_settings(opts, level, risk):
+    run = run_with(make(**opts), CLEAN, ["http://h/item.php?id=1"])
+    cmd = run.call_args.args[0]
+    assert cmd[cmd.index("--level") + 1] == level and cmd[cmd.index("--risk") + 1] == risk
+
+
+def test_an_unconfirmed_lead_names_the_depth_that_was_used():
+    m = make(test_forms=True, level=2, risk=3)
+    done = MagicMock(returncode=0, stdout=HEURISTIC, stderr="")
+    with patch.object(sfp_tool_sqlmap, "_find_binary", return_value="/x"), \
+            patch("modules.sfp_tool_sqlmap.subprocess.run", return_value=done):
+        m.handleEvent(ev("http://h/login.jsp", "URL_FORM"))
+    assert "at level 2, risk 3 could not confirm" in m.notifyListeners.call_args_list[0].args[0].data
 
 
 def test_the_url_is_only_the_value_of_dash_u():

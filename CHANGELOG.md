@@ -26,10 +26,14 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here.
 - **Open Bug Bounty is disabled by default.** Enable it on the Modules page if you may use the service.
 - **Removed modules:** `sfp_quad9`, `sfp_skymem` and `sfp_ipapico` (use `sfp_ipapico_modern`, the same service). A saved
   scan setup that names a removed module logs "Failed to load module" and goes on.
+- **Dalfox findings changed type** to "Vulnerability - High" (`VULNERABILITY_HIGH`). Add it to your own filters on
+  `VULNERABILITY_CVE_HIGH`. Finished scans keep the old label.
 - Stack files 2.24.3 (Podman) and 2.14.3 (Docker) differ in their header comments only; no redeploy is needed for them.
 
 ### Added
 
+- **sqlmap `level` and `risk` (1 to 3, default 1) on the Modules page.** **`risk` 3 can change or delete data on the
+  target.** Raise `timeout` with either.
 - **Enable and Disable for each module** on the Modules page (administrators), with a **Disabled** filter. The choice is
   saved and scans obey it; before, the API routes forgot it.
 - **`sfp_maltiverse` takes an optional API key**, with **Test key**. A free account allows 25 requests a day.
@@ -40,6 +44,7 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here.
 
 ### Changed
 
+- **Dalfox reports verified or high-severity cross-site scripting as "Vulnerability - High"**, not "CVE High".
 - **arjun is given only pages worth testing** (no build and asset folders, language copies, broken addresses or repeated
   front pages). The scan log counts what was left out.
 - **arjun limits:** 20 targets per host name (`max_targets_per_host`, new) and 250 in a scan (was 50). A saved 50 is

@@ -93,6 +93,29 @@ profiles without a list being edited.
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
+### How deep sqlmap tests
+
+SQL injection testing runs at level 1, risk 1 unless you change it. To change it, open the **Modules** page, expand
+`Tool - sqlmap`, edit the setting and choose **Save changes**. It applies to new scans and needs no rebuild. The setting
+stays until you change it back, and applies to every later scan that runs sqlmap.
+
+> **Warning: `risk` 3 can change or delete data on the site being tested.** Its OR-based tests match every row. If a
+> parameter feeds an UPDATE or DELETE, every row can be changed or removed. It can also get logged in through a login
+> form. Use it only on a test system you are allowed to damage and can restore, and set it back to 1 afterwards.
+
+| Setting | Value | What it does |
+|---------|-------|--------------|
+| `level` | 1 (default) | Tests address and form parameters |
+| `level` | 2 | Also cookies, and more payloads: about 5 times the requests |
+| `level` | 3 | Also headers such as User-Agent and Referer: about 30 times the requests |
+| `risk` | 1 (default) | The least intrusive tests. Can miss a login bypass |
+| `risk` | 2 | Adds heavy time-based tests, which load and slow the database |
+| `risk` | 3 | Adds OR-based tests, which find login bypasses. **Can change or delete data** |
+| `timeout` | 300 (default) | Seconds for one target. Raise it (for example to 1800) with `level` or `risk` |
+
+- Keep the defaults for a live site.
+- For a test system you can restore, `risk` 3 with `level` 1 is the cheapest way to confirm a login bypass.
+
 ## Server-side request forgery
 
 A web application with this flaw (SSRF) can be made to fetch an address the attacker chooses, such as a cloud provider's

@@ -378,6 +378,7 @@ class SpiderFootDb:
         ['VULNERABILITY_CVE_MEDIUM', 'Vulnerability - CVE Medium', 0, 'DESCRIPTOR'],
         ['VULNERABILITY_CVE_LOW', 'Vulnerability - CVE Low', 0, 'DESCRIPTOR'],
         ['VULNERABILITY_GENERAL', 'Vulnerability - General', 0, 'DESCRIPTOR'],
+        ['VULNERABILITY_HIGH', 'Vulnerability - High', 0, 'DESCRIPTOR'],
         ['WEB_ANALYTICS_ID', 'Web Analytics', 0, 'ENTITY'],
         ['WEBSERVER_BANNER', 'Web Server', 0, 'DATA'],
         ['WEBSERVER_HTTPHEADERS', 'HTTP Headers', 1, 'DATA'],
