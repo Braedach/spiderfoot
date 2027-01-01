@@ -20,10 +20,11 @@ from datetime import datetime
 from netaddr import IPNetwork
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, http_check, opt
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
-    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
 
 
@@ -36,7 +37,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(),
+        key=Key(KeyNeed.OPTIONAL, ('api_key',)),
         speed=Speed.NORMAL,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
@@ -49,10 +50,15 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
         'summary': "Obtain information about any malicious activities involving IP addresses",
         'dataSource': {
             'website': "https://maltiverse.com",
-            'model': "FREE_NOAUTH_UNLIMITED",
+            'model': "FREE_NOAUTH_LIMITED",
             'references': [
                 "https://maltiverse.com/faq",
                 "https://app.swaggerhub.com/apis-docs/maltiverse/api/1.0.0-oas3"
+            ],
+            'apiKeyInstructions': [
+                "Create a free account at https://maltiverse.com and activate it from the email",
+                "Sign in and copy the API key from your account",
+                "Paste it into this module's API key setting (optional: the module also works without one)",
             ],
             'favIcon': "https://maltiverse.com/favicon.ico",
             'logo': "https://maltiverse.com/assets/images/logo/logo.png",
@@ -63,6 +69,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
     }
 
     opts = {
+        'api_key': '',
         'checkaffiliates': True,
         'subnetlookup': False,
         'netblocklookup': True,
@@ -73,6 +80,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
 
     # Option descriptions. Delete any options not applicable to this module.
     optdescs = {
+        'api_key': "Maltiverse API key (optional). The free plan allows 25 requests a day; without a key it is about 20.",
         'checkaffiliates': "Check affiliates?",
         'subnetlookup': "Look up all IPs on subnets which your target is a part of?",
         'netblocklookup': "Look up all IPs on netblocks deemed to be owned by your target for possible blacklisted hosts on the same target subdomain/domain?",
@@ -84,6 +92,24 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
     results = None
     errorState = False
     _refused = False
+
+    # Maltiverse allows a small number of lookups a day, with or without a key, then answers HTTP 429 "API quota limit
+    # exceeded" until its ratelimit-reset. The guard is on with or without a key: the first such answer is logged with
+    # the reset time and nothing more is sent.
+    quota_guard = True
+    quota_reset = "daily-utc"
+
+    def _headers(self) -> dict:
+        headers = {'Accept': "application/json"}
+        key = opt(self, 'api_key')
+        if key:
+            headers['Authorization'] = f"Bearer {key}"
+        return headers
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button. Maltiverse has no free test address, so this costs one lookup of the day's quota."""
+        return http_check(self, 'https://api.maltiverse.com/ip/8.8.8.8', headers=self._headers(),
+                          service="Maltiverse", spends_quota=True)
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         """Set up the module."""
@@ -108,13 +134,9 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
     def queryIPAddress(self, qry: str) -> dict | None:
 
         """Query IPAddress."""
-        headers = {
-            'Accept': "application/json",
-        }
-
         res = self.fetch_url(
             'https://api.maltiverse.com/ip/' + str(qry),
-            headers=headers,
+            headers=self._headers(),
             timeout=15,
             useragent=self.opts['_useragent']
         )
@@ -127,6 +149,9 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
             self.debug(f"Maltiverse does not know {qry}")
             return None
 
+        if res['code'] != "200" and self.errorState:
+            return None          # the daily quota is used up: already said, with the time it resets
+
         if res['code'] != "200":
             # Said in the scan log: "no answer" used to look the same as "nothing known"
             code = str(res['code'] or '')
@@ -134,7 +159,8 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
             say = self.info if self.answerMissing() else self.error         # asked again later: not lost yet
             say(f"Maltiverse gave no answer about {qry}: "
                 + (f"HTTP {code}" if code else str(res.get('status') or 'no reply'))
-                + (". It refuses requests without an account from here." if self._refused else ""))
+                + ((". It refused the API key: check it in this module's settings." if opt(self, 'api_key') else
+                    ". It refuses requests without an account from here.") if self._refused else ""))
             return None
 
         try:
@@ -203,7 +229,7 @@ class sfp_maltiverse(SpiderFootAsyncPlugin):
             data = self.queryIPAddress(addr)
 
             if data is None:
-                if self._refused or self.answerMissing():
+                if self.errorState or self._refused or self.answerMissing():
                     break           # the other addresses of a netblock would go the same way
                 continue
 
