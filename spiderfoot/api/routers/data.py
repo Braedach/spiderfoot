@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from ..dependencies import get_app_config, optional_auth, get_api_key, get_fresh_config_values, coerce_like
 from ..pagination import PaginationParams, paginate
 from ..schemas import RiskLevelsResponse
+from spiderfoot import module_switch
 from spiderfoot.sflib.core import SpiderFoot
 from spiderfoot.db import SpiderFootDb
 from spiderfoot.helpers import SpiderFootHelpers
@@ -99,7 +100,8 @@ async def list_modules(
         else:
             module_list = list(modules) if modules else []
         _refresh_module_opts(module_list)
-        module_list = [mask_module(m) for m in module_list]
+        chosen = module_switch.switches(get_fresh_config_values())
+        module_list = [{**mask_module(m), "enabled": module_switch.is_on(m["name"], m, chosen)} for m in module_list]
         return paginate(module_list, params)
     except Exception as e:
         log.exception("Failed to list modules")
@@ -684,19 +686,22 @@ async def get_module_dependencies(
     }
 
 
-# ── Module enable / disable management ────────────────────────────────
-# Runtime in-memory set of disabled module names.  Scans check this set
-# before loading modules so operators can disable problematic modules
-# without restarting the service.
-
-_disabled_modules: set = set()
-_disabled_modules_lock = __import__("threading").Lock()
-
+# ── Module on / off ───────────────────────────────────────────────────
+# Kept in the database, and read when a scan starts (spiderfoot/module_switch.py).
 
 def get_disabled_modules() -> set:
-    """Return a frozen copy of the disabled-module set (thread-safe)."""
-    with _disabled_modules_lock:
-        return frozenset(_disabled_modules)
+    """The modules that are switched off now."""
+    modules = get_app_config().get_config().get("__modules__") or {}
+    chosen = module_switch.switches(get_fresh_config_values())
+    return frozenset(n for n, info in modules.items() if not module_switch.is_on(n, info, chosen))
+
+
+def _switch(names: list[str], on: bool) -> None:
+    dbh = SpiderFootDb(get_app_config().get_config())
+    try:
+        module_switch.save(dbh, names, on)
+    finally:
+        dbh.close()
 
 
 @router.get("/data/modules/status")
@@ -743,9 +748,8 @@ async def disable_module(module_name: str, api_key: str = optional_auth_dep) -> 
         if module_name not in modules:
             raise HTTPException(status_code=404, detail=f"Module '{module_name}' not found")
 
-        with _disabled_modules_lock:
-            already = module_name in _disabled_modules
-            _disabled_modules.add(module_name)
+        already = module_name in get_disabled_modules()
+        _switch([module_name], False)
 
         log.info("Module disabled: %s (was_already=%s)", module_name, already)
         return {
@@ -770,9 +774,8 @@ async def enable_module(module_name: str, api_key: str = optional_auth_dep) -> d
         if module_name not in modules:
             raise HTTPException(status_code=404, detail=f"Module '{module_name}' not found")
 
-        with _disabled_modules_lock:
-            was_disabled = module_name in _disabled_modules
-            _disabled_modules.discard(module_name)
+        was_disabled = module_name in get_disabled_modules()
+        _switch([module_name], True)
 
         log.info("Module enabled: %s (was_disabled=%s)", module_name, was_disabled)
         return {
@@ -810,22 +813,21 @@ async def bulk_disable_modules(
     modules = sf.getModules() or {}
 
     results = []
-    with _disabled_modules_lock:
-        for name in module_names:
-            if name not in modules:
-                results.append({"module": name, "status": "not_found"})
-                continue
-            already = name in _disabled_modules
-            _disabled_modules.add(name)
-            results.append({
-                "module": name,
-                "status": "already_disabled" if already else "disabled",
-            })
+    off = get_disabled_modules()
+    known = []
+    for name in module_names:
+        if name not in modules:
+            results.append({"module": name, "status": "not_found"})
+            continue
+        known.append(name)
+        results.append({"module": name, "status": "already_disabled" if name in off else "disabled"})
+    if known:
+        _switch(known, False)
 
-    log.info("Bulk disabled %d modules", len(module_names))
+    log.info("Bulk disabled %d modules", len(known))
     return {
         "results": results,
-        "disabled_count": len(_disabled_modules),
+        "disabled_count": len(get_disabled_modules()),
     }
 
 

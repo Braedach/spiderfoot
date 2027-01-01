@@ -1,6 +1,7 @@
 """abuse.ch needs an Auth-Key now (ThreatFox 401, URLhaus 410): the modules send it, say plainly when it is missing, and one
 failing feed does not stop the others. No network."""
 import json
+import time
 from unittest.mock import MagicMock
 
 import pytest
@@ -146,3 +147,26 @@ def test_urlhaus_export_is_read_once_a_scan():
     assert m.queryUrlHausBlacklist("evil.example", "domain")
     assert not m.queryUrlHausBlacklist("good.example", "domain")
     assert len(m.urls) == 1
+
+
+@pytest.mark.parametrize("settings, days_old, used", [
+    ({}, 6, True), ({}, 8, False),                       # seven days unless set
+    ({"holdperiod": 336}, 13, True), ({"holdperiod": 336}, 15, False),
+    ({"holdperiod": 48}, 3, False), ({"holdperiod": 0}, 2, False),
+    ({"holdperiod": "not a number"}, 6, True),
+])
+def test_urlhaus_hold_time_is_a_setting(settings, days_old, used):
+    m = _mod(sfp_abusech, api_key=KEY, **settings)
+    saved = f"{int(time.time() - days_old * 86400)}\nevil.example"
+    m.sf.cacheGet = lambda label, hours: saved if days_old * 24 < hours else None
+    _fetch(m, 500)
+    assert m.retrieveUrlHausBlacklist() == ({"evil.example"} if used else None)
+    assert len(m.errors) == (0 if used else 1)
+
+
+def test_a_short_hold_time_still_refuses_a_halved_list():
+    m = _mod(sfp_abusech, api_key=KEY, holdperiod=0)
+    old = "\n".join([str(int(time.time() - 25 * 3600))] + [f"h{n}.example" for n in range(1000)])
+    m.sf.cacheGet = lambda *a: old
+    _fetch(m, 200, CSV)                                  # 119 hosts where there were 1000
+    assert m.retrieveUrlHausBlacklist() is None
