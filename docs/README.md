@@ -59,5 +59,4 @@ example [`v6.2.1-bd.2`](https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2/
 | [Testing](development/testing.md) | the test suites and their known gaps |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) · [SECURITY.md](../SECURITY.md) | contributing, and reporting a security problem |
 | [CHANGELOG.md](../CHANGELOG.md) | what each release changed, and what is not released yet |
-| [changelog-archive.md](changelog-archive.md) | the full entries up to 6.3.0 |
 | [correlations/README.md](../correlations/README.md) | writing correlation rules |
