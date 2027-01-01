@@ -7,6 +7,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: sqlmap depth, and a correct label for cross-site scripting
+
+- **sqlmap's depth can be set** under Settings on `Tool - sqlmap`, with no rebuild: `level` 1 to 3 as before, and a new
+  `risk` 1 to 3. Both default to 1, so scans behave as before. `risk` 3 adds the OR-based tests that find login bypasses,
+  and **can change or delete data** on the target. Raise `timeout` with either setting. An unconfirmed result now names
+  the level and risk that were used.
+
 ## Unreleased: documentation for 6.3.0 release candidate 5
 
 - **The documents are brought up to `v6.3.0-bd.1-rc.5`:** release status and example tags, the upgrade guide (new sources,

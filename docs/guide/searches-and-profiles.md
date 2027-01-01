@@ -93,6 +93,22 @@ profiles without a list being edited.
 | **Network Service Test** (authorised) | Read-only checks of the network services on one host: versions, and what SSH, FTP, SMB, mail, remote access, database, LDAP, DNS, HTTP and SNMP reveal (weak algorithms, anonymous access, missing signing, open resolvers). Never tries logins, exploits, fuzzing or denial of service. | 240 |
 | **Vulnerability Assessment** (authorised) | The crawling, scanning and reputation modules: vulnerabilities, exposed services and security issues. | none |
 
+### How deep sqlmap tests
+
+SQL injection testing runs at level 1, risk 1 unless you change it under **Settings** on the `Tool - sqlmap` module. The
+change applies to new scans and needs no rebuild.
+
+| Setting | What higher values add | Cost |
+|---------|------------------------|------|
+| `level` 2 or 3 | Cookies (2), then headers such as User-Agent (3), and many more payloads | About 5 times (2) or 30 times (3) the requests on a login form |
+| `risk` 2 | Heavy time-based queries | Load on the database |
+| `risk` 3 | OR-based tests, which find login bypasses | **Can change or delete data**, and can log in |
+
+- Keep the defaults for a live site.
+- For a test system you can restore, `risk` 3 with `level` 1 is the cheapest way to confirm a login bypass.
+- Raise `timeout` (300 seconds) too, for example to 1800. A slow site cannot finish a deep test in 300 seconds, and the
+  target is then reported as stopped early.
+
 ## Server-side request forgery
 
 A web application with this flaw (SSRF) can be made to fetch an address the attacker chooses, such as a cloud provider's
