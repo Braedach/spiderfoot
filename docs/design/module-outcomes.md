@@ -41,6 +41,10 @@ of gap. A later call with the same kind replaces the sentence, and an empty text
 fills `not_checked`, also for a module that stopped. crt.sh, testssl.sh, sslcert, katana, nikto, gowitness, TLD Searcher and
 Interesting File Finder use it, and so does the limit on targets of the tool modules (`pastTargetLimit`).
 
+A module with a limit of its own calls `leftOut(what, item, limit, option)` for each thing the limit leaves out, which
+counts them and keeps the sentence up to date. sqlmap, katana, gau, gobuster, ffuf, CVE by version, the AI Endpoint Probe
+and the Edge Gateway Probe do. The spider's `maxpages` and `maxlevels` bound every crawl and are only in the scan log.
+
 A DNS lookup that got no answer is added to the same sentence by itself, for every module
 ([failed checks](failed-checks.md)).
 

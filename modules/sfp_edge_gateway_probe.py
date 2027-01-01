@@ -359,7 +359,7 @@ class sfp_edge_gateway_probe(SpiderFootAsyncPlugin):
             with self._lock:
                 limit = int(self.opts.get("max_targets", 25) or 0)
                 if limit and self._runs >= limit:
-                    self.info(f"Edge Gateway Probe: not running nuclei on {url}: max_targets ({limit}) reached.")
+                    self.leftOut("device(s) not checked with nuclei", url, limit, "max_targets")
                     continue
                 self._runs += 1
             self.info(f"Edge Gateway Probe: running nuclei ({tags}) on {url}")

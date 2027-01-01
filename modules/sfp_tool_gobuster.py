@@ -427,9 +427,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             return
         self.results[target] = True
         if self._runs >= self.opts["max_targets"]:
-            if self._runs == self.opts["max_targets"]:
-                self._runs += 1
-                self.info(f"gobuster: reached max_targets ({self.opts['max_targets']}); skipping further directories.")
+            self.leftOut("folder(s) not brute-forced", target, self.opts["max_targets"], "max_targets")
             return
         self._runs += 1
         eventData = target

@@ -280,10 +280,12 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
             return
         if forms:
             if self._form_runs >= self.opts["max_form_pages"]:
+                self.leftOut("page(s) not checked for forms", url, self.opts["max_form_pages"], "max_form_pages")
                 return
             self._form_runs += 1
         else:
             if self._runs >= self.opts["max_targets"]:
+                self.leftOut("endpoint(s) not tested", url, self.opts["max_targets"], "max_targets")
                 return
             self._runs += 1
 
