@@ -13,7 +13,7 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
   "Vulnerability - High" (`VULNERABILITY_HIGH`), because it has no CVE. It counts as high severity as before. Scans
   already finished keep the old label. Exports and saved API filters that ask for `VULNERABILITY_CVE_HIGH` need this type
   added to keep receiving these findings.
-- **sqlmap's depth can be set** under Settings on `Tool - sqlmap`, with no rebuild: `level` 1 to 3 as before, and a new
+- **sqlmap's depth can be set** on the Modules page under `Tool - sqlmap`, with no rebuild: `level` 1 to 3 as before, and a new
   `risk` 1 to 3. Both default to 1, so scans behave as before. `risk` 3 adds the OR-based tests that find login bypasses,
   and **can change or delete data** on the target. Raise `timeout` with either setting. An unconfirmed result now names
   the level and risk that were used.

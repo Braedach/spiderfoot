@@ -103,11 +103,23 @@ class sfp_tool_sqlmap(SpiderFootAsyncPlugin):
 
     optdescs = {
         "sqlmap_path": "Path to sqlmap.py. Leave blank to use the copy in the image (/tools/sqlmap/sqlmap.py).",
-        "timeout": "Seconds one target may take before it is stopped. Raise it (for example to 1800) when you raise level or risk.",
+        "timeout": (
+            "Seconds sqlmap may spend on one target before it is stopped. 300 suits level 1 and risk 1. If you raise "
+            "level or risk, raise this too (for example to 1800), or the test is cut off and reported as stopped early."),
         "max_targets": "Maximum number of endpoints to test per scan.",
         "max_form_pages": "Maximum number of pages to check for forms per scan (separate from max_targets).",
-        "level": "Detection level, 1 to 3. 1 is recommended. Higher also tests cookies (2) and headers such as User-Agent (3), and sends many more requests: on a two-field login form about 5 times as many at level 2 and 30 times at level 3.",
-        "risk": "Risk, 1 to 3. Keep 1 for a live site. 2 adds slow time-based tests that load the database. 3 adds OR-based tests, which find login bypasses but CAN CHANGE OR DELETE DATA and log in: use it only on a test system you can restore.",
+        "level": (
+            "How widely sqlmap looks: 1, 2 or 3. Keep 1 unless a test needs more.\n"
+            "1: address and form parameters.\n"
+            "2: also cookies, and more payloads (about 5 times the requests).\n"
+            "3: also headers such as User-Agent and Referer (about 30 times the requests)."),
+        "risk": (
+            "How dangerous the tests may be: 1, 2 or 3. Keep 1 on any live site.\n"
+            "1: the least intrusive tests. Can miss a login bypass.\n"
+            "2: adds heavy time-based tests, which load and slow the database.\n"
+            "3: WARNING, CAN CHANGE OR DELETE DATA on the target. It adds OR-based tests, which match every row: if a "
+            "parameter feeds an UPDATE or DELETE, every row can be changed or removed, and sqlmap may get logged in "
+            "through a login form. Use it only on a test system you are allowed to damage and can restore."),
         "techniques": "Techniques to use, any of B (boolean), E (error), U (union), T (time). Stacked queries are never used.",
         "request_timeout": "Seconds to wait for each HTTP response.",
         "test_forms": "Also test the forms found on pages (POST and GET forms, including login and search boxes).",
