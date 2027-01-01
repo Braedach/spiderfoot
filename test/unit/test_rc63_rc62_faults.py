@@ -146,7 +146,7 @@ def test_ffuf_every_site_root_before_sub_folders_use_the_budget():
     assert sum(t.startswith("https://a/d") for t in targets) == 1  # one sub-folder of site a
     cap = [c for c in m.info.call_args_list if "Limit of 3 (max_targets)" in c.args[0]]
     assert len(cap) == 1  # said once, not once per refused site
-    assert "2 site(s) not fuzzed" in m.not_checked and "sub-folder(s) not fuzzed" in m.not_checked
+    assert "1 site(s) not fuzzed" in m.not_checked and "https://e" in m.not_checked and "sub-folder(s) not fuzzed" in m.not_checked
 
 
 def test_ffuf_drops_a_catch_all_site_and_says_so():
