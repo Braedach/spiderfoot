@@ -3,9 +3,11 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 6.3.0 (`v6.3.0-bd.1`)
+## Unreleased: the older ipapi.co module is removed
 
-The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
+- **`sfp_ipapico` is gone; `sfp_ipapico_modern` replaces it** (the same service). The Web Application Test profile now
+  uses the newer module to place the host on the map. ipapi.co refused both modules behind a Cloudflare bot check when
+  tried in January 2027; this change does not alter that.
 
 ## Unreleased: modules can be disabled, and Open Bug Bounty ships disabled
 
@@ -17,7 +19,7 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
 
 ## Unreleased: Skymem removed
 
-- `sfp_skymem` is removed, and the Social Media profile no longer names it. The module count is 279.
+- `sfp_skymem` is removed, and the Social Media profile no longer names it. With `sfp_ipapico` also gone, the module count is 278.
 
 ## Unreleased: ipapi.co (Modern) takes an API key
 
@@ -25,6 +27,10 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
   settings: seconds between lookups, and how long an answer is kept.
 - A refused request now stops the module and is listed as not checked, instead of reading as "no location".
 - ipapi.co answered this project's server with a Cloudflare bot check (HTTP 403). It is not proven that a key gets past it.
+
+## 6.3.0 (`v6.3.0-bd.1`)
+
+The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
 ## Unreleased: documentation for 6.3.0 release candidate 5
 

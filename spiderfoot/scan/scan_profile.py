@@ -872,7 +872,7 @@ class ProfileManager:
                 "sfp_sslcert", "sfp_tool_sslyze", "sfp_tool_testsslsh",                         # TLS
                 "sfp_cve_by_version",                                                           # known CVEs for versions seen or declared
                 "sfp_cve_kev_epss",                                                         # which of them attackers use
-                "sfp_ipapico", "sfp_ipinfo",            # where the application is hosted, for the GeoMap (ipinfo once its key is saved)
+                "sfp_ipapico_modern", "sfp_ipinfo",            # where the application is hosted, for the GeoMap (ipinfo once its key is saved)
             ],
             option_overrides={"_scope_guard_mode": "enforce"},
             # nuclei's cheap first pass, widened for application testing: API and GraphQL exposure (introspection,
