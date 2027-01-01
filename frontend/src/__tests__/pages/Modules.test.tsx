@@ -115,3 +115,23 @@ describe('Modules: Recommended', () => {
     expect(screen.getByText('Recommended for what the source offers.')).toBeTruthy();
   });
 });
+
+describe('Modules: Disabled', () => {
+  const mods = [
+    { name: 'sfp_openbugbounty', descr: 'bounties', enabled: false, meta: { requirements: 'For CERTs and law enforcement.' },
+      type: { category: 'Leaks', key: { need: 'none', options: [] } } },
+    { name: 'sfp_dnsresolve', descr: 'dns', enabled: true, type: { category: 'DNS', key: { need: 'none', options: [] } } },
+  ];
+
+  it('filters to the disabled modules, which say who may use them and can be enabled', async () => {
+    const { dataApi } = await import('../../lib/api');
+    (dataApi.modules as ReturnType<typeof vi.fn>).mockResolvedValue({ items: mods });
+    render(<Modules />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getByText('dnsresolve')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Disabled' }));
+    await waitFor(() => expect(screen.queryByText('dnsresolve')).toBeNull());
+    fireEvent.click(screen.getByText('openbugbounty'));
+    await waitFor(() => expect(screen.getByTestId('requirements').textContent).toContain('law enforcement'));
+    expect(screen.getByRole('button', { name: 'Enable' })).toBeTruthy();
+  });
+});

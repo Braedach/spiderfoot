@@ -73,6 +73,13 @@ still gives rank and network details.
 A free account gets 100 Intel lookups a month, counted for the whole account. When they are used up, Test key says so
 and the token is still good; a scan asks only for WHOIS records until those are refused too.
 
+## Disabled modules
+
+A disabled module is left out of every scan, however the scan is started. Open a module on the **Modules** page and press
+**Enable** or **Disable** (administrators); the **Disabled** filter lists the ones that are off. A module ships disabled
+when not everyone may use its service, and says who may on its entry. **Open Bug Bounty** is one: check that you may use
+it before you enable it.
+
 ## Keys worth adding
 
 On the **Modules** page, the **Recommended** filter lists the modules worth getting a key for, each with the reason and

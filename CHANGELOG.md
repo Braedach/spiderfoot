@@ -7,6 +7,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
 
+## Unreleased: modules can be disabled, and Open Bug Bounty ships disabled
+
+- The **Modules** page has **Enable** and **Disable** for each module (administrators) and a **Disabled** filter. A
+  disabled module is left out of every scan. The choice is saved; the API's enable and disable routes used to forget it
+  and scans never read it.
+- **Open Bug Bounty (`sfp_openbugbounty`) is now disabled by default**, with a note on who may use the service. To keep
+  using it, enable it on the Modules page.
+
 ## Unreleased: Skymem removed
 
 - `sfp_skymem` is removed, and the Social Media profile no longer names it. The module count is 279.
