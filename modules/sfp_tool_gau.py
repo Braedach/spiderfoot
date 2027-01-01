@@ -158,10 +158,11 @@ class sfp_tool_gau(SpiderFootAsyncPlugin):
             if os.path.exists(output_path):
                 with open(output_path, "r") as f:
                     for line in f:
-                        if count >= self.opts["max_results"]:
-                            break
                         url = line.strip()
                         if not url or url in self.results:
+                            continue
+                        if count >= self.opts["max_results"]:
+                            self.leftOut("address(es) not reported", url, self.opts["max_results"], "max_results")
                             continue
                         self.results[url] = True
                         count += 1

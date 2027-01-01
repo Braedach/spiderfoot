@@ -78,6 +78,18 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
   and **can change or delete data** on the target. Raise `timeout` with either setting. An unconfirmed result now names
   the level and risk that were used.
 
+## Unreleased: an affiliate sighting no longer hides your own address
+
+- **An address first seen as an affiliate's, with affiliate checks off, was skipped when it later came up as your own.**
+  Fixed in IntelligenceX (where affiliate checks are off by default) and in the same code in AbuseIPDB, AlienVault OTX,
+  Maltiverse, Pulsedive, Spur, VirusTotal, VXVault, Zone-H and Custom Threat Feed (only when a setting was switched off).
+
+## Unreleased: limits say what they left out
+
+- **Limits that skipped work now list it as not checked:** sqlmap (endpoints and form pages), katana (start addresses, hosts
+  and results), gau, gobuster, ffuf (sites and sub-folders), CVE by version (lookups and CVEs per version), the AI Endpoint
+  Probe and the Edge Gateway Probe. Most of these were only in the log, or said nothing. The limits themselves are unchanged.
+
 ## Unreleased: the spider follows matching pages on other hosts
 
 - **A page already seen on another host was recorded, but its links were not followed** (Web Spider). Links are now followed

@@ -296,7 +296,7 @@ class sfp_ai_endpoint_probe(SpiderFootAsyncPlugin):
                 return
             limit = int(self.opts.get("max_targets", 100) or 0)
             if limit and self._asked >= limit:
-                self.info(f"AI Endpoint Probe: not asking {host}:{port}: max_targets ({limit}) reached.")
+                self.leftOut("open port(s) not asked", f"{host}:{port}", limit, "max_targets")
                 return
             self.results[f"{host}:{port}"] = True
             self._asked += 1

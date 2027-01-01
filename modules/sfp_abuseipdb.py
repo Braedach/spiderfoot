@@ -330,10 +330,11 @@ class sfp_abuseipdb(SpiderFootAsyncPlugin):
             self.debug(f"Skipping {eventData}, already checked.")
             return
 
-        self.results[eventData] = True
-
         if eventName.startswith("AFFILIATE") and not self.opts['checkaffiliates']:
             return
+
+        # only now: one that a setting leaves out may come again as one that is wanted, e.g. your own address
+        self.results[eventData] = True
 
         if eventName in ['IP_ADDRESS', 'IPV6_ADDRESS']:
             blacklist_type = "BLACKLISTED_IPADDR"
