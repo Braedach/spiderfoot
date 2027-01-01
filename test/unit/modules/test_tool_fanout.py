@@ -21,7 +21,7 @@ def make(cls, **opts):
     m.results = {}
     m._runs = 0
     if cls is sfp_tool_arjun:
-        m._skipped, m._skipped_said, m._front_pages, m._copies, m._host_used = {}, {}, {}, {}, {}
+        m._skipped, m._skipped_said, m._front_pages, m._tested, m._host_used = {}, {}, {}, {}, {}
     m.errorState = False
     m.notifyListeners = MagicMock()
     m.__name__ = cls.__name__

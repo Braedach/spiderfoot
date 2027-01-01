@@ -47,7 +47,7 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
 - **Dalfox reports verified or high-severity cross-site scripting as "Vulnerability - High"**, not "CVE High".
 - **arjun is given only pages worth testing** (no build and asset folders, language copies, broken addresses or repeated
   front pages). The scan log counts what was left out.
-- **arjun limits:** 20 targets per host name (`max_targets_per_host`, new) and 250 in a scan (was 50). A saved 50 is
+- **arjun limits:** 50 targets per host name (`max_targets_per_host`, new) and 250 in a scan (was 50). A saved 50 is
   treated as the old default.
 - **Maigret asks unanswered sites once more**, and the scan log names every site not checked (was the first 40).
   Searches can take longer.
@@ -112,12 +112,13 @@ On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
 
 #### Arjun is given pages worth testing
 
-- **`sfp_tool_arjun` leaves out addresses that only use up its runs:** an extra port that shows the same front page on
-  many host names (a proxy's admin page), files in build and asset folders, the same documentation page in another
+- **`sfp_tool_arjun` leaves out addresses that only use up its runs:** a page already tested on another host name that
+  shows the same front page on the same extra port (a proxy's admin page), files in build and asset folders (a route
+  such as `/api/assets/search` is still tested), the same documentation page in another
   language, broken addresses, and http/https or trailing-slash copies. A script page, or an address that already carries
   parameters, is not left out as a build file, even when the same path without parameters was seen first, and is not
   left out as a copy of another host's page either. The scan log says how many of each were left out.
-- **Limits:** up to 20 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
+- **Limits:** up to 50 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
   treated as the old default, also if you chose it yourself.
 
 #### The Quad9 module is removed
