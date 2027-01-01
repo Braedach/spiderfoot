@@ -23,24 +23,24 @@ This page describes the module type as it is in 6.3.0 and how to write a module 
 
 ## 2. The modules in 6.3.0
 
-278 modules: 275 scan modules and 3 storage modules (`sfp__stor_*`). One of the scan modules no longer starts, because its
+277 modules: 274 scan modules and 3 storage modules (`sfp__stor_*`). One of the scan modules no longer starts, because its
 service has closed: BinaryEdge ([When a service shuts down](#when-a-service-shuts-down)). 27 modules carry a
 `keyRecommendation` (section 7).
 
 | Field | Count |
 |---|---|
-| Kind | Passive 235, Active 25, Invasive 15, Storage 3 |
-| Contacts (a module may have more than one) | third party 209, DNS 53, target 40, none 24 |
-| Reach | public 208, any 68, internal 2 |
-| Key | none 167, required 100, optional 11 |
+| Kind | Passive 234, Active 25, Invasive 15, Storage 3 |
+| Contacts (a module may have more than one) | third party 208, DNS 52, target 40, none 24 |
+| Reach | public 207, any 68, internal 2 |
+| Key | none 165, required 100, optional 12 |
 | Runs an external tool | 33 |
-| Speed | normal 225, slow 38, fast 15 |
-| Network | direct 275, Tor 3 |
-| Reliability | normal 272, unreliable 6 |
-| Results | general 264, identifier check 8, person record 6 |
-| Service cost (third-party modules) | free 107, free with a key 86, paid 16; 6 ask many sites |
+| Speed | normal 224, slow 38, fast 15 |
+| Network | direct 274, Tor 3 |
+| Reliability | normal 271, unreliable 6 |
+| Results | general 263, identifier check 8, person record 6 |
+| Service cost (third-party modules) | free 106, free with a key 86, paid 16; 6 ask many sites |
 
-Categories: Reputation Systems 70, Search Engines 53, Crawling and Scanning 35, Content Analysis 28, Social Media 21,
+Categories: Reputation Systems 69, Search Engines 53, Crawling and Scanning 35, Content Analysis 28, Social Media 21,
 Leaks, Dumps and Breaches 14, Passive DNS 13, DNS 13, Real World 10, Public Registries 12, Secondary Networks 6,
 Storage 3.
 

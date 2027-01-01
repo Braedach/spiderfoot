@@ -80,6 +80,7 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         'checkaffiliates': True,
         'checkcohosts': True,
         'cacheperiod': 24,
+        'holdperiod': kept_list.KEPT_HOURS,
         'checknetblocks': True,
         'checksubnets': True
     }
@@ -92,6 +93,8 @@ class sfp_abusech(SpiderFootAsyncPlugin):
         'checkaffiliates': "Apply checks to affiliates?",
         'checkcohosts': "Apply checks to sites found to be co-hosted on the target's IP?",
         'cacheperiod': "Hours to cache list data before re-fetching.",
+        'holdperiod': "Hours after its download that the last good URLhaus list may still be used when a new download "
+                      "fails (168 is seven days). At or below cacheperiod, an old list is never used.",
         'checknetblocks': "Report if any malicious IPs are found within owned netblocks?",
         'checksubnets': "Check if any malicious IPs are found within the same subnet of the target?",
     }
@@ -177,7 +180,8 @@ class sfp_abusech(SpiderFootAsyncPlugin):
 
         return kept_list.load(self, "abusech_urlhaus_hosts", "The URLhaus list (it needs a valid abuse.ch Auth-Key)",
                               [self.URLHAUS_URL.format(key=key)], self.opts["cacheperiod"], 100,
-                              parse=self.parseUrlHausBlacklist, line_filter=self.urlHausHost)
+                              parse=self.parseUrlHausBlacklist, line_filter=self.urlHausHost,
+                              hold=self.opts["holdperiod"])
 
     @staticmethod
     def urlHausHost(line: str) -> str:
