@@ -13,6 +13,9 @@ For the full list of changes see [`CHANGELOG.md`](CHANGELOG.md).
 | 6.2.1 | `v6.2.1-bd.2` | the release before 6.3.0 |
 | **6.3.0** | `v6.3.0-bd.1` | **the newest release**, also `:latest` |
 
+The [Releases page](https://github.com/Braedach/spiderfoot/releases) keeps only the three newest releases and candidates;
+the git tags of older ones remain.
+
 A tag that ends in `-rc.N` is a release candidate: a test build, published as a *pre-release*. Only a release moves `:latest`.
 6.3.0 was first called `v6.2.1-bd.3`, so its earlier candidates are `v6.2.1-bd.3-rc.2` to `-rc.5`.
 
