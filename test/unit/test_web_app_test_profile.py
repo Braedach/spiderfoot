@@ -128,6 +128,6 @@ def test_network_service_test_profile_is_gated_governed_and_read_only():
 def test_it_locates_the_host_for_the_geomap(profile):
     # one keyless lookup always runs; ipinfo joins once its key is saved (a keyed module without a key skips its service)
     from spiderfoot.module_type import type_of
-    assert {"sfp_ipapico", "sfp_ipinfo"} <= set(profile.include_modules)
-    assert type_of("sfp_ipapico").key.need.value == "none"
+    assert {"sfp_ipapico_modern", "sfp_ipinfo"} <= set(profile.include_modules)
+    assert type_of("sfp_ipapico_modern").key.need.value == "optional"          # it runs without one
     assert type_of("sfp_ipinfo").key.need.value == "required"

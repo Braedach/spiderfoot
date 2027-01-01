@@ -827,6 +827,9 @@ export default function NewScanPage() {
                                 {m.type?.speed === 'slow' && (
                                   <span className="badge bg-yellow-900/30 text-yellow-400 text-[9px] px-1 py-0">Slow</span>
                                 )}
+                                {m.enabled === false && (
+                                  <span className="badge bg-dark-700 text-dark-300 text-[9px] px-1 py-0" title="Switched off on the Modules page: it will not run">Disabled</span>
+                                )}
                                 {m.type?.invasive && (
                                   <span className="badge bg-red-900/30 text-red-400 text-[9px] px-1 py-0">Invasive</span>
                                 )}

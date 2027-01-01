@@ -3,6 +3,66 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the older ipapi.co module is removed
+
+- **`sfp_ipapico` is gone; `sfp_ipapico_modern` replaces it** (the same service). The Web Application Test profile now
+  uses the newer module to place the host on the map. ipapi.co refused both modules behind a Cloudflare bot check when
+  tried in January 2027; this change does not alter that.
+
+## Unreleased: modules can be disabled, and Open Bug Bounty ships disabled
+
+- The **Modules** page has **Enable** and **Disable** for each module (administrators) and a **Disabled** filter. A
+  disabled module is left out of every scan. The choice is saved; the API's enable and disable routes used to forget it
+  and scans never read it.
+- **Open Bug Bounty (`sfp_openbugbounty`) is now disabled by default**, with a note on who may use the service. To keep
+  using it, enable it on the Modules page.
+
+## Unreleased: Skymem removed
+
+- `sfp_skymem` is removed, and the Social Media profile no longer names it. With `sfp_ipapico` also gone, the module count is 278.
+
+## Unreleased: ipapi.co (Modern) takes an API key
+
+- `sfp_ipapico_modern` has an optional **API key**, with a **Test key** button and the steps for getting a key. New
+  settings: seconds between lookups, and how long an answer is kept.
+- A refused request now stops the module and is listed as not checked, instead of reading as "no location".
+- ipapi.co answered this project's server with a Cloudflare bot check (HTTP 403). It is not proven that a key gets past it.
+
+## Unreleased: arjun is given pages worth testing
+
+- **`sfp_tool_arjun` leaves out addresses that only use up its runs:** an extra port that shows the same front page on
+  many host names (a proxy's admin page), files in build and asset folders, the same documentation page in another
+  language, broken addresses, and http/https or trailing-slash copies. A script page, or an address that already carries
+  parameters, is not left out as a build file, even when the same path without parameters was seen first, and is not
+  left out as a copy of another host's page either. The scan log says how many of each were left out.
+- **Limits:** up to 20 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
+  treated as the old default, also if you chose it yourself.
+
+## Unreleased: the Quad9 module is removed
+
+- **Removed: Quad9 (`sfp_quad9`).** A scan no longer reports whether Quad9 blocks a name.
+- **CleanBrowsing and Comodo confirm a block with AdGuard's unfiltered resolver** (`94.140.14.140` and
+  `94.140.14.141`, DNS over TLS) instead of Quad9's, and with Cloudflare's (`1.1.1.1` and `1.0.0.1`) when AdGuard's
+  does not answer. A firewall that limits outbound TCP 853 must allow all four.
+- Stack files 2.24.3 (Podman) and 2.14.3 (Docker): the module count in the header only, no redeploy needed.
+
+## Unreleased: Maltiverse takes an API key and says when its daily quota is used up
+
+- **`sfp_maltiverse` takes an optional API key**, with a **Test key** button (the test uses one lookup). A free account
+  allows 25 requests a day; without a key it was 20 when checked. The module is now listed as taking an optional key and
+  as limited rather than unlimited.
+
+- **`sfp_maltiverse` reports a used-up quota and stops asking.** Without an account Maltiverse allows a few lookups a day
+  and then answers "API quota limit exceeded". The scan log said only that it did not answer, and the module kept asking.
+  It now says the quota is used up and when it resets.
+
+## Unreleased: Maigret asks unanswered sites once more
+
+- **Sites that gave Maigret no usable answer are asked once more** before they are reported as not checked. An account
+  found on the second try is reported like any other. A search with many unanswered sites takes longer.
+- **The scan log names every site that was not checked**, where it named the first 40.
+- Sites that refuse automated requests still do so, and are still reported as not checked.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
@@ -12,6 +72,12 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
 - **A host whose page matched an earlier one was never brute-forced** (Tools - Gobuster). Only a folder of the same host
   name, over another scheme or port, now counts as a copy, and only once the first one was really brute-forced. A skipped
   copy no longer uses up `max_targets`.
+
+## Unreleased: the URLhaus hold time is a setting
+
+- **`sfp_abusech` has a `holdperiod` setting:** how many hours after its download the last good URLhaus list may stand in
+  when a new download fails. The default is 168 (seven days), as before. At `cacheperiod` or lower, an old list is never
+  used. The other downloaded lists are unchanged.
 
 ## Unreleased: documentation for 6.3.0 release candidate 5
 

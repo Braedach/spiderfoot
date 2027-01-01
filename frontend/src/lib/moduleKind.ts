@@ -117,3 +117,9 @@ export function moduleRecommendation(m: Module): KeyRecommendation | undefined {
 export function moduleReach(m: Module): ModuleTypeInfo['reach'] | undefined {
   return m.type?.reach;
 }
+
+/** Who may use a module's service, when not everyone may. */
+export function moduleRequirements(m: Module): string | undefined {
+  const text = (m.meta as { requirements?: unknown } | undefined)?.requirements;
+  return typeof text === 'string' && text ? text : undefined;
+}

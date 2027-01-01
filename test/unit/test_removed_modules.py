@@ -12,7 +12,7 @@ from spiderfoot.scan.scan_profile import get_profile_manager
 
 REMOVED = ["sfp_sublist3r", "sfp_duckduckgo", "sfp_bgpview", "sfp_sorbs", "sfp_zonefiles", "sfp_onionsearchengine",
            "sfp_callername", "sfp_trumail", "sfp_searchcode", "sfp_twitter", "sfp_threatminer", "sfp_tool_wappalyzer",
-           "sfp_tool_phoneinfoga"]
+           "sfp_tool_phoneinfoga", "sfp_skymem"]
 
 
 @pytest.fixture(scope="module")

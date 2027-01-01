@@ -26,6 +26,7 @@ from collections import OrderedDict
 
 
 
+from spiderfoot import module_switch
 from spiderfoot.sflib import SpiderFoot, dns_retry, provider_dns
 from spiderfoot import SpiderFootEvent, SpiderFootPlugin, SpiderFootTarget, SpiderFootHelpers, SpiderFootThreadPool
 from spiderfoot import auth_headers, cdn_ranges
@@ -283,9 +284,16 @@ class SpiderFootScanner():
         if "sfp__stor_db" not in moduleList:
             moduleList.append("sfp__stor_db")
 
-        self.__moduleList = moduleList
         self.__sf = SpiderFoot(self.__config)
         self.__sf.dbh = self.__dbh
+
+        # A module switched off on the Modules page does not run, however the scan was started.
+        moduleList, switched_off = module_switch.split(
+            moduleList, self.__config.get('__modules__') or {}, module_switch.read(self.__dbh))
+        if switched_off:
+            self.__sf.status(f"Scan [{scanId}] leaves out {len(switched_off)} switched-off module(s): "
+                             f"{', '.join(sorted(switched_off))}")
+        self.__moduleList = moduleList
 
         # Improved exception handling for scanInstanceCreate
         try:
