@@ -245,6 +245,9 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             return
 
         output_path = tempfile.mktemp(suffix=".json")
+        guarded = self.scope_enforced()     # arjun would follow a redirect to any host
+        if guarded:
+            data = self.followed_url(data)[0]
 
         cmd = [
             binary,
@@ -259,6 +262,8 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             cmd.extend(["-w", self.opts["wordlist"]])
         if self.opts["stable"]:
             cmd.append("--stable")
+        if guarded:
+            cmd.append("--disable-redirects")
 
         if auth_headers.from_opts(self.opts):
             cmd.extend(["--headers", auth_headers.joined(self.opts)])  # authenticated test, never logged

@@ -128,6 +128,10 @@ class sfp_tool_wafw00f(SpiderFootAsyncPlugin):
             'json',
             url
         ]
+        if self.scope_enforced():       # wafw00f would follow a redirect to any host
+            address = url if "://" in url else f"https://{url}"
+            final = self.followed_url(address)[0]
+            args[-1:] = ['-r', url if final == address else final]
         try:
             p = Popen(args, stdout=PIPE, stderr=PIPE)
             stdout, stderr = p.communicate(input=None, timeout=self.toolTime(300))

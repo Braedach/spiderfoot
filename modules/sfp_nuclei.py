@@ -35,6 +35,9 @@ from spiderfoot import auth_headers
 from spiderfoot.module_type import Category, Contact, Key, ModuleType, Network, Reach, Reliability, Results, Speed
 
 
+SAME_HOST_MARK = ".redirects-same-host"
+
+
 class sfp_nuclei(SpiderFootAsyncPlugin):
     """Nuclei — fast, template-based vulnerability scanner by ProjectDiscovery."""
 
@@ -274,6 +277,12 @@ class sfp_nuclei(SpiderFootAsyncPlugin):
         custom_dir = self.opts.get('custom_templates_dir', '')
         if custom_dir and os.path.isdir(custom_dir):
             cmd.extend(['-t', custom_dir])
+
+        # A template with "redirects: true" follows to any host. The image rewrites the pinned ones to follow on the same
+        # host only, and says so with this file; templates from anywhere else get no redirects under the scope guard.
+        rewritten = templates_dir and os.path.isfile(os.path.join(templates_dir, SAME_HOST_MARK))
+        if self.scope_enforced() and (not rewritten or (custom_dir and os.path.isdir(custom_dir))):
+            cmd.append('-dr')
 
         cmd.extend(auth_headers.flag_args(self.opts, '-H'))  # authenticated test: the target only, never logged
         return cmd + list(selection or [])

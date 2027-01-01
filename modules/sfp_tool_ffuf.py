@@ -594,7 +594,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             cmd.extend(["-fs", self.opts["filter_size"]])
         if rate and rate > 0:
             cmd.extend(["-rate", str(max(1, int(rate)))])
-        if self.opts["follow_redirects"]:
+        if self.opts["follow_redirects"] and not self.scope_enforced():     # ffuf would follow to any host
             cmd.append("-r")
         if extensions:     # ffuf appends these as they stand: without the dot "php" asks for "adminphp"
             cmd.extend(["-e", ",".join("." + e.strip().lstrip(".") for e in extensions.split(",") if e.strip())])

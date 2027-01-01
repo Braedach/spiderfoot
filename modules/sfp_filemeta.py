@@ -143,14 +143,17 @@ class sfp_filemeta(SpiderFootAsyncPlugin):
         # The file must arrive as the bytes the server sent. fetch_url() returns text (decoded as
         # UTF-8 with bad bytes replaced), which no document or image parser can read: every file
         # failed with "a bytes-like object is required, not 'str'".
-        content = self.sf.fetchBytes(eventData, timeout=self.opts['timeout'],
-                                     useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=10000000,
-                                     verify=False)
-        if content is None and not self.checkForStop():     # once more: a large file on a slow site needs its time
+        content, refused = self.fetch_bytes(eventData, timeout=self.opts['timeout'],
+                                            useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=10000000,
+                                            verify=False)
+        if content is None and not refused and not self.checkForStop():  # once more: a large file on a slow site needs its time
             time.sleep(2)
-            content = self.sf.fetchBytes(eventData, timeout=max(60, int(self.opts['timeout']) * 2),
-                                         useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=10000000,
-                                         verify=False)
+            content, refused = self.fetch_bytes(eventData, timeout=max(60, int(self.opts['timeout']) * 2),
+                                                useragent=self.opts.get('_useragent', 'SpiderFoot'), sizeLimit=10000000,
+                                                verify=False)
+        if refused:
+            self.info(f"Not downloaded for meta analysis: {eventData} leads to {refused}, which is outside the scan scope")
+            return
         if content is None:
             self.info(f"Could not download file for meta analysis: {eventData}")
             return

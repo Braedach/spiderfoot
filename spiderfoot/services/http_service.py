@@ -22,6 +22,8 @@ from spiderfoot.sflib.proxy import as_bool, general_proxy_url, proxies_for_url
 
 try:
     import requests
+
+    from spiderfoot.sflib.network import CheckedSession
     HAS_REQUESTS = True
 except ImportError:
     HAS_REQUESTS = False
@@ -121,12 +123,12 @@ class HttpService:
         """Create a new requests session.
 
         Returns:
-            A fresh requests.Session
+            A fresh requests.Session that obeys the scan scope on redirects
         """
         if not HAS_REQUESTS:
             raise RuntimeError("'requests' package is required for HttpService")
 
-        session = requests.Session()
+        session = CheckedSession()
         self._session_count += 1
         return session
 

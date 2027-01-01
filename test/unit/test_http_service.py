@@ -95,8 +95,9 @@ class TestHttpService(unittest.TestCase):
         proxies = self.http._get_proxy_dict()
         self.assertIn("user:pass@", proxies["http"])
     
+    @patch("spiderfoot.services.http_service.CheckedSession")
     @patch("spiderfoot.services.http_service.requests")
-    def test_fetch_url_success(self, mock_requests):
+    def test_fetch_url_success(self, mock_requests, mock_session_class):
         mock_session = MagicMock()
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -106,7 +107,7 @@ class TestHttpService(unittest.TestCase):
         mock_response.text = "<html>Hello</html>"
         
         mock_session.get.return_value = mock_response
-        mock_requests.Session.return_value = mock_session
+        mock_session_class.return_value = mock_session
         
         result = self.http.fetch_url("https://example.com")
         
@@ -114,8 +115,9 @@ class TestHttpService(unittest.TestCase):
         self.assertEqual(result["content"], "<html>Hello</html>")
         mock_session.close.assert_called_once()
     
+    @patch("spiderfoot.services.http_service.CheckedSession")
     @patch("spiderfoot.services.http_service.requests")
-    def test_fetch_url_post(self, mock_requests):
+    def test_fetch_url_post(self, mock_requests, mock_session_class):
         mock_session = MagicMock()
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -125,7 +127,7 @@ class TestHttpService(unittest.TestCase):
         mock_response.text = "ok"
         
         mock_session.post.return_value = mock_response
-        mock_requests.Session.return_value = mock_session
+        mock_session_class.return_value = mock_session
         
         result = self.http.fetch_url(
             "https://example.com",
@@ -135,8 +137,9 @@ class TestHttpService(unittest.TestCase):
         self.assertEqual(result["code"], "200")
         mock_session.post.assert_called_once()
     
+    @patch("spiderfoot.services.http_service.CheckedSession")
     @patch("spiderfoot.services.http_service.requests")
-    def test_fetch_url_head(self, mock_requests):
+    def test_fetch_url_head(self, mock_requests, mock_session_class):
         mock_session = MagicMock()
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -145,19 +148,20 @@ class TestHttpService(unittest.TestCase):
         mock_response.url = "https://example.com"
         
         mock_session.head.return_value = mock_response
-        mock_requests.Session.return_value = mock_session
+        mock_session_class.return_value = mock_session
         
         result = self.http.fetch_url("https://example.com", head_only=True)
         
         self.assertEqual(result["code"], "200")
         self.assertIsNone(result["content"])
     
+    @patch("spiderfoot.services.http_service.CheckedSession")
     @patch("spiderfoot.services.http_service.requests")
-    def test_fetch_url_timeout(self, mock_requests):
+    def test_fetch_url_timeout(self, mock_requests, mock_session_class):
         import requests as real_requests
         mock_session = MagicMock()
         mock_session.get.side_effect = real_requests.exceptions.Timeout("timeout")
-        mock_requests.Session.return_value = mock_session
+        mock_session_class.return_value = mock_session
         mock_requests.exceptions = real_requests.exceptions
         
         result = self.http.fetch_url("https://example.com")

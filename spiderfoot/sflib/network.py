@@ -213,9 +213,64 @@ def parseCert(rawcert: str, fqdn: str | None = None, expiringdays: int = 30) -> 
     return ret
 
 import threading
+from contextlib import contextmanager
 from requests.adapters import HTTPAdapter
 
 _session_local = threading.local()
+
+
+class _RedirectCheck(threading.local):
+    allow = None        # Callable(url) -> bool while a fetch of this thread asks about each redirect
+    following = False   # True only while requests is really following, not working out ``response.next``
+    refused = None      # the address the last redirect pointed at, when it was not followed
+
+
+_redirect_check = _RedirectCheck()
+
+
+@contextmanager
+def redirects_checked(allow: Callable[[str], bool]):
+    """Ask ``allow`` before each redirect that a fetch in this block would follow.
+
+    A refused redirect is not an error: the fetch returns the redirect response itself (status, ``Location`` and body).
+    Yields an object whose ``refused`` is the address that was not requested, or None.
+    """
+    before = _redirect_check.allow, _redirect_check.refused
+    _redirect_check.allow, _redirect_check.refused = allow, None
+    result = type("Redirects", (), {"refused": None})()
+    try:
+        yield result
+    finally:
+        result.refused = _redirect_check.refused
+        _redirect_check.allow, _redirect_check.refused = before
+
+
+class CheckedSession(requests.Session):
+    """A requests session that obeys :func:`redirects_checked`. Without it, it behaves as ``requests.Session``."""
+
+    def get_redirect_target(self, resp):
+        location = super().get_redirect_target(resp)
+        if location is None or not _redirect_check.following or _redirect_check.allow is None:
+            return location
+        url = urllib.parse.urljoin(resp.url, location)
+        if _redirect_check.allow(url):
+            return location
+        _redirect_check.refused = url
+        return None
+
+    def resolve_redirects(self, *args, **kwargs):
+        following = not kwargs.get("yield_requests")
+        hops = super().resolve_redirects(*args, **kwargs)
+        while True:
+            before = _redirect_check.following
+            _redirect_check.following = following
+            try:
+                hop = next(hops)
+            except StopIteration:
+                return
+            finally:
+                _redirect_check.following = before
+            yield hop
 
 
 def getSession() -> 'requests.sessions.Session':
@@ -226,7 +281,7 @@ def getSession() -> 'requests.sessions.Session':
     per request.
     """
     if not hasattr(_session_local, 'session') or _session_local.session is None:
-        session = requests.session()
+        session = CheckedSession()
         adapter = HTTPAdapter(
             pool_connections=10,
             pool_maxsize=20,

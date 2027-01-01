@@ -65,6 +65,7 @@ from ..config.constants import DEFAULT_TTL_ONE_HOUR
 from . import quota_guard, refusal, second_chance, shared_rate
 from ..module_type import ReachOut
 from ..scan.scan_state_map import DB_STATUS_FINISHED
+from ..sflib.network import redirects_checked
 
 
 log = logging.getLogger("spiderfoot.modern_plugin")
@@ -269,6 +270,45 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
             return None
         return None
 
+    def scope_enforced(self) -> bool:
+        """True when the scope guard holds this module back: an active module in a scan whose guard enforces."""
+        try:
+            policy = getattr(self.getTarget(), "scopePolicy", None)
+            if policy is None or policy.mode != "enforce":
+                return False
+            from spiderfoot.scan.scope_policy import active_modules
+            return self.__name__ in active_modules()
+        except Exception:
+            return False
+
+    def fetch_bytes(self, url: str, **kwargs) -> tuple[bytes | None, str | None]:
+        """``sf.fetchBytes`` with the scope guard on the address and on every redirect.
+
+        Returns ``(content, refused)``: ``refused`` is an address that was not requested because it is out of scope.
+        """
+        if self._scope_egress_blocked(url):
+            return None, url
+        with redirects_checked(lambda to: self._scope_egress_blocked(to) is None) as redirects:
+            content = self.sf.fetchBytes(url, **kwargs)
+        return content, redirects.refused
+
+    def followed_url(self, url: str, timeout: int = 30) -> tuple[str, str | None]:
+        """The address to give an external tool that is told not to follow redirects, because it would follow them anywhere.
+
+        Returns ``(address, refused)``. The address is where the redirects of ``url`` end while they stay in scope. It is
+        ``url`` itself when a redirect leaves the scope (``refused`` is then where it pointed), when a redirect would drop
+        the parameters a tool is to test, or when the scope guard does not hold this module back.
+        """
+        if not self.scope_enforced():
+            return url, None
+        res = self.fetch_url(url, timeout=timeout, visit=True, use_cache=False, sizeLimit=65536, verify=False) or {}
+        refused = res.get("redirect_refused")
+        final = res.get("realurl") or url
+        asked = urllib.parse.urlsplit(url).query
+        if refused or (asked and urllib.parse.urlsplit(final).query != asked):
+            return url, refused
+        return final, None
+
     def fetch_url(self, url: str, method: str = "GET",
                   headers: dict | None = None,
                   data: Any | None = None,
@@ -276,6 +316,7 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                   use_cache: bool = True,
                   cache_ttl: int = DEFAULT_TTL_ONE_HOUR,
                   visit: bool = False,
+                  follow: bool = True,
                   **kwargs) -> dict | None:
         """Fetch a URL using HttpService (or fallback to self.sf.fetchUrl).
 
@@ -301,8 +342,12 @@ class SpiderFootModernPlugin(second_chance.SecondChance, SpiderFootPlugin):
                 return quota_guard.blocked_result(url)
             if not self._wait_for_turn(url):
                 return result or self._stopped_result(url)
-            result = self._fetch_url_unrecorded(url, method, headers, data, self._patience_for(host, timeout, tries, visit),
-                                                time.monotonic(), **kwargs)
+            allow = (lambda to: self._scope_egress_blocked(to) is None) if follow else (lambda to: False)
+            with redirects_checked(allow) as redirects:
+                result = self._fetch_url_unrecorded(url, method, headers, data,
+                                                    self._patience_for(host, timeout, tries, visit), time.monotonic(), **kwargs)
+            if redirects.refused and result is not None:
+                result = {**result, "realurl": redirects.refused, "redirect_refused": redirects.refused}
             result = self._as_rate_limit(result)
             self._record_egress(url, result)
             if not (self._failed_once(host, result, tries, visit) or self._ask_again(url, result, tries)):

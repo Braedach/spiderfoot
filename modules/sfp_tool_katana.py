@@ -13,7 +13,7 @@ import json
 import os
 import subprocess
 import tempfile
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from spiderfoot import capacity, target_rate
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
@@ -103,6 +103,7 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
 
     def setup(self, sfc, userOpts=None):
         super().setup(sfc, userOpts or {})
+        self._moved = set()
         self.errorState = False
         self.results = self.tempStorage()
         self.seedKeys = set()
@@ -241,6 +242,8 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                 pages += 1
         return scripts >= 3 and pages <= 2
 
+    _moved = None       # redirect targets already crawled this scan (set up on first use)
+
     def _note_refusal(self, target, event, domain):
         """A crawl met "too many requests". Which pages it lost can not be told: katana drops an answer whose text it has
         seen before, so of all refusals with the same text it reports only the first."""
@@ -286,12 +289,21 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         fitting = [start for start in here if path.startswith(urlparse(start).path.rstrip("/"))]
         return again[max(fitting, key=len) if fitting else (here or list(again))[0]]
 
-    def _crawl(self, binary, target, event, domain, headless=False, spa=False, slow=None):
+    def _crawl(self, binary, target, event, domain, headless=False, spa=False, slow=None, starts=None, hops=0):
         """Run katana once and emit what it finds. Returns (new endpoint count, every URL it printed).
 
         ``slow`` is for the second crawl: the start addresses with their events, ``target`` then being a file with them.
         """
         output_path = tempfile.mktemp(suffix=".jsonl")
+        guarded = self.scope_enforced()
+        if guarded and headless and not starts:        # the browser follows by itself, so the start is followed here first
+            address, refused = self.followed_url(target)
+            if refused:
+                self.info(f"katana: no headless crawl of {target}: it forwards to {refused}, which is outside the scan scope")
+                return 0, []
+            target = address
+        moved: list = []        # where redirects point that katana was told not to follow
+        texts: set = set()      # the pages of this run, to leave out copies as katana itself would
         cmd = [
             binary,
             "-u", target,
@@ -308,6 +320,12 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
             # Report every answer, also one with a text seen before: only then does katana show each refusal, and only then
             # does it slow down for it. Without the page texts, which are not needed here.
             cmd.extend(["-disable-unique-filter", "-omit-raw", "-omit-body"])
+        if guarded:
+            cmd.append("-dr")       # katana follows a redirect to any host; the ones in scope are crawled after this run
+            # Every redirect has much the same text, and katana reports only the first answer with a text. So it is told
+            # to report them all, and the copies of other answers are left out here.
+            if not slow:
+                cmd.append("-disable-unique-filter")
         if self.opts["js_crawl"]:
             cmd.append("-jc")
         if headless:
@@ -327,7 +345,7 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                 seconds = SLOW_SECONDS if slow else int(self.opts.get("spa_timeout", 240)) if spa else self.opts["run_timeout"]
                 at = cmd.index("-rl") + 1
                 want = float(cmd[at] or 0)
-                with target_rate.share(slow or [target], self.opts.get("_targetrate"), want, self.checkForStop,
+                with target_rate.share(slow or starts or [target], self.opts.get("_targetrate"), want, self.checkForStop,
                                        lambda: self.info("katana: waiting for a share of the request ceiling")) as granted:
                     if granted:
                         cmd[at] = str(granted)
@@ -336,8 +354,8 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                         cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=seconds,
                     )
             except subprocess.TimeoutExpired as e:
-                proc = self.toolStopped("katana", self.someOf(slow) if slow else target, e)
-            if self.toolFailed("katana", proc, self.someOf(slow) if slow else target, output_path):
+                proc = self.toolStopped("katana", self.someOf(slow or starts) if slow or starts else target, e)
+            if self.toolFailed("katana", proc, self.someOf(slow or starts) if slow or starts else target, output_path):
                 return count, urls
 
             if os.path.exists(output_path):
@@ -353,13 +371,18 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                                 if slow:
                                     self._unread[url] = True
                                 else:
-                                    self._note_refusal(target, event, domain)
+                                    self._note_refusal(url if starts else target, event, domain)
                             elif result.get("response"):
                                 self._unread.pop(url, None)
                         except json.JSONDecodeError:
                             url = line if line.startswith("http") else ""
                         if not url:
                             continue
+                        if guarded:
+                            record = result if line.startswith("{") else {}
+                            self._note_moved(record, url, moved)
+                            if not slow and self._is_copy(record, texts):
+                                continue
                         urls.append(url)
                         if url in self.results:
                             continue
@@ -389,4 +412,43 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                 os.unlink(output_path)
             except OSError:
                 pass
+        if moved and hops < 3 and not self.checkForStop():
+            with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+                f.write("\n".join(moved) + "\n")
+            try:
+                more, found = self._crawl(binary, f.name, event, domain, headless=headless, spa=spa, slow=None,
+                                          starts=moved, hops=hops + 1)
+                count, urls = count + more, urls + found
+            finally:
+                os.unlink(f.name)
         return count, urls
+
+    @staticmethod
+    def _is_copy(result: dict, texts: set) -> bool:
+        """True for an answer whose text this run has reported before."""
+        response = result.get("response") or {}
+        body = response.get("body")
+        if not body or 300 <= int(response.get("status_code") or 0) < 400:
+            return False
+        printed = hash(body)
+        if printed in texts:
+            return True
+        texts.add(printed)
+        return False
+
+    def _note_moved(self, result: dict, url: str, moved: list) -> None:
+        """Keep where an in-scope redirect points, to crawl it next. Each address once in a scan."""
+        response = result.get("response") or {}
+        if not 300 <= int(response.get("status_code") or 0) < 400:
+            return
+        headers = {str(k).lower(): v for k, v in (response.get("headers") or {}).items()}
+        location = headers.get("location")
+        if not location:
+            return
+        there = urljoin(url, str(location)).split("#")[0]
+        if self._moved is None:
+            self._moved = set()
+        if there in self._moved or there == url or self._scope_egress_blocked(there):
+            return
+        self._moved.add(there)
+        moved.append(there)

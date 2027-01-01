@@ -3,6 +3,19 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: redirects stay inside the scan scope
+
+- The scope guard checked only the first address of a request, so a redirect could take an active module, or a tool it
+  ran, to a site outside the scan. Every redirect is now checked (`enforce` mode). One that leaves the scope is not
+  followed and is kept as a finding: the redirect and where it pointed.
+- The tools are told not to follow redirects by themselves (httpx, katana, gobuster, ffuf, arjun, sqlmap, Dalfox,
+  wafw00f, nuclei). Redirects inside the scope are still followed.
+- nuclei: in the image, templates that followed any redirect now follow on the same host only. A nuclei check that
+  needs a redirect to another host, also an in-scope one, no longer follows it.
+- A document or page that the target hands off to an outside host (a file on a CDN, for instance) is no longer
+  downloaded from there.
+- A browser (gowitness, headless katana) can still reach other hosts for what a page itself asks for.
+
 ## Unreleased: the older ipapi.co module is removed
 
 - **`sfp_ipapico` is gone; `sfp_ipapico_modern` replaces it** (the same service). The Web Application Test profile now
