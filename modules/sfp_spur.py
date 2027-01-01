@@ -181,8 +181,6 @@ class sfp_spur(SpiderFootAsyncPlugin):
             self.debug(f"Skipping {eventData}, already checked.")
             return
 
-        self.results[eventData] = True
-
         if eventName == 'NETBLOCK_OWNER':
             if not self.opts['netblocklookup']:
                 return
@@ -203,15 +201,18 @@ class sfp_spur(SpiderFootAsyncPlugin):
                            str(self.opts['maxsubnet']))
                 return
 
+        if eventName == "AFFILIATE_IPADDR" and not self.opts['checkaffiliates']:
+            return
+
+        # only now: one that a setting leaves out may come again as one that is wanted, e.g. your own address
+        self.results[eventData] = True
+
         qrylist = list()
         if eventName.startswith("NETBLOCK_"):
             for ipaddr in IPNetwork(eventData):
                 qrylist.append(str(ipaddr))
                 self.results[str(ipaddr)] = True
         else:
-            # If user has enabled affiliate checking
-            if eventName == "AFFILIATE_IPADDR" and not self.opts['checkaffiliates']:
-                return
             qrylist.append(eventData)
 
         for addr in qrylist:
