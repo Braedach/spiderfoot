@@ -214,6 +214,7 @@ class ExportService:
             "URL_DYNAMIC": "url",
             "VULNERABILITY_CVE_CRITICAL": "vulnerability",
             "VULNERABILITY_CVE_HIGH": "vulnerability",
+            "VULNERABILITY_HIGH": "vulnerability",
             "VULNERABILITY_CVE_MEDIUM": "vulnerability",
             "VULNERABILITY_CVE_LOW": "vulnerability",
         }
@@ -308,6 +309,7 @@ class ExportService:
         vuln_types = {
             "VULNERABILITY_CVE_CRITICAL": "error",
             "VULNERABILITY_CVE_HIGH": "error",
+            "VULNERABILITY_HIGH": "error",
             "VULNERABILITY_CVE_MEDIUM": "warning",
             "VULNERABILITY_CVE_LOW": "note",
             "BLACKLISTED_IPADDR": "warning",

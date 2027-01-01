@@ -160,6 +160,7 @@ _DEFAULT_TAXONOMY: dict[str, dict[str, Any]] = {
     "VULNERABILITY_CVE_HIGH": {"cat": EventCategory.VULNERABILITY, "risk": RiskLevel.HIGH, "desc": "High CVE"},
     "VULNERABILITY_CVE_MEDIUM": {"cat": EventCategory.VULNERABILITY, "risk": RiskLevel.MEDIUM, "desc": "Medium CVE"},
     "VULNERABILITY_CVE_LOW": {"cat": EventCategory.VULNERABILITY, "risk": RiskLevel.LOW, "desc": "Low CVE"},
+    "VULNERABILITY_HIGH": {"cat": EventCategory.VULNERABILITY, "risk": RiskLevel.HIGH, "desc": "High vulnerability"},
     "VULNERABILITY_GENERAL": {
         "cat": EventCategory.VULNERABILITY, "risk": RiskLevel.MEDIUM,
         "desc": "General vulnerability",

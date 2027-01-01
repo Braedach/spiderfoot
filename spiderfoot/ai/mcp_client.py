@@ -196,7 +196,7 @@ class SpiderFootMCPClient:
         """Check if event type is a threat indicator."""
         threat_types = [
             'MALICIOUS_IPADDR', 'MALICIOUS_INTERNET_NAME', 'BLACKLISTED_IPADDR',
-            'MALICIOUS_AFFILIATE', 'THREAT_INTELLIGENCE', 'VULNERABILITY_CVE_HIGH',
+            'MALICIOUS_AFFILIATE', 'THREAT_INTELLIGENCE', 'VULNERABILITY_CVE_HIGH', 'VULNERABILITY_HIGH',
             'VULNERABILITY_CVE_CRITICAL'
         ]
         return event_type in threat_types
@@ -213,7 +213,7 @@ class SpiderFootMCPClient:
         """Check if event type is a vulnerability."""
         vuln_types = [
             'VULNERABILITY_CVE_LOW', 'VULNERABILITY_CVE_MEDIUM',
-            'VULNERABILITY_CVE_HIGH', 'VULNERABILITY_CVE_CRITICAL',
+            'VULNERABILITY_CVE_HIGH', 'VULNERABILITY_CVE_CRITICAL', 'VULNERABILITY_HIGH',
             'VULNERABILITY_GENERAL', 'SOFTWARE_USED'
         ]
         return event_type in vuln_types
