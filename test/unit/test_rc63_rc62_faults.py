@@ -298,7 +298,7 @@ def test_providers_with_dns_over_tls_are_asked_over_it():
     assert res.search == []  # no search domain is ever appended
 
 
-@pytest.mark.parametrize("name", ["sfp_quad9", "sfp_adguard_dns", "sfp_cleanbrowsing", "sfp_opendns", "sfp_cloudflaredns"])
+@pytest.mark.parametrize("name", ["sfp_adguard_dns", "sfp_cleanbrowsing", "sfp_opendns", "sfp_cloudflaredns"])
 def test_tls_capable_providers_never_use_plain_dns(name):
     import re
     src = open(f"modules/{name}.py").read()

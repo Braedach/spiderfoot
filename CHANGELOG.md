@@ -13,9 +13,40 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Limits:** up to 20 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
   treated as the old default, also if you chose it yourself.
 
+## Unreleased: the Quad9 module is removed
+
+- **Removed: Quad9 (`sfp_quad9`).** A scan no longer reports whether Quad9 blocks a name.
+- **CleanBrowsing and Comodo confirm a block with AdGuard's unfiltered resolver** (`94.140.14.140` and
+  `94.140.14.141`, DNS over TLS) instead of Quad9's, and with Cloudflare's (`1.1.1.1` and `1.0.0.1`) when AdGuard's
+  does not answer. A firewall that limits outbound TCP 853 must allow all four.
+- Stack files 2.24.3 (Podman) and 2.14.3 (Docker): the module count in the header only, no redeploy needed.
+
+## Unreleased: Maltiverse takes an API key and says when its daily quota is used up
+
+- **`sfp_maltiverse` takes an optional API key**, with a **Test key** button (the test uses one lookup). A free account
+  allows 25 requests a day; without a key it was 20 when checked. The module is now listed as taking an optional key and
+  as limited rather than unlimited.
+
+- **`sfp_maltiverse` reports a used-up quota and stops asking.** Without an account Maltiverse allows a few lookups a day
+  and then answers "API quota limit exceeded". The scan log said only that it did not answer, and the module kept asking.
+  It now says the quota is used up and when it resets.
+
+## Unreleased: Maigret asks unanswered sites once more
+
+- **Sites that gave Maigret no usable answer are asked once more** before they are reported as not checked. An account
+  found on the second try is reported like any other. A search with many unanswered sites takes longer.
+- **The scan log names every site that was not checked**, where it named the first 40.
+- Sites that refuse automated requests still do so, and are still reported as not checked.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
+
+## Unreleased: the URLhaus hold time is a setting
+
+- **`sfp_abusech` has a `holdperiod` setting:** how many hours after its download the last good URLhaus list may stand in
+  when a new download fails. The default is 168 (seven days), as before. At `cacheperiod` or lower, an old list is never
+  used. The other downloaded lists are unchanged.
 
 ## Unreleased: documentation for 6.3.0 release candidate 5
 

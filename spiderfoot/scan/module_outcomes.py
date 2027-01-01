@@ -115,7 +115,7 @@ def outcome(name: str, module: Any) -> dict:
         said, level = getattr(module, "_last_said", ""), "info"
 
     def because(reason: str, detail: str = "", state: str | None = None) -> dict:
-        if reason == "key-refused" and not _key_options(module):
+        if reason == "key-refused" and not any(_key_options(module)):       # no key was sent, so none was refused
             reason = "refused"
         found.update(state=state or ("stopped" if stopped else "partial"), reason=reason, detail=_clean(detail))
         return found
