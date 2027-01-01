@@ -34,7 +34,11 @@ STATIC_SUFFIXES = (
 # an app's build files, translated documentation and broken links.
 # A script page keeps its place wherever it lies; so does an address that already carries parameters.
 PAGE_SUFFIXES = (".php", ".phtml", ".jsp", ".jspx", ".asp", ".aspx", ".ashx", ".cgi", ".pl", ".do", ".action")
-BUILD_FOLDERS = re.compile(r"/(?:_app/immutable|_next/static|static/(?:js|css|media)|assets|fonts|images|img)/[^/]", re.I)
+BUILD_FOLDERS = re.compile(r"/(?:_app/immutable|_next/static|static/(?:js|css|media))/[^/]", re.I)
+# assets, images and the like also name application routes (/api/assets/search, /api/assets/export.json): only static
+# files in them (these, and STATIC_SUFFIXES anywhere) and hidden folders are left out there. A dot alone says nothing.
+ASSET_FILES = re.compile(r"/(?:assets|fonts|images|img)/(?:\.|.*\.(?:mjs|cjs|scss|less|wasm|webmanifest|avif|bmp|tiff?|"
+                         r"eot|otf|webm|ogg|wav|m4a|mov|swf)$)", re.I)
 BROKEN_PATH = re.compile(r"%url%|\$\{|%7b|%7d|%3c|[{}<>]|https?:", re.I)
 TRANSLATED_DOCS = re.compile(r"^/docs/(?:ar|ca|cs|da|de|el|es|fi|fr|he|hu|id|it|ja|ko|nl|no|pl|pt|ro|ru|sv|th|tr|uk|vi|zh)"
                              r"(?:[-_][a-z]{2})?(?=/|$)", re.I)
@@ -102,7 +106,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         "wordlist": "",
         "stable": False,
         "max_targets": 250,
-        "max_targets_per_host": 20,
+        "max_targets_per_host": 50,
         "run_timeout": 300,
     }
 
@@ -128,8 +132,8 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         self._set_paths = {}
         self._skipped = {}          # why an address was not given to arjun -> how many
         self._skipped_said = {}
-        self._front_pages = {}      # (port, fingerprint of the front page) -> the first host seen with it
-        self._copies = {}           # host:port -> the host it is a copy of, or None
+        self._front_pages = {}      # host:port -> (port, fingerprint of its front page), or None
+        self._tested = {}           # (port, fingerprint, page) -> the host arjun was given that page on
         self._host_used = {}
 
     def watchedEvents(self):
@@ -159,21 +163,20 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         if self._skipped[why] == 1:
             self.info(f"arjun: leaving out addresses ({why}); the number is logged when the scan ends.")
 
-    def _copy_of_another_host(self, parts) -> bool:
-        """An extra port that answers with the same front page as on an earlier host: a proxy's admin page, say."""
+    def _front_page(self, parts) -> tuple | None:
+        """The port and front page of an address on an extra port; None when there is nothing to compare."""
         if parts.port is None:
-            return False
+            return None
         netloc = parts.netloc.lower()
-        if netloc not in self._copies:
+        if netloc not in self._front_pages:
             res = self.fetch_url(f"{parts.scheme}://{netloc}/", timeout=self.opts.get("_fetchtimeout", 15),
                                  useragent=self.opts.get("_useragent", "SpiderFoot")) or {}
             content = str(res.get("content") or "")
             if len(content) < LEAST_PAGE:
-                return False            # no front page to compare: the address is tested
+                return None             # no front page to compare: the address is tested
             mark = hashlib.sha256(TOKENS.sub("~", content).encode("utf-8", "replace")).hexdigest()
-            first = self._front_pages.setdefault((parts.port, mark), parts.hostname)
-            self._copies[netloc] = first if first != parts.hostname else None
-        return self._copies[netloc] is not None
+            self._front_pages[netloc] = (parts.port, mark)
+        return self._front_pages[netloc]
 
     def _past_host_limit(self, host: str) -> bool:
         limit = int(self.opts.get("max_targets_per_host") or 0)
@@ -220,14 +223,18 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             self.results[key] = True
             self._skip("broken address")
             return
-        if not parts.query and BUILD_FOLDERS.search(parts.path) and not path.lower().endswith(PAGE_SUFFIXES):
+        if not parts.query and (BUILD_FOLDERS.search(parts.path) or ASSET_FILES.search(path)) and not path.lower().endswith(PAGE_SUFFIXES):
             if f"left:{key}" not in self.results:
                 self.results[f"left:{key}"] = True
                 self._skip("build or asset file")
             return
-        # The front pages are always compared, so that the first host to show a page is remembered. An address that
-        # carries parameters, or ends like a script, is a real endpoint even when the hosts' front pages match.
-        if self._copy_of_another_host(parts) and not (parts.query or path.lower().endswith(PAGE_SUFFIXES)):
+        # A copy: this page was already given to arjun on another host that shows the same front page on the same port
+        # (a proxy's admin page, say). A matching front page alone is not enough, since two applications can share a
+        # sign-in page. An address with parameters, or ending like a script, is always tested.
+        front = self._front_page(parts)
+        alike = None if front is None else (*front, page)
+        if (self._tested.get(alike, parts.hostname) != parts.hostname
+                and not (parts.query or path.lower().endswith(PAGE_SUFFIXES))):
             if f"left:{key}" not in self.results:
                 self.results[f"left:{key}"] = True
                 self._skip("same application on the same port of another host")
@@ -237,6 +244,8 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
             return
         if self.pastTargetLimit("arjun", self.opts["max_targets"], data):
             return
+        if alike is not None:
+            self._tested.setdefault(alike, parts.hostname)      # only a page arjun is really given
 
         binary = self._find_binary()
         if not binary:

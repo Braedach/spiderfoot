@@ -15,7 +15,7 @@ def make():
     m.results = {}
     m._runs = 0
     m._set_paths = {}
-    m._skipped, m._skipped_said, m._front_pages, m._copies, m._host_used = {}, {}, {}, {}, {}
+    m._skipped, m._skipped_said, m._front_pages, m._tested, m._host_used = {}, {}, {}, {}, {}
     m.errorState = False
     m.notifyListeners = MagicMock()
     m.checkForStop = MagicMock(return_value=False)
@@ -134,28 +134,29 @@ def test_a_proxys_page_on_an_extra_port_is_tested_on_one_host_only():
     def front_page(url):
         token = "a" * 20 + url.split("//")[1].split(".")[0]
         return f'<meta name="csrf" content="{token}">' + "<p>Sign in</p>" * 60
-    urls = ["http://one.lan:81/login.html", "http://two.lan:81/login.html", "http://two.lan:81/reset",
-            "http://two.lan/search"]
+    urls = ["http://one.lan:81/login.html", "http://one.lan:81/reset", "http://two.lan:81/login.html",
+            "http://two.lan:81/reset", "http://two.lan/search"]
     m, ran = handed_to_arjun(urls, front_page)
-    assert ran == ["http://one.lan:81/login.html", "http://two.lan/search"]
+    assert ran == ["http://one.lan:81/login.html", "http://one.lan:81/reset", "http://two.lan/search"]
     assert m.fetch_url.call_count == 2          # one front page for each host and extra port
     m.finish()
     assert "2 (same application on the same port of another host)" in m.info.call_args.args[0]
 
 
 def test_an_address_with_parameters_is_tested_after_its_bare_build_path_was_left_out():
-    urls = ["http://h/images/view", "http://h/images/view?id=1", "http://h/images/view?id=2"]
-    assert handed_to_arjun(urls)[1] == ["http://h/images/view?id=1"]       # ?id=2 is the same endpoint as ?id=1
-    assert handed_to_arjun(urls[::-1])[1] == ["http://h/images/view?id=2"]
+    urls = ["http://h/_next/static/view", "http://h/_next/static/view?id=1", "http://h/_next/static/view?id=2"]
+    assert handed_to_arjun(urls)[1] == [urls[1]]                # ?id=2 is the same endpoint as ?id=1
+    assert handed_to_arjun(urls[::-1])[1] == [urls[2]]
 
 
 def test_a_second_host_with_the_same_front_page_is_still_tested_where_it_has_parameters_or_scripts():
     page = lambda url: "<p>Welcome</p>" * 60           # the same page on both hosts
-    urls = ["http://a.lan:8080/", "http://b.lan:8080/search.php?q=1", "http://b.lan:8080/list?x=1",
+    urls = ["http://a.lan:8080/", "http://a.lan:8080/about", "http://b.lan:8080/search.php?q=1",
+            "http://b.lan:8080/list?x=1",
             "http://b.lan:8080/run.jsp", "http://b.lan:8080/about"]
     m, ran = handed_to_arjun(urls, page)
-    assert ran == ["http://a.lan:8080/", "http://b.lan:8080/search.php?q=1", "http://b.lan:8080/list?x=1",
-                   "http://b.lan:8080/run.jsp"]         # only the plain page is taken for a copy
+    assert ran == ["http://a.lan:8080/", "http://a.lan:8080/about", "http://b.lan:8080/search.php?q=1",
+                   "http://b.lan:8080/list?x=1", "http://b.lan:8080/run.jsp"]    # only the plain page is a copy
     m.finish()
     assert "1 (same application on the same port of another host)" in m.info.call_args.args[0]
 
@@ -191,4 +192,29 @@ def test_one_host_cannot_use_up_the_total():
 
 
 def test_the_default_limits():
-    assert (sfp_tool_arjun.opts["max_targets"], sfp_tool_arjun.opts["max_targets_per_host"]) == (250, 20)
+    assert (sfp_tool_arjun.opts["max_targets"], sfp_tool_arjun.opts["max_targets_per_host"]) == (250, 50)
+
+
+@pytest.mark.parametrize("url", ["http://h/api/v1/assets/search", "http://h/api/images/upload",
+                                 "http://h/assets/login", "http://h/images/view", "http://h/api/v1/assets/export.json",
+                                 "http://h/api/images/v1.0", "http://h/img/avatar/j.smith"])
+def test_routes_named_like_asset_folders_are_tested(url):
+    assert handed_to_arjun([url])[1] == [url]
+
+
+@pytest.mark.parametrize("url", ["http://h/assets/app.4f2a.mjs", "http://h/img/photos/a.avif", "http://h/fonts/x.eot"])
+def test_files_in_asset_folders_are_not_tested(url):
+    assert handed_to_arjun([url])[1] == []
+
+
+def test_a_matching_front_page_alone_does_not_make_another_host_a_copy():
+    page = lambda url: "<p>Please sign in</p>" * 60
+    urls = ["https://one.lan:8443/api/users", "https://two.lan:8443/api/orders", "https://two.lan:8443/admin/export",
+            "https://two.lan:8443/api/users"]
+    assert handed_to_arjun(urls, page)[1] == urls[:3]
+
+
+def test_a_page_past_a_limit_does_not_stand_for_the_same_page_on_another_host():
+    page = lambda url: "<p>Welcome</p>" * 60
+    urls = ["http://a.lan:81/x", "http://a.lan:81/y", "http://b.lan:81/y"]
+    assert handed_to_arjun(urls, page, max_targets_per_host=1)[1] == ["http://a.lan:81/x", "http://b.lan:81/y"]
