@@ -86,7 +86,7 @@ class sfp_tool_arjun(SpiderFootAsyncPlugin):
         "method": "GET",
         "wordlist": "",
         "stable": False,
-        "max_targets": 50,
+        "max_targets": 150,
         "run_timeout": 300,
     }
 
