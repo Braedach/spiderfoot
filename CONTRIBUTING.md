@@ -23,7 +23,7 @@ stack locally, follow the [installation guide](docs/guide/install.md). More abou
 1. Branch from `main`, and keep a pull request to one fix or feature.
 2. Add tests. Unit tests must not touch the network or replace a standard function without restoring it (the runner
    fails a test that does).
-3. Say what changed and why in the pull request, and add a line to the top section of [CHANGELOG.md](CHANGELOG.md).
+3. Say what changed and why in the pull request, and add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 4. Use example values in code, tests and documentation: `example.com`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`, and
    private ranges such as `10.20.30.x`. Never a real person's name, address, phone number, key or host.
 

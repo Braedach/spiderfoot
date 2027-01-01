@@ -1,15 +1,91 @@
 # Changelog
 
-All notable changes to SpiderFoot are documented in this file.  
-Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Notable changes to this fork of SpiderFoot, newest first, in the style of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each release has a short summary, with the full entries folded
+away below it. What to do when updating is in [UPGRADING.md](UPGRADING.md).
 
-## Unreleased: the older ipapi.co module is removed
+| Version | Tag | Date | Status |
+|---|---|---|---|
+| [Unreleased](#unreleased) | `main` | | not built or released |
+| [6.3.0](#630--2027-01-01) | [`v6.3.0-bd.1`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1) | 2027-01-01 | latest release |
+| [6.2.1](#621--2026-12-12) | `v6.2.1-bd.2` | 2026-12-12 | tag only |
+| [6.2.0](#620--2026-12-06) | `v6.2.0-bd.1` | 2026-12-06 | tag only |
+
+The [Releases page](https://github.com/Braedach/spiderfoot/releases) keeps the three newest releases: `v6.3.0-bd.1` and
+the candidates [`v6.3.0-bd.1-rc.5`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1-rc.5) and
+[`-rc.4`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1-rc.4). Older ones were removed; their git
+tags remain.
+
+## [Unreleased]
+
+On `main`, not in `v6.3.0-bd.1`. Add new entries here, as short lines.
+
+### Before you upgrade
+
+- **Firewall:** if you limit outbound TCP 853, allow `94.140.14.140`, `94.140.14.141`, `1.1.1.1` and `1.0.0.1`.
+- **Open Bug Bounty is disabled by default.** Enable it on the Modules page if you may use the service.
+- **Removed modules:** `sfp_quad9`, `sfp_skymem` and `sfp_ipapico` (use `sfp_ipapico_modern`, the same service). A saved
+  scan setup that names a removed module logs "Failed to load module" and goes on.
+- **Dalfox findings changed type** to "Vulnerability - High" (`VULNERABILITY_HIGH`). Add it to your own filters on
+  `VULNERABILITY_CVE_HIGH`. Finished scans keep the old label.
+- Stack files 2.24.3 (Podman) and 2.14.3 (Docker) differ in their header comments only; no redeploy is needed for them.
+
+### Added
+
+- **sqlmap `level` and `risk` (1 to 3, default 1) on the Modules page.** **`risk` 3 can change or delete data on the
+  target.** Raise `timeout` with either.
+- **Enable and Disable for each module** on the Modules page (administrators), with a **Disabled** filter. The choice is
+  saved and scans obey it; before, the API routes forgot it.
+- **`sfp_maltiverse` takes an optional API key**, with **Test key**. A free account allows 25 requests a day.
+- **`sfp_ipapico_modern` takes an optional API key**, with **Test key**, and settings for the pause between lookups and
+  how long an answer is kept.
+- **`sfp_abusech` setting `holdperiod`:** hours the last good URLhaus list may stand in when a download fails
+  (default 168).
+
+### Changed
+
+- **Dalfox reports verified or high-severity cross-site scripting as "Vulnerability - High"**, not "CVE High".
+- **arjun is given only pages worth testing** (no build and asset folders, language copies, broken addresses or repeated
+  front pages). The scan log counts what was left out.
+- **arjun limits:** 20 targets per host name (`max_targets_per_host`, new) and 250 in a scan (was 50). A saved 50 is
+  treated as the old default.
+- **Maigret asks unanswered sites once more**, and the scan log names every site not checked (was the first 40).
+  Searches can take longer.
+- **Web Spider follows the links of a matching page once for each host name**, so scans of many hosts behind one sign-in
+  page fetch more.
+- **Web Application Test places the host on the map with `sfp_ipapico_modern`.**
+- **CleanBrowsing and Comodo confirm a block with AdGuard's unfiltered resolver**, with Cloudflare as backup, instead of
+  Quad9.
+
+### Fixed
+
+- **An address first seen as an affiliate's, with affiliate checks off, was skipped when it later came up as your own**
+  (IntelligenceX, AbuseIPDB, AlienVault OTX, Maltiverse, Pulsedive, Spur, VirusTotal, VXVault, Zone-H, Custom Threat
+  Feed).
+- **Limits that skipped work now list it as not checked** (sqlmap, katana, gau, gobuster, ffuf, CVE by version, AI
+  Endpoint Probe, Edge Gateway Probe). The limits are unchanged.
+- **Gobuster brute-forces a host whose page matched another host's.** Only a folder of the same host name counts as a
+  copy, and a skipped copy no longer uses up `max_targets`.
+- **ffuf lists a site skipped as another host name's copy as not checked.**
+- **Maltiverse reports a used-up daily quota and stops asking.**
+- **ipapi.co (Modern) lists a refused request as not checked** instead of "no location". The service answered this
+  project's server with a Cloudflare bot check (HTTP 403); it is not proven that a key gets past it.
+
+### Removed
+
+- **Quad9 (`sfp_quad9`):** a scan no longer says whether Quad9 blocks a name.
+- **Skymem (`sfp_skymem`)** and the older ipapi.co module (`sfp_ipapico`).
+
+<details>
+<summary>Full entries</summary>
+
+#### The older ipapi.co module is removed
 
 - **`sfp_ipapico` is gone; `sfp_ipapico_modern` replaces it** (the same service). The Web Application Test profile now
   uses the newer module to place the host on the map. ipapi.co refused both modules behind a Cloudflare bot check when
   tried in January 2027; this change does not alter that.
 
-## Unreleased: modules can be disabled, and Open Bug Bounty ships disabled
+#### Modules can be disabled, and Open Bug Bounty ships disabled
 
 - The **Modules** page has **Enable** and **Disable** for each module (administrators) and a **Disabled** filter. A
   disabled module is left out of every scan. The choice is saved; the API's enable and disable routes used to forget it
@@ -17,18 +93,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Open Bug Bounty (`sfp_openbugbounty`) is now disabled by default**, with a note on who may use the service. To keep
   using it, enable it on the Modules page.
 
-## Unreleased: Skymem removed
+#### Skymem removed
 
 - `sfp_skymem` is removed, and the Social Media profile no longer names it. With `sfp_ipapico` also gone, the module count is 278.
 
-## Unreleased: ipapi.co (Modern) takes an API key
+#### Ipapi.co (Modern) takes an API key
 
 - `sfp_ipapico_modern` has an optional **API key**, with a **Test key** button and the steps for getting a key. New
   settings: seconds between lookups, and how long an answer is kept.
 - A refused request now stops the module and is listed as not checked, instead of reading as "no location".
 - ipapi.co answered this project's server with a Cloudflare bot check (HTTP 403). It is not proven that a key gets past it.
 
-## Unreleased: arjun is given pages worth testing
+#### Arjun is given pages worth testing
 
 - **`sfp_tool_arjun` leaves out addresses that only use up its runs:** an extra port that shows the same front page on
   many host names (a proxy's admin page), files in build and asset folders, the same documentation page in another
@@ -38,7 +114,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Limits:** up to 20 targets on one host name (`max_targets_per_host`, new) and 250 in a scan, up from 50. A saved 50 is
   treated as the old default, also if you chose it yourself.
 
-## Unreleased: the Quad9 module is removed
+#### The Quad9 module is removed
 
 - **Removed: Quad9 (`sfp_quad9`).** A scan no longer reports whether Quad9 blocks a name.
 - **CleanBrowsing and Comodo confirm a block with AdGuard's unfiltered resolver** (`94.140.14.140` and
@@ -46,7 +122,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   does not answer. A firewall that limits outbound TCP 853 must allow all four.
 - Stack files 2.24.3 (Podman) and 2.14.3 (Docker): the module count in the header only, no redeploy needed.
 
-## Unreleased: Maltiverse takes an API key and says when its daily quota is used up
+#### Maltiverse takes an API key and says when its daily quota is used up
 
 - **`sfp_maltiverse` takes an optional API key**, with a **Test key** button (the test uses one lookup). A free account
   allows 25 requests a day; without a key it was 20 when checked. The module is now listed as taking an optional key and
@@ -56,59 +132,149 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and then answers "API quota limit exceeded". The scan log said only that it did not answer, and the module kept asking.
   It now says the quota is used up and when it resets.
 
-## Unreleased: Maigret asks unanswered sites once more
+#### Maigret asks unanswered sites once more
 
 - **Sites that gave Maigret no usable answer are asked once more** before they are reported as not checked. An account
   found on the second try is reported like any other. A search with many unanswered sites takes longer.
 - **The scan log names every site that was not checked**, where it named the first 40.
 - Sites that refuse automated requests still do so, and are still reported as not checked.
 
-## [Unreleased]
-
-- sqlmap: `level` and a new `risk` setting (1 to 3, default 1) on the Modules page, with no rebuild. **`risk` 3 can change
-  or delete data on the target.** Raise `timeout` with either.
-- Dalfox: verified or high-severity cross-site scripting is now "Vulnerability - High" (`VULNERABILITY_HIGH`), not "CVE
-  High". Finished scans keep the old label. Add the new type to your own filters on `VULNERABILITY_CVE_HIGH`.
-
-## 6.3.0 (`v6.3.0-bd.1`)
-
-The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
-
-## Unreleased: an affiliate sighting no longer hides your own address
+#### An affiliate sighting no longer hides your own address
 
 - **An address first seen as an affiliate's, with affiliate checks off, was skipped when it later came up as your own.**
   Fixed in IntelligenceX (where affiliate checks are off by default) and in the same code in AbuseIPDB, AlienVault OTX,
   Maltiverse, Pulsedive, Spur, VirusTotal, VXVault, Zone-H and Custom Threat Feed (only when a setting was switched off).
 
-## Unreleased: limits say what they left out
+#### Limits say what they left out
 
 - **Limits that skipped work now list it as not checked:** sqlmap (endpoints and form pages), katana (start addresses, hosts
   and results), gau, gobuster, ffuf (sites and sub-folders), CVE by version (lookups and CVEs per version), the AI Endpoint
   Probe and the Edge Gateway Probe. Most of these were only in the log, or said nothing. The limits themselves are unchanged.
 
-## Unreleased: the spider follows matching pages on other hosts
+#### The spider follows matching pages on other hosts
 
 - **A page already seen on another host was recorded, but its links were not followed** (Web Spider). Links are now followed
   once for each host name. The content is still stored only once. Scans with many hosts behind one sign-in page fetch more.
 
-## Unreleased: ffuf lists the sites it did not fuzz in full
+#### Ffuf lists the sites it did not fuzz in full
 
 - **A site taken for a copy of another host name's site is now listed as not checked** (Tools - ffuf). Which sites are
   skipped is unchanged.
 
-## Unreleased: gobuster no longer skips another host as a copy
+#### Gobuster no longer skips another host as a copy
 
 - **A host whose page matched an earlier one was never brute-forced** (Tools - Gobuster). Only a folder of the same host
   name, over another scheme or port, now counts as a copy, and only once the first one was really brute-forced. A skipped
   copy no longer uses up `max_targets`.
 
-## Unreleased: the URLhaus hold time is a setting
+#### The URLhaus hold time is a setting
 
 - **`sfp_abusech` has a `holdperiod` setting:** how many hours after its download the last good URLhaus list may stand in
   when a new download fails. The default is 168 (seven days), as before. At `cacheperiod` or lower, an old list is never
   used. The other downloaded lists are unchanged.
 
-## Unreleased: documentation for 6.3.0 release candidate 5
+</details>
+
+
+## [6.3.0] – 2027-01-01
+
+Tag [`v6.3.0-bd.1`](https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1), also `:latest`. It was first
+called `v6.2.1-bd.3`.
+
+### Before you upgrade
+
+Follow [the upgrade guide](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
+
+- **Back up the database.** AI reports of scans you deleted earlier are permanently removed about two minutes after the
+  start.
+- **Take the new stack file.** There are three images now; `spiderfoot-api` and `spiderfoot-scanner` are no longer
+  published.
+- **Everyone signs in again.** Access tokens keep working.
+- **Check saved schedules:** they now really run, and an overdue one starts within a minute.
+- **DNS:** an unchanged DNS Server setting now means AdGuard unfiltered (DNS over TLS, `94.140.14.140`, TCP 853).
+- **Censys:** create a Personal Access Token; the old API ID and secret no longer work.
+- **Google searches:** Site Search, PasteBin and Social Media Profile Finder need your own SearXNG server.
+- **SAML** is off until an administrator checks it and turns it on.
+- **API scripts:** `/api/v1/webhooks`, `/webhook-delivery`, `/notification-rules`, `/scans/schedules`, `/sso/...`,
+  `/enrichment`, `/user-input`, `/config/api-keys` and `/config/credentials` are gone. `SF_NOTIFY_*` is removed.
+
+### Added
+
+- **Notifications** to Slack, Discord, Teams, ntfy, email or a webhook, with one mail server under Settings.
+- **Domain monitoring** that reports new, gone, returned and moved hosts without contacting them.
+- **New sources:** known exploited CVEs with EPSS scores, RansomLook, Ransomware.live, email spoofing checks (SPF,
+  DMARC, DKIM), Cloudflare Radar and Threat Intelligence, Scamalytics, package typosquats, SEC EDGAR, FINRA BrokerCheck,
+  StopForumSpam, C2IntelFeeds, monosans proxy list, cryptomining domain lists, and PhishStats again.
+- **AI and LLM Exposure** and **AI Endpoint Probe** for exposed model servers and agent tools.
+- **Edge Gateway Exposure** and **Edge Gateway Probe** for Fortinet, Cisco, MikroTik, Ivanti, Palo Alto, Citrix,
+  SonicWall, Barracuda, Check Point, Juniper, Sophos, WatchGuard, F5, Zyxel, Array Networks and Ubiquiti.
+- **Settings > Network Tuning:** a request ceiling per target and the number of scanning tools run at once.
+- **Sources not fully checked** on the scan page, in exports and in the AI report, each with its reason.
+- **AI report Scan facts section** that no AI writes, and marks on CVE numbers and findings that are not confirmed.
+- **Recommended filter** for modules worth an API key, and "How to get a key" on each module.
+- **Address bar links** for every page, tab and section.
+- **SAML sign-in, rebuilt** (off by default, under development).
+- **How to enter a target** on New Scan. ASNs typed as `AS64496`, names with apostrophes or accents and spaced phone numbers are now read correctly.
+- **SSRF tests** in Web Application Test, and nuclei templates v10.5.4.
+
+### Changed
+
+- **Expect different results from the same target.** Correlation rules now run as written, leak and breach records
+  appear as findings, and failed lookups no longer count.
+- **Scans are gentler and can take much longer:** slower port scans, one request ceiling per target, slowing down when a
+  site refuses, and a limit on tools run at once.
+- **Sources are asked again** after a failure, a timeout or a rate limit; one failure no longer switches a module off.
+  A module stops only for a refused key or a used-up quota.
+- **Several scans at once** no longer make each other's modules fail.
+- **Only an administrator can make or change access tokens.** Users, Single Sign-On, AI Connections and Access Tokens
+  are tabs in Settings.
+- **Social Media Discovery crawls the target's own site** to find the profiles it links to.
+- **Defaults:** AI models `deepseek-flash` and `gpt-6-luna`; gowitness 250 pages; Account Finder 40 checks at a time.
+- **Smaller images** (three instead of five), Node 26 and nginx 1.30.9, and about 500 MB less memory for the API.
+- **Updated scan tools**, including SSLyze 7, and the Censys v3, Geocoding v4, SEON, Snov.io and ZoomEye v2 APIs.
+
+### Fixed
+
+- **A check that did not finish no longer reads as clean**, including unanswered DNS lookups, refused requests and
+  tools that did not run.
+- **Long results are kept whole.** Only web pages are still shortened (they were all cut at 1,024 characters).
+- **Deleting a scan also deletes its AI report, notifications and search entries**, and stops it first if running.
+- **Scans survive a database restart** and a lost DNS start check.
+- **Schedules, Clone, Retry, settings Reset, exports, tags, notes, archive, scan comparison and GraphQL** work.
+- **Expired and wrong certificates are found**, and CVEs get their scores again.
+- **Many tools and modules that returned nothing work again**, among them gau, dnsx, gitleaks, testssl.sh, RocketReach
+  and the certificate, ROBOT and Heartbleed checks.
+- **A slow or rate-limiting site no longer holds up the whole scan**, and paths a proxy refused are asked again.
+- **A blocked or private name is no longer reported as a live public one.**
+
+### Removed
+
+| Module | Use instead |
+|---|---|
+| `sfp_cleantalk` | `sfp_stopforumspam` |
+| `sfp_cybercrimetracker` | `sfp_c2intelfeeds` |
+| `sfp_coinblocker` | `sfp_cryptominer_lists` |
+| `sfp_multiproxy` | `sfp_monosans` |
+| `sfp_alienvaultiprep` | AlienVault OTX (`sfp_alienvault`) is separate and stays |
+| `sfp_malwarepatrol` | none |
+| `sfp_document_analyzer`, `sfp_doc_upload` | none; workspace import is the only file upload |
+
+Also removed: the abuse.ch Feodo Tracker and SSL Blacklist checks, the Bambenek command-and-control feeds, the
+Settings > AI & Search tab, the unused `/api/v1/...` routes listed above and code that was never loaded.
+
+### Security
+
+- **Stricter sessions:** signing out, a new password, a disabled account or a new role applies at once. Locked accounts
+  unlock after 30 minutes.
+- **API keys and passwords are masked in the logs.**
+- **Libraries and tools updated** for published flaws, among them Vite, pypdf, axios, es-toolkit, filelock, Go 1.27.5,
+  and the development-only packages minimatch and js-yaml.
+- **The build leaves no registry sign-in behind** and never asks for a token (`publish.sh` 1.5.0).
+
+<details>
+<summary>Full entries</summary>
+
+#### Documentation for 6.3.0 release candidate 5
 
 - **The documents are brought up to `v6.3.0-bd.1-rc.5`:** release status and example tags, the upgrade guide (new sources,
   removed modules and their replacements, two removed API addresses), module and correlation rule counts, the documentation
@@ -117,7 +283,7 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
   descriptions of this project's own host as Podman.
 - Stack files 2.24.1 (Podman) and 2.14.1 (Docker): comments only, no redeploy needed. No code change.
 
-## Unreleased: six modules taken up from SpiderFoot forks
+#### Six modules taken up from SpiderFoot forks
 
 - **New: CVE exploitation (`sfp_cve_kev_epss`).** Each CVE a scan finds is compared with CISA's Known Exploited
   Vulnerabilities catalogue and given FIRST's EPSS score. Exploited and likely ones are reported as vulnerabilities, and a
@@ -137,7 +303,7 @@ The sections below, down to `6.2.1`, are what this release changes. To upgrade, 
 - Profiles: see [Searches and profiles](docs/guide/searches-and-profiles.md#exploited-flaws-phishing-and-email-spoofing)
   and [US registers](docs/guide/searches-and-profiles.md#us-registers-sec-and-finra).
 
-## Unreleased: ffuf asks less for the same answers
+#### Ffuf asks less for the same answers
 
 On a Full Footprint, ffuf was the last tool running for hours, held by the request ceiling.
 
@@ -145,7 +311,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - A plain http folder that only forwards each path to the same one over https is fuzzed over https.
 - A site with the same address, scheme, port, front page and missing page as one already fuzzed is only asked for the paths found there. It no longer counts against `max_targets`. A path that exists on one copy alone is missed: turn **skip_copies** off to fuzz every copy in full.
 
-## Unreleased: steadier System Health
+#### Steadier System Health
 
 - **Tor is checked twice before it shows degraded or down.** One slow or failed request through Tor no longer marks it,
   and the API log says why each try failed.
@@ -153,7 +319,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - **PostgreSQL, Redis, Celery, Qdrant and sf-dns are asked a second time before they show down.**
 - **Health checks no longer hold up other API requests** while they wait for a slow service.
 
-## Unreleased: downloaded lists are kept and reused
+#### Downloaded lists are kept and reused
 
 - **`sfp_abusech`, `sfp_botvrij`, `sfp_stopforumspam`, `sfp_c2intelfeeds` and `sfp_subdomain_takeover`** fetch their
   lists when a scan first needs them and keep them for every scan for 24 hours (the `cacheperiod` setting, in hours). If
@@ -162,32 +328,32 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - **The URLhaus export is read line by line** and only its hosts are kept, so its 84 MB no longer has to fit in the
   worker's memory.
 
-## Unreleased: MalwarePatrol is removed
+#### MalwarePatrol is removed
 
 - **`sfp_malwarepatrol` is removed.** Its free block list is no longer offered: the sign-up page now leads to a
   different product, so no new key can be had. A saved scan setup that names it logs "Failed to load module" and goes on.
 
-## Unreleased: more services in the subdomain takeover check
+#### More services in the subdomain takeover check
 
 - **`sfp_subdomain_takeover` also reads [can-i-take-over-xyz](https://github.com/EdOverflow/can-i-take-over-xyz)**
   (CC BY 4.0) and adds the services it marks vulnerable that subjack's list does not have, such as ngrok, Bitbucket,
   Ghost and Elastic Beanstalk. subjack's list is still used as before, and either one works without the other.
 
-## Unreleased: the Feodo Tracker check is removed
+#### The Feodo Tracker check is removed
 
 - **`sfp_abusech` no longer checks Feodo Tracker** (`abusefeodoip`). Its list is down to five addresses and was last
   updated in March 2026. ThreatFox and `sfp_c2intelfeeds` cover command and control servers. URLhaus addresses are now
   also matched within netblocks and subnets, which only Feodo was before. The module now does nothing without an
   Auth-Key.
 
-## Unreleased: C2IntelFeeds replaces CyberCrime-Tracker
+#### C2IntelFeeds replaces CyberCrime-Tracker
 
 - **`sfp_cybercrimetracker` is removed.** The newest entry on CyberCrime-Tracker is from December 2023.
 - **New module `sfp_c2intelfeeds`** checks addresses, netblocks and host names against command and control servers seen
   in the last 30 days, from [C2IntelFeeds](https://github.com/drb-ra/C2IntelFeeds) (CC BY-NC-SA 4.0, non-commercial).
   It is in the IP address and ASN searches.
 
-## Unreleased: StopForumSpam replaces CleanTalk
+#### StopForumSpam replaces CleanTalk
 
 - **`sfp_cleantalk` is removed.** The copy of CleanTalk's list it read has not changed since July 2025.
 - **New module `sfp_stopforumspam`** checks addresses, affiliates, owned netblocks and subnets against the addresses
@@ -196,26 +362,26 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - A saved scan setup that names `sfp_cleantalk` logs "Failed to load module" for it and goes on. Add the new module
   to it.
 
-## Unreleased: AlienVault IP Reputation is removed
+#### AlienVault IP Reputation is removed
 
 - **`sfp_alienvaultiprep` is removed.** AlienVault's IP reputation file has not changed since November 2021, so its
   findings described addresses as they were then. The AlienVault OTX module (`sfp_alienvault`, needs a free key) is
   separate and stays.
 - A saved scan setup that names `sfp_alienvaultiprep` logs "Failed to load module" for it and goes on.
 
-## Unreleased: the retired abuse.ch SSL Blacklist check is removed
+#### The retired abuse.ch SSL Blacklist check is removed
 
 - **`sfp_abusech` no longer has the SSL Blacklist IP check** (`abusesslblip`). abuse.ch retired that list on 2025-01-03
   and the file is empty, so it could never match. It was already off by default; a saved setting for it is ignored.
   The Feodo Tracker and URLhaus checks are unchanged.
 
-## Unreleased: botvrij.eu reads its current indicators
+#### Botvrij.eu reads its current indicators
 
 - **`sfp_botvrij` compares names with botvrij.eu's current `ioclist.domain` and `ioclist.hostname` files.** The file it
   read before (`blocklist_full.csv`) has not changed since October 2021. The current lists hold recent indicators
   only, so they are far shorter.
 
-## Unreleased: Custom Threat Feed checks IPsum by default
+#### Custom Threat Feed checks IPsum by default
 
 - **`sfp_customfeed` now has a feed out of the box:** IPsum level 3
   (`https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt`), IP addresses found on 3 or more public
@@ -228,7 +394,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - The feed is now really kept for `cacheperiod` hours (the shared cache dropped it after one), changing `url` fetches
   the new feed at once, and an error page is no longer kept as the feed.
 
-## Unreleased: cryptomining is checked against lists that are kept up
+#### Cryptomining is checked against lists that are kept up
 
 - **`sfp_coinblocker` is removed.** The CoinBlocker lists are no longer public, so it compared nothing.
 - **New module `sfp_cryptominer_lists`** ("Cryptomining domain lists") checks hostnames, affiliates and co-hosted
@@ -244,7 +410,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
   scan says how old it is. With no copy the scan says nothing was compared. A file unchanged for 30 days is named.
 - The copies are held in the container's temporary storage, so a restart fetches them again.
 
-## Unreleased: open proxies are checked against a list that exists
+#### Open proxies are checked against a list that exists
 
 - **`sfp_multiproxy` is removed.** multiproxy.org no longer publishes a proxy list, so it compared nothing.
 - **New module `sfp_monosans`** checks addresses, affiliates, owned netblocks and subnets against
@@ -254,7 +420,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - A saved scan setup that names `sfp_multiproxy` logs "Failed to load module" for it and goes on. Add the new module
   there to keep the check.
 
-## Unreleased: Cloudflare Threat Intelligence no longer calls a good token refused
+#### Cloudflare Threat Intelligence no longer calls a good token refused
 
 - **A used-up Intel allowance is reported as a quota, not as a bad token.** Cloudflare gives a free account 100 Intel
   lookups a month and answers HTTP 403 ("intel.api_domain_limit exceeded") after that. The module read every 403 as a
@@ -262,7 +428,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
   accepted.
 - WHOIS still answered when the other lookups were refused, so the module keeps asking for it until it is refused too.
 
-## Unreleased: the Bambenek module reads its feed again
+#### The Bambenek module reads its feed again
 
 - **Bambenek Consulting is checked again.** All three feed addresses answered "Permission denied", so every scan
   compared nothing. The DGA domain feed is now read from `faf.bambenekconsulting.com`.
@@ -271,39 +437,39 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - A finding now names the domain. A feed that cannot be read is named in the scan's gaps.
 - The feed is free for non-commercial use with attribution (CC BY-NC-SA 4.0). For-profit use needs a licence.
 
-## Unreleased: the unused `frontend/Dockerfile` is removed
+#### The unused `frontend/Dockerfile` is removed
 
 - **Removed `frontend/Dockerfile`.** It was upstream's, still built on Node 20 (no security fixes since April 2026), and
   nothing here used it. The frontend image is built from `deploy/docker/Dockerfile.frontend`, on Node 26.
 
-## Unreleased: js-yaml 4.3.3 in the development tools
+#### Js-yaml 4.3.3 in the development tools
 
 - **`js-yaml` is now 4.3.3** (was 4.3.2), for GHSA-2xrw-5p2q-h55j (high, uncontrolled resource use). `npm audit` also
   listed the three `@hey-api` packages that depend on it. Used by the lint and API client generator tools only; it is
   not in the images.
 
-## Unreleased: minimatch 11.0.25 in the lint tools (Dependabot alert 273)
+#### Minimatch 11.0.25 in the lint tools (Dependabot alert 273)
 
 - **Dependabot alert 273 (medium, CVE-2026-162207).** The lint tooling's `minimatch` is now 11.0.25 (was 11.0.10).
   Development dependency only; it is not in the images.
 - A named exception to the 14-day rule: 11.0.25 and the `@isaacs/nonrecursive-glob-match` 1.1.13 it needs were
   released on 25 December 2026.
 
-## Unreleased: gowitness screenshots up to 250 pages
+#### Gowitness screenshots up to 250 pages
 
 - **The gowitness page limit (`max_targets`) is now 250, up from 100.** Pages past the limit are still named in the
   scan's gaps. A saved value of 100 is treated as the old default, so the new one applies without changing settings.
   This also applies to a 100 that was chosen on purpose: set another number to keep a lower limit.
 - A scan with more than 100 pages takes longer, as each page can take up to 60 seconds (`run_timeout`).
 
-## Unreleased: no company read out of part of a name, and Maigret names the sites it could not check
+#### No company read out of part of a name, and Maigret names the sites it could not check
 
 - **The company name extractor no longer cuts a name in two.** It read "Domains Inc." out of the registrar
   "Tucows Domains Inc.", which led to GLEIF identifiers and addresses of other firms. Full names are reported as before.
 - **A site that blocks or does not answer Maigret is reported as not checked**, not passed over as "no account". The
   scan page and the AI report count them, and the scan log names them.
 
-## Unreleased: the build never asks for a token and leaves no sign-in behind
+#### The build never asks for a token and leaves no sign-in behind
 
 `deploy/publish.sh` 1.5.0:
 
@@ -315,7 +481,7 @@ On a Full Footprint, ffuf was the last tool running for hours, held by the reque
 - **Other projects' builds are left alone.** The shared build cache is cleared only when no other build is running, and
   only this project's untagged images are removed.
 
-## Unreleased: a slow site no longer holds up the whole scan
+#### A slow site no longer holds up the whole scan
 
 On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more than 11.
 
@@ -331,7 +497,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - **Nuclei takes a new share for each of its passes.**
 - **The time estimate respects tool limits.** Targets past a tool's limit no longer count as hours of work.
 
-## Unreleased: the GitHub module asks for less when GitHub refuses requests
+#### The GitHub module asks for less when GitHub refuses requests
 
 - **For a user name, only that account's repository list is asked for.** The module used to ask for the list of every
   account the search found (up to 30), though only the list of the account with that exact name could give a result.
@@ -344,14 +510,14 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - **Optional GitHub API key.** A personal access token with read-only access to public repositories raises GitHub's
   limit. Settings has **Test key** for it. A refused key is reported once and the scan goes on without it.
 
-## Unreleased: two unused API addresses are removed
+#### Two unused API addresses are removed
 
 - **`/api/v1/config/api-keys` and `/api/v1/config/credentials`, with the addresses below them, are gone.** They could not
   read back what they saved, and no page used them. A script that calls them now gets "not found". Module API keys
   (Settings) and Access Tokens are not affected. Anything saved through the removed addresses stays in the database,
   unused.
 
-## Unreleased: the tests that need a database work again
+#### The tests that need a database work again
 
 - **83 tests that had failed whenever a database was present are repaired.** The API tests now sign in as a real
   administrator, and check that a request without a sign-in is refused. The rest expected request and reply shapes, or
@@ -362,7 +528,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
   rejects. Nothing in the application calls it yet.
 - **Known fault found by these tests:** two unused API addresses could not read back what they saved. Removed, see above.
 
-## Unreleased: a failed check no longer reads as clean
+#### A failed check no longer reads as clean
 
 - **DNS lookups that get no answer are reported.** A module no longer reads them as "not listed" or "does not exist"
   without saying so: the scan page and the AI report name what was not checked, and DNS block lists, filters and resolvers
@@ -371,33 +537,33 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
   HTTP 403 is waited out like any other. Account Finder now lists more sites as not checked.
 - See [failed checks](docs/design/failed-checks.md).
 
-## Unreleased: the build reads the shared token file
+#### The build reads the shared token file
 
 - **`deploy/publish.sh` reads the build token from `/etc/davros/ghcr-token` by default**, the one file the build host
   keeps for every project. It read `/etc/spiderfoot/ghcr-token`, which does not exist there, so a build asked for the
   token. `GHCR_TOKEN_FILE` still changes the path.
 
-## Unreleased: one failed DNS check no longer fails a scan
+#### One failed DNS check no longer fails a scan
 
 - **A scan asked the DNS server once before starting, and failed if that try was lost.** A scan on a busy network
   collected nothing. The check is now tried four times, after pauses of 5, 15 and 30 seconds, for sf-dns and for the DNS
   server in Settings. Each failed try is in the scan log. A server that really cannot be reached still stops the scan,
   about a minute to a minute and a half later. How sf-dns resolves names is unchanged.
 
-## Unreleased: Quad9 and load findings are written down
+#### Quad9 and load findings are written down
 
 - **[Quad9 and scanning under load](docs/design/dns-under-load.md):** Quad9 was found unreliable on one
   network under scan load and was replaced by AdGuard unfiltered. The page records the failures, the load measured and
   what is not proven, the cause included.
 
-## Unreleased: the SearXNG rate limit is explained
+#### The SearXNG rate limit is explained
 
 - **A rate limit set in front of SearXNG must be above 300 requests a second** for each address, or intensive scans have
   their web searches refused. This is now said on Settings > Web Search, on the in-app Documentation page, in the scan
   log when searches are refused, and in the settings, upgrading and troubleshooting guides.
 - Text only: no new settings, routes or database changes.
 
-## Unreleased: AdGuard unfiltered is the default DNS server
+#### AdGuard unfiltered is the default DNS server
 
 - **The default of DNS Server is `94.140.14.140#unfiltered.adguard-dns.com`** (DNS over TLS), no longer `9.9.9.10`
   (Quad9). In tests from one network on 2026-12-29, Quad9 failed many lookups under and after scan load (cause not proven)
@@ -407,32 +573,32 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - **A DNS Server value that cannot be read is now refused on save** (Settings and the API), with the reason. It was
   saved as typed before. A wrong name after `#` can still only show when it is used.
 
-## Unreleased: Settings > Network Tuning
+#### Settings > Network Tuning
 
 - **A new section in Settings** holds the request ceiling and the number of tools at once, and shows the scan worker's
   cores and memory, lowered ceilings and recent slowdowns.
 - New route `GET /api/v1/tuning/status` (needs `config:read`).
 
-## Unreleased: scans slow down on signs of trouble
+#### Scans slow down on signs of trouble
 
 - **A target that refuses requests gets a lower ceiling for ten minutes,** for all tools and scans.
 - **DNSTwist and TLD Searcher open fewer DNS lookups at once while many of them fail.** Nothing is dropped: failed names
   are tried again as before.
 
-## Unreleased: scanning tools wait for room
+#### Scanning tools wait for room
 
 - **Only so many scanning tools run at once,** worked out from the CPU cores of the scan worker and its memory (2 GB kept for the worker itself, so 4 on a 6 GB worker), over all
   running scans. With little memory free, the next tool waits. Nothing is skipped; large scans can take longer.
 - New setting, Network > Scanning Tools at Once (0 = automatic).
 
-## Unreleased: one request ceiling per target
+#### One request ceiling per target
 
 - **New setting, Network > Requests a Second per Target (default 100).** ffuf, gobuster, nuclei, httpx and katana share
   it for each target address, across all running scans. 0 removes it.
 - **Scans of one server take longer.** A slower tool gets more time, so nothing is cut from its list.
 - Other tools and SpiderFoot's own page requests are not counted.
 
-## Unreleased: paths a proxy or WAF refused are no longer lost
+#### Paths a proxy or WAF refused are no longer lost
 
 - **ffuf and gobuster took a refused request for a path that does not exist.** A proxy or WAF that limits requests answers
   HTTP 429, and both tools report only the status codes they are told to. Pages were missed with nothing in the scan log.
@@ -442,7 +608,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - Two new settings per module: `retry_seconds` (900 per folder) and `retry_total_seconds` (7200 per scan).
 - **ffuf file extensions work as documented.** `php` asked for `adminphp`; it now asks for `admin.php`.
 
-## Unreleased: the Docker and Podman stack files are in step again
+#### The Docker and Podman stack files are in step again
 
 - **`stack-docker.yml` 2.14.0 can reach Ollama.** `sf-api` and `sf-agents` now join `llm-net`; the file was missing it.
 - **Join an existing Ollama network from the environment** (Docker): `SF_LLM_NETWORK` and `SF_LLM_NETWORK_EXTERNAL=true`.
@@ -452,7 +618,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
   development. A test keeps the two files in step.
 - `stack-podman.yml` 2.24.0 gets `sf-juiceshop` behind the `testing` profile.
 
-## Unreleased: Quad9 `9.9.9.10` is the default DNS server
+#### Quad9 `9.9.9.10` is the default DNS server
 
 - **The default of DNS Server is `9.9.9.10`** (Quad9 without threat blocking), no longer `1.1.1.1`. A setting you saved is
   kept.
@@ -461,7 +627,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - The documentation, the in-app Documentation page and the help text advise against filtering resolvers and say who sees
   the names. The help text named `9.9.9.9`, which filters, as an example.
 
-## Unreleased: SSLyze says what it did not check
+#### SSLyze says what it did not check
 
 - **A check that did not finish is no longer silent.** SSLyze can lose one check, such as ROBOT, and report all the others. SpiderFoot then showed nothing for it, which read as "not vulnerable". The check is now run once more at the end of the scan, alone. What still fails is named in the scan log and under "Sources not fully checked", and told to the AI.
 - **A server SSLyze could not connect to is treated the same way,** unless nothing listens on the port: then there is no TLS to test.
@@ -469,7 +635,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - **A result file that is missing or unreadable** is counted as a failed run of the tool.
 - No new settings, routes or database changes.
 
-## Unreleased: SSLyze 7
+#### SSLyze 7
 
 - **SSLyze is updated from 6.3.1 to 7.0.1** (with nassl 7.0.0). Old and new were run through the module against 22 local test servers.
 - **Found now and missed before:** a server that accepts only post-quantum key exchange for TLS 1.3 gave no result at all; a server with an Ed25519 certificate has all its TLS 1.2 ciphers counted (7 instead of 1); two anonymous Camellia ciphers are tested over TLS 1.2.
@@ -479,7 +645,7 @@ On v6.3.0-bd.1-rc.3 a Full Footprint that had taken about an hour ran for more t
 - The `cryptography` override in the tools lock is gone: sslyze 7 accepts version 50.
 - No new settings, routes or database changes.
 
-## Unreleased: no needless slow pace, and no gap that the report leaves out
+#### No needless slow pace, and no gap that the report leaves out
 
 Faults found in the test scans of 6.3.0, release candidate 1.
 
@@ -493,14 +659,14 @@ Faults found in the test scans of 6.3.0, release candidate 1.
 - **Mnemonic and multiproxy.org are no longer called "Not set up".** Mnemonic's limit counts as a rate limit, and it is asked again later instead of being switched off. An empty list from multiproxy.org is named as such, and is not kept for the next scans.
 - No new settings, routes or database changes.
 
-## Unreleased: a blocked name no longer looks alive
+#### A blocked name no longer looks alive
 
 - **A name that is gone no longer shows up at `0.0.0.0`.** For a name the internet does not know, sf-dns also asks this network's own DNS. When that filters malware, it answers `0.0.0.0` (or `::`) for every name on its list, and a dead look-alike or malicious domain looked like one that exists. Such an answer now counts as "no such name". sf-dns's log names each one, because being on such a list says something about the name, and its totals count them as `blocked`.
 - Names the internet does know were never affected: their lookups go encrypted to the DNS server in Settings.
 - With the DNS server setting empty nothing changes: this network's DNS then answers everything.
 - No new settings, routes or database changes.
 
-## Unreleased: documentation for 6.3.0
+#### Documentation for 6.3.0
 
 - **All documentation is brought up to date with 6.3.0**: the README, the guides, the design notes, the deployment documents, the upgrade guide, the comments at the top of the stack files, and the Documentation page in the app. They say that 6.3.0 is still a release candidate and that 6.2.1 is the newest release.
 - **The upgrade guide for 6.3.0 is rewritten** as one list for coming from 6.2.1 or from an earlier candidate: what to do before, which stack file to take, what changes after, how to set `SF_PUBLIC_ADDRESS`, and how to go back.
@@ -508,12 +674,9 @@ Faults found in the test scans of 6.3.0, release candidate 1.
 - **New in the app's Documentation page:** a guide to notifications and monitoring, and how long a scan takes.
 - `deploy/stack-podman.yml` 2.23.2 and `deploy/stack-docker.yml` 2.13.2 differ from 2.23.1 and 2.13.1 in comments only. No redeploy is needed. No new routes.
 
-## 6.3.0, release candidate 1 (`v6.3.0-bd.1-rc.1`)
+#### 6.3.0, release candidate 1 (`v6.3.0-bd.1-rc.1`)
 
-A pre-release of 25 December 2026, for testing. The newest release is still 6.2.1. **Every section below, down to 6.2.1, is part of it**,
-also where the heading says "Unreleased", and so is what the candidates `v6.2.1-bd.3-rc.2` to `-rc.5` brought (6.3.0 was first
-called `v6.2.1-bd.3`). See [`UPGRADING.md`](UPGRADING.md) before updating: it deletes the AI reports of scans you deleted earlier.
-In short:
+A pre-release of 25 December 2026, for testing. In short:
 
 - **Scans lose no result without saying so:** sources and tools that fail are asked again, two scans at once do not disturb each other, and what was still not checked is listed with the reason.
 - **Gentler port scans**, newer scan tools and nuclei templates, and tests for server-side request forgery.
@@ -524,7 +687,7 @@ In short:
 - **Three images instead of five**, and an API service that needs about 500 MB less memory once in use.
 - **SAML sign-in** is rebuilt, off by default and under development.
 
-## Unreleased: fewer lost results in busy scans, and an AI report that does not overstate
+#### Fewer lost results in busy scans, and an AI report that does not overstate
 
 - **Port scans are gentler.** A firewall that limits new connections drops what comes faster, and those ports look closed. naabu sends 40 probes a second (was 1,000), nmap at most 40 to a single host (new option `max_rate`), and ffuf makes 15 requests at a time (was 40) with 10 minutes for each site (was 5). A long port list is still sent as fast as it needs to be. Saved settings equal to the old defaults give way to the new ones.
 - **Hosts that seemed closed get a second look at the end of the scan,** when the other tools are done: by naabu at half the pace when a web port does answer, by the certificate module, by sslscan and by the spider. See `docs/design/gentle-scans.md`.
@@ -541,24 +704,24 @@ In short:
 - **The AI report says "not observed" only for what was checked.** It claimed for 17 sites that HTTP was not redirected to HTTPS, which no module had looked at.
 - **The AI report gives a port to a service only when something identified it.** Ports found on names that share an address are marked as such, because a reverse proxy usually answers for all of them.
 
-## Unreleased: less memory for the API
+#### Less memory for the API
 
 - **The API service needs much less memory once it is in use.** Each of its four workers loaded the phone number tables and the Telegram library when it listed the modules, though only a scan uses them. They are now loaded when a scan needs them: with four workers in use about 1,260 MB became 700 to 750 MB in a test.
 
-## Unreleased: Telegram Channel Monitor
+#### Telegram Channel Monitor
 
 - **A scan with this module ends again.** With its API ID, hash and channels filled in, the module never told the scan that it was done, so the scan ran forever. It now reads the newest messages of each channel once and finishes. The setting for the polling interval is gone.
 - **Its messages are stored.** Every message was refused because the module did not say what it came from, and a message was dropped when another channel had one with the same number.
 - **It says that it needs a signed-in Telegram account.** Telegram shows channels only to one, and SpiderFoot has no way to sign in yet. Without the session file the module is listed as "Not set up" under "Sources not fully checked".
 
-## Unreleased: AI Connections and Access Tokens in Settings
+#### AI Connections and Access Tokens in Settings
 
 - **AI Connections and Access Tokens are tabs in Settings**, next to Users and Single Sign-On, for administrators only. Their entries in the side menu are gone. The old addresses `/ai-connections` and `/api-keys` open the tabs (`/settings?tab=ai`, `/settings?tab=tokens`).
 - **Only administrators make access tokens, and the server enforces it.** The API now follows the same rule as the page (`user:create`). Making or changing a token takes a signed-in administrator; an access token can not do either. **Tokens that exist keep working**, whoever owns them.
 - **Everyone sees their own access tokens on the Account page**, and can revoke or delete them there. The menu showed Access Tokens to every role, but the link took anyone but an administrator to the dashboard.
 - The AI provider routes were administrator-only already. Starting a scan and making an AI report need the same roles as before.
 
-## Unreleased: tools and sources that failed without a word
+#### Tools and sources that failed without a word
 
 - **testssl.sh works again in the active scanner.** v6.2.1-bd.3-rc.5 left out the DNS tools as unused, but testssl.sh needs one and stops without it, so no TLS test was done. `dig` is back (about 5 MB), and the image build now starts testssl.sh against a closed port, because its `--version` works without the tool. Other active scanner tools do not call it.
 - **A command-line tool that can not run is listed under "Sources not fully checked"**, on the scan page, in the exports and in the AI report, as "Tool did not run" with the tool's own message. It counted as "ran, found nothing". This covers every module that runs a tool; subfinder, katana, sslscan, nbtscan and TruffleHog did not even log it. Gobuster, Nuclei and the edge gateway probe also count runs stopped at their time limit.
@@ -571,7 +734,7 @@ In short:
 - **A scan of the address the scanner itself sits behind is marked as such.** The router answers such a scan as it answers a device at home, and an AI report rated the risk High for an admin page the internet can not reach. The results are kept. Those that only the scanner itself saw are marked "not confirmed from outside", and may not raise a rating; a port that Shodan or another outside source lists too is rated as usual. To know its public address, the scanner asks Cloudflare once at the start of a scan that connects to its target ([details, and how to switch it off](docs/design/scanned-from-inside.md)).
 - **"Request refused"** is a new reason for services without a key that turn requests away. They were listed as "Key refused".
 
-## Unreleased: newer scan tools
+#### Newer scan tools
 
 - **The bundled scan tools are up to date**, each at its newest release that is at least 14 days old: httpx 1.13.1, naabu 2.8.0, katana 1.9.0, tlsx 1.5.3, testssl.sh 3.2.5, sqlmap 1.10.12, dalfox 3.3.0, TruffleHog 3.100.1, gowitness 3.2.2, Maigret 0.6.7 and user-scanner 1.5.2.7, plus the Telegram library (Telethon 1.46.0) and the phone number data (phonenumbers 9.0.45, now the same version for the application and the tools). The old and the new versions were run side by side against local test servers, most of them through their SpiderFoot module, and the new ones found everything the old ones did.
 - **Maigret knows about 11,000 sites instead of 5,900**, and dozens of checks that claimed any username were corrected or switched off. Its option `top_sites` is now 510 by default (was 500): newly added popular sites would otherwise have pushed seven sites out of the search. A saved value of exactly 500 is taken for the old default.
@@ -581,7 +744,7 @@ In short:
 - **testssl.sh** now adds a note to its own report when it is given an address instead of a name. SpiderFoot does not report it as a finding.
 - **Not taken yet:** tlsx 1.5.4, TruffleHog 3.101.0 and phonenumbers 9.0.46 were less than 14 days old, and sslyze 7 is a major version that is tested separately.
 
-## Unreleased: faults found by testing every scan profile
+#### Faults found by testing every scan profile
 
 - **Social Media Discovery finds the profiles a domain links to.** The module that recognises them reads the links on the target's own pages, and the profile had no crawler, so it got nothing. The profile now crawls the target's site lightly: at most 30 pages for each host, 2 levels deep. That is new contact with the target, and the profile's description says so. Scans of a name, username, email address, phone number or IP address crawl nothing, as before (new Web Spider option `domainscansonly`, off everywhere else).
 - **Links to profiles are recognised in the forms sites use today:** x.com, TikTok, Threads, Bluesky, Pinterest, Reddit, Vimeo, Medium, Telegram, Discord and WhatsApp are new, and so are LinkedIn names with a hyphen, YouTube handles and channels, Facebook groups and numbered profiles, and addresses that end in a slash. Share buttons and links to single posts are not profiles. A profile linked in several spellings is one finding.
@@ -602,12 +765,12 @@ In short:
 - **Shodan** was also asked for the target's domain name as if it were an address and answered "Invalid IP". That request is gone, and an error now names what was asked.
 - **The AI report tells "asked, nothing found" from "not asked"** for breach and leak databases. It said that no breach service was consulted when Hudson Rock had answered with nothing.
 
-## Unreleased: the version is 6.3.0
+#### The version is 6.3.0
 
 - **The next build is 6.3.0**, not another 6.2.1: its candidates are `v6.3.0-bd.1-rc.N` and the release is `v6.3.0-bd.1`.
   Everything still marked "Unreleased" below, and what was tested in the `v6.2.1-bd.3` candidates, is part of it.
 
-## Unreleased: deleting a scan deletes its report
+#### Deleting a scan deletes its report
 
 - **Privacy fault fixed: a deleted scan's AI report stayed in the database.** Every way of deleting a scan (one, several at once, the API, GraphQL) now also deletes its AI reports and the notifications about it, in the same transaction, and then its entries in the search index, its "indexed" marker and its agent results. GraphQL used to leave the search entries too. The Scans page also removes the browser's own copy of the report, and the delete prompt says what goes.
 - **Existing leftovers are deleted by the update, for good.** Two minutes after it starts, and once a day after that, the agents service removes reports, scan notifications and search entries whose scans no longer exist, and logs how many of each. **To keep any, back up first** ([UPGRADING.md](UPGRADING.md)). It removes nothing when the database has no scans at all (it may be the wrong database or an unfinished restore), and keeps and counts a report when it cannot tell whether one of its scans still exists.
@@ -617,18 +780,18 @@ In short:
 - **Deleting several scans says which could not be deleted**, instead of always reporting success.
 - No new routes, settings or tables.
 
-## Unreleased: newer nuclei templates and SSRF tests
+#### Newer nuclei templates and SSRF tests
 
 - **The nuclei templates are updated from v10.5.0 (5 October 2026) to v10.5.4 (4 December 2026):** 597 more templates, many of them for flaws published since. They are used by every scan that runs nuclei. The Edge Gateway Probe gets more checks for Cisco, Ivanti, Fortinet, Citrix, Check Point and Ubiquiti devices, and its first two for MikroTik.
 - **The Web Application Test profile looks for server-side request forgery (SSRF).** It runs nuclei's `ssrf` templates that see the flaw in the application's own answer. Blind SSRF needs a callback server and is still not tested ([details](docs/guide/searches-and-profiles.md#server-side-request-forgery)). Templates tagged dos, fuzz or intrusive stay excluded, and nuclei still runs without a callback server.
 
-## Unreleased: a Recommended filter for modules
+#### A Recommended filter for modules
 
 - **The Modules page has a Recommended filter**: the 27 modules worth getting an API key for, each with a one-line reason, what the key costs, and whether it proved useful in test scans or is recommended for what the source offers. New Scan has the same filter on its By Module tab, where **Select Shown** ticks the filtered modules. It only filters the list; no module is turned on or off and no profile changes. Address: `/modules?show=recommended`.
 - A module carries the recommendation itself, as `keyRecommendation` in its `dataSource` ([how](docs/modules/classification.md#7-writing-a-module)). No new routes.
 - The [API keys guide](docs/guide/api-keys.md#keys-worth-adding) is corrected: SecurityTrails is no longer listed as a free key, since its free plan may have ended, and a free GreyNoise key now needs a business e-mail address.
 
-## Unreleased: no result lost to a timeout
+#### No result lost to a timeout
 
 - **Sources get time to answer.** Most modules gave the service they depend on the general limit for web pages, 5 seconds, and took no answer for "nothing found" or switched themselves off for the rest of the scan. A source now gets at least 30 seconds, and a `.onion` address 60.
 - **A source that fails is asked again, twice over.** A failed request (no answer, HTTP 408, 429, 502, 503, 504, 520 to 524) is repeated after 3 seconds. If that fails too, the result it was for is kept and handled again later in the same scan. Results already reported are not reported twice.
@@ -642,7 +805,7 @@ In short:
 - **A rate limit of up to 15 minutes is waited out**, not taken for a used-up quota (it was 2 minutes). Netlas, DeHashed and RocketReach now follow the same rule as the rest; Netlas gave up for the whole scan after one short wait.
 - How it works, and what a module has to do for it: [second chances](docs/design/second-chances.md). No new routes and no change to the stack file.
 
-## Unreleased: several scans at once, with nothing lost
+#### Several scans at once, with nothing lost
 
 - **Two scans at the same time no longer make each other's modules fail.** Scans share your API keys, your address, SearXNG and the DNS server. A provider that answers "too many requests" used to switch the module off for the rest of the scan. Now every running scan pauses, the request is made again, and requests to that provider take turns for a while. A quota that is really used up still stops the module, with the reset time in the log.
 - **DNS lookups that get no answer are tried again.** With a slow DNS server, two scans kept sf-dns so busy that lookups timed out, and the modules read that as "this name does not exist": hosts went missing without a word. sf-dns now answers 96 queries at a time (was 32), a lookup is tried twice more, a failure is not remembered as an answer, and names that never got one are listed in the scan log.
@@ -658,21 +821,21 @@ In short:
 - The raw DNS module no longer logs an error for a name that does not exist, nor Custom Threat Feed when no feed is set.
 - New page: [what simultaneous scans share](docs/design/simultaneous-scans.md). No change to the stack file.
 
-## Unreleased: the AI and the scan page say why a source was not checked
+#### The AI and the scan page say why a source was not checked
 
 - **A used-up quota is no longer mistaken for a faulty module, or for "nothing found".** Each scan now records how every module ended and why a source was not fully checked: quota used up (with the time it resets, when the provider says so), rate limited, key refused (or "key refused or quota used up" when the provider does not say which), no key set, service not reachable, timed out, not set up, or an error in the module itself.
 - **The AI report gets that list, and the modules that ran.** It must name the sources in a short section, may not call such a source clean, and may not describe a quota stop as a fault. The appendix, which no model writes, repeats the list. AI answers to a search over scans get it too.
 - **The scan's Summary tab shows "Sources not fully checked"**, grouped by reason, also while the scan runs. The Excel export has a Modules sheet and the JSON export a `modules` list.
 - New route: `GET /api/v1/scans/{id}/modules` (anyone who can read scans). The table `tbl_scan_metadata` gets one more column at start-up. Scans made before this show nothing here. How it works: [module outcomes](docs/design/module-outcomes.md).
 
-## Unreleased: every page, tab and section has an address
+#### Every page, tab and section has an address
 
 - **What is open is now in the address bar**, so it can be bookmarked or linked to, survives a reload, and the browser's Back button steps through it: the tabs of a scan, a workspace, New Scan, Notifications, Documentation and Settings; the type of finding open in Browse; the open workspace (`/workspaces/<id>`); a Settings section; a module and a guide; and the status filter and page of the scan list. [The list of addresses](docs/guide/addresses.md).
 - **Signing in opens the page you asked for**, not always the Dashboard: after opening a link while signed out, after a session ends, and through single sign-on.
 - Search texts and scan targets are never put in an address. The one address with a domain in it, a watched domain in Monitoring (`/monitoring?domain=...`), is as before, because the links in notifications use it.
 - A workspace that no longer exists says so. No new API routes, and earlier addresses still work.
 
-## Unreleased: the AI & Search tab is removed
+#### The AI & Search tab is removed
 
 - **Settings > AI & Search is removed.** Its 27 fields (embeddings, reranker, vector search) were saved but never read: the services take these values from the stack file. The features stay. **AI Connections** now shows which embedding model is in use, whether it works, the Qdrant address and whether Qdrant answers. The old address `/settings?tab=ai` opens AI Connections. Values saved there earlier, or in an imported settings file, are ignored. New route: `GET /api/v1/rag/status` (analyst and above); the agents service gains `GET /embedding`.
 - **A search index that cannot work says so.** If the local embedding model was missing or did not support the model named, SpiderFoot used placeholder vectors with only a log line, so searches returned unrelated findings. Now the search answers 503 with the reason, and the scan is not marked as indexed. The same goes for a remote provider that fails or returns too few vectors.
@@ -680,7 +843,7 @@ In short:
 - **Removed choices that no longer work:** `sentence_transformer` and `cross_encoder` (not installed since the switch to fastembed) and `huggingface` (Hugging Face closed the address it used). A stack file that still names one gets an error. `cohere` and `jina` now use their own default model when none is set.
 - The Settings guide explains the choices, what applies when Ollama is the AI provider, and [how to change the embedding model](docs/guide/settings.md#changing-the-embedding-model). The stack files change in comments only.
 
-## Unreleased: long results kept whole, and look-alike searches that lose no names
+#### Long results kept whole, and look-alike searches that lose no names
 
 - **Results are no longer cut off at 1,024 characters.** The limit was meant for web pages but applied to everything: certificates, WHOIS records, HTTP headers, replies from services such as Shodan, and the list of look-alike names that could not be checked (about 30 of 4,517 names were kept). Now only downloaded web pages are shortened, still to 1,024 characters by default, and every other result is stored whole, up to 1,000,000 characters. A result over that is cut and the scan log says so. Modules always read the full result; only the saved copy was short. Results of earlier scans stay as they are.
 - **Database Storage's "maxstorage" option now covers web pages only**, so a value saved earlier does not cut other results.
@@ -693,18 +856,18 @@ In short:
 - **AI search index:** it stores the first 1,024 characters of a result, as before, so that long results do not make Qdrant refuse a batch. A scan with results that could not be stored is no longer marked as indexed.
 - sf-dns counts the lookups that the DNS server in Settings answered with an error ([DNS in scans](docs/design/dns.md)). In Browse, the unique view scrolls inside a long result. No new routes.
 
-## Unreleased: administrator pages moved into Settings
+#### Administrator pages moved into Settings
 
 - **Users and SSO Settings are now tabs in Settings**, named Users and Single Sign-On. Only administrators see them, and the Administration group is gone from the menu. The old addresses `/users` and `/sso-settings` open the tabs, and the addresses entered at sign-in providers do not change.
 - The open Settings tab is in the page's address (`/settings?tab=...`), so it survives a reload and can be linked to. No new routes.
 
-## Unreleased: Documentation for the slimmer images
+#### Documentation for the slimmer images
 
 - **Docs say which image each container runs, and why the images are small.** The install guide's container table names each one's image (three SpiderFoot images: five containers share `spiderfoot-base`). "Building and releasing" gains "The images": what each of the three holds, what is deliberately left out of every image and why, and how to keep it that way when adding a package. Troubleshooting covers an upgrade with an old stack file (`spiderfoot-api` "not found"). The README's build bullet is updated.
 - **In the interface:** Documentation > How it runs gains "The images", and "The services" now says the active worker runs the scans and sf-celery-worker does reports and exports (it said both ran scans).
 - Documentation only: goes with the image cleanup above.
 
-## Unreleased: Image cleanup
+#### Image cleanup
 
 - **Smaller images, nothing a scan uses removed.** Every package below was checked against the code on 2026-12-24 (no import, no command line, no stack setting uses it).
   - **Operating-system packages.** The base image (sf-api, the general worker, sf-agents, sf-dns and sf-tor) installs only `ca-certificates` and `tor` on top of `python:3.12-slim-trixie`. Removed: `dnsutils` (nothing calls `dig`, `nslookup` or `host`; DNS goes through dnspython), `libxml2`, `libxslt1.1` and `libjpeg62-turbo` (the lxml, xmlsec and Pillow wheels carry their own copies: lxml 6.1.3's and xmlsec 1.3.18's extensions link nothing but libc, and both report libxml2 2.14.6), and `zlib1g` (already in the slim image). The active scanner drops the same five and swaps `bsdmainutils` for `bsdextrautils`, the package that provides the `hexdump` testssl.sh uses (bsdmainutils only adds the calendar tools on top of it).
@@ -719,17 +882,17 @@ In short:
 - Housekeeping: the security-scan workflow runs Python 3.12 like the images (was 3.11), CONTRIBUTING.md names the Python and Node versions in use, and a stale `docker/Dockerfile.base` reference in the embedding service is corrected. No route change.
 - Not yet built: the scan gate on davros is the check for these images.
 
-## Unreleased: How to get a key, on the Modules page
+#### How to get a key, on the Modules page
 
 - **The Modules page now shows how to get a module's key.** Every module that takes a key already carried the steps, but no page showed them. They are now under "How to get a key" above the options: open while a key is missing, folded once it is saved.
 - **Cloudflare Radar and Cloudflare Threat Intelligence** give the full steps for one token that serves both: the link to Cloudflare's API Tokens page, the three permissions (Radar, URL Scanner and Intel, all Read) and limiting it to your own account.
 - **Google Maps** says what it needs: the Geocoding API enabled on a Google Cloud project with billing set up (10,000 free requests a month, then US$5 per 1,000). The old steps named neither. No new routes.
 
-## Unreleased: Outdated tests corrected
+#### Outdated tests corrected
 
 - **Six tests that failed on correct behaviour now pass.** Test only: SpiderFoot itself does not change. Three event type tests called the endpoint without signing in, which it has required since roles were enforced; they now sign in, and a new test checks that a caller who has not signed in is refused. Two tests of the sign-in check failed, depending on the order of the run, because the RAG correlation tests switched sign-in off for the whole run; it is now off for those tests only. The cross-scan correlation test ran a workspace rule through a single scan's rules, which leave workspace rules out on purpose; it now runs the rule across a workspace's scans, checks that a value shared by two scans is found, and that one repeated inside a single scan is not.
 
-## Unreleased: SAML sign-in, rebuilt (under development)
+#### SAML sign-in, rebuilt (under development)
 
 - **People can sign in through a SAML 2.0 service**, such as Microsoft Entra, Google Workspace, Authentik or Keycloak. An administrator sets it up under **Settings > Single Sign-On**, where it is marked "Under development". A new provider starts switched off, and signing in with a SpiderFoot password works beside it. Setup steps for the four services: [SAML sign-in](docs/guide/saml.md).
 - It is rebuilt on the maintained `python3-saml` library. New people become viewers; only a group named in the settings can make someone an administrator, and an existing account is never joined to a SAML sign-in because of its email address.
@@ -743,7 +906,7 @@ In short:
 - **Removed:** the unused `/api/v1/sso/...` routes, which kept providers in memory and could not sign anyone in. The routes in use are under `/api/v1/auth/sso/`.
 - New Python packages: `python3-saml`, `isodate` and `xmlsec` (compiled, about 4 MB to download). The database gets one column at start-up; no migration step.
 
-## Unreleased: Correlation rules run as written
+#### Correlation rules run as written
 
 - **The correlation engine now does what the rule files say.** It handled only part of the rule language, so most of the 67 single-scan rules gave no result or the wrong one:
   - a rule with several `collect` blocks ran with only the last one (10 rules, such as *Stale host found* and *Host found only through bruteforcing*);
@@ -756,7 +919,7 @@ In short:
 - **Faster at the end of a scan**: a scan's results are read once for all rules instead of once per rule (about 70 times), and the extra per-result lookups whose answers were thrown away are gone.
 - Writing rules: `collections` may be a list of `- collect:` blocks ([correlations/README.md](correlations/README.md)). No new routes.
 
-## Unreleased: AI provider models brought up to date
+#### AI provider models brought up to date
 
 - **DeepSeek uses `deepseek-flash` by default.** The old default, `deepseek-chat`, is a name DeepSeek said it would drop on 24 July 2026.
 - **OpenAI uses `gpt-6-luna` by default.** OpenAI shuts down the old default, `gpt-4o-mini`, on 14 January 2027, along with `gpt-4o` and `gpt-4.1`. If you chose one of those yourself under AI Connections, choose another model there.
@@ -766,7 +929,7 @@ In short:
 - **Clearer errors.** An empty answer is reported as an error that says why, instead of being saved as an empty result. A refused request (such as a retired model name) shows the provider's message and is not sent again.
 - Not yet run against live DeepSeek or OpenAI accounts: provider answers are simulated in the tests. No new routes.
 
-## Unreleased: stop API calls when a quota runs out
+#### Stop API calls when a quota runs out
 
 - **A module whose API key's quota is used up stops asking for the rest of the scan.** At the first "429 Quota Exceeded" (or the provider's own code for used-up credits), the module logs one error naming the provider and when the quota resets, goes into error state, and every later request to that provider is refused without being sent. Before, a module could keep sending: a VirusTotal sweep of a netblock asked about every address after the daily allowance was gone. Applies to every module with an API key, through the module base class ([Quota guard](docs/design/quota-guard.md)).
 - The reset time comes from the provider's Retry-After or rate-limit headers, or from the provider's calendar. A 429 that asks for a short wait (two minutes or less) is a rate limit, not a used-up quota, and modules keep their own waiting and retrying.
@@ -775,14 +938,14 @@ In short:
 - **RocketReach works again, and is covered by the guard.** It called an address the API does not have (`/v2/person/search` with GET), so every lookup failed, and it bypassed the shared request code. It now uses RocketReach's v2 API: for a domain, a people search (POST `/api/v2/person/search`, current employer; no credits) that reports each person's name and LinkedIn and social links; for an email address, a person lookup (`/api/v2/person/lookup`) that reports their other addresses and phone numbers. Lookups use a credit when RocketReach has the person, so there are two new settings: `lookup_emails` (on) and `max_lookups` (25 a scan, 0 for no limit). A refused key stops the module. Not yet run against the live API: the answers are mocked, and whether the employer search accepts a domain still needs a live check.
 - No new routes. Not yet run against a live used-up quota: the provider answers are mocked in the tests.
 
-## Unreleased: Google searches move to SearXNG
+#### Google searches move to SearXNG
 
 - **Three modules stop using Google's search API, which closes on 1 January 2027** ([Google's notice](https://developers.google.com/custom-search/v1/overview)): Google (`sfp_googlesearch`, now shown as Site Search), PasteBin (`sfp_pastebin`) and Social Media Profile Finder (`sfp_socialprofiles`). They now search through your own SearXNG server, as Web Search already does. Turn it on and enter its address under Settings > Web Search; without it they are skipped with one line in the log.
 - They need no API key any more. A saved Google key stays in the database unused. Each module follows the search limits set on that page, counted per module and scan.
 - PasteBin and Social Media Profile Finder now run in the Email Address profile, and Social Media Profile Finder in the Person Name profile, without a key.
 - Social Media Profile Finder no longer looks for Google+, which closed in 2019.
 
-## Unreleased: How to enter a target
+#### How to enter a target
 
 - **New Scan shows how to enter each kind of target.** Under the target box, "How to enter a target" lists one or more examples for each kind the scanner accepts (domain or host name, IP address, network range, email address, phone number, person name, username, ASN and Bitcoin address), with a short tip on the format, such as "start with + and the country code" for phone numbers. The kind the typed target matches is highlighted. Every example is checked by a test against the server's own reading of targets, so an example always starts the scan it promises.
 - **The target badge now names the type the scan will run with.** It follows the server's target rules step for step (it used to guess differently: `pat_example` showed as a username, but the server refuses it). A target the server would refuse shows "Not recognised" and opens the examples. Nothing new is refused: the server's existing checks decide, as before.
@@ -791,7 +954,7 @@ In short:
 - **Fixed: names with apostrophes, hyphens, initials or accents were refused.** `John O'Brien`, `Mary-Jane Smith`, `J. R. Example`, `José García` and names in other alphabets were an "Invalid target". A name is now two or more words of letters in any alphabet, and a word may contain an apostrophe or hyphen or end with a full stop. Digits still make it a username (`"Pat Example 2"`), and a lone space is no longer read as a name.
 - **Fixed: phone numbers written with spaces, dashes or brackets could be refused.** The phone check counted those characters towards its 15-character limit, so `+1 (415) 555-2671` was an "Invalid target". It now counts digits: 7 to 15, as E.164 allows. No new routes.
 
-## Unreleased: the scan log keeps up with a quiet scan
+#### The scan log keeps up with a quiet scan
 
 - **A scan's Log tab no longer stays empty while the scan is quiet.** Log lines were saved in groups of five (100 with debugging on), so a scan with little to say showed nothing until it was nearly done. A waiting line is now saved after about three seconds.
 - **The last lines of a scan are saved as soon as it ends**, and each scan's log thread now stops with it; the worker kept one thread for every scan it had run.
@@ -799,7 +962,7 @@ In short:
 - **A domain that DNSTwist cannot finish in five minutes no longer loses its look-alike names.** The run was dropped with only a debug line, so the scan looked clean. It is now an error in the scan's log, and SpiderFoot looks the names up itself for up to five more minutes. Names it still gets no answer for go into the *Similar Domains - Unconfirmed* result.
 - When a SearXNG server answers "too many requests", the message also names a reverse proxy in front of it, or another scan searching at the same time, as possible causes.
 
-## Unreleased: failed lookups are no longer findings
+#### Failed lookups are no longer findings
 
 - **A DNS filter that did not answer no longer marks a host malicious.** Quad9, CleanBrowsing and Comodo Secure DNS block by answering "no such name", and the modules took every failure for a block: a timeout, a server error, or a name that only the local network knows. Now only "no such name" counts, and only when Quad9's unfiltered service does find the name. A host with only an IPv6 address is no longer reported either.
 - CleanBrowsing's family filter uses its real second address (185.228.169.168), and Quad9 has a second address to fall back on.
@@ -810,14 +973,14 @@ In short:
 - UCEPROTECT counts only the answers that mean "listed" (127.0.0.x), not the address of a resolver's search or block page.
 - Results already stored by earlier scans are not changed.
 
-## Unreleased: Security upgrades
+#### Security upgrades
 
 - **Four dependencies move to versions with published security fixes**: Vite 6.4.6 (CVE-2026-140097, critical: code execution through a development server exposed to the network), pypdf 7.3.1 (CVE-2026-150312, high: a crafted PDF could use a very large amount of memory), es-toolkit 1.53.2 (CVE-2026-144776, high: code injection through its `template` function; comes in with Mermaid) and axios 1.22.0 (CVE-2026-139876, high: a crash in request clean-up when another flaw has already polluted object prototypes). No way to exploit any of them was found in the standard deployment.
 - `requirements.txt` now asks for pypdf 7.2.0 or later (below 8). All four releases were more than 14 days old when adopted. No settings or routes change.
 - **The active scanner's Go tools are built with Go 1.27.5 and golang.org/x/net 0.64.0** (were 1.27.3 and 0.62.0). The release scan stopped `v6.2.1-bd.3-rc.1` on five high-severity flaws published on 10 December 2026 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053), so that candidate was never published. The versions of the tools themselves do not change.
 - **Three packages used only to build and test the pages are updated**: parse5 8.1.1 (GHSA-wp8c-jm64-5g84, high), postcss-selector-parser 6.1.6 (GHSA-67xj-gfww-g738, moderate) and semver 7.8.6 and 6.3.2 (GHSA-rfgr-cjwv-66j6, moderate). With each, crafted input could slow it down or make it hang. None of them is sent to browsers, and the built pages are identical. All were more than 14 days old when adopted.
 
-## Unreleased: scans survive a database restart
+#### Scans survive a database restart
 
 - **A database restart no longer costs a scan its results.** When PostgreSQL went away during a scan, even for a few seconds, the storage module gave up and every later result was thrown away, and the scan could stay "running" for good. A scan now waits for the database (up to 15 minutes, `SF_SCAN_DB_WAIT` in seconds), gets a new connection and carries on. A result that still can not be stored is counted in the scan log, and later ones are stored as normal.
 - The API, the scan log and the other services also replace a broken connection by themselves.
@@ -827,7 +990,7 @@ In short:
 - The storage module opens no second database connection, which failed for a database password with special characters, and its PostgreSQL settings, which repeated the server's own, are gone. All results now have their time in milliseconds; the timeline reads both old and new ones.
 - A result that contains a NUL character is stored without it, instead of being lost.
 
-## Unreleased: Richer phone number lookups
+#### Richer phone number lookups
 
 - **Phone lookups keep what their services already return.** Before, numverify dropped the line type, NeutrinoAPI kept only the location (and nothing at all when it had none), Twilio asked only for the caller name, and IPQualityScore kept its full record only for numbers it judged malicious. Now:
   - **numverify** also reports the line type (mobile, landline, toll free, premium rate, special services and so on). A refused, deactivated or over-quota key now stops the module: numverify reports these in the answer body with HTTP 200, so they were missed before.
@@ -838,7 +1001,7 @@ In short:
 - Not yet run against the live services: tested with recorded answers in the shape each service documents. No new routes.
 - The older Twilio unit test now expects both packages in the request, as the module has asked for them since this change. Test only.
 
-## Unreleased: Tools that never ran
+#### Tools that never ran
 
 - **gau, dnsx and gitleaks now work.** gau and dnsx were started with arguments they reject, and gitleaks never found the repository address in the event it was given. All three ended at once and the log said "found 0".
 - **testssl.sh results are kept.** Its exit code counts doubtful results, and any code but 0 threw the results away.
@@ -847,7 +1010,7 @@ In short:
 - **gowitness** records the page's title, status, technologies and a look-alike hash. It used to record the path of a picture it had deleted. Set `screenshot_dir` to a folder mounted into the scan worker to keep the pictures.
 - masscan banners are reported, wafw00f no longer reports a "None None" firewall, and tools no longer inherit the worker's standard input, which could leave them waiting for ever.
 
-## Unreleased: More edge gateway vendors
+#### More edge gateway vendors
 
 - **Edge Gateway Exposure and Edge Gateway Probe cover eight more vendors**: Barracuda (Email Security Gateway, CloudGen Firewall, Web Application Firewall, SSL VPN), Check Point Quantum Security Gateways (Gaia, Mobile Access, SSL Network Extender), Juniper SRX / Junos OS (J-Web, Dynamic VPN) and ScreenOS, Sophos Firewall (XG / SFOS), SG UTM and Cyberoam, WatchGuard Firebox (Fireware), F5 BIG-IP (management interface and APM), Zyxel firewalls (ZyWALL / USG FLEX / ATP / VPN, ZLD) and Array Networks AG / vxAG. They are recognised by product names and banners, login paths (`/cgi-mod/`, `/sslvpn/Login/`, `/clients/MyCRL`, `/jsdm/`, `/dynamic-vpn/`, `/webconsole/webpages/`, `/userportal/webpages/`, `/sslvpn_logon.shtml`, `/tmui/`, `/mgmt/tm/`, `/my.policy`, `/ztp/cgi-bin/`, `/prx/000/`), cookies (Barracuda WAF's `barra_counter_session`, BIG-IP's `BIGipServer*` and APM's `MRHSession`), default certificates (Sophos, WatchGuard, Zyxel, BIG-IP's `O=MyCompany, L=Seattle`) and management ports that only they use (Check Point TCP 264 and 18264, WatchGuard TCP 4117, Barracuda CloudGen TCP 807).
 - Each is reported with CISA's exploited flaws for that product line only: Check Point's gateway flaws without SmartConsole or the management servers, Sophos without the Web Appliance, F5's BIG-IP flaws without AI Guardrails, and Zyxel's firewall flaws without its NAS, DSL, router and switch flaws. Today that is 4 Barracuda, 4 Check Point, 8 Juniper, 6 Sophos, 4 WatchGuard, 10 F5, 7 Zyxel and 2 Array Networks entries.
@@ -855,7 +1018,7 @@ In short:
 - **CVEs by Software Version** knows these vendors' NVD names: Barracuda's per-model Email Security Gateway firmware and the WAF, Check Point's Gaia OS, Gaia Embedded and Quantum gateway firmware, Junos and ScreenOS, SFOS (also filed as XG Firewall firmware), SG UTM and CyberoamOS, Fireware, every BIG-IP module (LTM, APM, ASM and so on, not NGINX), Zyxel's ZLD and per-model firewall firmware, and ArrayOS AG. A version may start with R, as Check Point's do (`R81.20`). Checked live against NVD: Gaia R81.20 is affected by CVE-2024-24919, Junos 22.4R2 by CVE-2023-36845 and 22.4R2-S2 is not, SFOS 18.5.3 by CVE-2022-1040 and 19.0.1 is not, Fireware 12.11.3 by CVE-2025-9242 and 12.11.4 is not, BIG-IP 16.1.2 by CVE-2022-1388 and 16.1.2.2 is not, ZLD 5.37 by CVE-2024-11667 and 5.39 is not, ArrayOS 9.4.0.481 by CVE-2023-28461 and 9.4.0.484 is not, and ESG 9.2.0.006 by CVE-2023-2868 and 9.2.0.007 is not.
 - Not yet run against real devices of these vendors. The probe's page markers come from ProjectDiscovery's nuclei panel templates.
 
-## Unreleased: Modules keep working on unexpected replies
+#### Modules keep working on unexpected replies
 
 - **About 70 modules no longer raise an error when a service replies with something they did not expect** (an error page, `null`, an empty list, a missing field). After a few of these errors the scanner switched the module off for the rest of the scan, so one odd reply could cost every later result. Every module was run against 16 kinds of bad reply, and each one that raised is fixed. The new `json_object` and `json_records` helpers check a reply's shape, and are described in [Writing a module](docs/modules/classification.md).
 - **SEON uses the current API**: email v3 and phone v2 (both POST) and IP v1. The addresses it called before are retired. It no longer produces people's names, company names or social media profiles, which the current replies do not carry in the old form; the full reply is kept as raw data.
@@ -869,13 +1032,13 @@ In short:
 - **NeutrinoAPI** no longer stores an empty location. **CIRCL.LU** no longer mistakes a message in the reply for an address.
 - No new routes. SEON, Snov.io and ZoomEye follow their published documentation but have not been run with a real key.
 
-## Unreleased: Ubiquiti edge devices
+#### Ubiquiti edge devices
 
 - **Edge Gateway Exposure and Edge Gateway Probe cover Ubiquiti**: UniFi OS gateways and consoles (Dream Machine, Cloud Gateway, Cloud Key, NVR), the UniFi Network application, EdgeRouter / EdgeOS and airOS. They are recognised by product names and banners, the `unifises` and `AIROS_` cookies, Ubiquiti's default certificates, the UniFi Network login path and an open discovery port (UDP 10001, which floods use for amplification). Each is reported with CISA's exploited flaws for Ubiquiti (three UniFi OS flaws added in June 2026, and one airOS flaw). The probe looks at the root page of each open web port for the UniFi OS, UniFi Network, EdgeOS or airOS login page, by its title or cookie, and runs nuclei with the ubiquiti, unifi, edgeos and airos tags.
 - **CVEs by Software Version** knows Ubiquiti's NVD names (vendor `ui`). NVD files UniFi OS flaws once for each console model (`unifi_dream_machine_pro_firmware`, `unifi_cloud_gateway_ultra_firmware` and so on), so a UniFi OS version is checked against all of those models' records, but not against UniFi switch and access-point firmware, which have their own version numbers. EdgeOS is checked against the EdgeRouter records and airOS against airOS. Checked live against NVD: UniFi OS 4.1.13 is affected by CVE-2026-34908 and 5.1.12 is not, airOS 5.3.4 is affected by CVE-2010-5330 and 8.7.11 is not, and EdgeOS 2.0.9-hotfix.7 is past CVE-2023-2373 (fixed after hotfix.6).
 - Not yet run against real Ubiquiti devices. The probe's page titles come from published descriptions of these pages.
 
-## Unreleased: Sessions and sign-in
+#### Sessions and sign-in
 
 - **Everyone signs in once more after this update.** API keys keep working.
 - **Sign-in and session handling are stricter.** Signing out, a new password, and disabling or deleting an account end the sessions concerned at once, and a new role applies at once. Signing out can also end all your sessions (`?everywhere=true`). See [Sessions](docs/guide/accounts.md).
@@ -887,13 +1050,13 @@ In short:
 - Editing a user with an empty email, an unknown status or an unknown role is refused with a clear message.
 - No new routes. No database migration.
 
-## Unreleased: Cloudflare Radar
+#### Cloudflare Radar
 
 - **New: Cloudflare Radar** (passive, free Cloudflare API token). For the target's domains: the popularity rank or rank bucket, the countries where the domain ranks highest and its content categories, with a link to its Radar page. For addresses: the network (AS) they belong to, and the hosting provider when Radar classes the network as hosting, cloud or content delivery. With the account ID set, it also reads the recent public URL Scanner scans of each domain and reports the domain as malicious when a scan of the domain itself was judged malicious, linking each scan. It never starts a scan.
 - Needs a custom token with Account > Radar > Read, plus Account > URL Scanner > Read for URL Scanner results. "Test key" makes one Radar rank lookup. A refused token stops the module; a token without the URL Scanner permission skips only URL Scanner results. Checked against a live Cloudflare account on 2026-12-18: rank, network and URL Scanner search answer on the free plan.
 - Classified as a passive Search Engines module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its token is saved. No new routes.
 
-## Unreleased: pages and buttons that did nothing
+#### Pages and buttons that did nothing
 
 - **Scheduled scans now run.** A schedule was saved and shown, but nothing ever started it, and "Run now" failed. The API now starts each scan when it is due (one worker takes each run) and once after a restart if it was missed. A schedule has a scan profile and says whether its target is on the internet or on this network, and the page shows the next run, the last scan and why a run did not start. A run is skipped while the previous one is still going. Scheduled scans leave out the modules that probe a target for weaknesses, because each such scan has to be confirmed when it starts.
 - **Clone and Retry start a scan.** Clone made an empty copy that never ran, and Retry failed. Both now start a new scan with the modules and options of the first, as Rerun does. Rerun answers at once instead of waiting for a scan worker to be free, and rerunning several scans says which were refused and why. A scan that tested its target still has to be started again from New Scan.
@@ -902,13 +1065,13 @@ In short:
 - **Live progress keeps up.** An update split over two network packets was dropped, and the page did not reconnect after a lost connection. New results sent over the WebSocket were sometimes old ones, because results are not in order of time.
 - API: `POST /api/v1/config/reset` is new. `/api/v1/scans/schedules`, a second list of schedules that nothing read, is gone: use `/api/v1/schedules`. `PATCH /api/v1/config` answers 422 for a value out of range and 503 when nothing was saved, where it answered 200 before. No stack or settings-file change: schedules use the Redis that is already there.
 
-## Unreleased: Cloudflare Threat Intelligence
+#### Cloudflare Threat Intelligence
 
 - **New: Cloudflare Threat Intelligence** (passive, free Cloudflare API token and account ID). Domains: Cloudflare's content and security categories and recent resolutions, reported as a description, the domain as malicious when it is in a threat category (malware, phishing, command and control and so on; new and parked domains are only described), and the WHOIS record and registrar. Addresses: the AS and hosting provider, Tor exit, VPN and proxy addresses from Cloudflare's lists, and malicious addresses from its malware and botnet lists. IPv4 addresses also get the host names seen on them in the last 7 days (in the target: host names; others: co-hosted sites, unless more than 100 share the address). An AS the target owns gets its announced networks, unless there are more than 500.
 - Needs a custom token with Account > Intel > Read and the account ID. "Test key" reads one ASN overview. A refused token stops the module. Checked against a live Cloudflare account (free plan) on 2026-12-18: domain, domain history, IP, passive DNS (at most 7 days back), WHOIS and ASN lookups answer; URL Intelligence returned nothing there and is not used.
 - Classified as a passive Reputation Systems module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan, Investigation Mode and Vulnerability Assessment once its token and account ID are saved. No new routes.
 
-## Unreleased: certificates, DNS and scan settings
+#### Certificates, DNS and scan settings
 
 - **Expired and wrong certificates are found.** The certificate check refused exactly the certificates it was looking for: one that was expired, self-signed or for another name ended the connection before it was read, and the date comparison failed for all others, so "expired" and "expiring" were never reported. Wildcard names and certificates for an address no longer count as a mismatch, nor do certificates without a common name. The expiry date is shown instead of "Unknown", and the subject and issuer without `<Name(...)>` around them.
 - **All module lookups go through the scan's DNS.** Some modules asked the server from Settings directly, unencrypted, instead of through sf-dns, and a setting such as `tls://1.1.1.1` broke those lookups. The zone transfer check also works when the name server has only an IPv6 address, and reports the names in the zone correctly.
@@ -918,38 +1081,38 @@ In short:
 - sf-dns keeps its answers packed, in about a quarter of the memory.
 - Marking a result as a false positive reaches everything found from it; from the third level down only one branch was marked.
 
-## Unreleased: Have I Been Pwned stealer logs
+#### Have I Been Pwned stealer logs
 
 - **Have I Been Pwned lists stealer log captures for the target domain.** With a Pro subscription (Pro 1 or higher, from US$379 a month on annual billing), each address on a domain verified on your HIBP dashboard whose login was captured by infostealer malware is reported as compromised, with every website the login was captured for ("jane@example.com [Stealer log: netflix.com]"), plus one summary of them all. The module asks the subscription status once per scan and skips stealer logs, saying so in the scan log, when the plan does not include them. An unverified domain is noted in the log, not treated as an error.
 - **Optional: captured logins to the target's own website** (`stealer_website_logins`, off by default). Lists every address, of any domain and customers included, whose login to the target's website was captured. It can be large and names people outside the organisation, so turn it on only when that is in scope.
 - On by default for keys whose plan includes stealer logs (`stealer_logs`); no new routes, no change for Core plans or for scans without a key. Not yet run against the live service with a Pro key.
 
-## Unreleased: CVE ratings
+#### CVE ratings
 
 - **Vulnerabilities get their score again.** CIRCL, which SpiderFoot asked first, now answers in the CVE Program's own format. SpiderFoot could not read the score in it, reported "Score: Unknown" as a general vulnerability, and never went on to ask NVD. It now reads that format, and asks NVD whenever CIRCL has no score. This affects the vulnerabilities found by Shodan, InternetDB, Onyphe, BinaryEdge and testssl.sh.
 - **Many CVEs take few requests.** The first four of these modules ask NVD for all CVEs of a host together, 50 in a request, and CIRCL only for what NVD does not rate. Requests to NVD keep to its limit of 5 in 30 seconds, or 50 with the NVD API key saved in "CVEs by Software Version". When NVD does not answer, scans go on with CIRCL alone and the log says so.
 - A CVE that was withdrawn is reported as rejected, with the reason, and gets no rating.
 - No new settings or routes.
 
-## Unreleased: Ransomware leak sites
+#### Ransomware leak sites
 
 - **New: Ransomware.live** (passive, free key). Reports when the target's domain or organisation name, or a supplier listed in its "Suppliers" setting, is named on a ransomware or extortion group's leak site, using Ransomware.live's API PRO. Each listing is a dark-web mention with the group, the date the listing was seen, the attack date when given, and the victim's website, country and sector, linked to Ransomware.live. Only listings about the name itself are reported (`example.com` does not match `notexample.com`; `ACME Pty. Ltd` matches `Acme Pty Ltd`). Affiliates are checked only when turned on; old listings can be left out by age.
 - Needs the free API PRO key from my.ransomware.live (500,000 calls a month, fair use). Ransomware.live's terms allow non-commercial use; commercial use needs its written approval. "Test key" uses its key check. A refused key or the fair-use limit stops the module and says so in the scan log.
 - Classified as a passive Leaks, Dumps and Breaches module that asks one third-party service, free with a key; it joins Full Footprint, Passive Only, API-Powered Scan and Investigation Mode once its key is saved. Not yet run against the live service with a real key.
 
-## Unreleased: API keys stay out of the logs
+#### API keys stay out of the logs
 
 - **Keys and passwords are masked in the logs.** The scan worker's log, the log files and a scan's Log tab show `***` in place of a key. Values shorter than 8 characters are left alone, because hiding them would blank out ordinary text.
 - **Telegram's API hash is treated as a secret**: Settings shows it masked.
 - No new settings or routes.
 
-## Unreleased: exposed AI and LLM services
+#### Exposed AI and LLM services
 
 - **New: AI and LLM Exposure** (passive, no key). Recognises self-hosted AI services in what the scan found: Ollama, OpenAI-compatible model servers (vLLM, LM Studio, LocalAI, llama.cpp), Open WebUI, ComfyUI, Langflow, Flowise, LiteLLM, Ray, MLflow, n8n and MCP servers. It reads the full Shodan, Censys and Netlas host records service by service (so each finding names the port), and the products, banners, headers and technologies other modules report. Page bodies and host names are not searched, so a site that writes about these tools is not taken for one. Each service is reported once, with why an exposed one matters and the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it (Langflow, LiteLLM, Ray, MLflow and n8n have entries), newest first. A version seen is passed on to CVEs by Software Version. An open port 11434 is reported as a possible Ollama server (setting "report_default_ports"). In Passive Only, Quick Reconnaissance, IP Address Intelligence, Vulnerability Assessment, Full Footprint and Investigation Mode.
 - **New: AI Endpoint Probe** (invasive, for authorised targets). Asks the open ports these tools use (11434, 1234, 3000, 4000, 5000, 5678, 7860, 8000, 8080, 8188, 8265, 80, 443, 8443) what they are, with GET requests only: the root page, `/v1/models` for an OpenAI-compatible API that lists its models without a key, and `/mcp` for an MCP server. On a match it reads what the product shows anyone: Ollama's model list and version, whether Open WebUI needs a login or has sign-up open, ComfyUI's system stats, Ray's and MLflow's open APIs, and the version of the others. It never sends a POST, runs a model or logs in. Any scan with it asks for the authorisation statement. In Vulnerability Assessment, Full Footprint and Investigation Mode.
 - Neither module has been run against a real exposed service yet: the markers come from these projects' documentation and source.
 
-## Unreleased: Smaller faults in the pages, the API and the modules
+#### Smaller faults in the pages, the API and the modules
 
 **Pages**
 
@@ -983,16 +1146,16 @@ In short:
 - sfp_hosting uses a maintained copy of its list of hosting providers and reads it once per scan.
 - A module's lines in the scan log show the module's name instead of "plugin".
 
-## Unreleased: Package typosquats
+#### Package typosquats
 
 - **New: Package Typosquats** (passive, no key). For each of the target's domains, looks on npm and PyPI for packages named after the brand (the domain's keyword, plus any names in its Brands setting): the brand itself, the brand with common suffixes and prefixes such as -sdk, -internal and py-, one-letter misspellings, and npm search results that copy it. Each one found is reported with its maintainers and first publication date; packages that link to the target's own domains, or whose maintainers are listed as the target's own accounts, are left out. At most 50 a brand are reported, the most telling first (known-malicious, misspellings, the bare brand, then the brand with a suffix or prefix). Every lookalike name is checked against OSV, which carries OpenSSF's malicious-packages list (MAL- records): a match, or an npm "0.0.1-security" holding package, is reported as a known-malicious package, also when the registry has already taken it down. In Passive Only, Quick Reconnaissance, Full Footprint and Investigation Mode.
 - Not yet run against the live services from a scan: OSV (api.osv.dev) cannot be reached from the cloud test environment, so the OSV answers are mocked in the tests. npm and PyPI were checked by hand.
 
-## Unreleased: Workspace import size
+#### Workspace import size
 
 - **Fixed: importing a workspace export over 1 MB failed with "413 Request Entity Too Large".** nginx in the frontend container refuses larger request bodies by default, although the API accepts up to 50 MB for an import, and an export holds every result of its scans (6,000 results came to 1.8 MB). The import route now takes 50 MB there too; every other route keeps the 1 MB limit. If another proxy stands in front, check its limit too. No new routes.
 
-## Unreleased: Ivanti, Palo Alto, Citrix and SonicWall gateways
+#### Ivanti, Palo Alto, Citrix and SonicWall gateways
 
 - **Edge Gateway Exposure and Edge Gateway Probe now cover Ivanti Connect Secure (and Pulse Secure), Ivanti EPMM (MobileIron Core), Palo Alto PAN-OS / GlobalProtect, Citrix NetScaler ADC / Gateway and SonicWall SMA / SonicOS**, as well as Cisco, Fortinet and MikroTik. Each is recognised by its product names, login paths (`/dana-na/`, `/mifs/`, `/global-protect/`, `/logon/LogonPoint/`, `/cgi-bin/welcome`), cookies (DSSignInURL, NetScaler's NSC_) and banners, and reported with its CISA exploited-flaw list. CISA files older Pulse Secure flaws under "Pulse Secure"; they are included. Ivanti EPM, Citrix ShareFile and SonicWall Email Security are other products and are left out.
 - The probe asks for each new vendor's login page and runs nuclei with that vendor's tags (ivanti, pulsesecure, mobileiron, paloalto, globalprotect, citrix, netscaler, sonicwall). The same safety exclusions apply. An open port with none of the pages now gets up to nine requests, one for each page.
@@ -1000,7 +1163,7 @@ In short:
 - A record that marks every version of a product as affected, with no range, is no longer reported for a particular version.
 - The gateway modules have not yet been run against real devices of these vendors.
 
-## Unreleased: The mail server belongs to the administrator
+#### The mail server belongs to the administrator
 
 - **The mail server is now a global setting**, under Settings, Mail Server. Only an administrator can change it, and a test message can be sent from there. An email destination names only its recipients. Before, anyone who could edit notifications could send through any mail server.
 - **Email set up in v6.2.1-bd.3-rc.3 is carried over.** Its mail server becomes the global one. If destinations had different servers, the newest one that has delivered a message is kept. A destination that used another server is switched off instead of sending through the kept one, says which server it used, and is named in Recent alerts.
@@ -1008,7 +1171,7 @@ In short:
 - **Mail errors say what to change**: whether the server lacks STARTTLS or sign-in, uses no TLS on that port, or refused the recipients, with the setting to choose instead. A server on your own network without encryption or sign-in works with Security set to None.
 - New routes: `GET`, `PUT` and `DELETE /api/v1/config/mail-server` and `POST /api/v1/config/mail-server/test` (reading needs the analyst role, the rest admin). Guide: [the mail server](docs/guide/notifications.md#the-mail-server).
 
-## Unreleased: Notifications and monitoring
+#### Notifications and monitoring
 
 - **New Notifications page.** Messages go to Slack, Discord, Microsoft Teams, ntfy, email or any webhook when a scan finishes, fails or is stopped, or when a watched domain changes. Rules choose the events, the targets, a lowest risk, and whether only correlations that the previous scan of the target did not have count. Saving a destination sends a test message. History shows what arrived, what is being tried again, and why something was not sent.
 - **New Monitoring page.** Watches a domain for hosts that appear, disappear, return or move to another network, using public certificate logs, finished scans and DNS. It never contacts the hosts. A DNS failure is reported as a failed check, not as hosts that are gone.
@@ -1018,55 +1181,90 @@ In short:
 - API: `/api/v1/notifications/...` replaces `/api/v1/webhooks`, `/api/v1/webhook-delivery` and `/api/v1/notification-rules`. `/api/v1/monitor/...` has new routes. Operators change notifications; analysts add domains. Guide: [Notifications and monitoring](docs/guide/notifications.md).
 - **Removed: upstream's `SF_NOTIFY_*` variables** and `spiderfoot/notifications/channels.py`, which sent a second message for the same scan. The stacks never set them; if you do, add a destination and a rule on the Notifications page instead. The API reference now says that a schedule's `notify_on_change` has no effect, because rules cover scheduled scans too.
 
-## Unreleased: Cisco, Fortinet and MikroTik gateways
+#### Cisco, Fortinet and MikroTik gateways
 
 - **New: Edge Gateway Exposure** (passive, no key). Recognises FortiGate (FortiOS, FortiProxy), Cisco ASA and Firepower Threat Defense, Cisco IOS XE and MikroTik RouterOS in what the other modules found: products, banners, headers and cookies, default certificates, login paths and the Winbox port. Each device is reported with the flaws CISA's Known Exploited Vulnerabilities catalogue lists for it, newest first, ransomware use marked. A version seen in a banner is passed on to CVEs by Software Version. The catalogue comes from cisa.gov, or CISA's copy on GitHub when cisa.gov does not answer, and is kept for a day.
 - **New: Edge Gateway Probe** (invasive, for authorised targets). Asks open web ports for the FortiGate SSL VPN, Cisco ASA WebVPN, Cisco IOS XE and MikroTik WebFig login pages, then runs nuclei on a match with only that vendor's templates. dos, fuzz, intrusive, default-login and bruteforce templates never run. Any scan with it asks for the authorisation statement. In Vulnerability Assessment, Full Footprint, Investigation Mode and External Tools Only.
 - **CVEs by Software Version finds CVEs for FortiOS, Cisco ASA, IOS XE and RouterOS.** It asked NVD for these as applications, but NVD files them as operating systems, so it found none, even for a declared version. It also knows the names banners and Censys use for them (asa, fortigate, ios-xe, mikrotik and others).
 - Neither module has been run against a real gateway yet: the login-page markers come from published descriptions of these pages.
 
-## Unreleased: Unused code and the document analyzer removed
+#### Unused code and the document analyzer removed
 
 - **The document analyzer is gone.** It was meant to read files a user uploads, but it never ran: nothing sent it files, and the Tika service it needs is not part of the stack. Accepting any file from a user is also a risk not worth taking. Removed: the `sfp_document_analyzer` module and its older disabled version `sfp_doc_upload`, its AI agent, and the five event types only it used (`DOCUMENT_UPLOAD`, `DOCUMENT_TEXT`, `REPORT_UPLOAD`, `USER_DOCUMENT`, `USER_INPUT_DATA`). `RAW_FILE_META_DATA` stays: other modules use it. 276 modules remain.
 - **API addresses removed:** everything under `/enrichment` and `/user-input` (the old upload services inside the API process), and `/agents/analyze`. No page used them. Importing a workspace from its JSON file still works, and is now the only file upload.
 - **Code that SpiderFoot never loads is gone.** Nothing used any of it: the WAF bypass, DNS stealth, stealth enforcement and adversarial validation engines in `spiderfoot/recon/` (the stealth settings that scans use stay), the module marketplace tooling (`spiderfoot/ecosystem/`), the API gateway (`spiderfoot/api/gateway.py`), the old configuration and scan managers (`spiderfoot/core/config.py`, `spiderfoot/core/scan.py`), the empty or deprecated `spiderfoot/module_mgmt/` and `spiderfoot/scan_service/` packages, and the notice for the removed command line client (`spiderfoot/services/__main__.py`).
 - In all, 9,840 lines of code and 4,467 lines of tests that only tested them. Tests that read default settings from the removed `core/config.py` now read the ones scans use (`spiderfoot/config/app_config.py`).
 
-## Unreleased: Scamalytics module
+#### Scamalytics module
 
 - **New: Scamalytics.** Scores each IP address in the scan for fraud risk (0 to 100) and gives the risk of its ISP. An address at or over the threshold (60, "high", by default) is reported as malicious, with the ISP's risk and a link to its Scamalytics page. Addresses on the external blocklists Scamalytics checks (ipsum, Spamhaus DROP, FireHOL, IP2Proxy, X4BNet) are reported as blacklisted, and VPN, Tor, proxy and data-centre addresses as such. IPv4 and IPv6.
 - Needs the free API username and key (5,000 lookups a month) and the account's node, US or EU. Affiliate addresses are looked up only when turned on, to save credits. "Test key" uses Scamalytics' test mode and spends no credit. A refused key or used-up credits stop the module and say so in the scan log.
 - Classified as a passive reputation module that asks one third-party service, free with a key; it joins the IP address search and the keyed profiles once its key is saved. Not yet run against the live service with a real key.
 
-## Unreleased: BREAKING for Censys users, Censys Platform API v3 and Google Geocoding v4
+#### BREAKING for Censys users, Censys Platform API v3 and Google Geocoding v4
 
 - **Censys** uses the Platform API v3. The old API ID and secret no longer work: create a Personal Access Token at platform.censys.io and enter it (paid plans also enter the Organization ID). Host names now come from the same answer, so each address costs one request instead of two. Not yet run against the live service with a real token.
 - **Google Maps** uses Geocoding API v4. The same API key and the same "Geocoding API" switch in Google Cloud work. The key is sent in a header, not in the address. Coordinates are now reported (the old code read them from the wrong place and never did). Not yet run with a real key.
 - The other Google modules were checked and are already current: YouTube Data v3, Web Risk v1, Safe Browsing v5. Custom Search v1 has no newer version and Google ends it on 1 January 2027.
 
-## Unreleased: client calls that used the wrong method or address
+#### Client calls that used the wrong method or address
 
 - Six update calls in the interface's API client (tags, groups, webhooks, report templates, notification rules, retention rules) sent PUT where the backend takes PATCH. Four others (webhook event filter, asset ingest, correlation rule test, multi-scan graph) pointed at addresses or methods with no route. No page calls any of these yet, so nothing visible was broken. A test now checks the method of every call as well as its address.
 
-## 6.2.1 (`v6.2.1-bd.2`)
+</details>
+
+
+## [6.2.1] – 2026-12-12
+
+Tag `v6.2.1-bd.2`.
+
+### Before you upgrade
+
+- **Every REST route is under `/api/v1/`.** The old `/api/...` paths answer 410, and GraphQL, the agents service and the
+  SSO callback addresses moved with them. Update scripts, custom proxy rules and your identity provider.
+- **Roles are checked on every route** (default deny), and access token limits (endpoints, rate, modules) are enforced.
+  Check existing tokens. `SF_RBAC_ENFORCE=false` is the emergency switch.
+
+### Added
+
+- YouTube and Google Web Risk modules; Have I Been Pwned works without a key and searches verified domains.
+- Cross-scan correlations, workspace Launch Scan, workspace report export and exports that include their scans.
+- A [REST API guide](docs/guide/api.md).
+
+### Fixed
+
+- Twilio (Lookup v2), ipstack (HTTPS), Google Safe Browsing (v5), MySpace, and key tests for several modules.
+- IaC bundles pass their own checks; CSV and Excel downloads have the right columns; rate limits apply to `/api/v1/`.
+
+### Removed
+
+- gRPC, the Go command-line client, MinIO (with `POST /api/reports/pdf` and `/export`), Vector.dev and upstream files
+  nothing built.
+
+### Security
+
+- **The AI agents service requires a sign-in.** It had none; treat earlier builds exposed to a shared network as open.
+
+<details>
+<summary>Full entries</summary>
 
 Release `v6.2.1-bd.2`, built from the commit of `v6.2.1-bd.1-rc.8` (rc.7 was stopped by the scan gate and never published).
 See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd.1`.
 
-## Unreleased: build fix
+#### Build fix
 
 - **The active scanner image's Go tools use `klauspost/compress` 1.20.5** (was 1.18.7). A newly published high-severity advisory (CVE-2026-116591, GHSA-fpmh-frq8-7rj8: a crafted zstd frame can crash the decoder) in the version they carried stopped the rc.7 build at the scan gate. 1.20.2 is the fix; 1.20.5 is the newest, and both are more than 14 days old.
 
-## Unreleased: account sites that did not answer
+#### Account sites that did not answer
 
 - **Account Finder says which sites it could not check.** A site that times out, refuses the connection or answers 502, 503 or 504 was counted as "no account"; the scan log now says how many did not answer and names each one the first time (in one scan, 77 mostly Russian and Chinese sites did not answer).
 
-## Unreleased: MySpace
+#### MySpace
 
 - **MySpace waits 20 seconds** for an answer (a new module setting) instead of the global 5, and says in a warning, not an error, when MySpace is unavailable. It often is: its servers answer many requests with HTTP 503 or 500.
 - An email address containing `+` is now searched correctly.
 
-## Unreleased: Workspaces
+#### Workspaces
 
 - **Launch Scan works.** It starts one scan per chosen target, using the search for that kind of target, with the same authorisation check as New Scan.
 - **Usernames, "AS13335" style ASNs and IPv6 addresses can be added** as targets; they were refused.
@@ -1074,33 +1272,33 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
 - Removing a target asks first and says its scans will be unlinked. Linking, unlinking and removing update the page at once, and name scans sit under their target.
 - Cross-scan correlations are recalculated when a linked scan finishes.
 
-## Unreleased: YouTube and Google Web Risk modules
+#### YouTube and Google Web Risk modules
 
 - **New: YouTube.** Finds the channel whose handle is a username in the scan (name, description, country, age, counts). Needs a free Google API key with the YouTube Data API v3 enabled.
 - **New: Google Web Risk.** Checks hosts and addresses against Google's unsafe-site lists, for commercial use. Needs a Google API key on a project with billing.
 - Both join profiles once their key is saved.
 
-## Unreleased: Safe Browsing fix
+#### Safe Browsing fix
 
 - **Google Safe Browsing works with a valid key again.** The v5 upgrade asked for JSON, which Google refuses ("Unsupported Output Format"); the module now reads the binary answer.
 
-## Unreleased: Twilio and Safe Browsing terms
+#### Twilio and Safe Browsing terms
 
 - **Twilio** is now labelled as a paid service. It was shown as free with a key, but Twilio charges for each lookup.
 - **Google Safe Browsing** now says its free key is for non-commercial use only (Google's terms).
 
-## Unreleased: Twilio, ipstack and Google Safe Browsing
+#### Twilio, ipstack and Google Safe Browsing
 
 - **Twilio** uses Lookup v2 (v1 is legacy). A number Twilio calls invalid reports nothing; a refused key stops the module.
 - **ipstack** uses HTTPS, so the API key is no longer sent in the clear. A plan without HTTPS falls back to HTTP and says so
   in the scan log.
 - **Google Safe Browsing** uses the v5 `urls:search` API. The same API key works.
 
-## Unreleased: Key tests
+#### Key tests
 
 - **"Test key" for CVE by Version no longer crashes** (the module had no request method for the test to call) and **for DNSDumpster no longer fails** (it looked up example.com, which the service rejects as an invalid domain; it now looks up github.com). Found by running every saved key test on baden.
 
-## Unreleased: Have I Been Pwned module
+#### Have I Been Pwned module
 
 - **Works without a key** (it used to need one): lists known breaches of the target's own website, with date, size and
   what was exposed (free public API).
@@ -1113,7 +1311,7 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
   Investigation Mode without a key, and with a key also in the Email, Phone and API-Powered scans. Quick
   Reconnaissance no longer includes it. A website breach list alone does not count as a breach check in the AI report.
 
-## Unreleased: BREAKING, the older `/api/` paths are removed
+#### BREAKING, the older `/api/` paths are removed
 
 - **Fixed 20 unused client calls that pointed at addresses with no route.** None of these is used by a page yet, but each
   would have answered 404. Now they call the real routes: `frontend-data/*` became `frontend/*` (POST with the data in the
@@ -1161,7 +1359,7 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
   evaluate and history, webhook history, template render and an ASM asset link. They are listed, and can only be removed from the
   list once fixed, in `test/unit/test_frontend_urls_resolve.py`.
 
-## Unreleased: security fix, agents service
+#### Security fix, agents service
 
 - **The AI agents service now requires a sign-in.** It had no authentication at all, and the frontend's proxy passes
   `/api/agents/` straight to it, so anyone who could reach the interface's port could start an AI report (which spends LLM
@@ -1172,7 +1370,7 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
   main API passes the caller's own credentials on.
   **If you run the agents service on a network others can reach, treat earlier builds as exposed.**
 
-## Unreleased (6.2.1): cross-scan correlations, IaC checks and documentation
+#### C (6.2.1)ross-scan correlations, IaC checks and documentation
 
 - **Cross-scan correlations now work.** The rules that compare scans (`scope: workspace`: the `cross_scan_*` and
   `outlier_*` rules) were being run inside every ordinary scan, so a single scan reported "found in multiple scans", and
@@ -1202,7 +1400,8 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
 - **Documented:** [Results](docs/guide/results.md#infrastructure-as-code) and the in-app Documentation page now say what
   IaC produces, and that the diagram exists only on a workspace's IaC Map tab; a single scan's IaC tab has the file
   list and the checks, with no map.
-## Unreleased (6.2.1): Test key sent no key in a header
+
+#### T (6.2.1)est key sent no key in a header
 
 - **The Test key button now sends the key for modules that authenticate with a header.** The test builds a throwaway
   module with no HTTP service, and that fetch path dropped the module's `headers`, so a service such as host.io, which
@@ -1210,32 +1409,32 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
   Required"). SpiderFoot reported "host.io gave an unexpected answer (HTTP 400)". Scans were not affected: they use the
   HTTP service, which passed the headers.
 
-## Unreleased (6.2.1): workspace report export
+#### W (6.2.1)orkspace report export
 
 - **A workspace's AI Report can be exported.** The workspace report card had no Export menu. It now offers Markdown
   (.md) and PDF (print), the same as a scan's report. Both screens share one export helper.
 
-## Unreleased (6.2.1): interface wording
+#### I (6.2.1)nterface wording
 
 - Settings > Data & Storage no longer mentions an object storage service (MinIO was removed in 6.2.1).
 - Access Tokens no longer promises fine-grained permissions: the page says a token acts with its owner's role, and the
   allowed modules, allowed endpoints and rate limit fields are marked as saved but not enforced yet.
 
-## Unreleased (6.2.1): results download columns
+#### R (6.2.1)esults download columns
 
 - **The CSV and Excel download of a scan's results has the right columns again.** The Module column held each result's
   internal hash and the Source column held the module name. Module now holds the module, and Source holds the result it
   was found from (the target, for the first results), as upstream's download did. The same fix applies to the download
   of search results, which also now shows the date in the same form.
 
-## Unreleased (6.2.1): rate limits on /api/v1/ paths
+#### R (6.2.1)ate limits on /api/v1/ paths
 
 - **The rate limits now apply to `/api/v1/` paths.** The limiter only knew the older `/api/` paths, so every `/api/v1/`
   request fell to the general limit of 60 a minute: sign-in allowed 60 attempts a minute there instead of 5 (the account
   lockout after 5 wrong passwords still applied), and a client could double its allowance by alternating the two
   prefixes. Both prefixes now share one limit per group. The interface uses `/api/` and is not affected.
 
-## Unreleased (6.2.1): REST API guide
+#### R (6.2.1)EST API guide
 
 - **New guide, [The REST API](docs/guide/api.md):** signing in with an access token or a password, starting a scan,
   following it, getting and exporting the results, workspaces, paging, errors and rate limits, and what the API can and
@@ -1244,7 +1443,7 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
 - [Accounts and sign-in](docs/guide/accounts.md) now says that a token's allowed modules, allowed endpoints and rate
   limit are stored but not enforced yet.
 
-## Unreleased (6.2.1): gRPC removed
+#### G (6.2.1)RPC removed
 
 - **The gRPC data-service backend and the gRPC side of the service client are removed.** The stubs they needed were
   never generated in this project, so the backend could not start and every service call already went over HTTP.
@@ -1254,13 +1453,13 @@ See [`UPGRADING.md`](UPGRADING.md) for what to check when moving from `v6.2.1-bd
   onnxruntime (embeddings), at the same version. The `SF_GRPC_*` and `SF_DATASERVICE_GRPC_*` variables are gone.
 - Qdrant's `grpc` backend option is unchanged: it was always an alias for HTTP.
 
-## Unreleased (6.2.1): Go CLI removed
+#### G (6.2.1)o CLI removed
 
 - **`cli/`, upstream's Go command-line client, is removed**, with its two CI jobs (the Go build in `ci.yml` and the CLI
   integration job in `deploy-test.yml`). This project never built, released or tested it against this stack. Use the
   interface or the REST API (`/api/docs`); git history keeps the client.
 
-## Unreleased (6.2.1): upstream leftovers, MinIO and Vector.dev removed
+#### U (6.2.1)pstream leftovers, MinIO and Vector.dev removed
 
 Nothing that this stack builds, runs or shows is removed. Git history keeps all of it.
 
@@ -1282,7 +1481,7 @@ Nothing that this stack builds, runs or shows is removed. Git history keeps all 
   had). The image has no OpenTelemetry SDK, so nothing changes in use.
 - Settings saved by an older install for MinIO or Vector.dev are ignored and stay hidden in Settings.
 
-## Unreleased (6.2.1): workspace targets and export
+#### W (6.2.1)orkspace targets and export
 
 - Version **6.2.1**: every build after the 6.2.0 release is 6.2.1 or later (`VERSION`, `frontend/package.json`, the
   code's fallback).
@@ -1294,67 +1493,94 @@ Nothing that this stack builds, runs or shows is removed. Git history keeps all 
   copy. It now carries each scan and its results (`"format": 2`), and an import links every scan that exists in that
   install's database and lists the rest in `scans_missing`. Older export files still import.
 
-## [6.2.0-bd.1] — 2026-12-06
+</details>
+
+
+## [6.2.0] – 2026-12-06
+
+Tag `v6.2.0-bd.1`, the first public release of this fork. It holds everything from the release candidates built on
+upstream 6.1.0.
+
+### Added
+
+- Two-factor sign-in, roles enforced on the server and saved secrets never returned.
+- sf-dns (one DNS policy for every lookup), sf-tor, and scans run by worker processes.
+- Web Application Test and Network Service Test profiles, New Scan By Search Type, and workspace reports over time.
+- Your own SearXNG server for people searches; AI reports written from every event, with progress.
+- Test key for every module that takes a key, and encrypted export and import of keys.
+
+### Changed
+
+- Scope guard enforced for active modules; public names resolve over encrypted DNS.
+- Modules whose service was gone or that invented results were removed, among them Bing, Talos, APIVoid and WeChat.
+
+### Security
+
+- Active modules could reach the owner's own network during a public scan; fixed by the scope guard and DNS policy.
+- API keys and passwords are no longer copied into each scan's record.
+
+<details>
+<summary>Full entries</summary>
 
 The first public release of this fork, built from the commit of `v6.2.0-bd.1-rc.2` after it was tested on a live stack.
 Upgrade notes are in [`UPGRADING.md`](UPGRADING.md). The sections below list each release candidate's changes, newest
 first; everything down to the 6.1.0 entry is part of this release.
 
-### rc.2: internal scan of a domain
+##### rc.2: internal scan of a domain
 
 - **An Internal scan of a domain reaches its internal names.** A name under the domain that resolves to a private
   address was still refused by the scope guard, although the scan was marked Internal (IP and range targets were not
   affected). External scans refuse those names as before.
 
-### rc.2: leftover API clients
+##### rc.2: leftover API clients
 
 - **Removed the interface's clients for distributed scans and the module marketplace.** Both features were removed in
   rc.1 and nothing in the interface called them. No visible change.
 
-### rc.2: profile descriptions
+##### rc.2: profile descriptions
 
 - **Profile descriptions say what the profiles run.** Full Footprint, Investigation Mode, Infrastructure Analysis and
   Passive Only described their old selections (Infrastructure Analysis promised ports and certificates it never
   scanned), and New Scan described All Modules with the retired "error-prone" wording. Text only: what each profile
   runs is unchanged.
 
-### rc.2: name badge
+##### rc.2: name badge
 
 - **New Scan labels a quoted name as a name.** `"Pat Example"` showed "Username" under the target box, although the
   server scans it as a person's name. The label now follows the server's rule. Display only: scans were not affected.
 
-### rc.2: key count
+##### rc.2: key count
 
 - **Modules: "Need an API Key" counts only modules that need one.** It counted the 6 modules whose key is optional
   (botscout, cve_by_version, netlas, spamhaus, stackoverflow, tiktok_osint) as well: 105 instead of 99. The Needs API
   Key and Key Missing filters leave them out too. Their key box is unchanged.
 
-### rc.2: network address is not a host
+##### rc.2: network address is not a host
 
 - **nmap leaves out a block's network and broadcast addresses.** On a network whose gateway answers for every address
   (DNS interception), nmap reported the network address (for example 10.20.30.0) as a live host, and sslscan and tlsx
   then probed it and timed out. IPv4 blocks of /30 or larger only; every real host is still probed.
 
-### rc.2: web application test locates its host
+##### rc.2: web application test locates its host
 
 - **Web Application Test fills the GeoMap.** The profile had no module that locates an address, so its GeoMap was
   always empty. It now runs `sfp_ipapico` (no key; sends the target's public address to ip-api.com) and `sfp_ipinfo`
   (joins once its key is saved on the Modules page).
 
-### rc.2: System Health tidy
+##### rc.2: System Health tidy
 
 - **Tor reads like every other service.** The System Health panel showed Tor as "working" or "not working"; it now
   says healthy, degraded, down or n/a like the rest (the detail is still in the hover text).
 - **The status and latency columns line up.** Each has a fixed width, right-aligned; latency from 10 ms up is shown in
   whole milliseconds.
 
-### rc.1: unused settings hidden
+##### rc.1: unused settings hidden
 
 - **Settings no longer shows MinIO, Elasticsearch or Vector.dev options.** None of those services is part of the stack and
   the options had no effect (Object Storage and Elasticsearch on the Data tab, two Vector.dev options under Vector
   Search, and the Elasticsearch options under Other). The code behind them is still there and is removed in a later
   release; saved values are kept.
-### rc.1: module reference and guides
+##### rc.1: module reference and guides
 
 - **The Documentation page says how each module touches the target.** Every module is marked **Passive** (asks
   third-party sources, never contacts the target), **Active** (contacts the target as a visitor would) or **Invasive**
@@ -1367,7 +1593,7 @@ first; everything down to the 6.1.0 entry is part of this release.
 - "Online Docs" pointed at the original project's website; "Full documentation" now opens this repository's `docs/`.
 - The Modules page said keys "are stored encrypted". Module keys are stored as plain text (only AI provider keys are
   encrypted); it now says so, and that database backups are secrets.
-### rc.1: interface leftovers
+##### rc.1: interface leftovers
 
 - **The sidebar's Services menu is gone.** It linked to Grafana, Jaeger, Prometheus, Traefik, MinIO, Flower and Vector,
   none of which this stack runs, so every link but AI Agents went nowhere. AI Agents is in the main menu.
@@ -1380,13 +1606,13 @@ first; everything down to the 6.1.0 entry is part of this release.
   secret and passphrase boxes (Modules, key export and import, AI Connections, SSO) are now marked as new passwords, which
   browsers and password managers do not fill, and search boxes are search fields with autofill off.
 
-### Version 6.2.0
+##### Version 6.2.0
 
 - Version **6.2.0**: `VERSION`, `frontend/package.json` and the code's fallback. Release candidates are tagged `v6.2.0-bd.1-rc.N`; `deploy/publish.sh` (1.3.0) refuses a tag whose version differs from `VERSION`, and a test keeps the three in step.
 - Every Dockerfile is in `deploy/docker/`: `Dockerfile.api`, `Dockerfile.scanner` and `docker-entrypoint.sh` moved from upstream's `docker/`. publish.sh, the CI workflows, `deploy/README.md` and `deploy/REFERENCE.md` follow.
 - `test/unit/test_docker_security.py` checked upstream's Dockerfiles and `frontend/Dockerfile`, which are not the ones built. It now checks `deploy/docker/` and the frontend's real `nginx.conf` (security headers, server_tokens), and checks for what the fork does (pip removed from the runtime image, hash-locked dependencies) instead of upstream's pinned pip.
 
-### workspace reports over time
+##### workspace reports over time
 
 - **The workspace AI report reads one scan per target.** With the same targets scanned again (an email address, a phone
   number and a name every month), it reported every run side by side and judged every scan's scope against the
@@ -1401,7 +1627,7 @@ first; everything down to the 6.1.0 entry is part of this release.
 - `SF_TEST_POSTGRES=1 scripts/run-tests.sh ...` runs the tests that need PostgreSQL against a throwaway database.
 - A test still expected 280 modules after the removals; the floor is now 260, like the other module-count test.
 
-### BNB, TRON and Mastodon rebuilt
+##### BNB, TRON and Mastodon rebuilt
 
 Three of the modules removed as stubs come back as working modules, on keyless public APIs:
 
@@ -1411,28 +1637,28 @@ Three of the modules removed as stubs come back as working modules, on keyless p
 
 Reddit stays removed: Reddit now refuses requests that are not signed in, and `sfp_accounts` already checks for Reddit accounts.
 
-### retired services removed or moved
+##### retired services removed or moved
 
 - **Etherscan and Arbitrum moved to Etherscan API V2.** Etherscan retired its old API (and the separate Arbiscan API) in 2025; both modules, and the Etherscan part of Advanced Blockchain Analytics, were asking an address that now only answers "deprecated". They use `api.etherscan.io/v2` with the chain's ID (1 for Ethereum, 42161 for Arbitrum One). One Etherscan key works for both: an Arbiscan key no longer does, so the Arbitrum module's key must be an Etherscan key.
 - **Bing removed.** Microsoft retired the Bing Search APIs in August 2025. `sfp_bingsearch` and `sfp_bingsharedip` are removed, and Social Profiles searches with Google only (Bing was its default, so it found nothing unless switched to Google); its `method`, `count` and `bing_api_key` options are gone. The Bing search helpers in the core library are removed.
 - **`sfp_criminalip` removed.** It was built from another service's template and called addresses Criminal IP does not have, so it never found anything. Shodan, Censys, GreyNoise, ONYPHE and others in the same profiles cover the same ground.
 - 265 modules remain. A saved key for a removed module stays in the database unused.
 
-### every API key can be tested
+##### every API key can be tested
 
 - **Test key works for every module that takes a key** (101 more modules; it was 7). Where the service has an account or status endpoint, the test uses it and costs nothing; otherwise it makes one lookup of a fixed, harmless value (8.8.8.8, example.com) and says it used one request of the quota. Modules with several keys (AbstractAPI, bug bounty platforms, blockchain explorers, Social Profiles) test each key that is entered and show every result.
 - Services that report a bad key inside a normal answer (APILayer's ipstack/ipapi/numverify/AviationStack, Etherscan-type explorers, abuse.ch, Google Maps, WhatCMS, Whoxy and others) are read properly, so a refused key or a used-up quota is no longer shown as "accepted".
 - Two modules cannot be tested and say why: Telegram (its ID and hash are only checked when an account signs in) and TikTok (the module does not use its keys).
 - `sfp_archiveorg` no longer counts as a module that needs a key: its "password pages" switch was mistaken for a password.
 
-### modules that did nothing or invented results are removed
+##### modules that did nothing or invented results are removed
 
 - **Removed three modules that invented results.** `sfp_wechat`, `sfp_douyin` and `sfp_xiaohongshu` never contacted their service: given a list of accounts, they reported made-up messages and videos ("Test message 1 from ...") as findings. A scan with those options set showed fiction as intelligence.
 - **Removed fifteen modules that did nothing.** `sfp_bnb`, `sfp_tron`, `sfp_instagram`, `sfp_mastodon`, `sfp_matrix`, `sfp_mattermost`, `sfp_reddit`, `sfp_rocketchat`, `sfp_whatsapp`, `sfp_unwiredlabs`, `sfp_openwifimap`, `sfp_rubika`, `sfp_soroush`, `sfp_wificafespots` and `sfp_wifimapio` made no request and produced nothing, yet most asked for an API key and were counted on the Modules page as "needs a key".
 - **`sfp_ethereum` works again.** The original module found Ethereum addresses in web pages; a later rewrite turned it into a stub that asked for an API key and found nothing, so `sfp_etherscan` never had an address to look up. The extractor is restored (no key needed): each address is reported once per scan, transaction hashes and the zero address are ignored.
 - 268 modules remain. A saved key for a removed module stays in the database unused; nothing else changes.
 
-### quieter worker and AI logs, warnings in the scan log
+##### quieter worker and AI logs, warnings in the scan log
 
 - **"Cannot publish: event bus not running" is gone.** A Celery worker registers an in-process event bus but never connects it (nothing in the worker listens), and the scan's start and finish events were sent there anyway, logging a warning twice per scan. They are now sent only to a connected bus.
 - **No more "Unverified HTTPS request" warnings.** Modules fetch target sites with certificate checks off on purpose (a site with a bad certificate must still be read; the certificate problem is reported separately), and urllib3 warned on every such request: about 3,500 lines in one web app scan.
@@ -1440,7 +1666,7 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - **sf-agents runs as the image user (1000:1000)** like sf-api and the workers. As root with all capabilities dropped it could not read the model cache files the other services write, and logged "Ignoring corrupted tree cache file ... Permission denied" on start. Takes effect when the stack is redeployed.
 - **The local embedding model gets an explicit thread count** (`SF_EMBEDDING_THREADS`, else the CPUs the container may use, at most 4). Left unset, onnxruntime pinned threads to CPUs the container does not have and logged "pthread_setaffinity_np failed".
 
-### two-factor authentication
+##### two-factor authentication
 
 - **Two-factor sign-in (TOTP).** On the new **Account** page a user turns on a second step at sign-in: scan the QR code with any authenticator app (Aegis, Google or Microsoft Authenticator, 1Password, Bitwarden ...), confirm with a code, and save the ten one-time recovery codes shown once. Sign-in then asks for the six-digit code after the password; a recovery code works in its place, once.
 - The secret is stored encrypted (derived from `SF_JWT_SECRET_KEY`, as the AI provider keys are); recovery codes only as hashes. A code is never accepted twice, one 30-second step of phone clock drift is allowed, and wrong codes count towards the account lockout (5, then 30 minutes), so restarting the sign-in gives no extra guesses. The second step expires after 5 minutes.
@@ -1448,29 +1674,29 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - Local accounts only: LDAP and single sign-on use the provider's own second factor; access tokens for the REST API are not affected.
 - New dependency `segno` 1.6.6 (pure Python, no dependencies) draws the QR code.
 
-### roles enforced, secrets never returned
+##### roles enforced, secrets never returned
 
 - **Roles are enforced.** `SF_RBAC_ENFORCE` defaulted to true in the auth settings but to false where permissions are checked, so a stack that never set it (the shipped stack files did not) checked no permission at all: any signed-in user, a viewer included, could create users, change every setting and read every key. Roles are now enforced unless `SF_RBAC_ENFORCE=false`.
 - **The configuration routes need a role.** Reading the configuration needs `config:read` (analyst and above); changing it, the Settings export, the platform API keys and stored credentials need `config:write` (administrators). Testing a module key and switching modules on or off need `config:write`.
 - **No API response contains a saved secret.** `GET /api/config`, the Settings export, `/api/config/diff`, `/api/config/sources`, `/api/config/environment`, `/api/module-config/{name}` and `/api/data/modules` returned module API keys, the database password and the AI provider key in plain text. Each secret is now shown as `********`; a save, import or key test that sends `********` back keeps the saved value. The Modules page and Settings show a saved key as "Saved (hidden)".
 - A test calls every GET route of the API (about 480) with a canary planted in every kind of secret and fails if any response contains it.
 
-### rc.67
+##### rc.67
 
 - sf-dns: Cloudflare closes an idle DNS-over-TLS connection after 10 to 15 seconds. sf-dns kept up to four open, and after a quiet spell the retry took a second closed one, so the lookup failed and System Health showed sf-dns degraded (seen every few minutes after the rc.66 deploy; no scan lookup had failed yet). Connections idle longer than 8 seconds are no longer reused, and a retry always opens a new connection.
 - Internal scans: the scan's own range (for example `10.20.30.0/24`) never reached nmap, so an internal scan stopped at 2 events (rc.61 to rc.66). The scope gate in front of invasive modules asks `SpiderFootTarget.matches()`, which knew an address inside a netblock target but not the target's own range. A range inside a netblock target now matches; a wider or different range still does not. nmap then scans the range and reports each live host as an IP address for the other modules.
 
-### rc.66
+##### rc.66
 
 - DOMPurify 3.4.18 to 3.5.1 for GHSA-hrxw-jjj6-2g2j (high; a SAFE_FOR_TEMPLATES bypass). It failed the rc.65 build's scan gate, so rc.65 was never published: rc.66 holds everything listed under rc.65 and rc.64.
 
-### rc.65, never published
+##### rc.65, never published
 
 - **Test key** on the Modules page: asks the service behind a module whether it accepts the key (the value typed, saved or not), with one cheap request and no scan. The answer is shown under the button: accepted, refused, limit used up, or not reachable. The key is never sent back. Tests for Spamhaus (its permanent test entry), DNSDumpster (looks up example.com, which uses one of the 50 daily requests), OpenCorporates, Shodan, SecurityTrails, Hunter.io and VirusTotal (account or status endpoints). Other modules say they have no test yet.
 - Spamhaus: a DQS key that Spamhaus does not recognise made every lookup fail quietly, so every address looked clean. The module now checks the test entry at the start of a scan and stops with an error if it does not answer.
 - DNSDumpster: a free key allows 50 requests a day. The module now asks only for the target's own names (the target and its aliases), once each, so a scan normally spends one request. Before, it also asked for every name outside the target (on IP and netblock scans, every name found) and then dropped the answers. When the daily limit is reached it stops for the rest of the scan instead of asking again for each new name.
 
-### rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans
+##### rc.64: one DNS policy for every lookup, and fixes from the rc.63 scans
 
 - **New service sf-dns** ([docs/design/dns.md](docs/design/dns.md)): the scan workers' DNS server, so the external tools follow the same policy as SpiderFoot's modules. Public names go to the DNS server in Settings over DNS over TLS or DNS over HTTPS. Stack names, private reverse lookups and names the internet does not know go to this network's DNS. Stack files 2.20.0 / 2.10.0 (breaking: redeploy from the file).
 - System Health: sf-dns is a core service (sf-api checks it at the workers' fixed address, so it joins `spiderfoot-dns-net`). A core service that is down or degraded now opens a "Needs attention" box at the top of the panel with what to do; problems are listed first and core services are marked.
@@ -1488,12 +1714,12 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - Telegram is labelled as needing credentials (API ID, API hash and channels), so scans leave it out until they are saved.
 - Modules that require an API key are not enabled by default unless an API key is entered (README).
 
-### rc.63: scope, DNS and fixes from the rc.62 scans
+##### rc.63: scope, DNS and fixes from the rc.62 scans
 
-### Security
+##### Security
 - **Active modules reached the owner's LAN during a public domain scan.** The scope guard only logged, and a gateway that redirects all plain DNS to itself gave split-horizon LAN answers even to queries addressed to a public resolver. A public target's names are now resolved by the DNS server in Settings over DNS over TLS (port 853); the scan stops if it cannot be reached. Internal targets (private addresses and ranges) use the network's own DNS. The scope guard is enforced by default and, for a public target, refuses private addresses and names that resolve to one. Person searches make no active contact with any host.
 
-### Fixed
+##### Fixed
 - The API failed every request after a Postgres restart (dead pooled connections); connections are now checked and replaced. Postgres memory limit 256 MB to 512 MB.
 - nmap scanned the same server once per name pointing at it; each address is now scanned once (settings unchanged).
 - ffuf fuzzed only 5 of about 70 sites at their root: roots and sub-folders now have separate budgets, the limit is reported, catch-all sites are dropped.
@@ -1504,88 +1730,88 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - Name scans lost every account lookup after a cached site list (sfp_accounts).
 - Project links pointed at the upstream repository.
 
-### Added
+##### Added
 - ASN profile checks announced netblocks against reputation feeds.
 
-### rc.62: fixes from the rc.61 verification scans
+##### rc.62: fixes from the rc.61 verification scans
 
-### Fixed
+##### Fixed
 - **Keyed modules picked by a profile's category ran without a key** and logged a setup error each ("Discord bot token is required." and the like: 8 of the 14 log entries of a Social Media scan of a domain). A keyed module chosen by category, flag or use case now joins a scan only once its key is saved, like a profile's optional modules, and the profile lists it as inactive until then.
 - **Hudson Rock dropped every rate-limited lookup** (HTTP 429): one Quick Recon lost 260, each an address or username never checked for infostealer exposure. A rate-limited lookup is retried after the server's Retry-After, or after 5, 15 and 45 seconds, and only one that still fails is reported.
 - **The StevenBlack hosts list was lost for the whole scan** when a line held only whitespace (`IndexError`). Such lines are skipped.
 - **WHOIS logged two errors for every private range** (an internal scan). A private or reserved netblock is now noted once as having no public record.
 
-### Changed
+##### Changed
 - The E2E tool workflow checks the tool modules and binaries the image actually ships (it named seven modules removed in rc.40 and always failed). CI only.
 
-### rc.61: frontend base image security fixes
+##### rc.61: frontend base image security fixes
 
-### Security
+##### Security
 - **The frontend image's Alpine packages had new high-severity fixes** (the rc.60 scan gate stopped the build): BusyBox 1.37.0-r31 (CVE-2026-140044, fixed in r32) and OpenSSL 3.5.9 (CVE-2026-107494, CVE-2026-124709, fixed in 3.5.10-r0). The nginx base is re-pinned to the newest 1.30 image (1.30.8), which still carried them, so they are upgraded from Alpine during the build like the earlier brotli, expat and libxml2 fixes. Trivy finds no fixable high or critical issue in the rebuilt image.
 
-### rc.61: cross-spawn
+##### rc.61: cross-spawn
 
-### Security
+##### Security
 - **cross-spawn 7.0.6 to 7.1.2 in the frontend's development tools** (Dependabot alert 263, critical: command injection on Windows when spawning batch files). It came in through the API client generator (`@hey-api/openapi-ts`, which pins 7.0.6) and eslint; neither is part of the frontend image, and builds run on Linux. Forced with an npm override; `npm audit` now finds 0 vulnerabilities including development packages, and the generator still runs.
 
-### rc.61: workspaces under review
+##### rc.61: workspaces under review
 
-### Fixed
+##### Fixed
 - **Workspace "Launch Scan" claimed to start scans and started none.** The page sent an empty module list, and the server answered "Multi-target scan started for N targets" without starting anything. The server now answers that launching scans from a workspace is not available yet, the button is off, and the Workspaces page says the feature is under review. Creating workspaces, adding targets and adding finished scans are unchanged.
 
-### Documentation
+##### Documentation
 - `docs/design/workspaces.md`: what a workspace is, four examples of use, what does not work yet, and the plan to rebuild it (launching scans the New Scan way, a workspace report, the inside-and-outside comparison, scans over time).
 
-### rc.61: profile audit
+##### rc.61: profile audit
 
-### Fixed
+##### Fixed
 - **"Passive Only" ran a module that contacts the target.** `sfp_intfiles` (which requests each file link it reports) and `sfp_cloudfront` carried the "Passive" use case, so the Passive Only profile included them; `sfp_httpx` carried it too. All three are in the scope guard's list of modules that contact hosts; they no longer claim to be passive. A test now fails if any such module is marked passive.
 - **Vulnerability Assessment ran the invasive tools without asking.** It selects sqlmap, ffuf, dalfox, nuclei, masscan, gobuster, katana and nikto, like Web Application Test, but did not require the "authorised to test" confirmation or enforce the scope guard. It now does both. A test fails if another profile runs invasive tools without them, except the four listed as waiting for the owner's decision.
 - **Social Media Discovery could not work on a domain.** It selected the social modules, which need an email address, username or name, but nothing that finds one, so 19 of its 38 modules never ran. It now also runs free modules that find a domain's people and addresses first (WHOIS, PGP keyservers, email format and search modules, Keybase, ARIN, the email extractor). The identity tools (maigret, user-scanner, phonsint, web search) still only act on person targets, as set by their own `person_targets_only` option. `sfp_wigle` (WiFi networks near map coordinates) is no longer in it.
 - **Quick Reconnaissance had eight page analysers and no crawler**, so they never ran. It now makes one light crawl of the target's own site (at most 30 pages, 2 levels deep); the description says that this is its only contact with the target.
 - The Domain, IP Address, Investigate and External Tools Only profiles keep running invasive tools without the confirmation: the owner's decision (2026-12-02), recorded in the profile audit test.
-### rc.61: "By Search Type"
+##### rc.61: "By Search Type"
 
-### Changed
+##### Changed
 - **New Scan: the "By Use Case" tab is now "By Search Type"** (owner's decision). It lists the six searches (domain, IP address, email address, phone number, person name, ASN), each running its own profile; "By Profile" next to it still lists every profile.
 
-### rc.61: interface shows the real version
+##### rc.61: interface shows the real version
 
-### Fixed
+##### Fixed
 - **The sidebar and the About box said "SpiderFoot v6.0.1"** on a v6.1.0 rc.59 deployment: the number was typed into the interface by hand and never updated. The frontend image is now built with the release tag (`deploy/publish.sh` 1.2.0 passes `SF_VERSION=<tag>`), so the interface shows exactly what is deployed, for example `v6.1.0-bd.1-rc.60`. A build without it says "development build". A test fails if a hand-typed version comes back.
 
-### rc.61: network filtering warning
+##### rc.61: network filtering warning
 
-### Added
+##### Added
 - **New Scan warns that network filtering changes results.** An IDS/IPS, firewall, ad blocker or DNS filter on the server's network can block a scan's lookups and requests, and a blocked service looks the same as one that found nothing. The note gives the two cases found by the endpoint audit: a DNS filter blocking `googletagmanager.com` and `api.ipstack.com` silently stopped the Google Tag Manager and ipstack modules until both were allowed.
-### rc.61: dead modules removed, Netlas rewritten
+##### rc.61: dead modules removed, Netlas rewritten
 
-### Removed
+##### Removed
 - **`sfp_apivoid`, `sfp_emailcrawlr` and `sfp_mandiant_ti`.** Their API hosts no longer exist (`endpoint.apivoid.com`, `api.emailcrawlr.com` and `api.mandiant.com` have no DNS answer from any resolver, found by the endpoint audit on 2026-12-02), so they could never return anything. None was in a scan profile, and each covered ground the free reputation, email and threat sources already cover. APIVoid now has a different paid API; Mandiant's data is part of Google Threat Intelligence.
 
-### Fixed
+##### Fixed
 - **`sfp_netlas` was a placeholder calling an API host that no longer exists** (`api.netlas.io`). It is rewritten for the current Netlas Host Info API (`GET https://app.netlas.io/api/host/<address or domain>/`, key as a Bearer token, from the vendor's API reference): for an IP address it reports the open TCP and UDP ports Netlas's own scans saw, the location, and the record (with the co-hosted domain list cut to a sample: a public address can carry tens of thousands). It is passive: Netlas, not this server, contacted the host. It works without a key at a lower rate; a free key raises the limit. A 429 waits for Netlas's Retry-After once; a refused key is one clear error. A per-scan lookup limit (`max_hosts`, default 50) applies. Checked live without a key against a public resolver address: ports 443, 53 and 853, location and the record came back.
 
-### rc.61: DeHashed API v2
+##### rc.61: DeHashed API v2
 
-### Fixed
+##### Fixed
 - **`sfp_dehashed` used DeHashed's retired API and could never return anything.** It called `GET https://api.dehashed.com/search` with a username and key; that address now answers 404 ("Need Help? Visit .../documentation/api", checked 2026-12-02), and DeHashed's documentation says the old API "has been entirely deprecated and replaced". The module is rewritten for API v2 from the vendor's documentation (2 July 2026): `POST /v2/search` with the key in a `Dehashed-Api-Key` header, search-guide queries (`email:` for an address, `email_domain:` for a domain), de-duplication on, and the list-valued fields v2 returns. Only the target's own address is reported from a record that lists several. Each refusal is one clear error and stops the module (400: a key made before v2 must be refreshed; 401: a search subscription AND API credits are needed; 403: no credits; 429 is retried once). A per-scan request limit (`max_requests`, default 10) protects credits. The `api_key_username` setting is gone (v2 uses the key alone).
 
-### rc.60: rerun restores list options
+##### rc.60: rerun restores list options
 
-### Fixed
+##### Fixed
 - **A rerun restored list options as text** (found by the rc.59 verification). The rc.59 rerun fix put back the original scan's options, but a list (the crawler's start schemes `http://,https://`, file-type filters and similar) came back as one string. The crawler then walked it letter by letter and asked for `h<address>`, so a rerun of an IP scan found 94 events where the original and a fresh control scan found 257 (crawler 95 to 0, nikto 57 to 9). Lists are now restored as lists, with the same rules as the configuration loader. A new test sends every option type through the real serialiser and back.
 
-### rc.59: rerun keeps its options, no secrets in scan records, API key export and import, log fixes, interface wording
+##### rc.59: rerun keeps its options, no secrets in scan records, API key export and import, log fixes, interface wording
 
-### Added
+##### Added
 - **Export and import of the modules' API keys.** On the **Modules** page, **Export keys** saves every module API key (`api_key`, `dqs_key`, tokens, passwords) to one file, always encrypted with a passphrase you choose (at least 12 characters; scrypt and AES-256-GCM, a fresh salt and nonce each time; the passphrase is never stored, so a lost one cannot be recovered). **Import keys** reads such a file and shows a **preview first**: which keys would be added, which are already the same, which would replace an existing key, and which are skipped (no such module here, no such setting). Nothing changes until you press Apply. An import only sets key settings of modules that exist, fills keys that are blank, replaces an existing key only if you tick "Replace keys that are already set here", and never deletes anything. Values are never shown in the preview or written to a log, and the audit log never records the body of a request about keys. Administrators only (`POST /api/settings/api-keys/export` and `/import`). The older `GET /api/config/export`, which returns the whole configuration as plain JSON, is unchanged.
 - **"API Key Exists" on the Modules page.** A module whose key is set now shows an **API Key Exists** badge next to the unlocked padlock, there is an **API Key Exists** filter beside Needs API Key and Key Missing, and a fourth tile counts them. Modules with two credential settings count only when both are set.
 
-### Security
+##### Security
 - **API keys and passwords are no longer copied into every scan's record.** Each scan stored a copy of the whole global configuration in `tbl_scan_config`, including the LLM, embedding, storage and database passwords and every module API key, in plain text, once per scan. Nothing reads them back (a rerun uses the current keys), so `scanConfigSet` now leaves them out. Matching is by word in the option name (153 of the 1,153 distinct stored option names on the production database: `api_key`, `dqs_key`, `*_token`, `*password`, `*pwd`, `*secret`, and the connection strings that can carry a password); usernames, `keyserver_*`, `passwordpages` and `max_tokens` are kept. `SpiderFootDb.scanConfigScrubSecrets()` deletes the copies earlier scans left behind; it is safe to run twice and leaves the rest of each scan's stored configuration alone.
 
-### Fixed
+##### Fixed
 - **Rerun used the global defaults instead of the options the original scan ran with.** The Rerun button (and rerun-multi) restarted a scan with the same module list but the current default settings, so everything the scan was started with was lost: a profile's own settings (the IP Address Intelligence profile turns netblock, subnet and ASN expansion off and uses 4 threads) came back as netblock and subnet lookups on, ASN expansion on and 24 threads. A rerun of an IP address scan therefore expanded across the whole network that owns the address (956 netblocks, about 115 other hosts with open ports and 98 probed by httpx in one scan). A rerun now puts back the options the scan started with (profile settings, thread count, scope guard mode, stealth level). Credentials and infrastructure settings are not restored: the current ones are used. A scan that was started with the "authorised to test" confirmation (an active-testing profile) is not rerun: Rerun refuses it, and rerun-multi skips it, until the confirmation is given again from New Scan. Before this, a rerun of such a scan started with no confirmation and with the scope guard back in log-only mode.
 - **A module never loaded.** `sfp__ai_threat_intel` failed discovery on every scan start ("'NoneType' object has no attribute '__dict__'") because a module that defines a dataclass under `from __future__ import annotations` looks itself up while it is being imported, and the registry had not registered it yet. The registry now does, for the import only.
 - **A contract warning for about 260 modules at every scan start.** Modules write `apiKeyInstructions` as a list of steps; the contract model only accepted a string. It accepts both.
@@ -1596,87 +1822,87 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - **An IP address was called "a name that resolves"** in the online hint on New Scan. It now says it is a valid IP address.
 - **The Failed tile on the Dashboard and Scans pages counted aborted scans** without saying so. It now reads "Failed or aborted".
 
-### rc.58: Spamhaus through a public resolver
+##### rc.58: Spamhaus through a public resolver
 
-### Fixed
+##### Fixed
 - **The Spamhaus Zen check could never answer on a home or small network, and said so only as "denied query via public/open resolver".** Spamhaus refuses its free zone (`zen.spamhaus.org`) with `127.255.255.254` when the lookup arrives through a public or shared resolver. On the production host the chain is the container, then the host, then the UniFi gateway, then Cloudflare, so every lookup is refused; querying Spamhaus's own name servers directly from the same address, and Telstra's resolvers, were refused too. `sfp_spamhaus` now has a **DQS key** setting (free for non-commercial use): with a key it asks `<key>.zen.dq.spamhaus.net`, which works through any resolver. Without one the module still stops after the first refusal, and the error now says what happened and what to do. The key is never put in a message or a finding.
 
-### rc.57: Talos module removed
+##### rc.57: Talos module removed
 
-### Removed
+##### Removed
 - **`sfp_talosintel` (Talos Intelligence) is removed.** It never worked and said nothing: snort.org now answers HTTP 200 with Cisco's "Testing IP Block List Terms and Conditions" page instead of the IP list, the module parsed that page, found no addresses, and reported every IP address as not listed. Cisco licenses the list only "to test IP blocking functionality" and the terms must be accepted before download, so it cannot be fetched on its own. It is also out of the IP address profile. Free replacements already in the profile: blocklist.de, CINS Score, Emerging Threats, GreenSnow, Spamhaus DROP and AlienVault IP reputation.
 
-### rc.56: abuse.ch needs an Auth-Key
+##### rc.56: abuse.ch needs an Auth-Key
 
-### Fixed
+##### Fixed
 - **ThreatFox and URLhaus stopped working because abuse.ch now needs a free Auth-Key.** ThreatFox answered HTTP 401 and the URLhaus export answered 410 (since 21 October 2026), so an IP scan logged one error for each and checked nothing against them. `sfp_threatfox` and `sfp_abusech` now have an API key setting (free from https://auth.abuse.ch/; one key works for both). ThreatFox sends it as the `Auth-Key` header; URLhaus uses abuse.ch's new export address, which carries the key in the path, and the key is never put in a message or a finding. Without a key each module says so plainly in the scan log and checks nothing, instead of failing with a bare HTTP code. A rejected key (401/403/404) is reported as that.
 - **One failing abuse.ch list no longer stops the others.** `sfp_abusech` used to stop completely after any one list failed; it now skips only that list, once.
 
-### Changed
+##### Changed
 - **The abuse.ch SSL Blacklist check is off by default.** abuse.ch retired that list on 2025-01-03 and the file is empty, so it could only ever report "not listed". The Feodo Tracker list is still served but now holds only a handful of addresses (last updated March 2026), so a clean result there is weak evidence.
 
-### rc.55: nikto errors, phone search noise, memory limits, New Scan online hint, stealth honesty
+##### rc.55: nikto errors, phone search noise, memory limits, New Scan online hint, stealth honesty
 
-### Added
+##### Added
 - **New Scan page: an online / offline hint for a domain or IP address.** After you stop typing, a small line under the target says whether it answers. It is advice only and never blocks Start. `GET /api/target/online` (signed-in users) checks one host name or IP address: a name lookup always; and a plain TCP connect to ports 443 and 80 (3 second limit, nothing sent) **only when the scan about to start tests the target actively**, so a passive search still makes no contact with the target. Network ranges, URLs with other targets, loopback, link-local (cloud metadata), multicast and reserved addresses are never probed, and the answer is one word (`online`, `offline`, `resolves`, `unresolved`, `not_checked`). This is only the New Scan page part of the reachability idea; the scan-start check and the `TARGET-UNREACHABLE` status are **not built**.
 
-### Fixed
+##### Fixed
 - **Stealth level on the New Scan page: said honestly and no longer silent on failure.** The level applies to the web requests SpiderFoot's own modules make; external tools (nikto, nmap, gobuster, naabu and similar) are separate programs that never used it, and the page now says so when a level is chosen. A failed stealth setup used to be swallowed (the scan ran without stealth and nothing said so); it is now an error in the scan log, once per scan, and a warning in the worker log. When the scan queue is unavailable and the API runs the scan in a detached process, "maximum" was passed to the engine unmapped, and the engine does not know that name, so the setup failed (silently) and the scan ran unprotected; the name is now mapped to the engine's "paranoid" in both paths through one helper (`engine_level`).
 - **nikto stored its own connection errors as findings.** Its results file contains lines such as "Unable to connect to 44.228.249.3:80."; the module stored any line it could not classify as `VULNERABILITY_GENERAL`, so a dead web server produced a vulnerability. Seen on 3 scans (3 of the 17 findings nikto had stored). Error lines are now recognised (unable to connect or SSL-connect, no reply, connection refused or reset, could not resolve, host down, network unreachable, `ERROR:`), counted as a failed run for that server, logged as "nikto could not test ... (not recorded as a finding)", and listed in the scan's end-of-scan summary. Real findings in the same report are kept.
 - **A phone-number web search returned pages that do not contain the number.** The search was already in quotes; the search engine still matched digit fragments (a Japanese landline directory came back for an Australian mobile number). A phone result whose title, link or snippet does not contain the whole number is now left out and counted in the log ("1 left out: the number is not in the result"). Other search types are unchanged. Known gap: the check joins the digits of the title, link and snippet, so a page listing several numbers side by side can still match by accident (seen once in the rc.55 verification scans).
 - **The report called true phone registrations "Unconfirmed".** A site that says the exact phone number is registered (phonsint) is now scored Confirmed in the account-confidence list, as a site confirming an exact email address already was. Before, the AI report told the reader to verify Amazon and Microsoft accounts that the number's owner had already confirmed.
 - **No more MinIO retries at the end of every scan.** The scan-end archive to MinIO defaulted to on with `localhost:9000`, which this stack does not run, so every scan end spent about 6 seconds on five failing retries and logged warnings. It now runs only when `SF_MINIO_ENDPOINT` is set (and `SF_MINIO_ENABLED` is not false).
 
-### Changed
+##### Changed
 - **`sfp_tool_phonsint` checks Facebook by default** (`include_facebook` is now on; the owner's decision, 2026-12-01). Facebook's check walks the account-recovery flow to read the masked email, and it is not known whether that can alert the number's owner. Set `include_facebook` to false to stop it. A run on the owner's own number returned "not registered" and no message was reported.
 - **Memory limits are in the stack files.** `deploy/stack-podman.yml` 2.18.0 and `deploy/stack-docker.yml` 2.8.0 give every service `mem_limit` and `memswap_limit` (no swap): active worker 6g, api 2.5g, agents 1.5g, celery worker 512m, postgres and qdrant 256m, tor 128m, redis and frontend 64m (Juice Shop 768m in the Docker file). They had been set only in the production Dockhand copy, so a deploy from the repo file would have dropped them. See `deploy/REFERENCE.md`, "Memory limits".
 
-### rc.54: phone number registrations
+##### rc.54: phone number registrations
 
-### Added
+##### Added
 - **`sfp_tool_phonsint`: which sites a phone number is registered on.** Uses phonsint 0.1.0 (MIT) to ask Microsoft, Amazon, Instagram and Zoho's own account-lookup pages whether a number is registered, and keeps the details a site discloses about the account's owner (display name, recovery method) as labelled third-party details in a `RAW_RIR_DATA` record. It is in the Phone Number Intelligence profile and acts only in a scan about a person (`person_targets_only`). **Facebook is off** (`include_facebook`): phonsint's Facebook check walks the account-recovery flow to read a masked email, and it is not known whether that can alert the owner; turn it on only after testing with a number and account of your own. phonsint's own "loud" guard is an empty list, so the module never passes `--allow-loud`, and it is not an option. A site that could not be asked (a block, a changed page, a timeout) is logged as not checked, never as not registered. Profile photo links are not read or stored. The number must be in international form (`+` and 6 to 15 digits); none is guessed. The tool and `phonenumbers` 9.0.43 are pinned and hash-locked in `deploy/requirements-tools.lock` (phonsint v0.1.0 is a new project, one author; its source was read before it was pinned). Run once from a container against the owner's own number: Amazon and Microsoft registered (both the owner's), Instagram and Zoho not; Microsoft returned the number itself as the 'display name', so a detail that merely echoes the number is dropped. Not yet run inside the stack (that is this build).
 
-### Fixed
+##### Fixed
 - **`sfp_intelx` crashed on a phone-number scan.** A result page can carry `records: null`, which the module iterated (`TypeError: 'NoneType' object is not iterable`). It also logged 'Found IntelligenceX leak data' when the search had returned nothing; it now says 'Found N IntelligenceX record(s)' only when there are records.
 
-### Documentation
+##### Documentation
 - The README lists recommended API keys by search type (free first, one or two paid options each).
 
-### rc.53: scan progress panel details, AI report page fix
+##### rc.53: scan progress panel details, AI report page fix
 
-### Added
+##### Added
 - **Each module in the scan progress panel shows how long it has been working and how many results it has stored** (for example "nikto: 55 of 118 servers tested so far, 1h 12m, 1,235 results"). A module's clock starts when it is first seen working and starts again if it runs again later.
 - **A plain "slow tail" note.** When most of the scan's modules have produced results and only a few are still working, the panel says so and names them, and that the scan ends when they do. It does not appear early in a scan, or while many modules are still working.
 - **A shorter, more useful module list.** Early in a scan about 40 modules work at once; the panel now leaves out the internal storage module, lists the eight most relevant (those with a progress line of their own first, then the longest running) and says "and N more working".
 
-### Fixed
+##### Fixed
 - **A finished AI report was thrown away, and the page said "No report generated".** When the job finished, the page changed its state to "done" before it had fetched the result, and that change cancelled the fetch, so the finished report never reached the screen (it was saved on the server, and showed after leaving the tab and coming back). The result is now fetched and shown first. The "No report generated" message also no longer appears under the progress steps while a report is being written. The job-following logic is its own hook with tests, including one that fails on the old behaviour.
 
-### rc.52: AI report on large scans, and honest scan progress
+##### rc.52: AI report on large scans, and honest scan progress
 
-### Added
+##### Added
 - **The AI report shows its progress.** It now runs as a background job on the AI service: the page gets an id at once and shows the steps (reading the scan's events, preparing the context, writing the report, formatting), the time spent, and a clear message if it fails. A refresh picks the same job up again. (`POST /report/start`, `GET /report/status/{id}`, `GET /report/result/{id}` on the agents service; `POST /report` still works.)
 - **The scan page shows what the scan is doing.** Under the progress bar: the modules working now, each with its own progress line where it has one (nikto, nuclei and naabu say "55 of 118 servers tested so far"), how many events are waiting, results a minute, and how long since the last result, with a plain warning after ten quiet minutes. The bar is labelled as modules that have produced results, not time remaining.
 
 - **Finished scans are indexed for search in the background.** The agents service (the only one with the real vector store) queues every recently finished scan (14 days, `SF_INDEX_RECENT_DAYS`) that is not indexed yet, one at a time at low priority, in small batches, so a scan is searchable minutes after it ends and older scans are picked up too. A marker stored in Qdrant makes "indexed" exact and survives restarts. `SF_INDEX_AUTO=false` switches the polling off.
 - **Searching one scan asks for it to be indexed, and says how far it has got.** `POST /api/rag/search` with a `scan_id` starts that scan's indexing ahead of the queue if it is not done, and answers `202` with `indexed`, `total` and `percent` (a first search of a large scan now reports "indexing, 40% done" instead of returning nothing). New: `GET` and `POST /api/rag/index/{scan_id}`, and `GET`/`POST /index/{scan_id}` and `GET /index` on the agents service. The API now has the Qdrant and agents settings in the stack files (`SF_QDRANT_*`, `SF_AGENTS_URL`); before, it used an in-memory store and could never see the indexed data.
 
-### Fixed
+##### Fixed
 - **The first AI report of a large scan timed out.** Before writing, the report agent indexed every event of the scan into the vector store by embedding it on the CPU (about 50 events a second: a 42,000-event scan took 16 minutes), and the agent gives up after 600 seconds, so the model was never called. The index was kept, so a second try worked. The scan digest now carries the report and the vector context is a few hundred characters, so the indexing is skipped when a digest is present. `SF_REPORT_BACKFILL` can set it to `always` (the old behaviour) or `never`.
 - **On a large scan the report saw only the first findings discovered.** Each finding type listed its first 200 items in discovery order, so findings from hosts reached later never reached the model (1,119 nikto findings: 200 listed, all from the earliest hosts). Items are now confirmed-before-unconfirmed and spread across hosts, and a type that is cut says how many findings each host has. The account-confidence list (1.4 million characters on a 42,000-event scan) could take the whole budget and starve related context, other event types and third-party data; it is now limited to a fifth of it. The digest budget is raised from 300,000 to 900,000 characters (about 225,000 tokens; the model's context window is 1,000,000), still settable with `SF_REPORT_DIGEST_MAX_CHARS`.
 - **Correlations in the report no longer depend on the page.** The agent reads them from the database, highest risk first, with their risk and event count (the page used to send 30 of them without either). The page no longer sends findings or correlations.
 - **The scan progress bar showed 0%.** The server sent `overall_pct` and `modules_completed` while the page read `overall_percent` and `modules_finished`; both names are now sent. The progress stream also only sent an update when the percentage changed, so with the percentage at its cap for hours the page received nothing but heartbeats; it now sends whenever anything changes.
 
-### Removed
+##### Removed
 - Scan workers no longer embed every finished scan into an in-memory store that is discarded with the process (6 minutes and a held worker for 39,000 events, with no result). A worker with no Qdrant server configured now skips it and logs why.
 - The mock AI report routes `POST /api/reports/generate` and `POST /api/reports/preview`. They used a hard-coded mock model (since February) and the web page did not call them; the AI report is `POST /api/agents/report`. The routes that list, fetch, export and delete stored reports are unchanged.
 
-### rc.51: nikto and nuclei coverage
+##### rc.51: nikto and nuclei coverage
 
-### Added
+##### Added
 - **GitHub advisories are kept between scans.** `sfp_cve_by_version` keeps each project's advisories for `github_cache_hours` (default 12; 0 = always ask), so one request serves many scans and a shared, rate-limited address keeps its findings. After that the list is re-checked with the ETag from the last fetch. If GitHub refuses, the last copy is used and the log says how old it is.
 
-### Fixed
+##### Fixed
 - **nuclei tested only the first 20 targets of a scan.** The limit (`max_targets`, default 20) was reached in the first few minutes, so later hosts were never tested, though a run takes about 10 seconds. The default is now no limit, and the three profiles that run nuclei pin it so an older saved value cannot bring the cap back.
 - **nikto spent its time on addresses that cannot answer.** A plain-http address on a TLS port (`http://host:443`) waited out the full 300 seconds. It is now treated as the https server and tested once, with the default ports left out so one server is one test. A non-http URL is no longer passed to nikto as a host name.
 - **Time limits that cut a scan short.** The default total budgets for nikto and nuclei are now off (each run is already bounded by its own timeout; set a budget to opt in). When a budget is set, runs are shortened past 70% of it and nothing new starts past 150%, instead of stopping at 100%. The long profiles (tools-only, web-app-test, network-service-test) had a 120-minute limit that ended a scan of a 50-server site while nikto was still working; it is now 240.
@@ -1686,55 +1912,55 @@ Reddit stays removed: Reddit now refuses requests that are not signed in, and `s
 - **naabu's skipped-host list now runs, too.** Same wrong hook name as nikto (`finished` instead of `finish`), and each skipped host is logged when it is skipped.
 - **Two races when events arrive on several threads.** nuclei could switch itself off at the start of a scan (a second thread saw its availability check half done), and all three modules could count a server twice or lose time from the budget. Counters and the seen-set are now locked.
 
-### rc.50: nikto and naabu test every host, CVEs by software version
+##### rc.50: nikto and naabu test every host, CVEs by software version
 
-### Added
+##### Added
 - **New module `sfp_cve_by_version`: known CVEs for the software versions a scan finds or is told about.** A banner such as `nginx/1.18.0` or a technology string such as `jQuery 3.4.1` is looked up in the NVD, open-source packages can be looked up in OSV, and a project's own published GitHub security advisories can be read (`github:owner/repo`; many projects publish there before NVD or OSV list anything). Advisory version ranges are matched in code, so a fixed version is never reported. The database does the version matching; a language model is not used for it. Findings are CVE events with the score, a "known to be exploited" mark from CISA's list when NVD carries one, the fixed-in version when OSV gives it, and a note that a listed version does not prove the flaw is exploitable here (fixes are often backported, and some need a setting). Highest score first, 25 per version by default.
 - **Declared software.** Some applications hide their version from outsiders (one test app answers 401 on every version endpoint without a login). The `declared_software` option takes one line per application, `host | product | version | vendor | purl`, so the scan can still check it. It is in the Web Application Test profile. An optional free NVD API key raises the NVD rate limit from 5 to 50 requests per 30 seconds.
 
-### Fixed
+##### Fixed
 - **nikto tested only the first 20 web servers a scan found.** The limit (`max_targets` 20) was a count, so on a scan with 80+ servers the servers found last were silently skipped, and which 20 got tested depended on the order events arrived, so two scans of the same domain tested different servers (a rescan lost 24 nikto findings and gained 32 others for that reason). Saved global settings on the test host also held `max_targets=20`, so changing the default would not have helped. The limit is now off (0 = every server), nikto's time is bounded by a per-scan budget (`total_budget`, 7200 s) instead of a count, the Full Footprint, Tools Only, Web Application Test and IP Address profiles pin these values so a saved setting cannot override them, and any server not tested is named in the scan log (once when the first is skipped, and a full list when the scan ends).
 - **naabu port-scanned only the first 50 hosts a scan found.** The same count limit as nikto (`max_targets` 50, also held in saved settings), and it counted hosts it had skipped, so every host after the 50th was dropped and a repeat scan checked different hosts (this is why host:port records changed between two scans of one domain). The limit is now off, a per-scan time budget (`total_budget`, 3600 s) bounds naabu instead, the Full Footprint, Tools Only, Network Service Test and IP Address profiles pin the values, and skipped hosts are named in the scan log.
 - **nikto waited up to 300 seconds for a single answer.** The per-request timeout was set to the whole-server timeout, so one unresponsive server held the module for minutes. nikto now waits `request_timeout` (10 s) per answer and is given the per-server allowance as `-maxtime`.
 
-### rc.49: fixes found by rescanning on rc.48
+##### rc.49: fixes found by rescanning on rc.48
 
-### Added
+##### Added
 - **sqlmap reports unconfirmed leads.** On demo.testfire.net sqlmap's quick heuristic flagged the login form's `uid` and `passw` fields as "might be SQL injectable (possible DBMS: Apache Derby)", but its safe detection tests (risk 1) could not confirm an injection, so nothing was reported and the lead was lost. Such parameters are now reported as a general finding, "Possible SQL injection (unconfirmed)", with the parameter, the page and the likely database, so the pentester knows where to look by hand. A confirmed injection is still a critical finding and a parameter is never reported both ways. Risk stays at 1; nothing is extracted.
 
-### Fixed
+##### Fixed
 - **arjun reported a parameter that does not exist.** On a single-page app test target (one that answers every path with its front page) arjun reported the same parameter, `GLOBALS`, on 23 different paths. `GLOBALS` (a PHP superglobal name in arjun's wordlist) is never reported, and a parameter set that arjun reports for 3 or more paths of one host is treated as a catch-all answer and dropped after the first two.
 
-### rc.48: fixes found by testing rc.47
+##### rc.48: fixes found by testing rc.47
 
-### Fixed
+##### Fixed
 - **arjun still timed out in rc.47.** The rc.47 test scans stored `stable=1` and `run_timeout=180` for arjun, copied from an older saved copy of the global settings, so the new defaults never applied (every run ended at exactly 180 s; run by hand the same URL finishes in 19 s). The Web Application Test and External Tools Only profiles now pin `stable` off and `run_timeout` 300 for arjun. arjun also skips scripts, styles, images and documents, which take no parameters (the rc.47 scans spent runs on `.js`, `.css`, `.gif` and `.xls` files).
 - **sqlmap never tested the login form.** A login page reaches the scan as a plain link, not as a form event, and sqlmap's 10 target slots were used up by links with query parameters within two minutes, so the POST login on demo.testfire.net was never tried. Any page-like URL (not a script, image or document) is now form-tested once, with its own budget (`max_form_pages`, 15) separate from `max_targets`.
 
-### rc.47: all fixes since rc.45; rc.46 was tagged but failed its scan gate and was never published
+##### rc.47: all fixes since rc.45; rc.46 was tagged but failed its scan gate and was never published
 
-### Added
+##### Added
 - **katana: headless pass for single-page apps.** After a normal crawl of a host front page, if the result is scripts but almost no pages, katana runs once more in headless-browser mode with XHR capture (`-headless -no-sandbox -xhr`, depth 2) and reports the API calls the app makes. Found by running it by hand on a single-page app: the normal crawl saw only the JavaScript bundles; the headless pass found `/api/v1/public-settings` and `/api/v1/setup/status`. New options `spa_headless` (on), `spa_max_runs` (10), `spa_timeout` (240 s).
 - **katana: every host gets a crawl.** The cap of 25 starting URLs was spent on blog pages of one host, so one test host was never crawled in the rc.45 scan. A host not crawled yet now always gets one crawl, with its own limit (`max_host_seeds`, 60).
 - **sqlmap now tests forms, including POST.** For every `URL_FORM` page the module also runs sqlmap's `--forms` mode, which finds the page's forms, their method and their fields itself, so login, search and feedback forms are tested as well as links with query parameters. Findings name the form's own URL and the parameter place (POST or GET). Still detection only: risk 1, no stacked queries, nothing extracted. New option `test_forms` (default on). A `--forms` run counts as one target against `max_targets`.
 
-### Fixed
+##### Fixed
 - **arjun never returned anything.** Two causes, both found by running arjun 2.2.7 by hand against demo.testfire.net. (1) The module defaulted to `--stable`, which makes arjun wait 6 to 12 seconds between requests, so one URL takes about 15 minutes and the 180 second limit always killed it (21 of 21 runs timed out in the rc.45 scan; 20 of 20 in the earlier one). Stable mode is now off by default (the same URL finishes in 19 seconds) and the per-URL limit is 300 seconds. (2) arjun 2.x writes `{url: {"params": [...]}}` but the module only accepted `{url: [...]}`, so a finished run would still have been discarded. Both formats are read now. Hidden parameters arjun finds feed the other web tools.
 - **Network service test: nmap rejected the port range.** The `--top-ports 1000` setting was passed to nmap as one argument (`unrecognized option`), so the nmap service checks never ran. It is now split into two arguments. `-F` and `1-1000` style ranges behave as before.
 - **NetBIOS scan had no tool path.** `sfp_tool_nbtscan` logged "did not set a path to the tool" in the network service test and tools-only profiles. Both profiles now point it at `/usr/bin/nbtscan`, where the active-scanner image installs it.
 
-### Security
+##### Security
 - **Frontend image: libxml2 upgraded from Alpine.** The rc.46 scan gate failed on the frontend image: libxml2 2.13.9-r2 carries CVE-2026-86144 (HIGH, fixed in 2.13.9-r3) and the pinned nginx 1.30.7 base still ships r2. Nothing was pushed. The image build now upgrades libxml2 with the other distro packages (brotli-libs, libexpat, libxslt). Checked by hand: `apk upgrade libxml2` on the pinned base gives 2.13.9-r3.
 
-### Fork builds of 6.1.0 (`v6.1.0-bd.1-rc.N`)
+##### Fork builds of 6.1.0 (`v6.1.0-bd.1-rc.N`)
 
 Fork-specific changes since 6.1.0, shipped as release candidates. The per-build record and the build and deploy
 procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 
-### Fixed (rc.46, from comparing the rc.45 test scans with the earlier ones)
+##### Fixed (rc.46, from comparing the rc.45 test scans with the earlier ones)
 - **One slow RIPEstat answer no longer loses an address's ownership intelligence.** In an rc.45 IP scan the RIPEstat whois request for the owning /11 timed out (the same second as an OTX timeout, so the network hiccuped), `sfp_ripe` gave up on the whole address, and the scan lost the netblock, the AS, the company, the RIPE record and the abuse contacts that the same scan had found two days earlier. RIPEstat requests are now retried (`retries` 2, `retrywait` 3 seconds, growing) with a minimum timeout of 20 seconds (`min_timeout`; the whois answer for a large netblock is about 50 KB), and a failed answer is not cached.
 
-### Added (rc.45)
+##### Added (rc.45)
 - **`sfp_tool_sqlmap`: SQL injection detection in the Web Application Test profile (opt-in, authorised targets only).** It runs sqlmap against each endpoint that has query parameters and reports a confirmed injection point as a critical finding, with the parameter, the techniques that worked and the database type. **Detection only**: risk is fixed at 1, level is capped at 3, stacked queries are never used, and nothing is extracted (no database dump, passwords, OS shell or file access is ever requested); the command line is a fixed list, and a URL is only ever the value of `-u`. One run per endpoint and parameter set, at most 10 endpoints per scan by default, and the scope guard keeps it on the target. It is in no other profile.
   - **Supply chain:** sqlmap 1.10.11 (the tag of 2026-10-30, 20 days old at the time of review), pinned to its full commit (`6faa9bb9...`) like the other git-hosted tools. It is pure Python with its few dependencies vendored, so there is nothing to install. The compiled helper binaries, web shells, stagers, UDF libraries and tests are removed from the image because nothing here can reach them. Checked in a throwaway container: it still starts and finds the injection in its own test server with those files gone.
   - **Licence:** sqlmap is GPLv2-or-later with terms that treat a program that runs sqlmap and parses its output as a derived work. The module does that, so `modules/sfp_tool_sqlmap.py` is licensed GPL-2.0-or-later (marked in the file); the rest of the fork stays MIT. The released images carry sqlmap as source, with its licence file.
@@ -1745,49 +1971,49 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - **`sfp_nmap` refuses scripts that could guess logins, exploit, fuzz or knock a service over.** `script_scan` was passed to nmap as typed, so `vuln`, `brute` or `intrusive` could be requested. Those categories, any script whose name says brute, dos, exploit, fuzz, slowloris, vuln, crack or backdoor, and anything that is not a plain name or category (expressions, paths, wildcards) are dropped before nmap runs.
 - **Not added, and why.** Out-of-band detection (blind SSRF, XXE) needs a callback server that must be self-hosted; sending probes to a public one would hand the target's address to a third party. Schema-driven API fuzzing is fuzzing, which this profile does not do. A local CMS scanner (WPScan) has a licence that restricts use and a Ruby runtime; nuclei covers the common CMS cases. Dedicated JavaScript-library checks (retire.js) would add an npm supply chain for a thin gain over nuclei's technology templates. Command-injection and template-injection exploitation tools are not added.
 
-### Fixed (rc.44)
+##### Fixed (rc.44)
 - **The frontend image is rebuilt on nginx 1.30.7.** The scan gate rejected rc.43's frontend for six fixable critical/high nginx CVEs in 1.30.6; the base image pin moves to 1.30.7 (digest-pinned, as before). rc.43 was never published. It also carries the unit-test fixes from PR #104 (test-only).
 
-### Fixed (rc.42, from the rc.41 IP address test scan)
+##### Fixed (rc.42, from the rc.41 IP address test scan)
 - **An IP address scan no longer stalls on Tor exit-node checking.** `sfp_torexits` checked an owned netblock by listing every address in it and re-parsing the multi-megabyte Tor relay list for each one. For an address inside a /11 (about two million addresses) that never finished: one worker thread sat at 100% CPU and the scan stopped producing events. The relay list is now parsed once per scan and a netblock is checked by looking for exit nodes inside it, so a /8 costs the same as a /30. Address results are unchanged.
 - **The Tor exit-node events from a netblock now hang off the right parent.** For an IPv4 netblock, the `TOR_EXIT_NODE` event was attached to the netblock instead of the `IP_ADDRESS` event created for it (an `if`/`if`/`else` that should have been `if`/`elif`/`else`).
 - **The IP address profile no longer runs the "check every address in the owning netblock" sweeps.** `checknetblocks`, the option the reputation feed modules use for that, joins the options the "no expansion" setting turns off. A single-address scan stays on the address; other scans are unchanged.
 
-### Fixed (rc.41, from the rc.40 test scans)
+##### Fixed (rc.41, from the rc.40 test scans)
 - **An IP address scan no longer walks other people's networks.** The one module that turns an AS into netblocks (`sfp_ripe`) had no switch, so an address scan followed 958 netblocks, ran 1,063 WHOIS lookups and harvested 4,937 third-party email events, then stalled. It has a new option, `expandasnetblocks`, which the IP and ASN profiles' "no expansion" setting now turns off; the ASN profile keeps it on for its own AS, since listing what that AS announces is the scan. Other scans are unchanged.
 - **The scan graph was empty for every scan.** The graph builders need 15-column event rows and were given 9-column ones, so they raised and returned nothing. A new query supplies the right rows; the multi-scan and GEXF exports pass their arguments in the right order.
 - **GeoMap now has pins for IP addresses and a country for phone numbers.** `sfp_ipapico_modern` and `sfp_ipinfo_modern` emit the coordinates their service returns (`PHYSICAL_COORDINATES`), and `sfp_phone` always emits a `GEOINFO` that names the number's country.
 - **Correlation results were stored twice.** The scanner, the correlation service and the manual "run correlations" action could each run the same scan and add a full copy. A run for one scan now replaces that scan's earlier results.
 - **IntelX accepts the address as the account page shows it** (`https://free.intelx.io/`), and no longer asks the free or public tier for the phonebook search its key does not include.
 
-### Added (rc.40)
+##### Added (rc.40)
 - **Web search for people through your own SearXNG server.** New module `sfp_searxng` and a new **Settings > Web Search** section. It searches the exact quoted name, email address, phone number (in its common written forms) or username through a SearXNG server you run, and reports each page that comes back, marked with whether the searched term really appears in it (the model decides what is useful). It acts only on person scans (`person_targets_only`). **Off, with no address, by default:** nothing is sent anywhere until you turn it on and enter your server's address (it must answer JSON: enable the `json` format under `search.formats` in its `settings.yml`; a refusal says so). The settings are `_searxng_enabled`, `_searxng_url`, `_searxng_max_queries` (6 per scan target), `_searxng_delay` (2 s between searches), `_searxng_timeout` and `_searxng_results`; environment variables `SF_SEARXNG_*`. How fast the search engines behind SearXNG may really be queried is governed by the SearXNG server (its rate limiter and engine settings); the two limits here only cap what SpiderFoot sends, and the settings page says so. **Test connection** button on that settings page (`POST /api/websearch/test`) sends one test search to the typed or saved address and says what is wrong (json format off, rate limit, no answer). The module is not yet in the email, phone or name profiles.
 
 - **Web Application Test profile (`web-app-test`), opt-in.** Active testing of one web application: crawl it (spider, katana, httpx), fingerprint it (WhatWeb, wafw00f, screenshots), find hidden paths and parameters (ffuf, arjun), and test for cross-site scripting (dalfox), known weaknesses and misconfigurations (nuclei, nikto, snallygaster) and weak TLS (sslcert, sslyze, testssl.sh). It is found on **New Scan > By Profile**, and the scan **will not start** unless the request states `authorised_to_test = true`: the page shows an "I am authorised to test this target" box that must be ticked, the API answers 422 otherwise, and the statement and its time are kept with the scan (`_authorised_to_test`, `_authorised_to_test_at`). It accepts only a domain name or an IP address (not a person, phone number or ASN). Unlike the other profiles it runs the **scope guard in `enforce` mode**, so the active tools contact only the target's own hosts. SQL-injection tools and exploit frameworks are deliberately not included; each needs its own review of where its code comes from first. The confirmation is a guard against accidents and a record, not access control: anyone who can call the API with an explicit module list can still run these modules.
 - **Egress health monitor: a broken connection can no longer pass for "nothing found".** When every request gets no answer, modules each log one error and the scan finishes with an empty result that reads as a clean one. Now: (1) at scan start the scan checks that the host can resolve a name and, when a proxy or Tor is configured, that it can connect to the proxy (no third party is contacted); (2) during the scan it tracks the share of web requests that got no answer at all (an error page counts as an answer) over a 5-minute window, and when 60% (degraded) or 90% (failing) of at least 20 requests got none it writes one warning to the scan log, saying so, naming a single dominant host when one service is the cause, and reminding that an empty result is not a clean result; it also announces recovery; (3) the scan-end summary repeats any problem. Hidden-service (`.onion`) requests are tracked apart, because a dead onion service is normal. It only reports; it blocks nothing.
 - **Scans of the same subject can be linked (cross-scan "subject label").** A person searched by name, email address and phone number is three scans. Give them the same optional *Subject label* on the New Scan page (`subject_label` in the API, kept as `_subject_label` with the scan, never sent to any service) and the AI report of any one of them also gets a section built from the others: a scan's own target found inside another scan's results (the phone number turning up in the name scan, the name or email in the phone scan), and items found by more than one scan (usernames, profile URLs, email addresses, phone numbers in any written form). Items found once are not repeated there. Related scans are looked up by label (up to 8 most recent); a database failure leaves the report as before.
 - **`sfp_onionsearch`: several dark-web search engines in one module.** Searches Tor66, Amnesia, OnionLand, Oniway, Search.gf and Tordex (each answered a live search through Tor on 2026-11-16; the list is an option, because these services move) for the scan's own name, email address, phone number (in its written forms) or domain, and reports the hidden-service pages whose result text mentions it. A dead engine costs only that engine. **Safety defaults:** it opens no hidden-service page (`verify` is off: the engines also show paid adverts for hidden services of every kind, and fetching an arbitrary page can bring unlawful content into the scan), skips results marked as sponsored, and searches only the scan's own target (`target_only`). It is in the email, phone and name profiles and, by its `tor` flag, the dark-web profile. Needs Settings > Tor on.
-### Changed (rc.40)
+##### Changed (rc.40)
 
 - **Web search joins the email, phone and name profiles, and IntelX joins the dark-web profile.** `sfp_searxng` runs in all three person profiles; it does nothing (and says so once in the log) until the owner turns it on and enters their SearXNG address in Settings > Web Search. The `dark-web` profile now includes `sfp_intelx` when its API key is saved.
 
 - **Shared edge networks are also recognised by ASN.** Published IP lists go stale and some providers publish none, so the scope guard and the strict-scope gate now also look up the origin ASN of a target's resolved address (Team Cymru's DNS service, the lookup `sfp_asn` already uses; IPv4 and IPv6) and treat these networks as shared edge: Cloudflare, Fastly, Akamai, Imperva, Sucuri, Edgio/Limelight, Edgecast, CDN77 and Bunny CDN. Cloud platforms and bulk hosters (AWS, Google, Microsoft, DigitalOcean, OVH, Leaseweb) are deliberately not listed, because most of their addresses are one customer's own server. A failed lookup never marks an address shared. Switch off with `_cdn_asn_check = False`. The target's own authorised address is never judged shared.
 
-### Fixed (rc.40)
+##### Fixed (rc.40)
 - **Name-scan false positives.** `sfp_accounts` no longer checks a dotted name (`jane.mary.example`) as a subdomain (`jane.mary.example.example.com` is a different, nested name, and sites that answer for any subdomain made the check "find" accounts that cannot exist). A check that asks a site's search page instead of a profile (for example a document site's `/search?query=...`) still reports what it found, but the event now says "weak evidence: this check requests the site's search page, not a profile", so the scoring and the report can weigh it. `sfp_tool_maigret` leaves dating sites out by default (`exclude_tags` now `porn,erotic,webcam,dating`: a name search there is noisy and sensitive) and keeps each site's country tags in the event (`(site countries: PL)`), which the report uses to weigh a hit.
-### Changed (rc.40)
+##### Changed (rc.40)
 - **The AI report is written from a digest of every event, and the report keeps everything it had.** The report used to see only the first N events the vector store returned (crawler pages came first), so its counts were counts of that sample and its findings could miss the scan's real results. A new digest (`spiderfoot/agents/report_digest.py`) is built from every event in the database and **added** to the existing vector context and instructions (nothing is replaced). It carries: exact totals by type and module; every in-scope finding, with the module that reported it and an UNVERIFIED mark when only one heuristic scanner did; the structured records of the person, phone and email modules (profile details, phone line type and carrier); related hosts that merely share the target's network or hosting, clearly labelled as context; third-party personal details found in public records, clearly labelled so the model can judge them; the scan log's failures as "Coverage and limitations"; and a plain "what this scan did not test" list. A finding is judged by the host it was found on, following its source chain, and anything found through a netblock by whether that netblock holds the target. Every event is counted in exactly one bucket and the buckets add up to the scan total (a test fails otherwise; on five real scans it reconciles to the event). New evidence rules in the system prompt cover every search type (domain, IP address or netblock, ASN, email, phone, person name): rate severity only from verified evidence, never present related hosts or other people's details as the target's exposure, say what failed and what was not tested. A complete inventory is appended to each report by code (Appendix A), not written by the model; if it ever has to be cut for length it says exactly how many lines were left out. Settings: `SF_REPORT_DIGEST_MAX_CHARS` (default 300000 when this was written; 900000 since rc.52) sets the digest's size budget; what does not fit is counted in the digest and listed in the appendix. The model no longer receives the same events twice with different numbers: when the digest is present, the vector section drops its sampled counts and sampled event listing and keeps what only the vector store adds (ranked and infrastructure matches). Every remaining event type is shown with examples next to its exact count, HTTP status codes and response headers are aggregated exactly over the whole scan, and a record about another host or party is context, not the target's. The report asks Claude to cache its prompt (its three attempts send the same prompt), `call_llm(cache_prompt=True)`, and each report records its prompt size (`prompt_chars`, `prompt_tokens_estimate`). Measured on five real scans, the digest is about 0.4k tokens for a phone number, 1.6k for an email address, 8k for a person name, 10k for a domain and 50k for an IP address scan (22,000 events about the neighbours' network). **Person searches now score every account** (`spiderfoot/agents/hit_scoring.py`): each is labelled Confirmed (the site confirmed the exact email address, or the profile publishes the target's email or phone number), Likely (at least two independent signals agree: the same profile name, a matching place, the email's local part), Unlikely (something points away: a similar-but-different profile name, a site for another country than the one the owner gave, a search-page check) or Unconfirmed (a username match and nothing else; one signal alone is never enough because names and handles are common). Every account stays in the report with its label and reasons; none is hidden. On the real scans: the email scan's 26 accounts score 9 Confirmed (sites that confirmed the address) and 17 Unconfirmed; the name scan's 211 accounts score none Confirmed, and none is called the target's on a name match alone. The optional subject context (country, place) is read from the scan configuration (`_subject_country`, `_subject_region`).
 - **New Scan > By Use Case is by what you are searching for.** It offers Domain, IP address, Email address, Phone number, Person name and ASN (plus All Modules), each running the profile built for that kind of target. The page recognises the typed target and selects the matching search, warns when the chosen search does not fit ("The target looks like an Email address, but Domain is selected"), and shows each search's module count, the keyed modules still needing a key, and an example. The old Quick Scan, Footprint, Investigate and Passive Only use cases ignored the target type (Quick Scan hard-coded active modules, including port scanning and the crawler, for any target); the same scans are the `quick-recon`, `full-footprint`, `investigate` and `passive-only` profiles on the By Profile tab. New endpoint `GET /api/search-types`.
 - **New profiles `ip-address` (IP Address Intelligence) and `asn` (ASN Intelligence).** The IP profile covers ownership, reputation, passive DNS, open ports and services, TLS and web fingerprints and known weaknesses for one address, with the active tools held to the address by the scope guard; keyed modules (Shodan, GreyNoise, AbuseIPDB, VirusTotal and others) join once a key is saved. Both set `disable_expansion`: the options that expand a scan to neighbouring netblocks and subnets (`netblocklookup`, `subnetlookup`, `netblockscan`, `scan_netblocks`) are switched off in every selected module. An IP scan under Full Footprint had followed 947 netblock owners and harvested the contact details of 82 unrelated people. The ASN profile is registry lookups only (`sfp_ripe`, `sfp_whois`, ...): nothing active, and no ASN has been tested live.
 
 - **Optional subject context on person searches.** For an email, phone or name search the New Scan page offers "About the subject (optional)": the country and city or state the subject is based in. The country is pre-filled only from what the target itself says (a phone number's calling code, or an email address's country domain), never guessed from a name, and anything you type is kept. It is stored with the scan (`_subject_country`, `_subject_region`; API fields `subject_country`, `subject_region`) and is used only to weigh the accounts found in the report (a site for another country counts against a match). It is never sent to any data source.
 
-### Fixed (rc.40)
+##### Fixed (rc.40)
 - **A scan profile's per-module options were ignored.** The scan router applied a profile's global overrides and thread limit but never its `module_options`. They are applied now, together with `disable_expansion`.
-### Removed (rc.40) - breaking for anything that names these modules
+##### Removed (rc.40) - breaking for anything that names these modules
 - **13 modules whose service is gone are deleted**, with their tests and documentation, instead of being left in the catalog marked deprecated: `sfp_sublist3r`, `sfp_duckduckgo`, `sfp_bgpview`, `sfp_sorbs`, `sfp_zonefiles`, `sfp_onionsearchengine`, `sfp_callername`, `sfp_trumail`, `sfp_searchcode`, `sfp_twitter`, `sfp_threatminer`, `sfp_tool_wappalyzer` and `sfp_tool_phoneinfoga`. Each was checked against its real service on 2026-11-14 (name no longer resolves, parked domain, API answers "joined another company" or 404, profile pages need a login, or a tool that is no longer maintained). The catalog is now 284 modules (277 reliable). A guard test (`test_removed_modules.py`) keeps them out and fails if any module is ever marked deprecated: a module that does not work is removed.
 - **Upgrade note:** an API call, a saved schedule or a custom profile that names one of these modules will no longer find it. Remove the name from it; the profiles shipped with SpiderFoot already do not use them. Stored module settings for them are harmless and ignored.
-### Fixed (rc.40)
+##### Fixed (rc.40)
 - **Events lost to NUL bytes.** An event whose data held a NUL (0x00) could not be stored in PostgreSQL ("A string literal cannot contain NUL"), and the event was lost. NUL bytes are now removed where every event is created, so no storage path can hit it.
 - **`sfp_intfiles` no longer reports links as exposed files.** It flagged any discovered link whose text held a file extension. In a live scan `/admin/clients.xls`, which redirects to the login page, was reported as an exposed file and an AI report rated it Critical. It now requests the file (first 2 KB) and reports it only when the server serves it: HTTP 200, not empty, not a web page (option `verify`). On that scan's real data: the 6 `clients.xls` links are dropped, the 6 real PDF links kept.
 - **Nikto findings about paths a catch-all server answers for every request are dropped** (`catchall_filter`). Against one server that returns the same page for every path, Nikto reported `/.htpasswd`, `/.bash_history` and a dozen more as exposed. The new `spiderfoot/sflib/catchall.py` asks the server for a path that cannot exist and compares. On the real findings from that scan: 15 of 37 dropped as catch-all, the 22 genuine header and certificate facts kept, and a real `/.well-known/assetlinks.json` (10 KB of JSON against the 1.5 KB catch-all page) kept.
@@ -1796,17 +2022,17 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - **`sfp_crt` retries** a missing answer, rate-limit or server error from crt.sh with a growing pause (`retries`, `retrywait`). One scan lost 40 certificate lookups and its certificate history stopped a year short of the live certificate.
 - **Less log noise.** An invalid OpenCorporates key is reported once and the module stops (it logged 10 errors per scan); the free-tier note is an information line shown once; three WiFi modules that need a user-supplied search term say "not configured" as information instead of an error.
 - **The scan Graph tab showed nothing for every scan.** The graph request without a filter passed `None` as the event type to a database call that only applies its "all events" default when the argument is left out, so it raised and the API answered HTTP 500. It now asks for all events. The scan-service fallback path had the same flaw and is fixed too. The tests' fake database accepted `None`, which hid the bug; it now follows the real contract.
-### Changed (rc.40)
+##### Changed (rc.40)
 - **Phone numbers are described in full.** `sfp_phone` reported only the carrier and returned early when there was none. It now also reports whether the number is valid, the line type (mobile, fixed line, VoIP, toll free and so on), the region where the library knows one, time zones and the standard formats (E.164, international, national), as a structured record, with the line type and location also as their own events. The carrier is the original allocation: a ported number still shows the original, which the record says. No key is needed. Live carrier, line-type and leak data still come from the keyed modules (numverify, abstractapi and others) once their keys are saved.
-### Fixed (rc.40)
+##### Fixed (rc.40)
 - **`sfp_torch` (TORCH) works again.** It dialled a hard-coded onion address that no longer answers and a search path TORCH no longer has, so every dark-web scan logged "Couldn't connect to TORCH". The address is now a setting (`torch_url`, current address by default), it uses TORCH's current search, and results are parsed from its current page layout. Emails are searched as the local part and the domain as separate words, because TORCH cannot match an `@` (verified live: even generic addresses returned nothing). The `errorprone` flag is removed, so it now also joins the Investigate profile and "All Modules".
 - **`sfp_onioncity` is removed**: it needed a Google Custom Search key, onion.link no longer answers, and a module that does not work is removed rather than left in the catalog.
 - **The Email Address and Person Name profiles now include the dark-web search modules `sfp_ahmia` and `sfp_torch`**, so a mention of the address or name on the dark web is looked for. They use Tor (Settings > Tor, on by default).
 
-### Fixed (rc.39)
+##### Fixed (rc.39)
 - **`dnspython` 2.9.2** in both locks (high severity, GHSA-vvf4-9x63-8xvv; the rc.38 candidate failed the scan gate on 2.9.0 and 2.9.1, so it was never published and its tag has no release or images; rc.39 carries everything listed under rc.38). A named exception to the 14-day cool-down; nothing else moved.
 
-### Fixed (rc.38)
+##### Fixed (rc.38)
 - **nuclei had never run in this stack.** It looked for its templates in its home directory, found none and exited at
   once, and the module reported "0 findings" and hid the error. It now gets the image's pinned templates, runs a
   cheap baseline pass (the `ssl` tag: expired certificates, weak ciphers) and an automatic technology-matched pass, scans
@@ -1823,7 +2049,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
   `sfp_zonefiles`, `sfp_onionsearchengine`, `sfp_callername`, `sfp_trumail`, `sfp_searchcode`, `sfp_twitter`, `sfp_threatminer`,
   `sfp_tool_wappalyzer`, `sfp_tool_phoneinfoga`), so nothing selects them; each was checked against its real service.
 
-### Added (rc.38)
+##### Added (rc.38)
 - **The email-address profile now includes `sfp_tool_user_scanner` and `sfp_tool_maigret`; the person-name profile includes `sfp_tool_maigret`.** Both are key-free and act only in a scan about a person.
 - **`sfp_tool_maigret`**: looks a username up on up to 5,900 sites and reports the profiles that exist and the details they publish.
 - **`sfp_tool_user_scanner`**: checks which of about 200 sites an email address is registered on, and the username a site
@@ -1831,7 +2057,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - Both act only in scans about a person (a name, email address, username or phone number), never on staff details found
   on a company website, unless the user turns that restriction off. The tools venv grows by about 250 MB (69 packages).
 
-### Changed (rc.37)
+##### Changed (rc.37)
 - **Phone, email and name profiles follow what they find.** A name or email yields usernames and profile links, but the
   profiles listed only the modules that read the target itself, so those leads were never followed (the name profile ran
   3 working modules). They now include the follow-on modules that need no key: GitHub, Keybase, Venmo, Wikipedia edits,
@@ -1846,7 +2072,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - `sfp_gravatar` is removed from the phone profile: it only reads email addresses, so it could never run on a phone number.
   A new test checks that every module named in these profiles can fire from the profile's own target.
 
-### Fixed (rc.37)
+##### Fixed (rc.37)
 - **Name searches carried the quote marks into everything.** A name target is typed in quotes (`"Jane Example"`) to mark
   its type, but the API passed the quotes on as part of the value. The root event, and every username derived from it,
   contained them: sfp_accounts searched 500 sites for `"janeexample"` and reported `https://www.patreon.com/"janeexample"`
@@ -1864,7 +2090,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - **Dashboard "vector: down"** was a check for the Vector log shipper, which is not part of the stack. It now reads "not
   configured", and a real Qdrant row (the vector database AI reports use) is added.
 
-### Breaking (rc.35)
+##### Breaking (rc.35)
 - Needs the updated stack file (`deploy/stack-podman.yml` 2.16.0, `deploy/stack-docker.yml` 2.6.0): it adds the
   `sf-tor` service. Changing only the image tag leaves Tor reported as "not working".
 - `sf-tor` is on by default and connects to the Tor network as soon as the stack starts. To run without it, remove the
@@ -1874,14 +2100,14 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - New Scan "All Modules" now leaves out error-prone and retired modules and includes the dark-web modules; "By
   Required Data" runs a selected set of modules instead of all of them.
 
-### Breaking (rc.31)
+##### Breaking (rc.31)
 - Needs the updated stack file (`deploy/stack-podman.yml` 2.15.0, `deploy/stack-docker.yml` 2.5.0) and
   `chown -R 1000:1000 /srv/spiderfoot/embeddings-cache` on the host.
 - Scans are now run by the Celery worker (2 at a time, the rest queue) instead of inside an API worker.
 - Defaults changed: embeddings `fastembed` (was `mock`), reranker `llm` (sends candidate finding text to the active AI provider).
 - The Data Source Credentials page is removed; module options and API keys are edited on the Modules page.
 
-### Added (rc.35)
+##### Added (rc.35)
 - **Tor for dark-web modules:** a `sf-tor` service in both stack files (stack-podman 2.16.0, stack-docker 2.6.0), on by
   default, with no published port. A new Settings section "Tor" (Use Tor, host, port; default `sf-tor:9050`). Tor is used
   only for `.onion` addresses; ordinary requests never pass through it. The dashboard's System health shows Tor as
@@ -1889,13 +2115,13 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - **Scan Settings shows how a scan was launched** ("Module selection": the profile, use case, required data or custom list).
 - A scan waiting for a free worker is shown as **Queued**.
 
-### Changed (rc.35)
+##### Changed (rc.35)
 - **New Scan, All Modules** now means every reliable module: error-prone and retired modules are left out, dark-web
   modules are included.
 - A scan **profile** now applies its own settings (thread limit, option overrides) as well as its module list.
 - The Dark Web profile no longer rewrites the general proxy setting; it uses the Tor setting.
 
-### Fixed (rc.36)
+##### Fixed (rc.36)
 - **httpx flood:** httpx ran once for every discovered link and reported the site's banner, technology and open port
   each time (2,449 of 5,560 events in one scan of a small site). It now probes each site (scheme, host, port) once and
   reports each fact once. `sfp_webserver` had the same habit (280 events, 2 distinct) and is fixed the same way.
@@ -1906,7 +2132,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - **ffuf** reported Windows device names (`con`, `aux`, `com1`...) as pages in every directory of a Windows-hosted
   site, and fed them to the other tools. They are ignored.
 
-### Fixed (rc.35)
+##### Fixed (rc.35)
 - **New Scan, By Required Data** ran every module: the server dropped the selected data types. It now runs the modules
   that produce the selected data plus the modules that feed them.
 - **Outbound proxy setting had no effect:** the proxy type was used as a URL scheme (`5://`, `tor://`), which the HTTP
@@ -1914,7 +2140,7 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
 - The dashboard health call took about six seconds on every refresh because it probed an object store that is not deployed.
 - Scan Settings listed the response envelope instead of the scan's settings.
 
-### Fixed
+##### Fixed
 - **Database connection leak (rc.34):** the rc.33 configuration refresh opened a database handle on almost every request and
   never returned it, so each API worker ran out of pooled connections within minutes of real use (dashboard stopped
   updating, scan launches and other calls answered 500). Every config read/write now closes its handle, and a dropped
@@ -1929,11 +2155,21 @@ procedure are in [`deploy/REFERENCE.md`](deploy/README.md).
   reached Celery. Internal names now always use the container network's DNS.
 - **Embeddings:** the API and workers indexed findings with meaningless `mock` vectors while `sf-agents` searched with `fastembed`.
 
-### Added
+##### Added
 - LLM reranker (default) that uses the provider chosen on AI Connections; grouped navigation, tabbed Settings, a Log text
   size setting and explainers in the web UI; a catalog-wide test that every module's `setup()` works.
 
+</details>
+
+
+## Upstream releases
+
+This fork started from SpiderFoot 6.1.0. The releases before it are upstream's.
+
 ## [6.1.0] — 2026-06-02
+
+<details>
+<summary>Full entries</summary>
 
 A hardening and test-maturity release. A multi-pass audit (the audit notes are in the git history) raised
 the safety net and used it to surface and fix latent defects across the API,
@@ -1994,7 +2230,12 @@ expect.
 - Worked around a coverage C-tracer + threads `SystemError` flake via
   `concurrency = thread` in `.coveragerc`.
 
+</details>
+
 ## [6.0.1] — 2026-05-31
+
+<details>
+<summary>Full entries</summary>
 
 ### Added
 - **Containerized microservices architecture**: Docker Compose split into domain service files with service-integration support for running the scanner, API, agents, and workers as independent services.
@@ -2007,7 +2248,12 @@ expect.
 - Codebase audit & alignment pass (the audit notes are in the git history): corrected broken internal imports (`spiderfoot.correlations` → `spiderfoot.correlation`, `sflib` scanner import), removed a tautological SQL clause, made non-security `hashlib.md5` calls FIPS-safe, switched async handlers to `asyncio.get_running_loop()`, fixed a case-inverted GTM analytics filter, added a missing HTTP timeout in `sfp_zoomeye`, closed a leaked file handle in `sfp_tool_cmseek`, and removed an unused `pickle` import.
 - Documentation alignment: removed stale `sfwebui.py` / port `:5001` references, corrected repository URLs and version strings, and fixed the malformed README header image.
 
+</details>
+
 ## [6.0.0] — 2026-02-21
+
+<details>
+<summary>Full entries</summary>
 
 ### Added (Batches 40–45)
 - **Docker Compose modularization** (Batch 40): Split monolithic `docker-compose.yml` into domain-specific include files using the Compose `include` directive for cleaner service management
@@ -2120,7 +2366,12 @@ expect.
 - **Go CLI README**: Fixed `--cron` → `--interval` in schedule examples; added `update` subcommand
 - **Pipfile**: Added deprecation notice — canonical deps are `requirements.txt`
 
+</details>
+
 ## [5.9.2] — 2026-02-20 — Deep Security & Quality Hardening
+
+<details>
+<summary>Full entries</summary>
 
 ### Security — SSO & Hardening Polish (Batch 9)
 - **SSO callback error sanitization**: Replaced `str(e)` in OAuth2 callback and SAML ACS error redirects with generic "SSO authentication failed" message; full exception logged server-side via `log.exception()`
@@ -2270,7 +2521,12 @@ expect.
 ### Changed
 - Version bump to 5.9.2 across all files (VERSION, package.json, Layout.tsx, README badge, Homebrew formula, ARCHITECTURE.md, overview.md, sfp_aprsfi User-Agent, test fixtures)
 
+</details>
+
 ## [5.9.1] — 2026-02-17 — Docker Compose Profile Consolidation
+
+<details>
+<summary>Full entries</summary>
 
 ### Removed — Defunct Data Sources
 - Deleted 8 modules for offline/shutdown services: `sfp_crobat_api` (sonar.omnisint.io shut down 2022), `sfp_crxcavator` (CRXcavator shut down 2023), `sfp_dnsgrep` (bufferover.run shut down), `sfp_fsecure_riddler` (riddler.io discontinued 2021), `sfp_phishstats` (phishstats.info offline), `sfp_psbdmp` (psbdmp.cc offline), `sfp_punkspider` (punkspider.org shut down), `sfp_robtex` (free API deprecated)
@@ -2300,7 +2556,12 @@ expect.
 - Updated `docker_deployment.md`, `quickstart.md`, `getting_started.md`, `user_guide.md`, `installation.md`, `active-scan-worker.md` with profile commands
 - Restructured `.env.example` with profile-organized sections (core active, profile vars commented)
 
+</details>
+
 ## [5.9.0] — 2026-02-16 — Platform Hardening, Scan Profiles & Light Theme
+
+<details>
+<summary>Full entries</summary>
 
 ### Added — PostgreSQL Report Storage
 - **`PostgreSQLBackend`** for report storage — replaces SQLite in microservices deployments
@@ -2375,7 +2636,12 @@ expect.
 - **`__version__.py` fallback** corrected from nonsensical `5.245.0` to `5.9.0`
 - **`PostgreSQLBackend` missing from `__all__`** in `spiderfoot/reporting/__init__.py`
 
+</details>
+
 ## [5.3.3] — Infrastructure Integration: Nemesis-Compatible Architecture
+
+<details>
+<summary>Full entries</summary>
 
 ### Added — Monitoring Stack (Phase 1)
 - **Grafana 11.4.0** dashboard service with auto-provisioned SpiderFoot Overview (12 panels)
@@ -2443,3 +2709,9 @@ expect.
 - ARCHITECTURE.md: updated topology diagram, service table, package listing; added AI Agents, Enrichment, User Input, LLM Gateway, Observability Stack sections
 - `docker/env.example`: comprehensive example with all new service configuration
 
+</details>
+
+[Unreleased]: https://github.com/Braedach/spiderfoot/compare/v6.3.0-bd.1...main
+[6.3.0]: https://github.com/Braedach/spiderfoot/releases/tag/v6.3.0-bd.1
+[6.2.1]: https://github.com/Braedach/spiderfoot/tree/v6.2.1-bd.2
+[6.2.0]: https://github.com/Braedach/spiderfoot/tree/v6.2.0-bd.1
