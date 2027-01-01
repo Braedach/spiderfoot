@@ -119,7 +119,7 @@ describe('Modules: Recommended', () => {
 describe('Modules: Disabled', () => {
   const mods = [
     { name: 'sfp_openbugbounty', descr: 'bounties', enabled: false, meta: { requirements: 'For CERTs and law enforcement.' },
-      type: { category: 'Leaks', key: { need: 'none', options: [] } } },
+      type: { category: 'Leaks', reach: 'public', key: { need: 'none', options: [] } } },
     { name: 'sfp_dnsresolve', descr: 'dns', enabled: true, type: { category: 'DNS', key: { need: 'none', options: [] } } },
   ];
 
