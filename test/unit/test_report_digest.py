@@ -107,8 +107,8 @@ def ip_scan():
     ptr = child(root, "INTERNET_NAME", "host.isp.example", "sfp_dnsresolve")
     neighbour = row("IP_ADDRESS", "203.0.113.55", "sfp_internetdb")
     rows = [root, ptr, neighbour,
-            child(neighbour, "GEOINFO", "Melbourne, Victoria, AU", "sfp_ipapico"),
-            child(root, "GEOINFO", "Perth, Western Australia, AU", "sfp_ipapico"),
+            child(neighbour, "GEOINFO", "Melbourne, Victoria, AU", "sfp_ipapico_modern"),
+            child(root, "GEOINFO", "Perth, Western Australia, AU", "sfp_ipapico_modern"),
             row("TCP_PORT_OPEN", "203.0.113.10:8080", "sfp_nmap"), row("TCP_PORT_OPEN", "203.0.113.55:445", "sfp_internetdb"),
             row("TCP_PORT_OPEN_BANNER", "203.0.113.10:8080 - Apache Tomcat", "sfp_nmap"),
             row("PROVIDER_HOSTING", "Example ISP", "sfp_hosting"), row("BGP_AS_MEMBER", "64496", "sfp_ripe"),

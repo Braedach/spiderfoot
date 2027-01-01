@@ -142,7 +142,7 @@ index keeps the host busy; it recovers by itself.
 
 #### Modules that are gone
 
-Their sources had stopped. A saved scan setup that names one logs "Failed to load module" and goes on: add the replacement
+Their sources had stopped, or a newer module replaced them. A saved scan setup that names one logs "Failed to load module" and goes on: add the replacement
 to it.
 
 | Removed | Use instead |
@@ -151,6 +151,7 @@ to it.
 | `sfp_cleantalk` | `sfp_stopforumspam` |
 | `sfp_coinblocker` | `sfp_cryptominer_lists` |
 | `sfp_cybercrimetracker` | `sfp_c2intelfeeds` (non-commercial use) |
+| `sfp_ipapico` (after 6.3.0) | `sfp_ipapico_modern` (the same service) |
 | `sfp_malwarepatrol` | nothing |
 | `sfp_multiproxy` | `sfp_monosans` |
 

@@ -3,6 +3,12 @@
 All notable changes to SpiderFoot are documented in this file.  
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased: the older ipapi.co module is removed
+
+- **`sfp_ipapico` is gone; `sfp_ipapico_modern` replaces it** (the same service). The Web Application Test profile now
+  uses the newer module to place the host on the map. ipapi.co refused both modules behind a Cloudflare bot check when
+  tried in January 2027; this change does not alter that.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).

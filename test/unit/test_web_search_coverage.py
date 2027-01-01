@@ -10,7 +10,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from modules.sfp_ipapico import sfp_ipapico
 from modules.sfp_ipapicom import sfp_ipapicom
 from modules.sfp_ipstack import sfp_ipstack
 from modules.sfp_isc import sfp_isc
@@ -159,16 +158,6 @@ def test_isc_loses_nothing_to_a_passing_refusal_and_says_when_it_stays(bad):
     assert [t for t, _ in module.sent] == ["MALICIOUS_IPADDR", "BLACKLISTED_IPADDR"]
     module = scan(sfp_isc, lambda url: bad, ("IP_ADDRESS", "192.0.2.1"))
     assert outcome("sfp_isc", module)["reason"] in ("rate-limited", "timed-out")
-
-
-@pytest.mark.parametrize("bad", [ok(""), ok("<html>busy</html>"), ok({"error": True, "reason": "RateLimited", "message": "rate limit"}), NOBODY])
-def test_an_empty_answer_of_ipapi_is_asked_for_again(bad, monkeypatch):
-    monkeypatch.setattr("modules.sfp_ipapico.time.sleep", lambda s: None)
-    answers = [bad, bad]
-    module = scan(sfp_ipapico, lambda url: answers.pop(0) if answers else ok({"country": "AU", "city": "Perth"}), ("IP_ADDRESS", "192.0.2.1"))
-    assert ("GEOINFO", "Perth, AU") in module.sent, module.lines
-    module = scan(sfp_ipapico, lambda url: bad, ("IP_ADDRESS", "192.0.2.1"))
-    assert outcome("sfp_ipapico", module)["state"] == "partial"
 
 
 def test_tiktok_tells_no_such_name_from_no_answer(monkeypatch):
