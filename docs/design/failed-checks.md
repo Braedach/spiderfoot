@@ -32,5 +32,7 @@ empty result, as before, but the module now remembers the name (`spiderfoot/plug
   and what is still refused is listed. Some sites block automated requests from some addresses for good, so expect
   Account Finder to list a number of sites that older versions counted as "no account".
 - **Maigret** leaves a site that blocked or did not answer it out of its results. The module reads those sites from
-  Maigret's CSV report, names them in the scan log and counts them in the outcome ("Request refused" when any site turned
-  the request away, otherwise "Service not reachable"). Expect some on every search.
+  Maigret's CSV report and runs Maigret once more for just those sites, straight away. A site counts as checked only when
+  that second report says so. The scan log names every site still unchecked, and they are counted in the outcome
+  ("Request refused" when any site turned the request away, otherwise "Service not reachable"). Some sites refuse automated
+  requests every time, so expect some on every search.

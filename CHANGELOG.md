@@ -13,9 +13,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and then answers "API quota limit exceeded". The scan log said only that it did not answer, and the module kept asking.
   It now says the quota is used up and when it resets.
 
+## Unreleased: Maigret asks unanswered sites once more
+
+- **Sites that gave Maigret no usable answer are asked once more** before they are reported as not checked. An account
+  found on the second try is reported like any other. A search with many unanswered sites takes longer.
+- **The scan log names every site that was not checked**, where it named the first 40.
+- Sites that refuse automated requests still do so, and are still reported as not checked.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
+
+## Unreleased: the URLhaus hold time is a setting
+
+- **`sfp_abusech` has a `holdperiod` setting:** how many hours after its download the last good URLhaus list may stand in
+  when a new download fails. The default is 168 (seven days), as before. At `cacheperiod` or lower, an old list is never
+  used. The other downloaded lists are unchanged.
 
 ## Unreleased: documentation for 6.3.0 release candidate 5
 
