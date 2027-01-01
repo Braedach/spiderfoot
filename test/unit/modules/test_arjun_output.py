@@ -196,7 +196,8 @@ def test_the_default_limits():
 
 
 @pytest.mark.parametrize("url", ["http://h/api/v1/assets/search", "http://h/api/images/upload",
-                                 "http://h/assets/login", "http://h/images/view"])
+                                 "http://h/assets/login", "http://h/images/view", "http://h/api/v1/assets/export.json",
+                                 "http://h/api/images/v1.0", "http://h/img/avatar/j.smith"])
 def test_routes_named_like_asset_folders_are_tested(url):
     assert handed_to_arjun([url])[1] == [url]
 

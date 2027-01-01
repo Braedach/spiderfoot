@@ -35,9 +35,10 @@ STATIC_SUFFIXES = (
 # A script page keeps its place wherever it lies; so does an address that already carries parameters.
 PAGE_SUFFIXES = (".php", ".phtml", ".jsp", ".jspx", ".asp", ".aspx", ".ashx", ".cgi", ".pl", ".do", ".action")
 BUILD_FOLDERS = re.compile(r"/(?:_app/immutable|_next/static|static/(?:js|css|media))/[^/]", re.I)
-# assets, images and the like also name application routes (/api/assets/search): only files in them (and hidden
-# folders) are left out there.
-ASSET_FILES = re.compile(r"/(?:assets|fonts|images|img)/(?:\.|.*\.[a-z0-9]{1,8}$)", re.I)
+# assets, images and the like also name application routes (/api/assets/search, /api/assets/export.json): only static
+# files in them (these, and STATIC_SUFFIXES anywhere) and hidden folders are left out there. A dot alone says nothing.
+ASSET_FILES = re.compile(r"/(?:assets|fonts|images|img)/(?:\.|.*\.(?:mjs|cjs|scss|less|wasm|webmanifest|avif|bmp|tiff?|"
+                         r"eot|otf|webm|ogg|wav|m4a|mov|swf)$)", re.I)
 BROKEN_PATH = re.compile(r"%url%|\$\{|%7b|%7d|%3c|[{}<>]|https?:", re.I)
 TRANSLATED_DOCS = re.compile(r"^/docs/(?:ar|ca|cs|da|de|el|es|fi|fr|he|hu|id|it|ja|ko|nl|no|pl|pt|ro|ru|sv|th|tr|uk|vi|zh)"
                              r"(?:[-_][a-z]{2})?(?=/|$)", re.I)
