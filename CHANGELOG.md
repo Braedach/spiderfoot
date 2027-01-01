@@ -63,20 +63,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The scan log names every site that was not checked**, where it named the first 40.
 - Sites that refuse automated requests still do so, and are still reported as not checked.
 
+## [Unreleased]
+
+- sqlmap: `level` and a new `risk` setting (1 to 3, default 1) on the Modules page, with no rebuild. **`risk` 3 can change
+  or delete data on the target.** Raise `timeout` with either.
+- Dalfox: verified or high-severity cross-site scripting is now "Vulnerability - High" (`VULNERABILITY_HIGH`), not "CVE
+  High". Finished scans keep the old label. Add the new type to your own filters on `VULNERABILITY_CVE_HIGH`.
+
 ## 6.3.0 (`v6.3.0-bd.1`)
 
 The sections below, down to `6.2.1`, are what this release changes. To upgrade, read [UPGRADING.md](UPGRADING.md#upgrading-to-630-v630-bd1-and-its-candidates).
-
-## Unreleased: sqlmap depth, and a correct label for cross-site scripting
-
-- **Dalfox findings are no longer labelled "CVE High".** A verified or high-severity cross-site scripting finding is now
-  "Vulnerability - High" (`VULNERABILITY_HIGH`), because it has no CVE. It counts as high severity as before. Scans
-  already finished keep the old label. Exports and saved API filters that ask for `VULNERABILITY_CVE_HIGH` need this type
-  added to keep receiving these findings.
-- **sqlmap's depth can be set** on the Modules page under `Tool - sqlmap`, with no rebuild: `level` 1 to 3 as before, and a new
-  `risk` 1 to 3. Both default to 1, so scans behave as before. `risk` 3 adds the OR-based tests that find login bypasses,
-  and **can change or delete data** on the target. Raise `timeout` with either setting. An unconfirmed result now names
-  the level and risk that were used.
 
 ## Unreleased: an affiliate sighting no longer hides your own address
 
