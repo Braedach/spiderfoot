@@ -145,7 +145,7 @@ Every other module's lookup that gets no answer is tried twice more, after 1 and
 (`spiderfoot/sflib/dns_retry.py`). "This name does not exist" is an answer and is not asked again. Names that never got an
 answer are listed in the scan log when the scan ends, and a failed lookup is not kept in the cache.
 
-The DNS-filter modules (CleanBrowsing, Quad9 and the others) leave a provider's server alone for a minute once it has
+The DNS-filter modules (CleanBrowsing, AdGuard and the others) leave a provider's server alone for a minute once it has
 been silent twice in a row, and use the provider's other server. CleanBrowsing logs how many names it could not check.
 
 Every ten minutes sf-dns logs its totals. `servfail` counts lookups it could not complete, and `refused` counts lookups
@@ -159,7 +159,7 @@ that were not used, because the public DNS has no address for the name.
 | dnsx | the worker's resolv.conf (sf-dns, or Podman's forwarder that sends to sf-dns) | automatic |
 | naabu | sf-dns in the stack (`-r`), plus `-system-resolver` | never its bundled public resolvers, which use plain port 53 |
 | massdns | sf-dns in the stack, with at most 100 lookups in flight | Outside the stack it uses `resolvers_file` (public resolvers, plain port 53) |
-| DNS-filter modules (Quad9, AdGuard, CleanBrowsing, OpenDNS, Cloudflare) | the provider's own filtering server, over DNS over TLS | They ask what that provider blocks, so they must not use sf-dns |
+| DNS-filter modules (AdGuard, CleanBrowsing, OpenDNS, Cloudflare) | the provider's own filtering server, over DNS over TLS | They ask what that provider blocks, so they must not use sf-dns |
 | Comodo, Yandex, OpenNIC, DNS for Family | the provider's server, plain DNS | Reported as "not checked" when the gateway intercepts plain DNS |
 | sfp_dnszonexfer | the target's own name servers | A zone transfer must ask them directly |
 | Spamhaus and other DNS blocklists | through sf-dns, to the DNS server in Settings | Spamhaus refuses queries that arrive through public resolvers such as 1.1.1.1 or 8.8.8.8 ("Rejected DNS Query"). Use a free Spamhaus DQS key (Modules page). Some lists (for example `rbl.megarbl.net`, `dnsbl.spfbl.net`) answer every address the same way: their results are not listings |

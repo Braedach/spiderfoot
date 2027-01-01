@@ -59,7 +59,7 @@ def test_provider_verdict(provider, public, verdict):
         assert provider_dns.provider_verdict(asked, "www.example.com") == verdict
 
 
-@pytest.mark.parametrize("name", ["sfp_quad9", "sfp_cleanbrowsing", "sfp_comodo"])
+@pytest.mark.parametrize("name", ["sfp_cleanbrowsing", "sfp_comodo"])
 @pytest.mark.parametrize("verdict,reported", [("blocked", True), ("allowed", False), ("unknown", False)])
 def test_only_a_blocked_name_is_reported(name, verdict, reported):
     m = make(name)

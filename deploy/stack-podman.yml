@@ -1,8 +1,8 @@
 # =============================================================================
 # deploy/stack-podman.yml  (was stack-spiderfoot-podman.yml in the repo root until 2.8.0)
-# Version: 2.24.2
+# Version: 2.24.3
 # Created: 2026-08-06
-# Updated: 2026-12-31
+# Updated: 2027-01-01
 #
 # Summary:
 #   Purpose:
@@ -39,7 +39,7 @@
 #     (Settings > Network & Proxy) is a separate setting.
 #
 #   Modules:
-#     280 modules. 100 need an API key, and 85 of those are free or have a free tier (sign up, generate a key). Keys are
+#     279 modules. 100 need an API key, and 85 of those are free or have a free tier (sign up, generate a key). Keys are
 #     entered on the Modules page, where the Recommended filter lists the 27 most worth having (docs/guide/api-keys.md).
 #     33 modules drive an external tool and run only on sf-celery-worker-active.
 #
@@ -105,6 +105,8 @@
 #       to investigate. IDS/IPS systems may react, to the scans and to Tor.
 #
 # Changelog:
+#   2.24.3 (2027-01-01) - Comment only: the module count in the header is 279 (the Quad9 module
+#     is removed). No redeploy is needed for this change alone.
 #   2.24.2 (2027-01-01) - Comment only: the example tags and the header name the release v6.3.0-bd.1.
 #     No redeploy is needed for this change alone.
 #   2.24.1 (2026-12-31) - Comment only: the module counts and the example tags in the header are

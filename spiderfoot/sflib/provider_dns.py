@@ -1,4 +1,4 @@
-"""Resolvers for the modules that ask a filtering DNS provider (Quad9, OpenDNS, AdGuard ...) whether it blocks a name.
+"""Resolvers for the modules that ask a filtering DNS provider (OpenDNS, AdGuard, CleanBrowsing ...) whether it blocks a name.
 
 Their whole answer is "what did *that provider* say", so the question must reach that provider. Plain DNS (port 53) may
 not: a gateway that redirects every DNS query to itself (UniFi does) answers in the provider's place, and the module
@@ -20,8 +20,9 @@ import dns.resolver
 # Nothing listens at this address (TEST-NET-1, RFC 5737): an answer from it can only come from something in the path.
 _PROBE_ADDRESS = "192.0.2.53"
 _PROBE_TTL = 600.0
-# Quad9's service without a block list.
-UNFILTERED: list[tuple[str, str | None]] = [("9.9.9.10", "dns10.quad9.net"), ("149.112.112.10", "dns10.quad9.net")]
+# AdGuard's resolver without a block list.
+UNFILTERED: list[tuple[str, str | None]] = [
+    ("94.140.14.140", "unfiltered.adguard-dns.com"), ("94.140.14.141", "unfiltered.adguard-dns.com")]
 _probe_lock = threading.Lock()
 _probe: tuple[float, bool] | None = None
 
