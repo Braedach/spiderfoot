@@ -32,7 +32,7 @@ service has closed: BinaryEdge ([When a service shuts down](#when-a-service-shut
 | Kind | Passive 237, Active 25, Invasive 15, Storage 3 |
 | Contacts (a module may have more than one) | third party 211, DNS 53, target 40, none 24 |
 | Reach | public 210, any 68, internal 2 |
-| Key | none 170, required 100, optional 10 |
+| Key | none 169, required 100, optional 11 |
 | Runs an external tool | 33 |
 | Speed | normal 227, slow 38, fast 15 |
 | Network | direct 277, Tor 3 |

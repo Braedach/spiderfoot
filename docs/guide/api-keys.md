@@ -38,6 +38,12 @@ in your GitHub settings with read-only access to public repositories and nothing
 
 **PhishStats** works without a key, at 50 lookups a day; a free key raises that to 150.
 
+**Maltiverse** works without a key, at about 20 lookups a day. A free account allows 25
+([Maltiverse plans](https://docs.lumu.io/portal/en/kb/articles/maltiverse-plans), January 2027), so a key adds little,
+and it is not on the **Recommended** list. To get one: create an account at [maltiverse.com](https://maltiverse.com),
+activate it from the email, sign in, copy the API key from your account and paste it into the module's API key setting.
+**Test key** uses one lookup.
+
 **Have I Been Pwned** needs a key for anything beyond breaches of the target's own website. Core plans check e-mail
 addresses and, for domains verified on your HIBP dashboard, list every breached address on the domain. A Pro plan (Pro
 1 or higher) adds stealer logs: the addresses on a verified domain whose logins were captured by infostealer malware,
