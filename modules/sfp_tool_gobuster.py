@@ -70,7 +70,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
 
     _refused = None     # refused_paths.RefusedPaths of this scan
     _runs = 0  # directories brute-forced so far this scan (reset in setup)
-    _dir_prints = None   # (path, content fingerprint) of directories already brute-forced, across origins
+    _dir_prints = None   # (host name, path, content fingerprint) of directories already brute-forced
     _last_stderr, _last_stopped, _precheck_refused = "", False, False   # about the last run
 
     # Default options
@@ -122,9 +122,9 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
                            "without it every https target with an expired, self-signed or name-mismatched certificate "
                            "(including any scan by IP address) fails with a TLS error and finds nothing.",
         "max_runtime": "Most seconds one directory's brute-force may run before it is stopped and the results found so far are kept.",
-        "skip_equivalent_directories": "Skip a directory whose page is identical to one already brute-forced under another "
-                                       "origin (the same site reached by http and https, by name and by IP address): the "
-                                       "same wordlist would find the same things again.",
+        "skip_equivalent_directories": "Skip a directory whose page is identical to one already brute-forced on the same "
+                                       "host name over another scheme or port: the same wordlist would find the same "
+                                       "things again. Another host name is always brute-forced, also when its page is the same.",
         "max_targets": "Maximum number of distinct directories to brute-force per scan. Each URL is reduced to "
         "its directory (query string and file name dropped), so page.jsp?id=1 and page.jsp?id=2 are one target.",
         "retry_seconds": "Most extra seconds for one directory to ask again, more slowly, for paths the server refused "
@@ -266,24 +266,26 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         except OSError:
             pass
 
-    def _equivalent_directory_seen(self, url: str) -> bool:
-        """True when ``url``'s page matches the same path already brute-forced under another origin. Never raises."""
+    def _directory_print(self, url: str) -> tuple | None:
+        """What tells that ``url`` is a copy of a folder of the same host: host name, path and page. None when nothing
+        can be told. Never raises.
+
+        The host name is part of it: two hosts often show the same front page (a default or a sign-in page) over
+        entirely different files.
+        """
         try:
             from urllib.parse import urlsplit
             from spiderfoot.sflib.catchall import content_fingerprint
             res = self.fetch_url(url, timeout=int(self.opts.get("timeout", 30)), use_cache=False, sizeLimit=65536)
             if str((res or {}).get("code")) == "429":
-                return False        # the refusal page looks the same everywhere; that says nothing about this directory
+                return None         # the refusal page looks the same everywhere; that says nothing about this directory
             fp = content_fingerprint((res or {}).get("content"))
-            if fp is None:
-                return False
-            key = (urlsplit(url).path or "/", fp)
-            if key in self._dir_prints:
-                return True
-            self._dir_prints[key] = True
-            return False
+            if fp is None or self._dir_prints is None:
+                return None
+            parts = urlsplit(url)
+            return parts.hostname, parts.path or "/", fp
         except Exception:
-            return False
+            return None
 
     def execute_command(self, cmd: list[str], seconds: int = 0):
         """Execute an external command safely (no shell) and return the output file path.
@@ -425,9 +427,7 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             return
         self.results[target] = True
         if self._runs >= self.opts["max_targets"]:
-            if self._runs == self.opts["max_targets"]:
-                self._runs += 1
-                self.info(f"gobuster: reached max_targets ({self.opts['max_targets']}); skipping further directories.")
+            self.leftOut("folder(s) not brute-forced", target, self.opts["max_targets"], "max_targets")
             return
         self._runs += 1
         eventData = target
@@ -483,9 +483,11 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
             self.errorState = True
             return
 
-        if self.opts.get("skip_equivalent_directories", True) and self._equivalent_directory_seen(eventData):
-            self.info(f"gobuster: skipping {eventData}: its page is identical to a directory already brute-forced "
-                      "under another origin.")
+        print_ = self._directory_print(eventData) if self.opts.get("skip_equivalent_directories", True) else None
+        if print_ is not None and print_ in self._dir_prints:
+            self._runs -= 1         # nothing was run: the limit of directories is for the ones that are brute-forced
+            self.info(f"gobuster: skipping {eventData}: its page is identical to a directory of the same host already "
+                      "brute-forced over another scheme or port.")
             return
 
         soft_404_length = self._detect_soft_404(eventData)
@@ -527,6 +529,8 @@ class sfp_tool_gobuster(SpiderFootAsyncPlugin):
         found = self._brute_force(cmd, eventData, wordlist)
         if found is None:
             return
+        if print_ is not None:
+            self._dir_prints[print_] = True     # only a folder that was brute-forced stands for its copies
 
         try:
             found, dropped = self._drop_uniform_responses(found, int(self.opts.get("uniform_response_threshold", 100) or 0))

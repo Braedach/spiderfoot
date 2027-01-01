@@ -311,6 +311,7 @@ class TestGobusterBehaviour(TestModuleBase):
                                             "soft_404_detection": False, **opts})
         self.commands = []
         m.execute_command = lambda cmd, seconds=0: self.commands.append(cmd)      # None: nothing to parse
+        m._brute_force = lambda cmd, url, wordlist: self.commands.append(cmd) or []
         m.fetch_url = lambda url, **kw: (pages or {}).get(url, self.PAGE)
         m.notifyListeners = lambda e: None
         m.checkForStop = lambda: False
@@ -330,9 +331,9 @@ class TestGobusterBehaviour(TestModuleBase):
         self._run(m, "https://203.0.113.10/pr/")
         assert "-k" not in self.commands[0]
 
-    def test_the_same_directory_under_another_origin_is_brute_forced_once(self):
+    def test_the_same_directory_of_one_host_is_brute_forced_once(self):
         m = self._module()
-        for origin in ("http://demo.example", "https://demo.example", "https://203.0.113.10", "http://203.0.113.10:8080"):
+        for origin in ("http://demo.example", "https://demo.example", "http://demo.example:8080"):
             self._run(m, origin + "/pr/")
         assert len(self.commands) == 1
 

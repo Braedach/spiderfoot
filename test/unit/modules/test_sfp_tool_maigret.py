@@ -69,6 +69,64 @@ class TestMaigretModule(TestModuleBase):
         self._orig = orig
         return m
 
+    def _second_run(self, m, found=(), answered=(), still=()):
+        """Make the run with --site write its own reports; the first run is the module's normal fake."""
+        first = mod.subprocess.run
+
+        def fake_run(cmd, **kw):
+            if "--site" not in cmd:
+                return first(cmd, **kw)
+            self.calls.append((cmd, kw))
+            folder = cmd[cmd.index("--folderoutput") + 1]
+            with open(os.path.join(folder, f"report_{cmd[1]}_simple.json"), "w") as fh:
+                json.dump({site: _entry(site, f"https://{site.lower()}.example/{cmd[1]}", ["forum"]) for site in found}, fh)
+            with open(os.path.join(folder, f"report_{cmd[1]}.csv"), "w", newline="") as fh:
+                out = csv.writer(fh)
+                out.writerow(["username", "name", "url_main", "url_user", "exists", "http_status", "error_reason"])
+                for site, exists in [(s, "Claimed") for s in found] + [(s, "Available") for s in answered] + [(s, "Unknown") for s in still]:
+                    out.writerow([cmd[1], site, "", "", exists, 0, "403 status code" if exists == "Unknown" else ""])
+            return MagicMock(returncode=0, stdout="", stderr="")
+
+        mod.subprocess.run = fake_run
+
+    def test_unanswered_sites_are_asked_once_more(self):
+        m = self._module(report=REPORT, unanswered={"exampleuser": {"Late": "Request timeout", "Gone": "Request timeout",
+                                                                    "Blocked": "403 status code", "Lost": "Request timeout"}})
+        logged = []
+        m.warning = logged.append
+        self._second_run(m, found=["Late"], answered=["Gone"], still=["Blocked"])
+        m.handleEvent(self._ev("exampleuser"))
+        self.assertEqual(len(self.calls), 2)
+        cmd = self.calls[1][0]
+        self.assertEqual([cmd[i + 1] for i, a in enumerate(cmd) if a == "--site"], ["Blocked", "Gone", "Late", "Lost"])
+        self.assertTrue(any("late.example" in data for data in self._of("ACCOUNT_EXTERNAL_OWNED")))
+        # Lost is in neither report of the second run: it stays not checked
+        self.assertEqual(sorted(m._unanswered["exampleuser"]), ["Blocked", "Lost"])
+        self.assertIn("Blocked, Lost", logged[-1])
+
+    def test_a_failed_second_try_leaves_the_sites_not_checked(self):
+        m = self._module(report=REPORT, unanswered={"exampleuser": {"Slow": "Request timeout"}})
+        first = mod.subprocess.run
+
+        def fake_run(cmd, **kw):
+            if "--site" in cmd:
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return first(cmd, **kw)
+
+        mod.subprocess.run = fake_run
+        m.handleEvent(self._ev("exampleuser"))
+        self.assertEqual(list(m._unanswered["exampleuser"]), ["Slow"])
+        self.assertTrue(self._of("ACCOUNT_EXTERNAL_OWNED"))
+
+    def test_every_unchecked_site_is_named_in_the_log(self):
+        sites = {f"Site{n:03}": "403 status code" for n in range(60)}
+        m = self._module(report=REPORT, unanswered={"exampleuser": sites})
+        logged = []
+        m.warning = logged.append
+        self._second_run(m, still=sorted(sites))
+        m.handleEvent(self._ev("exampleuser"))
+        self.assertIn("Site059", logged[-1])
+
     def _ev(self, data, etype="USERNAME"):
         return SpiderFootEvent(etype, data, "sfp_accounts", None)
 

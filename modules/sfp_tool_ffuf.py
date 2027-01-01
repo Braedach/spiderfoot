@@ -215,16 +215,11 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         self.results = self.tempStorage()
         self._runs = 0
         self._subdirs = {}
-        self._cap_noted = False
         self._refused = refused_paths.RefusedPaths()
         self._sites = {}
         self._copied = {}
-
-    def _note_cap(self, message: str) -> None:
-        """Say once per scan that the site limit was reached."""
-        if not getattr(self, "_cap_noted", False):
-            self._cap_noted = True
-            self.info(message)
+        self._copied_host = {}      # copy key -> the host name of the site that was fuzzed in full
+        self._not_in_full = []      # folders of other host names that were taken for copies
 
     def watchedEvents(self):
         return ["DOMAIN_NAME", "LINKED_URL_INTERNAL"]
@@ -277,6 +272,8 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         copy = key is not None and key in self._copied
         if copy:
             words = self._copied[key]
+            if self.__dict__.get("_copied_host", {}).get(key) != parts.hostname:
+                self._note_copy(directory)
             if not words:
                 why = "answers every path" if words is None else "had no matches"
                 self.info(f"ffuf: {directory} is a copy of a folder already fuzzed, which {why}; not fuzzed again.")
@@ -313,6 +310,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             if limit and len(results) > limit:
                 if key and not copy:
                     self._copied[key] = None
+                    self.__dict__.setdefault("_copied_host", {})[key] = parts.hostname
                 # rc.61 kept 908 such "paths" from one single-page app (/ac, /abuse, /academic ...)
                 self.info(f"ffuf matched {len(results)} paths on {base_url}: the site appears to answer every"
                           " path, so these matches are not kept.")
@@ -320,6 +318,7 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
             if key and not copy and self._complete:
                 found = [r.get("url", "") for r in results]
                 self._copied[key] = [url[len(directory):] for url in found if url.startswith(directory)]
+                self.__dict__.setdefault("_copied_host", {})[key] = parts.hostname
             skipped = 0
             for result in results:
                 url = result.get("url", "")
@@ -359,15 +358,15 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         """True when this folder may be fuzzed, which counts it against the limit of sites or of sub-folders."""
         if path in ("", "/"):
             if self._runs >= self.opts["max_targets"]:
-                self._note_cap(f"ffuf reached its limit of {self.opts['max_targets']} sites; {site} and any later"
-                               " site are not fuzzed (raise max_targets to cover more).")
+                self.leftOut("site(s) not fuzzed", site, self.opts["max_targets"], "max_targets")
                 return False
             self._runs += 1
             return True
         subdirs = self.__dict__.setdefault("_subdirs", {})
         done = subdirs.get(site, 0)
         if done >= self.opts.get("max_subdirs_per_host", 2):
-            self.debug(f"ffuf: sub-folder limit reached for {site}; {directory} not fuzzed")
+            self.leftOut("sub-folder(s) not fuzzed", directory, self.opts.get("max_subdirs_per_host", 2),
+                         "max_subdirs_per_host")
             return False
         subdirs[site] = done + 1
         return True
@@ -468,6 +467,15 @@ class sfp_tool_ffuf(SpiderFootAsyncPlugin):
         return target_rate.share([url], self.opts.get("_targetrate"), want, self.checkForStop,
                                  lambda: self.info(f"ffuf: waiting for a share of the request ceiling for {url}"),
                                  alone=True)
+
+    def _note_copy(self, directory: str) -> None:
+        """List a folder of another host name that was taken for a copy, as not checked in full."""
+        left = self.__dict__.setdefault("_not_in_full", [])
+        if directory not in left:
+            left.append(directory)
+        self.noteGap("copies", f"ffuf did not fuzz {len(left)} folder(s) in full because they looked like copies of another"
+                     f" host name's site (skip_copies): {self.someOf(left, 10)}. Only the paths found on the first site were"
+                     " asked for, or none when it had none.", "own-limit")
 
     def runs_left(self) -> int:
         most = int(self.opts["max_targets"]) * (1 + int(self.opts.get("max_subdirs_per_host", 2)))

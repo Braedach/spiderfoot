@@ -560,7 +560,7 @@ class ProfileManager:
             # Started on a domain, the social modules had nothing to work on: they need an email address, username or
             # name, and nothing in the profile produced one (19 of 38 modules could never fire; profile audit
             # 2026-12-02). These free modules find the people and addresses of a domain first.
-            include_modules=["sfp_dnsresolve", "sfp_whois", "sfp_email", "sfp_emailformat", "sfp_pgp", "sfp_skymem",
+            include_modules=["sfp_dnsresolve", "sfp_whois", "sfp_email", "sfp_emailformat", "sfp_pgp",
                              "sfp_grep_app", "sfp_keybase", "sfp_arin",
                              # sfp_social reads the links on the target's own pages; without a crawler it got none
                              # (rc.5 profile tests, 2026-12-24)
@@ -872,7 +872,7 @@ class ProfileManager:
                 "sfp_sslcert", "sfp_tool_sslyze", "sfp_tool_testsslsh",                         # TLS
                 "sfp_cve_by_version",                                                           # known CVEs for versions seen or declared
                 "sfp_cve_kev_epss",                                                         # which of them attackers use
-                "sfp_ipapico", "sfp_ipinfo",            # where the application is hosted, for the GeoMap (ipinfo once its key is saved)
+                "sfp_ipapico_modern", "sfp_ipinfo",            # where the application is hosted, for the GeoMap (ipinfo once its key is saved)
             ],
             option_overrides={"_scope_guard_mode": "enforce"},
             # nuclei's cheap first pass, widened for application testing: API and GraphQL exposure (introspection,

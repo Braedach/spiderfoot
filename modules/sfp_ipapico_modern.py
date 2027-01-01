@@ -34,12 +34,14 @@ Behavioral differences:
 
 import time
 from typing import Any
+from urllib.parse import quote
 
 from spiderfoot import SpiderFootEvent
+from spiderfoot.key_check import KeyCheck, error_field_judge, http_check, no_key, opt
 from spiderfoot.plugins.async_plugin import SpiderFootAsyncPlugin
 from spiderfoot.plugins.json_reply import json_object
 from spiderfoot.module_type import (
-    Category, Contact, Cost, Key, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
+    Category, Contact, Cost, Key, KeyNeed, ModuleType, Network, Reach, ReachOut, Reliability, Results, Service, Speed,
 )
 
 
@@ -63,12 +65,12 @@ class sfp_ipapico_modern(SpiderFootAsyncPlugin):
         contacts={Contact.THIRD_PARTY},
         reach=Reach.PUBLIC,
         invasive=False,
-        key=Key(),
+        key=Key(KeyNeed.OPTIONAL, ('api_key',)),
         speed=Speed.NORMAL,
         network=Network.DIRECT,
         reliability=Reliability.NORMAL,
         results=Results.GENERAL,
-        service=Service('ipapi.co (Modern)', 'https://ipapi.co/', ReachOut.ONE, Cost.FREE_WITH_KEY),
+        service=Service('ipapi.co (Modern)', 'https://ipapi.co/', ReachOut.ONE, Cost.FREE),
     )
 
     meta = {
@@ -77,9 +79,15 @@ class sfp_ipapico_modern(SpiderFootAsyncPlugin):
                    "using ipapi.co API — modernized with service layer.",
         'dataSource': {
             'website': "https://ipapi.co/",
-            'model': "FREE_AUTH_LIMITED",
+            'model': "FREE_NOAUTH_LIMITED",
             'references': [
-                "https://ipapi.co/api/"
+                "https://ipapi.co/api/",
+                "https://ipapi.co/pricing/",
+            ],
+            'apiKeyInstructions': [
+                "Optional. Without a key the module uses ipapi.co's anonymous allowance",
+                "Visit https://ipapi.co/pricing/ and sign up for a plan (a trial is asked for from the same page)",
+                "Copy the key from https://ipapi.co/account/ and enter it here",
             ],
             'favIcon': "https://ipapi.co/static/images/favicon.b64f1de785e1.ico",
             'logo': "https://ipapi.co/static/images/favicon.34f0ec468301.png",
@@ -89,15 +97,38 @@ class sfp_ipapico_modern(SpiderFootAsyncPlugin):
         }
     }
 
-    opts: dict[str, Any] = {}
-    optdescs: dict[str, str] = {}
+    opts: dict[str, Any] = {
+        'api_key': '',
+        'delay': 1.5,
+        'cacheperiod': 24,
+    }
+
+    optdescs: dict[str, str] = {
+        'api_key': "ipapi.co API key (optional; the lookups then count against your plan instead of the anonymous allowance).",
+        'delay': "Seconds to wait after each lookup.",
+        'cacheperiod': "Hours to keep an answer before asking again, so the allowance is not used twice.",
+    }
+
     results = None
+    errorState = False
 
     def setup(self, sfc: SpiderFoot, userOpts: dict = None) -> None:
         # Modern setup — wires HttpService, DnsService, etc. automatically
         """Set up the module."""
         super().setup(sfc, userOpts or {})
         self.results = self.tempStorage()
+        self.errorState = False
+
+    def _url(self, ip: str) -> str:
+        key = opt(self, "api_key")
+        return f"https://ipapi.co/{ip}/json/" + (f"?key={quote(key, safe='')}" if key else "")
+
+    def testApiKey(self) -> KeyCheck:
+        """The "Test key" button: one lookup of a fixed address (uses quota)."""
+        if not opt(self, "api_key"):
+            return no_key("Enter the ipapi.co API key.")
+        return http_check(self, self._url("8.8.8.8"), service="ipapi.co", spends_quota=True,
+                          judge=error_field_judge("ipapi.co"))
 
     def watchedEvents(self) -> list[str]:
         """Return the list of events this module watches."""
@@ -115,31 +146,47 @@ class sfp_ipapico_modern(SpiderFootAsyncPlugin):
         ]
 
     def query(self, ip: str) -> dict | None:
-        """Query ipapi.co for IP geolocation.
+        """Where ipapi.co puts an address; None, with the gap named, when it did not answer."""
+        hours = max(0, int(float(self.opts.get('cacheperiod') or 0)))
+        label = f"ipapico_{ip}"
+        if hours:
+            saved = self.sf.cacheGet(label, hours)
+            if saved:
+                return json_object(saved)
 
-        Uses self.fetch_url() which delegates to HttpService when available,
-        falling back to self.sf.fetchUrl() otherwise.
-        """
-        url = f"https://ipapi.co/{ip}/json/"
-
-        # Modern API: self.fetch_url() — auto-instrumented with metrics
-        res = self.fetch_url(
-            url,
-            timeout=self.opts.get('_fetchtimeout', 15),
-        )
-
-        # Rate-limit courtesy delay
-        time.sleep(1.5)
-
-        if res is None or res.get('content') is None:
-            self.info(f"No ipapi.co data found for {ip}")
-            return None
-
+        res = self.fetch_url(self._url(ip), timeout=self.opts.get('_fetchtimeout', 15),
+                             useragent=self.opts.get('_useragent', 'SpiderFoot'), use_cache=False) or {}
+        time.sleep(float(self.opts.get('delay') or 0))
+        code = str(res.get('code') or '')
         try:
-            return json_object(res['content'])
-        except Exception as e:
-            self.debug(f"Error processing JSON response: {e}")
+            data = json_object(res.get('content') or '')
+        except (TypeError, ValueError):
+            data = None
+        reason = str((data or {}).get('reason') or (data or {}).get('message') or '')
+
+        if code in ('401', '403'):
+            # a refused key, or (without one) the bot check in front of ipapi.co: every later request would fare the same
+            why = "refused the API key" if opt(self, 'api_key') else "refused the request"
+            gap = f"ipapi.co {why} (HTTP {code}), so the remaining addresses were not located."
+            self.error(gap)
+            self.noteGap("limit", gap, "unreachable")
+            self.errorState = True
             return None
+        if code == '429' or 'limit' in reason.lower():
+            self.info(f"ipapi.co: {reason or 'request limit reached'} ({ip})")
+            self.handleLater("rate-limited")
+            return None
+        if not data:
+            self.info(f"ipapi.co gave an empty or unreadable answer for {ip} (HTTP {code or 'none'}).")
+            self.handleLater()
+            return None
+        if data.get('error'):
+            # such as "Reserved IP Address": an answer, with nothing to report
+            self.info(f"ipapi.co: {reason or 'error'} ({ip})")
+            return None
+        if hours:
+            self.sf.cachePut(label, res['content'])
+        return data
 
     def handleEvent(self, event: SpiderFootEvent) -> None:
         """Handle an event received by this module."""

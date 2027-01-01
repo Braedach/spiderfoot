@@ -108,9 +108,6 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
     results = None
     errorState = False
 
-    # How many of the sites that could not be checked are named in the scan log
-    SITES_NAMED = 40
-
     def setup(self, sfc, userOpts: dict = None) -> None:
         """Set up the module."""
         super().setup(sfc, userOpts or {})
@@ -143,12 +140,13 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             return custom
         return which('maigret')
 
-    def _build_cmd(self, binary: str, username: str, folder: str) -> list[str]:
+    def _build_cmd(self, binary: str, username: str, folder: str, sites: list[str] | None = None) -> list[str]:
         """The Maigret command line.
 
         --no-autoupdate keeps it from downloading a newer site list from GitHub (the image's list is the reviewed
         one), --no-recursion keeps it from searching the usernames it finds on other people's profiles, and the AI
-        report option is never used (it would send findings to a third-party service).
+        report option is never used (it would send findings to a third-party service). ``sites`` limits the search to
+        those sites, for asking again the ones that gave no answer.
         """
         cmd = [
             binary, username,
@@ -161,6 +159,8 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             '--csv',        # the only report that also lists the sites that gave no answer
             '--folderoutput', folder,
         ]
+        for site in sites or []:
+            cmd.extend(['--site', site])
         exclude = str(self.opts.get('exclude_tags') or '').strip()
         if exclude:
             cmd.extend(['--exclude-tags', exclude])
@@ -211,12 +211,36 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
             return {str(row.get("name")): str(row.get("error_reason") or "")
                     for row in csv.DictReader(fh) if row.get("exists") == "Unknown"}
 
+    def _run_again(self, binary: str, username: str, unanswered: dict[str, str]) -> tuple[list[dict], dict[str, str]]:
+        """Ask the sites that gave no answer once more. Returns the accounts found and the sites still unanswered.
+
+        A site counts as answered only when the second report says so; whatever goes wrong, it stays "not checked".
+        """
+        self.info(f"Asking {len(unanswered)} site(s) that gave no answer about '{username}' once more...")
+        try:
+            with tempfile.TemporaryDirectory(prefix="sf_maigret_") as workdir:
+                cmd = self._build_cmd(binary, username, workdir, sorted(unanswered))
+                env = {**os.environ, "HOME": workdir, "NO_COLOR": "1"}
+                subprocess.run(cmd, capture_output=True, text=True, cwd=workdir, env=env, stdin=subprocess.DEVNULL,
+                               timeout=self.toolTime(int(self.opts.get('run_timeout', 900))))
+                accounts = self._parse_report(glob.glob(os.path.join(workdir, "report_*_simple.json"))[0])
+                csv_report = glob.glob(os.path.join(workdir, "report_*.csv"))[0]
+                with open(csv_report, encoding="utf-8", newline="") as fh:
+                    answered = {str(row.get("name")) for row in csv.DictReader(fh) if row.get("exists") != "Unknown"}
+                again = self._parse_unanswered(csv_report)
+        except Exception as e:
+            self.warning(f"Maigret could not ask the unanswered sites about '{username}' again ({type(e).__name__}); "
+                         "they are not checked.")
+            return [], unanswered
+        still = {site: again.get(site, why) for site, why in unanswered.items() if site not in answered}
+        return accounts, still
+
     def _note_unanswered(self, username: str, sites: dict[str, str]) -> None:
         """Say in the log and in the module's outcome which sites were not checked, over all usernames so far."""
         if sites:
             self._unanswered[username] = sites
             self.warning(f"Maigret got no usable answer from {len(sites)} site(s) for '{username}' (blocked, refused or "
-                         f"not reached), so they were not checked: {self.someOf(sorted(sites), self.SITES_NAMED)}")
+                         f"not reached), also when asked again, so they were not checked: {', '.join(sorted(sites))}")
         else:
             self._unanswered.pop(username, None)        # done again, and every site answered this time
         if not self._unanswered:
@@ -290,7 +314,12 @@ class sfp_tool_maigret(SpiderFootAsyncPlugin):
                 csv_reports = glob.glob(os.path.join(workdir, "report_*.csv"))
                 if not csv_reports:
                     raise FileNotFoundError("no CSV report was written")
-                self._note_unanswered(username, self._parse_unanswered(csv_reports[0]))
+                unanswered = self._parse_unanswered(csv_reports[0])
+                if unanswered and not self.checkForStop():
+                    more, unanswered = self._run_again(binary, username, unanswered)
+                    known = {account["url"] for account in accounts}
+                    accounts += [account for account in more if account["url"] not in known]
+                self._note_unanswered(username, unanswered)
             except Exception as e:
                 self.error(f"Could not tell which sites Maigret failed to check for '{username}': {type(e).__name__}: {e}")
 

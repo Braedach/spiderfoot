@@ -116,7 +116,8 @@ class sfp_spider(SpiderFootAsyncPlugin):
         'reportduplicates': "Report links every time one is found, even if found before?",
         'skipduplicatepages': "When a fetched page has the same content as one already seen (the same site reached by "
                               "http and https, by name and by IP address, or a server that answers every path alike), "
-                              "record its status and headers but do not store its content again or follow its links. "
+                              "record its status and headers but do not store its content again. Its links are followed "
+                              "once for each host name, because another host can have other pages behind the same one. "
                               "One scan of a small test site fetched the same 108 pages from 6 origins and produced "
                               "7,050 events.",
         'domainscansonly': "Crawl only in scans of a domain or host name, not of a person, phone number, email address or IP address?",
@@ -128,6 +129,7 @@ class sfp_spider(SpiderFootAsyncPlugin):
     # Pages already fetched
     fetchedPages = None
     pageHashes = None       # content fingerprints of pages already processed, across every origin
+    hostPages = None        # (host name, content fingerprint) of the pages whose links were followed
 
     # Events for links identified
     urlEvents = None
@@ -152,6 +154,7 @@ class sfp_spider(SpiderFootAsyncPlugin):
         super().setup(sfc, userOpts or {})
         self.fetchedPages = self.tempStorage()
         self.pageHashes = self.tempStorage()
+        self.hostPages = self.tempStorage()
         self.urlEvents = self.tempStorage()
         self.siteCookies = self.tempStorage()
         self._refused = {}
@@ -261,9 +264,11 @@ class sfp_spider(SpiderFootAsyncPlugin):
 
         data = fetched['content']
 
-        if not data or duplicate:
-            if duplicate:
-                self.debug(f"Not following links at {url}: same content as a page already processed.")
+        if not data:
+            return None
+
+        if self.opts.get('skipduplicatepages', True) and self._followed_on_this_host(fetched, url):
+            self.debug(f"Not following links at {url}: same content as a page already processed on this host.")
             return None
 
         if isinstance(data, bytes):
@@ -314,6 +319,18 @@ class sfp_spider(SpiderFootAsyncPlugin):
             return False
         except Exception:
             return False
+
+    def _followed_on_this_host(self, fetched: dict, url: str) -> bool:
+        """True when the links of this content were already followed on the host name of ``url``; the first time is
+        remembered. The same page on another host name is followed: its relative links lead to that host's own pages."""
+        fp = self._page_fingerprint(fetched.get('content'))
+        if fp is None:
+            return False
+        key = (self.sf.urlFQDN(url), fp)
+        if key in self.hostPages:
+            return True
+        self.hostPages[key] = True
+        return False
 
     def cleanLinks(self, links: list) -> list:
         """Clear out links that we don't want to follow.

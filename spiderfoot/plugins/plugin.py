@@ -25,6 +25,7 @@ contract that the scan engine relies on.
 from __future__ import annotations
 
 from contextlib import suppress
+from itertools import islice
 import io
 import logging
 import os
@@ -715,6 +716,26 @@ class SpiderFootPlugin:
         else:
             self.debug(f"{tool}: not checking {target}, the limit of {limit} targets is reached")
         return True
+
+    def leftOut(self, what: str, item: str, limit: Any, option: str) -> None:  # noqa: N802
+        """Record one thing a limit in Settings left out, for the module's outcome and the scan log.
+
+        Args:
+            what: what ``item`` is, e.g. "site(s) not fuzzed".
+            item: the address or name left out; the same one is counted once.
+            limit: the limit that was reached.
+            option: the setting that holds it.
+        """
+        left = self.__dict__.setdefault("_left_out", {}).setdefault((what, option), {})
+        if item in left:
+            return
+        left[item] = True
+        if len(left) == 1:
+            self.info(f"Limit of {limit} ({option}) reached: {item} and any later one are left out. The module's outcome "
+                      "has the number.")
+        examples = ", ".join(str(one) for one in islice(left, 3)) + (f" and {len(left) - 3} more" if len(left) > 3 else "")
+        self.noteGap(f"limit:{what}:{option}", f"{len(left)} {what}: the limit of {limit} ({option}) was reached "
+                     f"({examples}).", "own-limit")
 
     def noteGap(self, kind: str, text: str, reason: str = "unreachable") -> None:  # noqa: N802
         """Say what this module could not check, for its outcome (scan/module_outcomes.py): the scan page and the AI report.

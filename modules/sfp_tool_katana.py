@@ -148,7 +148,12 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
         host = urlparse(url).netloc.lower()
         if self.seedCount >= int(self.opts.get("max_seed_urls", 25)):
             # the path cap is spent, but a host not crawled yet still gets one crawl (separate, larger limit)
-            if host in self.hostSeeds or len(self.hostSeeds) >= int(self.opts.get("max_host_seeds", 60)):
+            if host in self.hostSeeds:
+                self.leftOut("address(es) not used to start a crawl", url, self.opts.get("max_seed_urls", 25),
+                             "max_seed_urls")
+                return False
+            if len(self.hostSeeds) >= int(self.opts.get("max_host_seeds", 60)):
+                self.leftOut("host(s) not crawled", host, self.opts.get("max_host_seeds", 60), "max_host_seeds")
                 return False
             self.hostSeeds.add(host)
             self.seedKeys.add(key)
@@ -356,7 +361,10 @@ class sfp_tool_katana(SpiderFootAsyncPlugin):
                         if not url:
                             continue
                         urls.append(url)
-                        if count >= self.opts["max_results"] or url in self.results:
+                        if url in self.results:
+                            continue
+                        if count >= self.opts["max_results"]:
+                            self.leftOut("found address(es) not reported", url, self.opts["max_results"], "max_results")
                             continue
                         self.results[url] = True
                         count += 1
